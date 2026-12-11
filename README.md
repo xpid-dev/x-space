@@ -49,6 +49,8 @@ curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-b
   | bash -s -- --models ./models.json --name qwen4-35b-q4km
 ```
 
+`--name qwen4-35b-q4km` labels this benchmark run: the script auto-names the output directory `runs/qwen4-35b-q4km-<bench-version>-<short-sha>/`. Pick a unique slug per model/quantization so different runs don't overwrite each other (or pass `--run-dir <dir>` for an explicit output path).
+
 Or download `run-bench.sh` once if you plan to run several models/quants or resume milestones:
 
 ```bash
@@ -62,6 +64,7 @@ chmod +x run-bench.sh
 > **From a cloned repo:** Run `./scripts/run-bench.sh --models ./qwen4-35b-q4km.models.json --name qwen4-35b-q4km --strict` to verify that the local repo `HEAD` matches the container image's `org.opencontainers.image.revision`.
 
 Useful options:
+- `--name <slug>`: label for this run; output directory defaults to `./runs/<slug>-<bench-version>-<short-sha>` (alternative to `--run-dir`).
 - `--runtime <auto|podman|docker|container>`: select container CLI (default: `auto`, detects `podman` → `docker` → Apple `container`).
 - `--image <ref>`: override the container image (e.g., pin `ghcr.io/xpid-dev/x-space:v1-<short-sha>`).
 - `--pull`: pull the latest image tag before starting.
