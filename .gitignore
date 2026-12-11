@@ -1,0 +1,21 @@
+# Local model configs (may contain private endpoints or keys)
+models.json
+*.models.json
+!models.example.json
+.env
+.env.*
+!.env.example
+
+# Starter build artifacts & local installs (pre-baked in container image)
+starter/node_modules/
+starter/.svelte-kit/
+starter/build/
+starter/test-results/
+starter/playwright-report/
+starter/static/version.json
+
+# Scratch / temporary workspace files
+.tmp/
+*.log
+__pycache__/
+*.pyc

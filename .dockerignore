@@ -1,0 +1,11 @@
+.git
+runs
+.tmp
+models.json
+*.models.json
+starter/node_modules
+starter/.svelte-kit
+starter/build
+starter/test-results
+starter/playwright-report
+starter/static/version.json

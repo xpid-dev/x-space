@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+/**
+ * Standardized headless Playwright visual + runtime probe against the built SPA.
+ *
+ * Serves `build/` via `vite preview` (or connects to BASE_URL), checks for console
+ * and page errors, verifies responsive layout overflow at desktop & tablet viewports,
+ * and captures standardized screenshots for human / frontier-model visual grading.
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+
+const workspace = resolve(process.argv[2] || '/workspace');
+const outDir = resolve(process.argv[3] || '/eval-out');
+const shotsDir = resolve(outDir, 'screenshots');
+mkdirSync(shotsDir, { recursive: true });
+
+// Load Playwright from the workspace or pre-baked starter deps
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+	({ chromium } = require(resolve(workspace, 'node_modules/playwright')));
+} catch {
+	({ chromium } = require('/opt/starter-deps/node_modules/playwright'));
+}
+
+const PORT = 4179;
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+
+async function waitForServer(url, timeoutMs = 20_000) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		try {
+			const res = await fetch(url);
+			if (res.ok) return true;
+		} catch {
+			// retry
+		}
+		await new Promise((r) => setTimeout(r, 250));
+	}
+	return false;
+}
+
+const viteBin = resolve(workspace, 'node_modules/vite/bin/vite.js');
+const preview = spawn(
+	process.execPath,
+	[viteBin, 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+	{ cwd: workspace, stdio: ['ignore', 'ignore', 'pipe'], detached: true }
+);
+
+let previewStderr = '';
+preview.stderr.on('data', (chunk) => {
+	previewStderr += chunk.toString();
+});
+
+const result = {
+	url: BASE_URL,
+	serverReady: false,
+	versionJson: null,
+	consoleErrors: [],
+	pageErrors: [],
+	viewports: {},
+	screenshots: []
+};
+
+try {
+	result.serverReady = await waitForServer(BASE_URL);
+	if (!result.serverReady) {
+		result.error = `Preview server did not start within 20s: ${previewStderr.slice(-500)}`;
+		writeFileSync(resolve(outDir, 'playwright-probe.json'), `${JSON.stringify(result, null, 2)}\n`);
+		process.exit(1);
+	}
+
+	try {
+		const vRes = await fetch(`${BASE_URL}/version.json`);
+		if (vRes.ok) result.versionJson = await vRes.json();
+	} catch {
+		// optional
+	}
+
+	const browser = await chromium.launch({ headless: true });
+	try {
+		const viewports = [
+			{ name: 'desktop', width: 1440, height: 900 },
+			{ name: 'tablet', width: 768, height: 1024 }
+		];
+
+		for (const vp of viewports) {
+			const context = await browser.newContext({
+				viewport: { width: vp.width, height: vp.height }
+			});
+			const page = await context.newPage();
+
+			page.on('pageerror', (err) => {
+				result.pageErrors.push({ viewport: vp.name, message: err.message });
+			});
+			page.on('console', (msg) => {
+				if (msg.type() === 'error') {
+					result.consoleErrors.push({ viewport: vp.name, text: msg.text() });
+				}
+			});
+
+			await page.goto(BASE_URL, { waitUntil: 'networkidle', timeout: 20_000 });
+			await page.waitForTimeout(500);
+
+			const initialShot = `01-initial-${vp.name}.png`;
+			await page.screenshot({ path: resolve(shotsDir, initialShot), fullPage: true });
+			result.screenshots.push(initialShot);
+
+			const initialMetrics = await page.evaluate(() => ({
+				title: document.title,
+				bodyTextLength: document.body.innerText.trim().length,
+				scrollWidth: document.documentElement.scrollWidth,
+				innerWidth: window.innerWidth,
+				horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2
+			}));
+
+			// Best-effort attempt to enter active game board if a setup screen is shown
+			let enteredGame = false;
+			const startBtn = page
+				.getByRole('button', {
+					name: /\b(launch(\s+(mission|game))?|start(\s+new)?\s+(game|mission)|begin(\s+(game|mission))?|play(\s+(game|now))?)\b/i
+				})
+				.first();
+			if (await startBtn.isVisible().catch(() => false)) {
+				await startBtn.click().catch(() => {});
+				await page.waitForTimeout(600);
+				enteredGame = true;
+			}
+
+			// Best-effort roll dice once to show active mid-turn state
+			let rolledDice = false;
+			const rollBtn = page.getByRole('button', { name: /roll/i }).first();
+			if (await rollBtn.isVisible().catch(() => false)) {
+				await rollBtn.click().catch(() => {});
+				await page.waitForTimeout(800);
+				rolledDice = true;
+			}
+
+			let activeMetrics = null;
+			if (enteredGame || rolledDice) {
+				const activeShot = `02-active-${vp.name}.png`;
+				await page.screenshot({ path: resolve(shotsDir, activeShot), fullPage: true });
+				result.screenshots.push(activeShot);
+				activeMetrics = await page.evaluate(() => ({
+					scrollWidth: document.documentElement.scrollWidth,
+					innerWidth: window.innerWidth,
+					horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2
+				}));
+			}
+
+			result.viewports[vp.name] = {
+				initial: initialMetrics,
+				enteredGame,
+				rolledDice,
+				active: activeMetrics
+			};
+
+			await context.close();
+		}
+	} finally {
+		await browser.close();
+	}
+
+	writeFileSync(resolve(outDir, 'playwright-probe.json'), `${JSON.stringify(result, null, 2)}\n`);
+} finally {
+	try {
+		if (preview.pid) process.kill(-preview.pid, 'SIGTERM');
+	} catch {
+		// already exited
+	}
+	try {
+		if (preview.pid) process.kill(-preview.pid, 'SIGKILL');
+	} catch {
+		// already exited
+	}
+}
+process.exit(0);

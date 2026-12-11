@@ -1,0 +1,191 @@
+name: Publish Benchmark Image
+
+on:
+  push:
+    branches: [main]
+    tags: ["bench/*", "v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/xpid-dev/x-space-bench
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: starter/package-lock.json
+      - name: Validate harness scripts
+        run: |
+          bash -n scripts/run-bench.sh
+          bash -n scripts/collect-evidence.sh
+          python3 -m py_compile scripts/analyze_evidence.py
+      - name: Validate starter shell
+        working-directory: starter
+        run: |
+          npm ci
+          npm run check
+          npm run lint
+          npm test
+          npm run build
+
+  build-amd64:
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "version=$(tr -d ' \t\r\n' < BENCH_VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          build-args: |
+            BENCH_VERSION=${{ steps.meta.outputs.version }}
+            HARNESS_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=x-space-bench
+            org.opencontainers.image.source=https://github.com/xpid-dev/x-space
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true
+
+  build-arm64:
+    needs: validate
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "version=$(tr -d ' \t\r\n' < BENCH_VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile
+          platforms: linux/arm64
+          provenance: false
+          push: true
+          build-args: |
+            BENCH_VERSION=${{ steps.meta.outputs.version }}
+            HARNESS_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.title=x-space-bench
+            org.opencontainers.image.source=https://github.com/xpid-dev/x-space
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true
+
+  manifest:
+    needs: [build-amd64, build-arm64]
+    runs-on: ubuntu-latest
+    outputs:
+      sha_tag: ${{ steps.merge.outputs.sha_tag }}
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: merge
+        run: |
+          VER="${{ needs.build-amd64.outputs.version }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          SHA_TAG="${VER}-${SHORT_SHA}"
+          echo "sha_tag=${SHA_TAG}" >> "$GITHUB_OUTPUT"
+          TAGS=(
+            -t "${IMAGE_NAME}:latest"
+            -t "${IMAGE_NAME}:${VER}"
+            -t "${IMAGE_NAME}:${SHA_TAG}"
+          )
+          docker buildx imagetools create "${TAGS[@]}" \
+            "${IMAGE_NAME}@${{ needs.build-amd64.outputs.digest }}" \
+            "${IMAGE_NAME}@${{ needs.build-arm64.outputs.digest }}"
+      - name: Check anonymous pullability
+        run: |
+          tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space-bench:pull" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
+          code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${tok}" \
+            -H "Accept: application/vnd.oci.image.index.v1+json" \
+            "https://ghcr.io/v2/xpid-dev/x-space-bench/manifests/${{ steps.merge.outputs.sha_tag }}")"
+          echo "Anonymous manifest GET HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::warning::Package is not publicly pullable yet (HTTP ${code}). Set ghcr.io/xpid-dev/x-space-bench visibility to Public in GitHub Package settings."
+          fi
+
+  smoke-amd64:
+    needs: manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Smoke-test amd64 image
+        run: |
+          IMG="${IMAGE_NAME}:${{ needs.manifest.outputs.sha_tag }}"
+          docker pull "${IMG}"
+          REV="$(docker image inspect "${IMG}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          test "${REV}" = "${GITHUB_SHA}"
+          docker run --rm "${IMG}" bash -lc '
+            set -euo pipefail
+            test "$(uname -m)" = "x86_64"
+            pi --version
+            command -v svelte-mcp
+            test -x "$IMPECCABLE_BROWSER"
+            /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+          '
+
+  smoke-arm64:
+    needs: manifest
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Smoke-test arm64 image
+        run: |
+          IMG="${IMAGE_NAME}:${{ needs.manifest.outputs.sha_tag }}"
+          docker pull "${IMG}"
+          REV="$(docker image inspect "${IMG}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          test "${REV}" = "${GITHUB_SHA}"
+          docker run --rm "${IMG}" bash -lc '
+            set -euo pipefail
+            test "$(uname -m)" = "aarch64"
+            pi --version
+            command -v svelte-mcp
+            test -x "$IMPECCABLE_BROWSER"
+            /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+          '

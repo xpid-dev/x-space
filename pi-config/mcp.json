@@ -1,0 +1,9 @@
+{
+	"mcpServers": {
+		"svelte": {
+			"command": "svelte-mcp",
+			"exposure": "direct",
+			"description": "Official Svelte 5 & SvelteKit documentation and code autofixer"
+		}
+	}
+}

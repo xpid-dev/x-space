@@ -1,0 +1,24 @@
+---
+name: engineering
+description: "Use when planning, implementing, testing, or verifying any milestone in Space Monopoly. Enforces headless TypeScript engine separation, Svelte 5 runes, deterministic Vitest TDD, Playwright verification against the production build, and clean git commits."
+---
+
+# Engineering Standards Workflow
+
+Read `docs/ENGINEERING.md` in the workspace root before implementing changes.
+
+## Execution Loop
+1. **Inspect current state:** Check `git log --oneline -n 10`, `package.json`, existing files under `src/`, and the target milestone doc.
+2. **Design before coding:** Keep all game rules, math, board definitions, and card decks in pure TypeScript under `src/lib/engine/` (zero Svelte/DOM imports). Keep Svelte 5 components focused on presentation and user interaction.
+3. **Write failing-first behavioral tests (TDD):**
+   - Inject deterministic dice/RNG and clock helpers into engine functions so Vitest suites are instant and deterministic (never flaky, never using wall-clock sleeps).
+   - Test every rule, payout, boundary wrap-around, upgrade limit, bankruptcy transition, and speed modifier explicitly.
+4. **Use Svelte 5 idioms:** `$state`, `$derived`, `$props`, `$bindable` (only when needed), snippets (`{@render ...}`), and `$effect` with cleanup functions. Avoid legacy Svelte 4 syntax (`export let`, `$:`, `<slot>`, `createEventDispatcher`).
+5. **Run Svelte MCP proactively:** Before finishing a milestone, run Svelte MCP's `svelte-autofixer` on newly authored or non-trivial `.svelte` components and use `get-documentation` for Svelte 5 directives/runes rather than guessing.
+6. **Verify bare (never pipe exit codes):**
+   - `npm run check` (svelte-kit sync + svelte-check)
+   - `npm run lint` (biome check; use `npm run format` if formatting differs)
+   - `npm test` (Vitest unit suites)
+   - `npm run build` (adapter-static build to `build/` + `version.json`)
+   - `npm run test:e2e` (headless Playwright against `vite preview`, asserting zero console/page errors)
+7. **Commit cleanly:** Commit verified work for the milestone locally with `git add` + `git commit` before finishing.
