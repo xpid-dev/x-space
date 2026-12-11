@@ -56,9 +56,20 @@ RUN IMPECCABLE_HOME=/opt/impeccable \
     && rm -rf /opt/impeccable \
     && /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
 
-# Bake docs and evidence collector script for post-run grading
+# Bake clean starter template, docs, and evidence scripts so run-bench.sh works standalone
+COPY starter/ /opt/starter/
 COPY docs/ /opt/docs/
-RUN chmod -R a+rX /opt/docs
+COPY scripts/ /opt/bench-scripts/
+RUN rm -rf \
+      /opt/starter/node_modules \
+      /opt/starter/.svelte-kit \
+      /opt/starter/build \
+      /opt/starter/test-results \
+      /opt/starter/playwright-report \
+      /opt/starter/static/version.json \
+    && (rmdir /opt/starter/static 2>/dev/null || true) \
+    && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh
 
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
 ARG BENCH_VERSION=v1
