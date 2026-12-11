@@ -17,5 +17,7 @@ starter/static/version.json
 # Scratch / temporary workspace files
 .tmp/
 *.log
+# Benchmark evidence: eval logs are required grading artifacts (eval/RUBRIC.md)
+!runs/*/eval/logs/*.log
 __pycache__/
 *.pyc
