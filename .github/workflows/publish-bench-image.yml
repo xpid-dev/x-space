@@ -11,7 +11,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE_NAME: ghcr.io/xpid-dev/x-space-bench
+  IMAGE_NAME: ghcr.io/xpid-dev/x-space
 
 jobs:
   validate:
@@ -40,6 +40,9 @@ jobs:
   build-amd64:
     needs: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       version: ${{ steps.meta.outputs.version }}
@@ -65,7 +68,7 @@ jobs:
             BENCH_VERSION=${{ steps.meta.outputs.version }}
             HARNESS_SHA=${{ github.sha }}
           labels: |
-            org.opencontainers.image.title=x-space-bench
+            org.opencontainers.image.title=x-space
             org.opencontainers.image.source=https://github.com/xpid-dev/x-space
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -74,6 +77,9 @@ jobs:
   build-arm64:
     needs: validate
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -98,7 +104,7 @@ jobs:
             BENCH_VERSION=${{ steps.meta.outputs.version }}
             HARNESS_SHA=${{ github.sha }}
           labels: |
-            org.opencontainers.image.title=x-space-bench
+            org.opencontainers.image.title=x-space
             org.opencontainers.image.source=https://github.com/xpid-dev/x-space
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -107,6 +113,9 @@ jobs:
   manifest:
     needs: [build-amd64, build-arm64]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       sha_tag: ${{ steps.merge.outputs.sha_tag }}
     steps:
@@ -132,19 +141,22 @@ jobs:
             "${IMAGE_NAME}@${{ needs.build-arm64.outputs.digest }}"
       - name: Check anonymous pullability
         run: |
-          tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space-bench:pull" \
+          tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space:pull" \
             | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
           code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${tok}" \
             -H "Accept: application/vnd.oci.image.index.v1+json" \
-            "https://ghcr.io/v2/xpid-dev/x-space-bench/manifests/${{ steps.merge.outputs.sha_tag }}")"
+            "https://ghcr.io/v2/xpid-dev/x-space/manifests/${{ steps.merge.outputs.sha_tag }}")"
           echo "Anonymous manifest GET HTTP ${code}"
           if [ "${code}" != "200" ]; then
-            echo "::warning::Package is not publicly pullable yet (HTTP ${code}). Set ghcr.io/xpid-dev/x-space-bench visibility to Public in GitHub Package settings."
+            echo "::warning::Package is not publicly pullable yet (HTTP ${code}). Set ghcr.io/xpid-dev/x-space visibility to Public in GitHub Package settings."
           fi
 
   smoke-amd64:
     needs: manifest
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: docker/login-action@v3
         with:
@@ -169,6 +181,9 @@ jobs:
   smoke-arm64:
     needs: manifest
     runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: docker/login-action@v3
         with:
