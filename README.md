@@ -10,7 +10,7 @@ Works with **Podman**, **Docker**, and **Apple Containers** (`container` CLI on 
 
 ## How It Works
 
-1. **Published Multi-Arch Container (`ghcr.io/xpid-dev/x-space-bench`):** Built natively on GitHub Actions (`ubuntu-latest` for `amd64` and `ubuntu-24.04-arm` for `arm64`, zero QEMU) from [Containerfile](Containerfile). Pins Node.js 24, `pi` 1.9.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and `starter/node_modules`, and stamps `org.opencontainers.image.revision` to the exact Git commit SHA.
+1. **Published Multi-Arch Container (`ghcr.io/xpid-dev/x-space`):** Built natively on GitHub Actions (`ubuntu-latest` for `amd64` and `ubuntu-24.04-arm` for `arm64`, zero QEMU) from [Containerfile](Containerfile). Pins Node.js 24, `pi` 1.9.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and `starter/node_modules`, and stamps `org.opencontainers.image.revision` to the exact Git commit SHA.
 2. **Minimal Toolchain Shell (`starter/`):** Pre-configures SvelteKit 5 + TypeScript + Tailwind CSS v4 + `shadcn-svelte` (`bits-ui`) + `@sveltejs/adapter-static` + Vitest + Playwright + Biome with **zero game code** (`src/lib/engine/` is empty).
 3. **One Fresh Container & Fresh Pi Session per Milestone (`M1` → `M5`):**
    - Each milestone runs in a brand-new ephemeral container and fresh Pi session mounted onto the run's workspace.
@@ -40,7 +40,7 @@ $EDITOR qwen4-35b-q4km.models.json
 
 ### 2. Run the Benchmark (Milestones 1–5)
 
-`run-bench.sh` automatically pulls `ghcr.io/xpid-dev/x-space-bench:$(cat BENCH_VERSION)` (both `amd64` and `arm64`) if not already cached locally:
+`run-bench.sh` automatically pulls `ghcr.io/xpid-dev/x-space:$(cat BENCH_VERSION)` (both `amd64` and `arm64`) if not already cached locally:
 
 ```bash
 # Auto-names runs/<slug>-v1-<short-sha> and verifies commit/image match
@@ -52,7 +52,7 @@ $EDITOR qwen4-35b-q4km.models.json
 
 Useful options:
 - `--runtime <auto|podman|docker|container>`: select container CLI (default: `auto`, detects `podman` → `docker` → Apple `container`).
-- `--image <ref>`: override the container image (e.g., pin `ghcr.io/xpid-dev/x-space-bench:v1-<short-sha>`).
+- `--image <ref>`: override the container image (e.g., pin `ghcr.io/xpid-dev/x-space:v1-<short-sha>`).
 - `--pull`: pull the latest image tag before starting.
 - `--run-dir <dir>`: explicit output directory instead of `--name <slug>`.
 - `--strict`: fail closed if the harness working tree is dirty or if the image's `org.opencontainers.image.revision` does not match `HEAD`.
@@ -94,9 +94,9 @@ Every run is traceable back to the exact harness commit and container image that
    git push origin main --tags
    ```
 2. **Automatic multi-arch GHCR publish:** Pushing `main` or a `bench/*` / `v*` tag triggers [.github/workflows/publish-bench-image.yml](.github/workflows/publish-bench-image.yml), which builds `linux/amd64` and `linux/arm64` natively, merges them, and publishes:
-   - `ghcr.io/xpid-dev/x-space-bench:v1`
-   - `ghcr.io/xpid-dev/x-space-bench:v1-<short-sha>`
-   - `ghcr.io/xpid-dev/x-space-bench:latest`
+   - `ghcr.io/xpid-dev/x-space:v1`
+   - `ghcr.io/xpid-dev/x-space:v1-<short-sha>`
+   - `ghcr.io/xpid-dev/x-space:latest`
    - OCI label `org.opencontainers.image.revision=<40-char HEAD SHA>`
 3. **Bumping to a new benchmark version (e.g. `v2`):** When you change `Containerfile`, `starter/`, `docs/`, or `pi-config/` and want a new baseline:
    ```bash

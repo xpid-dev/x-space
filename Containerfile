@@ -63,7 +63,7 @@ RUN chmod -R a+rX /opt/docs
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
 ARG BENCH_VERSION=v1
 ARG HARNESS_SHA=uncommitted
-LABEL org.opencontainers.image.title="x-space-bench" \
+LABEL org.opencontainers.image.title="x-space" \
       org.opencontainers.image.version="${BENCH_VERSION}" \
       org.opencontainers.image.revision="${HARNESS_SHA}"
 

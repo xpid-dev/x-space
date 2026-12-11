@@ -8,7 +8,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BENCH_VERSION="$(tr -d ' \t\r\n' < "$ROOT/BENCH_VERSION")"
-IMAGE="${BENCH_IMAGE:-ghcr.io/xpid-dev/x-space-bench:${BENCH_VERSION}}"
+IMAGE="${BENCH_IMAGE:-ghcr.io/xpid-dev/x-space:${BENCH_VERSION}}"
 RUNTIME="${BENCH_RUNTIME:-auto}"
 PODMAN_NETWORK="${BENCH_PODMAN_NETWORK:-host}"
 APPLE_MEMORY="${BENCH_CONTAINER_MEMORY:-4g}"
@@ -42,7 +42,7 @@ Required:
   --run-dir <dir>       Explicit output directory (alternative to --name)
 
 Options:
-  --image <ref>         Container image (default: ghcr.io/xpid-dev/x-space-bench:${BENCH_VERSION})
+  --image <ref>         Container image (default: ghcr.io/xpid-dev/x-space:${BENCH_VERSION})
   --runtime <name>      Container CLI: auto|podman|docker|container (default: auto)
   --pull                Pull latest image tag before starting
   --provider <name>     Provider name in models.json (auto-detected if single)
@@ -229,7 +229,7 @@ if [ "$EVAL_ONLY" -eq 0 ]; then
 		echo "Warning: $MSG" >&2
 	fi
 	if [ "$IMAGE_REVISION" != "$EXPECTED_REV" ]; then
-		MSG="Image revision (${IMAGE_REVISION}) does not match current harness (${EXPECTED_REV}). Pull matching image (--image ghcr.io/xpid-dev/x-space-bench:${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}) or push to rebuild via GitHub Actions."
+		MSG="Image revision (${IMAGE_REVISION}) does not match current harness (${EXPECTED_REV}). Pull matching image (--image ghcr.io/xpid-dev/x-space:${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}) or push to rebuild via GitHub Actions."
 		if [ "$STRICT" -eq 1 ]; then
 			echo "Error (--strict): $MSG" >&2
 			exit 2
