@@ -1,0 +1,72 @@
+# x-space benchmark container — pinned, reproducible environment for apples-to-apples
+# LLM / quant evaluation. Every tool, browser, MCP server, and starter dependency
+# is version-locked at build time.
+FROM node:24-bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PI_OFFLINE=1 \
+    IMPECCABLE_BIN=/usr/local/bin/impeccable-engine
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git \
+      curl \
+      ca-certificates \
+      tini \
+      python3 \
+      jq \
+      fonts-liberation \
+      fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pinned Pi coding agent + official Svelte MCP server
+ARG PI_VERSION=1.9.0
+ARG SVELTE_MCP_VERSION=0.1.31
+RUN npm install -g \
+      @earendil-works/pi-coding-agent@${PI_VERSION} \
+      @sveltejs/mcp@${SVELTE_MCP_VERSION} \
+    && pi --version \
+    && command -v svelte-mcp
+
+# Pre-install locked starter dependencies and version-matched Playwright Chromium
+WORKDIR /opt/starter-deps
+COPY starter/package.json starter/package-lock.json ./
+RUN apt-get update \
+    && npm ci \
+    && ./node_modules/.bin/playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/* \
+    && chmod -R a+rX /opt/starter-deps /ms-playwright
+
+RUN CHROME_BIN="$(ls /ms-playwright/chromium-*/chrome-linux*/chrome | head -n 1)" \
+    && ln -sf "$CHROME_BIN" /usr/local/bin/chromium-playwright
+ENV IMPECCABLE_BROWSER=/usr/local/bin/chromium-playwright
+
+# Bake repo-local Pi config, skills, prompts, and loop-guard into the image
+COPY pi-config/ /opt/pi-config/
+RUN chmod -R a+rX /opt/pi-config \
+    && chmod +x /opt/pi-config/skills/impeccable/scripts/impeccable
+
+# Pre-download and SHA256-verify the pinned Impeccable engine binary at build time
+RUN IMPECCABLE_HOME=/opt/impeccable \
+    IMPECCABLE_BIN="" \
+    /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe \
+    && VERSION="$(tr -d ' \t\r\n' < /opt/pi-config/skills/impeccable/scripts/VERSION)" \
+    && cp "/opt/impeccable/bin/${VERSION}/impeccable" /usr/local/bin/impeccable-engine \
+    && chmod 0755 /usr/local/bin/impeccable-engine \
+    && rm -rf /opt/impeccable \
+    && /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+
+# Bake docs and evidence collector script for post-run grading
+COPY docs/ /opt/docs/
+RUN chmod -R a+rX /opt/docs
+
+# Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
+ARG BENCH_VERSION=v1
+ARG HARNESS_SHA=uncommitted
+LABEL org.opencontainers.image.title="x-space-bench" \
+      org.opencontainers.image.version="${BENCH_VERSION}" \
+      org.opencontainers.image.revision="${HARNESS_SHA}"
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bash"]

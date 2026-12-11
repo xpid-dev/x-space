@@ -1,0 +1,52 @@
+{
+	"$schema": "https://pi.dev/schemas/models.schema.json",
+	"providers": {
+		"benchmark": {
+			"baseUrl": "http://127.0.0.1:8001/v1",
+			"api": "openai-completions",
+			"apiKey": "${MODEL_API_KEY}",
+			"authHeader": true,
+			"compat": {
+				"supportsStore": false,
+				"supportsDeveloperRole": false,
+				"supportsReasoningEffort": true,
+				"thinkingFormat": "openai",
+				"supportsUsageInStreaming": true,
+				"maxTokensField": "max_tokens",
+				"supportsStrictMode": false
+			},
+			"models": [
+				{
+					"id": "Qwen/Qwen4-35B-A3B",
+					"name": "Qwen4 35B A3B (example)",
+					"reasoning": true,
+					"thinkingLevelMap": {
+						"off": "off",
+						"minimal": null,
+						"low": "low",
+						"medium": null,
+						"high": "high",
+						"xhigh": "xhigh"
+					},
+					"input": ["text", "image"],
+					"contextWindow": 262144,
+					"maxTokens": 32768,
+					"cost": {
+						"input": 0,
+						"output": 0,
+						"cacheRead": 0,
+						"cacheWrite": 0
+					},
+					"samplingParams": {
+						"temperature": 1.0,
+						"top_p": 0.95,
+						"top_k": 20,
+						"min_p": 0.0,
+						"presence_penalty": 0.0,
+						"repetition_penalty": 1.0
+					}
+				}
+			]
+		}
+	}
+}

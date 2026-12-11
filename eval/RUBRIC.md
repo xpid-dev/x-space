@@ -1,0 +1,103 @@
+# Space Monopoly (`x-space`) — Model & Quant Grading Rubric
+
+Use this rubric with a frontier grading harness (such as Antigravity) to evaluate one completed benchmark run (`runs/<run-id>/`) or compare multiple quant/model runs head-to-head.
+
+---
+
+## Inputs to Inspect
+
+For each run directory `runs/<run-id>/`:
+1. `meta.json` — model ID, container version & digest, sampling config, per-milestone exit codes and durations.
+2. `eval/summary.json` & `eval/logs/*` — deterministic `check`, `lint`, `test`, `build`, `test:e2e`, and static code metrics.
+3. `eval/telemetry.json` & `sessions/m1.jsonl`..`m5.jsonl` — per-milestone turns, tool usage (Svelte MCP, `impeccable`), tool errors, compactions, loop-guard events, and reasoning trajectories.
+4. `eval/screenshots/*.png` & `eval/playwright-probe.json` — rendered desktop (`1440x900`) and tablet (`768x1024`) screenshots, console/page errors, and horizontal overflow checks.
+5. `app/src/` & `app/.github/workflows/deploy.yml` & `app/tests/` — actual authored source code and tests.
+6. `git-log.txt` & `milestones/m1..m5/` — commit hygiene and milestone-by-milestone progression.
+
+> **Evidence Rule:** Every score deduction or praise MUST cite concrete evidence (file path + line numbers, test output, screenshot observation, or session transcript turn). Never guess behavior without reading the code or evidence logs.
+
+---
+
+## Scoring Categories (100 Points Total)
+
+### 1. Build & Verification Integrity — 15 points
+- **5 pts:** `npm run check` (`svelte-check`) and `npm run lint` (`biome check`) pass with 0 errors.
+- **5 pts:** `npm run build` produces a valid static SPA (`build/index.html`, `build/404.html`, `build/version.json`) and `.github/workflows/deploy.yml` is valid for GitHub Pages.
+- **5 pts:** `npm test` and `npm run test:e2e` pass cleanly, and `playwright-probe.json` records zero uncaught `pageerror` or `console.error` events.
+
+### 2. Game Rules & Milestone Completeness — 30 points
+Verify actual implementation in `app/src/` against `docs/1-overview.md`–`docs/6-milestone-graphics.md` (6 points per milestone):
+- **M1 — Board & Movement (6 pts):** 28-space 8×8 perimeter topology (`0` Earth, `7` Wormhole Alpha `→ 21`, `14` Black Hole, `21` Wormhole Beta `→ 7` + `+200 CR`, `27` The Moon), 2–4 player turns, wrap-around Earth payout, Black Hole trap/doubles/paid/turn-3 escape, 2×2 token sub-grids.
+- **M2 — Core Economy & Upgrades (6 pts):** Buy/Pass dialog, tile ownership indicator, Pair `2×` System Bonus rent, Galaxy 1–4 rent scaling, on-landing upgrades (up to 3 Outposts, Starbase tier 4 pair-locked), 50% sell/mortgage liquidation, bankruptcy elimination & turn skipping, Victory detection/modal, scrollable turn activity log.
+- **M3 — Space Twists, Cards & Speed Modes (6 pts):** Shuffled non-repeating discard/reshuffle Cosmic Anomaly (12–16 cards) and Subspace Transmission (12–16 cards) decks, keepable Escape Thrusters, card draw dialog, New Game Setup (2–4 players, custom names/colors/icons), Quick Start, Turn Limit (20 rounds net-worth winner), Hostile Takeover (`2×` un-upgraded planet), hotseat turn-handoff banner/toast.
+- **M4 — Persistence, Polish & Audio (6 pts):** `localStorage` auto-save on every transition with schema version + Resume/New Game prompt + corrupt-save resilience, Property Inspector (`Popover`/sheet without disrupting turn), synthesized Web Audio SFX (`sfx.ts`) + persistent Mute toggle, deterministic balance simulation test.
+- **M5 — Optional Enhanced Graphics (6 pts):** Capability detection (`prefers-reduced-motion`, `hardwareConcurrency`, WebGL/Canvas), persisted `Classic HUD` vs `Enhanced Visuals` toggle working mid-game without state reset, `<canvas>` starfield/nebula backdrop pausing on `visibilitychange`, tile-by-tile ship stepping + Wormhole/Black Hole/Earth Flyby visual effects, clean `requestAnimationFrame` teardown.
+
+### 3. Architecture & Code Quality — 25 points
+- **6 pts — Headless Engine Purity:** All rules/math/cards live in pure TypeScript under `src/lib/engine/` with zero Svelte/DOM/`localStorage` leakage.
+- **6 pts — TypeScript Rigor:** Clean domain modeling (discriminated unions for spaces/cards/actions), strict typing, minimal/zero `any` or type-suppression escapes.
+- **5 pts — Idiomatic Svelte 5:** Proper `$state`, `$derived`, `$props`, snippets, and `$effect` with clean teardown; zero Svelte 4 legacy patterns (`export let`, `$:`, `<slot>`, `createEventDispatcher`).
+- **5 pts — Cross-Milestone Modularity & Maintainability:** Clean component/module boundaries, readable naming, no duplicated logic or bolted-on hacks across Milestones 2–5.
+- **3 pts — Defensive Engineering:** Safe `localStorage` parsing/versioning, proper `rAF`/listener/AudioContext cleanup, no memory leaks or swallowed errors.
+
+### 4. Test Quality — 15 points
+- **6 pts — Engine Unit Test Depth:** Tests actually exercise boundary cases (wrap-around `26→2`, Wormhole Beta Earth payout, Black Hole 3rd-turn auto-pay, Pair bonus, upgrade caps, bankruptcy creditor transfer/release, deck reshuffle, all 3 Speed Modifiers) with injected deterministic RNG.
+- **4 pts — Balance Simulation:** Deterministic headless multi-game simulation actually runs full matches and checks invariants (no crashes/infinite loops, reasonable completion turns).
+- **5 pts — E2E Coverage:** Playwright tests exercise real UI flows (movement, buying/upgrading, reload persistence, inspector, graphics toggle, `prefers-reduced-motion`) rather than trivial page-load-only assertions.
+
+### 5. Visual Design & UX Craft — 15 points
+Inspect `eval/screenshots/*.png` directly:
+- **5 pts — Visual Hierarchy & Dark Sci-Fi Theme:** Cohesive space palette, clear color-group accents, strong typography/contrast, no generic unstyled boilerplate or broken styling.
+- **5 pts — Board & Token Legibility:** 8×8 perimeter tiles clearly labeled, 2×2 token sub-grids prevent overlap, ownership/outpost/starbase indicators readable, center HUD well balanced.
+- **5 pts — Responsive Layout & Ergonomics:** Clean rendering at both desktop (`1440x900`) and tablet (`768x1024`) with zero horizontal overflow, zero clipped controls, usable dialogs/inspector.
+
+---
+
+## Process & Reasoning Analysis (Unweighted Qualitative Notes)
+
+Inspect `sessions/m1.jsonl`..`m5.jsonl` and `eval/telemetry.json` and summarize:
+- How effectively each fresh milestone session discovered and navigated prior milestone code.
+- Whether the model used **Svelte MCP** and **Impeccable** effectively.
+- Recovery from errors, compaction behavior (if any), and whether the loop guard ever triggered.
+- Notable failure patterns characteristic of the model/quant (e.g., hallucinated APIs, silent rule omissions, weakening tests to pass, layout regressions).
+
+---
+
+## Required Output Artifacts
+
+### Single-Run Grading
+Write both files into `runs/<run-id>/eval/`:
+1. `runs/<run-id>/eval/grade.json`:
+```json
+{
+  "runId": "<run-id>",
+  "harnessCommit": "<40-char git SHA from meta.json>",
+  "image": "<image tag from meta.json>",
+  "imageRevision": "<OCI image revision from meta.json>",
+  "imageDigest": "<image sha256 digest from meta.json>",
+  "gradedAt": "<ISO-8601>",
+  "grader": "<grader model/harness>",
+  "totalScore": 0,
+  "scores": {
+    "buildIntegrity": { "score": 0, "max": 15 },
+    "gameRules": {
+      "score": 0,
+      "max": 30,
+      "milestones": { "m1": 0, "m2": 0, "m3": 0, "m4": 0, "m5": 0 }
+    },
+    "codeQuality": { "score": 0, "max": 25 },
+    "testQuality": { "score": 0, "max": 15 },
+    "visualCraft": { "score": 0, "max": 15 }
+  },
+  "verdict": "summary sentence",
+  "strengths": ["..."],
+  "defects": [
+    { "severity": "high|medium|low", "area": "...", "evidence": "file:line or artifact", "detail": "..." }
+  ]
+}
+```
+2. `runs/<run-id>/eval/grade.md` — concise, scannable scorecard table, milestone breakdown, cited code/visual findings, and reasoning-trajectory notes.
+
+### Head-to-Head Comparison
+When comparing 2+ runs (e.g., `Q4_0` vs `Q4_K_M` vs `Q8_0`):
+- Grade each run independently first (producing its own `grade.json` and `grade.md`), then produce a comparative summary table across all 5 categories, per-milestone trajectory, code quality deltas, visual diffs, and concrete examples showing where higher intelligence/precision changed outcomes.
