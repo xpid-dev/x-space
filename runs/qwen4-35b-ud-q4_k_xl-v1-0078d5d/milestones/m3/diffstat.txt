@@ -1,0 +1,19 @@
+ src/lib/components/hud/CardDialog.svelte    | 115 +++++++
+ src/lib/components/hud/GameHud.svelte       |  34 +-
+ src/lib/components/hud/LandingDialog.svelte |  44 ++-
+ src/lib/components/hud/NewGameSetup.svelte  | 213 ++++++++++++
+ src/lib/components/hud/ShipGlyph.svelte     |  19 ++
+ src/lib/components/hud/TurnHandoff.svelte   |  86 +++++
+ src/lib/components/hud/VictoryDialog.svelte |  26 +-
+ src/lib/engine/cards.test.ts                | 351 +++++++++++++++++++
+ src/lib/engine/cards.ts                     | 392 +++++++++++++++++++++
+ src/lib/engine/game.test.ts                 |   8 +-
+ src/lib/engine/game.ts                      | 513 ++++++++++++++++++++++++++--
+ src/lib/engine/speed.test.ts                | 276 +++++++++++++++
+ src/lib/engine/types.ts                     |  43 ++-
+ src/lib/stores/game.svelte.ts               | 155 ++++++++-
+ src/routes/+page.svelte                     |  77 ++++-
+ tests/e2e/movement.spec.ts                  |  12 +-
+ tests/e2e/test-api.d.ts                     |   8 +-
+ tests/e2e/twists.spec.ts                    | 310 +++++++++++++++++
+ 18 files changed, 2617 insertions(+), 65 deletions(-)

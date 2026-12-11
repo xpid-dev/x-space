@@ -1,0 +1,268 @@
+commit f282288a33feba1204e0162b997ce13264596b21
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 12:17:03 2026 +0000
+
+    feat: Milestone 5 — optional Enhanced Visuals graphics layer
+    
+    - Capability detection (prefers-reduced-motion, hardwareConcurrency, WebGL/Canvas)
+      picks a sensible default Graphics Mode; the toggle persists in localStorage
+      and switches seamlessly mid-game without touching game state.
+    - Engine records a pure MovementReport (stepped tiles, wormhole warp hop,
+      Earth grant, Black Hole capture) that the UI replays as animation.
+    - Lightweight canvas backdrop: seeded parallax starfield + pulsing nebula
+      glows; pauses on visibilitychange, cancels all rAF loops and listeners on
+      unmount or mode toggle.
+    - Enhanced effects: tile-by-tile ship stepping, wormhole hyperspace streak,
+      Black Hole vortex ring, floating +200 CR Earth flyby badge. All heavy
+      animation is disabled under prefers-reduced-motion (Classic HUD default).
+    - Tests: unit coverage for capability matrix, starfield determinism and
+      movement reports; new Playwright suite verifies mid-game toggling without
+      state loss, persistence, reduced-motion behavior and clean frame-loop
+      teardown with zero console/page errors.
+
+ .gitignore                                         |   1 +
+ src/lib/components/board/GameBoard.svelte          |  15 +-
+ src/lib/components/board/ShipAnimationLayer.svelte | 358 +++++++++++++++++++++
+ src/lib/components/graphics/SpaceBackdrop.svelte   | 182 +++++++++++
+ src/lib/components/hud/GraphicsToggle.svelte       |  40 +++
+ src/lib/engine/game.test.ts                        |  76 +++++
+ src/lib/engine/game.ts                             |  92 +++++-
+ src/lib/engine/types.ts                            |  36 +++
+ src/lib/graphics/capabilities.test.ts              |  45 +++
+ src/lib/graphics/capabilities.ts                   |  39 +++
+ src/lib/graphics/starfield.test.ts                 | 110 +++++++
+ src/lib/graphics/starfield.ts                      |  89 +++++
+ src/lib/stores/game.svelte.ts                      |  40 +++
+ src/lib/stores/graphics.svelte.ts                  | 117 +++++++
+ src/lib/stores/ship-anim.svelte.ts                 |  18 ++
+ src/routes/+page.svelte                            |   7 +-
+ tests/e2e/graphics.spec.ts                         | 327 +++++++++++++++++++
+ 17 files changed, 1586 insertions(+), 6 deletions(-)
+
+commit 3329cfa226303a079c11ee6cd9b2e9df215243fe
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 11:59:28 2026 +0000
+
+    feat: Milestone 4 — persistence, Property Inspector, synth SFX & balance sims
+    
+    - Auto-save GameState to localStorage after every transition via a versioned
+      schema envelope (src/lib/stores/persistence.ts); Resume Game / Start New
+      Game prompt on reload; corrupt or incompatible saves are discarded gracefully.
+    - Property Inspector dialog: click any board tile to see the full rent table
+      (active tier + System Bonus), Outpost/Starbase costs, owner and current
+      rent without disturbing the active turn.
+    - Zero-asset Web Audio SFX (src/lib/audio/sfx.ts): dice rattle, ship-step
+      blips, wormhole warp, Black Hole rumble, credit chime, build confirmation;
+      persistent Mute/Unmute toggle in the header (src/lib/audio/mute.svelte.ts).
+    - Dark sci-fi polish: starfield backdrop, neon title glow, themed header bar,
+      selection/scrollbar/color-scheme theming, reduced-motion support.
+    - Deterministic Vitest balance simulations: 50+ seeded 2P/4P matches verify
+      clean completion under the fast-paced Turn Limit and un-wedged, invariant-
+      sound standard matches (no crashes or infinite loops).
+    - Playwright E2E coverage for reload persistence, corrupt-save recovery, the
+      Property Inspector and the mute toggle (36 specs green).
+    
+    check / lint / test (143) / build / test:e2e (36) all pass.
+
+ src/app.css                                     |  35 ++++
+ src/lib/audio/mute.svelte.ts                    |  61 ++++++
+ src/lib/audio/sfx.ts                            | 222 ++++++++++++++++++++
+ src/lib/components/board/BoardTile.svelte       |  13 +-
+ src/lib/components/board/GameBoard.svelte       |   2 +
+ src/lib/components/hud/MuteToggle.svelte        |  35 ++++
+ src/lib/components/hud/PropertyInspector.svelte | 229 +++++++++++++++++++++
+ src/lib/components/hud/ResumeDialog.svelte      |  61 ++++++
+ src/lib/engine/simulation.test.ts               | 261 ++++++++++++++++++++++++
+ src/lib/stores/game.svelte.ts                   | 170 +++++++++++++--
+ src/lib/stores/persistence.test.ts              | 115 +++++++++++
+ src/lib/stores/persistence.ts                   | 187 +++++++++++++++++
+ src/routes/+page.svelte                         |  25 ++-
+ tests/e2e/inspector-audio.spec.ts               | 147 +++++++++++++
+ tests/e2e/persistence.spec.ts                   | 128 ++++++++++++
+ 15 files changed, 1668 insertions(+), 23 deletions(-)
+
+commit 6c171f94b3786f37618ffb5a86d3ad848b87fb36
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 11:44:13 2026 +0000
+
+    feat: Milestone 3 — interstellar cards, setup screen & speed modifiers
+    
+    - Add shuffled, non-repeating draw/discard decks (14 Cosmic Anomaly +
+      14 Subspace Transmission cards) in src/lib/engine/cards.ts with
+      injected-RNG Fisher–Yates shuffle and automatic reshuffle on exhaustion.
+    - Apply full card effects headlessly: movement (Black Hole pull, Hyperjump,
+      retreats, nearest-unowned salvage), payouts/fees per Galaxy/Outpost,
+      half-credit Magnetar Pulse, tribute to opponents, and keepable Escape
+      Thrusters for free Black Hole escapes; reveal draws in a styled Dialog.
+    - Add New Game Setup screen: 2–4 players, custom names, ship colors and
+      icons, and toggles for the three Fast-Pace Modifiers — Quick Start
+      (deal 2 unowned properties each), Turn Limit (20 rounds, highest net
+      worth wins) and Hostile Takeover (2x buyout of un-upgraded enemy worlds).
+    - Add non-intrusive hotseat turn-handoff banner with reduced-motion support.
+    - Extend Vitest suites (deck cycling/reshuffle, every effect family, all
+      three modifiers, net worth) and add Playwright twists.spec.ts covering
+      setup, cards, thrusters, takeover, turn limit and handoff; update earlier
+      specs for the new card-space behavior. All check/lint/test/build/e2e green.
+
+ src/lib/components/hud/CardDialog.svelte    | 115 +++++++
+ src/lib/components/hud/GameHud.svelte       |  34 +-
+ src/lib/components/hud/LandingDialog.svelte |  44 ++-
+ src/lib/components/hud/NewGameSetup.svelte  | 213 ++++++++++++
+ src/lib/components/hud/ShipGlyph.svelte     |  19 ++
+ src/lib/components/hud/TurnHandoff.svelte   |  86 +++++
+ src/lib/components/hud/VictoryDialog.svelte |  26 +-
+ src/lib/engine/cards.test.ts                | 351 +++++++++++++++++++
+ src/lib/engine/cards.ts                     | 392 +++++++++++++++++++++
+ src/lib/engine/game.test.ts                 |   8 +-
+ src/lib/engine/game.ts                      | 513 ++++++++++++++++++++++++++--
+ src/lib/engine/speed.test.ts                | 276 +++++++++++++++
+ src/lib/engine/types.ts                     |  43 ++-
+ src/lib/stores/game.svelte.ts               | 155 ++++++++-
+ src/routes/+page.svelte                     |  77 ++++-
+ tests/e2e/movement.spec.ts                  |  12 +-
+ tests/e2e/test-api.d.ts                     |   8 +-
+ tests/e2e/twists.spec.ts                    | 310 +++++++++++++++++
+ 18 files changed, 2617 insertions(+), 65 deletions(-)
+
+commit 0482086ac9b42a78583d89a664acacf3c34226ae
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 11:24:47 2026 +0000
+
+    feat: Milestone 2 — core economy, upgrades, liquidation & victory
+    
+    - Property purchasing & ownership: non-dismissible Dialog prompts (Buy/Pass)
+      on landing on unclaimed planets, moons & Galaxies; player-colored tile
+      borders, owner badges and data attributes on the board.
+    - Rent engine (pure TS): base rent with 2x System Bonus for a full color
+      pair, Outpost/Starbase rent tiers, and Galaxy rent scaling 25/50/100/200
+      by Galaxies owned; mortgaged properties collect no rent.
+    - On-landing upgrades: build up to 3 Outposts (50% of price) on any owned
+      planet, unlock the tier-4 Starbase (full price) with the color pair;
+      flag/castle icons render on tiles.
+    - Liquidation & bankruptcy: unaffordable charges queue a liquidation
+      decision; sell upgrades or mortgage properties at 50%, settle the debt or
+      declare bankruptcy (credits to creditor, properties released, player
+      eliminated and skipped in turn order); Victory detection + modal.
+    - Scrollable turn activity log (ScrollArea) with auto-scroll in the HUD.
+    - Tests: 48 new deterministic Vitest economy tests (83 total) and 9 new
+      Playwright E2E scenarios against the production build (18 total); all
+      Milestone 1 suites kept green (movement spec adapts to purchase prompts).
+    
+    Verified: npm run check / lint / test / build / test:e2e all pass.
+
+ src/lib/components/board/BoardTile.svelte       |  74 +++-
+ src/lib/components/board/GameBoard.svelte       |  11 +
+ src/lib/components/hud/ActivityLog.svelte       |  29 ++
+ src/lib/components/hud/GameHud.svelte           |  51 ++-
+ src/lib/components/hud/LandingDialog.svelte     |  89 +++++
+ src/lib/components/hud/LiquidationDialog.svelte | 159 ++++++++
+ src/lib/components/hud/VictoryDialog.svelte     |  46 +++
+ src/lib/engine/board.ts                         |   8 +-
+ src/lib/engine/economy.test.ts                  | 503 ++++++++++++++++++++++++
+ src/lib/engine/game.ts                          | 449 ++++++++++++++++++++-
+ src/lib/engine/types.ts                         |  30 ++
+ src/lib/stores/game.svelte.ts                   |  76 +++-
+ src/routes/+page.svelte                         |   7 +
+ tests/e2e/economy.spec.ts                       | 308 +++++++++++++++
+ tests/e2e/movement.spec.ts                      |  22 +-
+ tests/e2e/test-api.d.ts                         |  21 +
+ 16 files changed, 1832 insertions(+), 51 deletions(-)
+
+commit bee32e97589277fc27f1b608f73ca993a1fc12e9
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 11:09:46 2026 +0000
+
+    feat: Milestone 1 — skeleton, 28-space board & movement POC
+    
+    - Add GitHub Pages deploy workflow (.github/workflows/deploy.yml) with
+      BASE_PATH subpath build; static SPA build verified locally (root and
+      /x-space/ subpath) with zero console/page errors.
+    - Pure headless engine: data-driven 28-space board (types.ts, board.ts)
+      with 8x8 perimeter coordinates, 8 property pairs, 4 Galaxies, 4 card
+      spaces, Earth/2 wormholes/Black Hole corners; game.ts with
+      createGame, rollDiceAndMove (Earth grant, single-warp wormholes,
+      Black Hole trap/escape incl. doubles + fuel pay + auto-pay),
+      payBlackHoleFuel, endTurn.
+    - 35 deterministic Vitest unit tests (game.test.ts, board.test.ts)
+      covering rotation for 2-4 players, wrap-around payouts, both
+      wormholes, no chain-warping, and all Black Hole escape paths.
+    - Reactive Svelte 5 store (stores/game.svelte.ts) with deterministic
+      test API for E2E scripting.
+    - Responsive 8x8 perimeter board UI with 2x2 token sub-grids per tile
+      and center HUD built on shadcn-svelte Card/Button/Badge primitives.
+    - Playwright E2E (movement.spec.ts) verifying movement, wrap-around,
+      wormholes, Black Hole trap/escape and player-count switching against
+      the production build with zero console/page errors.
+
+ .github/workflows/deploy.yml              |  61 +++++++
+ .gitignore                                |   1 +
+ src/lib/components/board/BoardTile.svelte | 114 +++++++++++++
+ src/lib/components/board/GameBoard.svelte |  37 +++++
+ src/lib/components/hud/GameHud.svelte     | 132 +++++++++++++++
+ src/lib/engine/board.test.ts              | 109 +++++++++++++
+ src/lib/engine/board.ts                   | 219 +++++++++++++++++++++++++
+ src/lib/engine/game.test.ts               | 262 ++++++++++++++++++++++++++++++
+ src/lib/engine/game.ts                    | 223 +++++++++++++++++++++++++
+ src/lib/engine/types.ts                   | 123 ++++++++++++++
+ src/lib/stores/game.svelte.ts             |  79 +++++++++
+ src/routes/+page.svelte                   |  51 +++++-
+ tests/e2e/movement.spec.ts                | 234 ++++++++++++++++++++++++++
+ 13 files changed, 1640 insertions(+), 5 deletions(-)
+
+commit e1343cee494d4083ef0c9596dab50afaf91713b8
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 11 18:00:16 2026 +0700
+
+    chore: benchmark starter seed
+
+ .gitignore                                         |    9 +
+ AGENTS.md                                          |   26 +
+ biome.json                                         |   32 +
+ components.json                                    |   16 +
+ docs/1-overview.md                                 |   86 +
+ docs/2-milestone-poc.md                            |   51 +
+ docs/3-milestone-economy.md                        |   38 +
+ docs/4-milestone-twists.md                         |   31 +
+ docs/5-milestone-polish.md                         |   36 +
+ docs/6-milestone-graphics.md                       |   31 +
+ docs/ENGINEERING.md                                |   44 +
+ package-lock.json                                  | 3107 ++++++++++++++++++++
+ package.json                                       |   38 +
+ playwright.config.ts                               |   29 +
+ scripts/write-version.mjs                          |   32 +
+ src/app.css                                        |   60 +
+ src/app.html                                       |   12 +
+ src/lib/components/ui/badge/badge.svelte           |   36 +
+ src/lib/components/ui/badge/index.ts               |    3 +
+ src/lib/components/ui/button/button.svelte         |   60 +
+ src/lib/components/ui/button/index.ts              |   15 +
+ src/lib/components/ui/card/card-content.svelte     |   10 +
+ src/lib/components/ui/card/card-description.svelte |   10 +
+ src/lib/components/ui/card/card-footer.svelte      |   10 +
+ src/lib/components/ui/card/card-header.svelte      |   10 +
+ src/lib/components/ui/card/card-title.svelte       |   10 +
+ src/lib/components/ui/card/card.svelte             |   13 +
+ src/lib/components/ui/card/index.ts                |   21 +
+ src/lib/components/ui/dialog/dialog-content.svelte |   37 +
+ .../components/ui/dialog/dialog-description.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-footer.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-header.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-title.svelte   |   16 +
+ src/lib/components/ui/dialog/index.ts              |   35 +
+ src/lib/components/ui/popover/index.ts             |   17 +
+ .../components/ui/popover/popover-content.svelte   |   23 +
+ src/lib/components/ui/scroll-area/index.ts         |    3 +
+ .../components/ui/scroll-area/scroll-area.svelte   |   25 +
+ src/lib/components/ui/switch/index.ts              |    3 +
+ src/lib/components/ui/switch/switch.svelte         |   25 +
+ src/lib/engine/.gitkeep                            |    0
+ src/lib/utils.ts                                   |    6 +
+ src/routes/+layout.svelte                          |    8 +
+ src/routes/+layout.ts                              |    2 +
+ src/routes/+page.svelte                            |    6 +
+ svelte.config.js                                   |   21 +
+ tests/e2e/smoke.spec.ts                            |   13 +
+ tsconfig.json                                      |   14 +
+ vite.config.ts                                     |   13 +
+ 50 files changed, 4195 insertions(+)

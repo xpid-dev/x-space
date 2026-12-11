@@ -1,0 +1,17 @@
+ src/lib/components/board/BoardTile.svelte       |  74 +++-
+ src/lib/components/board/GameBoard.svelte       |  11 +
+ src/lib/components/hud/ActivityLog.svelte       |  29 ++
+ src/lib/components/hud/GameHud.svelte           |  51 ++-
+ src/lib/components/hud/LandingDialog.svelte     |  89 +++++
+ src/lib/components/hud/LiquidationDialog.svelte | 159 ++++++++
+ src/lib/components/hud/VictoryDialog.svelte     |  46 +++
+ src/lib/engine/board.ts                         |   8 +-
+ src/lib/engine/economy.test.ts                  | 503 ++++++++++++++++++++++++
+ src/lib/engine/game.ts                          | 449 ++++++++++++++++++++-
+ src/lib/engine/types.ts                         |  30 ++
+ src/lib/stores/game.svelte.ts                   |  76 +++-
+ src/routes/+page.svelte                         |   7 +
+ tests/e2e/economy.spec.ts                       | 308 +++++++++++++++
+ tests/e2e/movement.spec.ts                      |  22 +-
+ tests/e2e/test-api.d.ts                         |  21 +
+ 16 files changed, 1832 insertions(+), 51 deletions(-)

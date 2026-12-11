@@ -1,0 +1,18 @@
+ .gitignore                                         |   1 +
+ src/lib/components/board/GameBoard.svelte          |  15 +-
+ src/lib/components/board/ShipAnimationLayer.svelte | 358 +++++++++++++++++++++
+ src/lib/components/graphics/SpaceBackdrop.svelte   | 182 +++++++++++
+ src/lib/components/hud/GraphicsToggle.svelte       |  40 +++
+ src/lib/engine/game.test.ts                        |  76 +++++
+ src/lib/engine/game.ts                             |  92 +++++-
+ src/lib/engine/types.ts                            |  36 +++
+ src/lib/graphics/capabilities.test.ts              |  45 +++
+ src/lib/graphics/capabilities.ts                   |  39 +++
+ src/lib/graphics/starfield.test.ts                 | 110 +++++++
+ src/lib/graphics/starfield.ts                      |  89 +++++
+ src/lib/stores/game.svelte.ts                      |  40 +++
+ src/lib/stores/graphics.svelte.ts                  | 117 +++++++
+ src/lib/stores/ship-anim.svelte.ts                 |  18 ++
+ src/routes/+page.svelte                            |   7 +-
+ tests/e2e/graphics.spec.ts                         | 327 +++++++++++++++++++
+ 17 files changed, 1586 insertions(+), 6 deletions(-)

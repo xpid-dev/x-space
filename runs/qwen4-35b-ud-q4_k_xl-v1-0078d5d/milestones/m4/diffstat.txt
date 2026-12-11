@@ -1,0 +1,16 @@
+ src/app.css                                     |  35 ++++
+ src/lib/audio/mute.svelte.ts                    |  61 ++++++
+ src/lib/audio/sfx.ts                            | 222 ++++++++++++++++++++
+ src/lib/components/board/BoardTile.svelte       |  13 +-
+ src/lib/components/board/GameBoard.svelte       |   2 +
+ src/lib/components/hud/MuteToggle.svelte        |  35 ++++
+ src/lib/components/hud/PropertyInspector.svelte | 229 +++++++++++++++++++++
+ src/lib/components/hud/ResumeDialog.svelte      |  61 ++++++
+ src/lib/engine/simulation.test.ts               | 261 ++++++++++++++++++++++++
+ src/lib/stores/game.svelte.ts                   | 170 +++++++++++++--
+ src/lib/stores/persistence.test.ts              | 115 +++++++++++
+ src/lib/stores/persistence.ts                   | 187 +++++++++++++++++
+ src/routes/+page.svelte                         |  25 ++-
+ tests/e2e/inspector-audio.spec.ts               | 147 +++++++++++++
+ tests/e2e/persistence.spec.ts                   | 128 ++++++++++++
+ 15 files changed, 1668 insertions(+), 23 deletions(-)
