@@ -24,13 +24,15 @@ Works with **Podman**, **Docker**, and **Apple Containers** (`container` CLI on 
 
 ## Quick Start
 
+No repository clone is required — `run-bench.sh` pulls `ghcr.io/xpid-dev/x-space:v1` (`amd64` + `arm64`) automatically and seeds the starter app, docs, and evaluation scripts directly from the container image.
+
 ### 1. Configure Your Model (`models.json`)
 
-Copy the example and set your OpenAI-compatible endpoint, exact model ID, context window, and the model's recommended sampling parameters (for example `temperature: 1.0`, `top_p: 0.95`, `top_k: 20` for Qwen thinking models):
+Fetch the example config directly from GitHub and set your OpenAI-compatible endpoint, exact model ID, context window, and the model's recommended sampling parameters (for example `temperature: 1.0`, `top_p: 0.95`, `top_k: 20` for Qwen thinking models):
 
 ```bash
-cp models.example.json qwen4-35b-q4km.models.json
-$EDITOR qwen4-35b-q4km.models.json
+curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/models.example.json -o models.json
+$EDITOR models.json
 ```
 
 > **Endpoint notes:**
@@ -40,22 +42,31 @@ $EDITOR qwen4-35b-q4km.models.json
 
 ### 2. Run the Benchmark (Milestones 1–5)
 
-`run-bench.sh` automatically pulls `ghcr.io/xpid-dev/x-space:$(cat BENCH_VERSION)` (both `amd64` and `arm64`) if not already cached locally:
+**Copy/paste one-liner (no clone needed):**
 
 ```bash
-# Auto-names runs/<slug>-v1-<short-sha> and verifies commit/image match
-./scripts/run-bench.sh \
-  --models ./qwen4-35b-q4km.models.json \
-  --name qwen4-35b-q4km \
-  --strict
+curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-bench.sh \
+  | bash -s -- --models ./models.json --name qwen4-35b-q4km
 ```
+
+Or download `run-bench.sh` once if you plan to run several models/quants or resume milestones:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-bench.sh
+chmod +x run-bench.sh
+./run-bench.sh --models ./models.json --name qwen4-35b-q4km
+```
+
+> **Pinning a baseline:** Replace `/main/` in the `raw.githubusercontent.com` URL with a tag such as `/bench/v1/`, or pass `--image ghcr.io/xpid-dev/x-space:v1-<short-sha>`.
+>
+> **From a cloned repo:** Run `./scripts/run-bench.sh --models ./qwen4-35b-q4km.models.json --name qwen4-35b-q4km --strict` to verify that the local repo `HEAD` matches the container image's `org.opencontainers.image.revision`.
 
 Useful options:
 - `--runtime <auto|podman|docker|container>`: select container CLI (default: `auto`, detects `podman` → `docker` → Apple `container`).
 - `--image <ref>`: override the container image (e.g., pin `ghcr.io/xpid-dev/x-space:v1-<short-sha>`).
 - `--pull`: pull the latest image tag before starting.
-- `--run-dir <dir>`: explicit output directory instead of `--name <slug>`.
-- `--strict`: fail closed if the harness working tree is dirty or if the image's `org.opencontainers.image.revision` does not match `HEAD`.
+- `--run-dir <dir>`: explicit output directory instead of `--name <slug>` (default: `./runs/<slug>-<bench-version>-<short-sha>`).
+- `--strict`: fail closed if a cloned harness working tree is dirty or mismatched with the image revision, or if a standalone image has no pinned revision label.
 - `--provider <name>` / `--model-id <id>`: required only if your `models.json` defines multiple providers or models.
 - `--thinking <level>`: Pi thinking level (`off|minimal|low|medium|high|xhigh|max`, default: `high`).
 - `--timeout <seconds>`: per-milestone hard timeout (default: `3600`s / 60 min).
@@ -65,15 +76,21 @@ Useful options:
 
 ### 3. Grade & Compare Runs
 
-Point Antigravity (or your preferred frontier judge harness) at a completed run:
+If you ran standalone without cloning the repo, grab the grading rubric first:
 
-> Grade `runs/qwen4-35b-q4km-v1-<sha>` using `eval/RUBRIC.md` and write `eval/grade.json` and `eval/grade.md`.
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xpid-dev/x-space/main/eval/RUBRIC.md
+```
+
+Then point Antigravity (or your preferred frontier judge harness) at a completed run:
+
+> Grade `runs/qwen4-35b-q4km-v1-<sha>` using `RUBRIC.md` (or `eval/RUBRIC.md`) and write `eval/grade.json` and `eval/grade.md`.
 
 Or compare two quants side by side:
 
 > Compare `runs/qwen4-35b-q4_0-v1-<sha>` and `runs/qwen4-35b-q4_k_m-v1-<sha>` using `eval/RUBRIC.md`, inspecting their code, screenshots, evidence bundles, and Pi session transcripts.
 
-### 4. Check the Run into Git
+### 4. Check the Run into Git (Optional, Cloned Repo)
 
 Finalized runs strip `.git`, `node_modules`, and `build` from `app/` (while preserving the full commit history in `history.bundle` and `git-log.txt`), so you can check a run straight in:
 

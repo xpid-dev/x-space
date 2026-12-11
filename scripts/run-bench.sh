@@ -6,8 +6,27 @@
 # Supports Podman, Docker, and Apple Containers (`container` CLI on macOS).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BENCH_VERSION="$(tr -d ' \t\r\n' < "$ROOT/BENCH_VERSION")"
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
+REPO_ROOT=""
+if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
+	CANDIDATE_ROOT="$(cd "$(dirname "$SCRIPT_PATH")/.." 2>/dev/null && pwd || true)"
+	if [ -n "$CANDIDATE_ROOT" ] \
+		&& [ -f "$CANDIDATE_ROOT/BENCH_VERSION" ] \
+		&& [ -d "$CANDIDATE_ROOT/starter" ] \
+		&& [ -d "$CANDIDATE_ROOT/docs" ] \
+		&& [ -f "$CANDIDATE_ROOT/pi-config/AGENTS.md" ] \
+		&& [ -f "$CANDIDATE_ROOT/scripts/collect-evidence.sh" ]; then
+		REPO_ROOT="$CANDIDATE_ROOT"
+	fi
+fi
+
+BASE_DIR="${REPO_ROOT:-$(pwd)}"
+DEFAULT_BENCH_VERSION="v1"
+if [ -n "$REPO_ROOT" ]; then
+	BENCH_VERSION="$(tr -d ' \t\r\n' < "$REPO_ROOT/BENCH_VERSION")"
+else
+	BENCH_VERSION="${BENCH_VERSION:-$DEFAULT_BENCH_VERSION}"
+fi
 IMAGE="${BENCH_IMAGE:-ghcr.io/xpid-dev/x-space:${BENCH_VERSION}}"
 RUNTIME="${BENCH_RUNTIME:-auto}"
 PODMAN_NETWORK="${BENCH_PODMAN_NETWORK:-host}"
@@ -34,7 +53,10 @@ FORCE_PULL=0
 usage() {
 	cat <<EOF
 Usage:
-  ./scripts/run-bench.sh --models <models.json> (--name <slug> | --run-dir <dir>) [options]
+  run-bench.sh --models <models.json> (--name <slug> | --run-dir <dir>) [options]
+
+Works both inside a cloned x-space repository and standalone (for example via
+curl from raw.githubusercontent.com, seeding starter/docs/scripts from the image).
 
 Required:
   --models <file>       Path to Pi models.json for the model under test
@@ -52,7 +74,7 @@ Options:
   --to <1..5>           Stop after milestone N (default: 5)
   --only <1..5>         Run only milestone N
   --timeout <seconds>   Per-milestone timeout in seconds (default: 3600)
-  --strict              Fail if harness has uncommitted edits or image revision != HEAD
+  --strict              Fail if repo harness is dirty/mismatched or image revision is unpinned
   --force               Overwrite an existing run directory
   --keep-work           Keep app/.git and build artifacts (skip git-checkin cleanup)
   --continue-on-error   Continue to later milestones even if Pi exits non-zero / times out
@@ -113,22 +135,15 @@ case "$RUNTIME" in
 		;;
 esac
 
-# Resolve harness git commit & dirtiness (ignoring runs/ so checked-in runs never taint the harness)
-HARNESS_PATHS=(BENCH_VERSION Containerfile docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml)
-HARNESS_COMMIT="$(git -C "$ROOT" rev-parse --verify HEAD 2>/dev/null || echo "uncommitted")"
-HARNESS_COMMIT_SHORT="$(git -C "$ROOT" rev-parse --short=7 --verify HEAD 2>/dev/null || echo "uncommitted")"
-HARNESS_DIRTY="false"
-if [ "$HARNESS_COMMIT" = "uncommitted" ]; then
-	HARNESS_DIRTY="true"
-elif [ -n "$(git -C "$ROOT" status --porcelain -- "${HARNESS_PATHS[@]}" 2>/dev/null || true)" ]; then
-	HARNESS_DIRTY="true"
-fi
+# Validate host prerequisites and required arguments before pulling the image
+for req_cmd in python3 git tar; do
+	if ! command -v "$req_cmd" >/dev/null 2>&1; then
+		echo "Error: required host tool '$req_cmd' is not on PATH." >&2
+		exit 1
+	fi
+done
 
-if [ -z "$RUN_DIR" ] && [ -n "$RUN_NAME" ]; then
-	RUN_DIR="${ROOT}/runs/${RUN_NAME}-${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}"
-fi
-
-if [ -z "$RUN_DIR" ]; then
+if [ -z "$RUN_DIR" ] && [ -z "$RUN_NAME" ]; then
 	echo "Error: --name or --run-dir is required." >&2
 	usage >&2
 	exit 2
@@ -139,12 +154,6 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ -z "$MODELS_FILE" ]; then
 	usage >&2
 	exit 2
 fi
-
-# Resolve paths
-case "$RUN_DIR" in
-	/*) ;;
-	*) RUN_DIR="${ROOT}/${RUN_DIR}" ;;
-esac
 
 if [ -n "$MODELS_FILE" ]; then
 	case "$MODELS_FILE" in
@@ -157,21 +166,32 @@ if [ -n "$MODELS_FILE" ]; then
 	fi
 fi
 
+# Runtime-specific run flags
+NET_RUN_ARGS=()
+EVAL_NET_ARGS=()
+if [ "$RUNTIME" = "container" ]; then
+	NET_RUN_ARGS+=(--memory "${APPLE_MEMORY}" --cpus "${APPLE_CPUS}")
+	EVAL_NET_ARGS+=(--memory "${APPLE_MEMORY}" --cpus "${APPLE_CPUS}")
+else
+	NET_RUN_ARGS+=(--network="${PODMAN_NETWORK}")
+	EVAL_NET_ARGS+=(--network=none)
+fi
+
 # Pull image if requested or missing locally
 image_present() {
 	if [ "$RUNTIME" = "container" ]; then
-		container image inspect "$IMAGE" >/dev/null 2>&1
+		container image inspect "$IMAGE" </dev/null >/dev/null 2>&1
 	else
-		"$RUNTIME" image inspect "$IMAGE" >/dev/null 2>&1
+		"$RUNTIME" image inspect "$IMAGE" </dev/null >/dev/null 2>&1
 	fi
 }
 
 pull_image() {
 	echo "Pulling ${IMAGE} via ${RUNTIME} ..."
 	if [ "$RUNTIME" = "container" ]; then
-		container image pull "$IMAGE"
+		container image pull "$IMAGE" </dev/null
 	else
-		"$RUNTIME" pull "$IMAGE"
+		"$RUNTIME" pull "$IMAGE" </dev/null
 	fi
 }
 
@@ -179,8 +199,8 @@ if [ "$FORCE_PULL" -eq 1 ] || ! image_present; then
 	pull_image
 fi
 
-# Inspect image digest and OCI revision across podman, docker, and Apple container
-INSPECT_JSON="$("$RUNTIME" image inspect "$IMAGE")"
+# Inspect image digest, version, and OCI revision across podman, docker, and Apple container
+INSPECT_JSON="$("$RUNTIME" image inspect "$IMAGE" </dev/null)"
 INSPECT_PARSED="$(python3 - "$INSPECT_JSON" <<'PYEOF'
 import json, sys
 
@@ -188,6 +208,7 @@ data = json.loads(sys.argv[1])
 entry = data[0] if isinstance(data, list) and data else data
 digest = ""
 revision = ""
+version = ""
 
 if isinstance(entry, dict):
     # Podman/Docker schema
@@ -195,48 +216,103 @@ if isinstance(entry, dict):
     cfg = entry.get("Config") or {}
     labels = cfg.get("Labels") or {}
     revision = labels.get("org.opencontainers.image.revision") or ""
+    version = labels.get("org.opencontainers.image.version") or ""
 
     # Apple container schema (variants list with config.config.Labels)
     if not digest and isinstance(entry.get("index"), dict):
         digest = entry["index"].get("digest") or ""
-    if not revision and isinstance(entry.get("variants"), list):
+    if (not revision or not version) and isinstance(entry.get("variants"), list):
         for v in entry["variants"]:
             v_labels = (((v or {}).get("config") or {}).get("config") or {}).get("Labels") or {}
-            if v_labels.get("org.opencontainers.image.revision"):
+            if not revision and v_labels.get("org.opencontainers.image.revision"):
                 revision = v_labels["org.opencontainers.image.revision"]
                 if not digest:
                     digest = (v.get("platform") or {}).get("digest") or ""
+            if not version and v_labels.get("org.opencontainers.image.version"):
+                version = v_labels["org.opencontainers.image.version"]
+            if revision and version:
                 break
 
-print(json.dumps({"digest": digest or "unknown", "revision": revision or "unknown"}))
+print(json.dumps({
+    "digest": digest or "unknown",
+    "revision": revision or "unknown",
+    "version": version or "unknown",
+}))
 PYEOF
 )"
 IMAGE_DIGEST="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["digest"])' "$INSPECT_PARSED")"
 IMAGE_REVISION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["revision"])' "$INSPECT_PARSED")"
+IMAGE_VERSION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$INSPECT_PARSED")"
 
-EXPECTED_REV="$HARNESS_COMMIT"
-if [ "$HARNESS_DIRTY" = "true" ] && [ "$HARNESS_COMMIT" != "uncommitted" ]; then
-	EXPECTED_REV="${HARNESS_COMMIT}-dirty"
+# Resolve harness provenance: local git checkout when running inside repo,
+# or container OCI labels when running standalone.
+HARNESS_PATHS=(BENCH_VERSION Containerfile docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml)
+if [ -n "$REPO_ROOT" ]; then
+	HARNESS_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null || echo "uncommitted")"
+	HARNESS_COMMIT_SHORT="$(git -C "$REPO_ROOT" rev-parse --short=7 --verify HEAD 2>/dev/null || echo "uncommitted")"
+	HARNESS_DIRTY="false"
+	if [ "$HARNESS_COMMIT" = "uncommitted" ]; then
+		HARNESS_DIRTY="true"
+	elif [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "${HARNESS_PATHS[@]}" 2>/dev/null || true)" ]; then
+		HARNESS_DIRTY="true"
+	fi
+
+	EXPECTED_REV="$HARNESS_COMMIT"
+	if [ "$HARNESS_DIRTY" = "true" ] && [ "$HARNESS_COMMIT" != "uncommitted" ]; then
+		EXPECTED_REV="${HARNESS_COMMIT}-dirty"
+	fi
+
+	if [ "$EVAL_ONLY" -eq 0 ]; then
+		if [ "$HARNESS_DIRTY" = "true" ]; then
+			MSG="Harness tree is uncommitted or dirty (commit=${HARNESS_COMMIT_SHORT})."
+			if [ "$STRICT" -eq 1 ]; then
+				echo "Error (--strict): $MSG Commit harness changes before running." >&2
+				exit 2
+			fi
+			echo "Warning: $MSG" >&2
+		fi
+		if [ "$IMAGE_REVISION" != "$EXPECTED_REV" ]; then
+			MSG="Image revision (${IMAGE_REVISION}) does not match current harness (${EXPECTED_REV}). Pull matching image (--image ghcr.io/xpid-dev/x-space:${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}) or push to rebuild via GitHub Actions."
+			if [ "$STRICT" -eq 1 ]; then
+				echo "Error (--strict): $MSG" >&2
+				exit 2
+			fi
+			echo "Warning: $MSG" >&2
+		fi
+	fi
+else
+	if [ "$IMAGE_VERSION" != "unknown" ]; then
+		BENCH_VERSION="$IMAGE_VERSION"
+	fi
+	HARNESS_COMMIT="$IMAGE_REVISION"
+	case "$IMAGE_REVISION" in
+		unknown|uncommitted)
+			HARNESS_COMMIT_SHORT="$IMAGE_REVISION"
+			HARNESS_DIRTY="true"
+			;;
+		*-dirty)
+			HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
+			HARNESS_DIRTY="true"
+			;;
+		*)
+			HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
+			HARNESS_DIRTY="false"
+			;;
+	esac
+	if [ "$EVAL_ONLY" -eq 0 ] && [ "$STRICT" -eq 1 ] && [ "$HARNESS_DIRTY" = "true" ]; then
+		echo "Error (--strict): image revision (${IMAGE_REVISION}) is unpinned or dirty." >&2
+		exit 2
+	fi
 fi
 
-if [ "$EVAL_ONLY" -eq 0 ]; then
-	if [ "$HARNESS_DIRTY" = "true" ]; then
-		MSG="Harness tree is uncommitted or dirty (commit=${HARNESS_COMMIT_SHORT})."
-		if [ "$STRICT" -eq 1 ]; then
-			echo "Error (--strict): $MSG Commit harness changes before running." >&2
-			exit 2
-		fi
-		echo "Warning: $MSG" >&2
-	fi
-	if [ "$IMAGE_REVISION" != "$EXPECTED_REV" ]; then
-		MSG="Image revision (${IMAGE_REVISION}) does not match current harness (${EXPECTED_REV}). Pull matching image (--image ghcr.io/xpid-dev/x-space:${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}) or push to rebuild via GitHub Actions."
-		if [ "$STRICT" -eq 1 ]; then
-			echo "Error (--strict): $MSG" >&2
-			exit 2
-		fi
-		echo "Warning: $MSG" >&2
-	fi
+# Resolve run directory path
+if [ -z "$RUN_DIR" ] && [ -n "$RUN_NAME" ]; then
+	RUN_DIR="${BASE_DIR}/runs/${RUN_NAME}-${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}"
 fi
+case "$RUN_DIR" in
+	/*) ;;
+	*) RUN_DIR="${BASE_DIR}/${RUN_DIR}" ;;
+esac
 
 if [ "$ONLY_M" -gt 0 ]; then
 	FROM_M="$ONLY_M"
@@ -337,17 +413,36 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 
 	mkdir -p "$RUN_DIR/app" "$RUN_DIR/sessions" "$RUN_DIR/milestones" "$RUN_DIR/eval"
 
-	# Assemble clean starter workspace (excluding any host build/node_modules artifacts)
-	tar -C "$ROOT/starter" \
-		--exclude='./node_modules' \
-		--exclude='./.svelte-kit' \
-		--exclude='./build' \
-		--exclude='./test-results' \
-		--exclude='./playwright-report' \
-		--exclude='./static/version.json' \
-		-cf - . | tar -C "$RUN_DIR/app" -xf -
-	cp -a "$ROOT/docs" "$RUN_DIR/app/docs"
-	cp "$ROOT/pi-config/AGENTS.md" "$RUN_DIR/app/AGENTS.md"
+	# Assemble clean starter workspace (from local repo checkout, or directly from image when standalone)
+	if [ -n "$REPO_ROOT" ]; then
+		tar -C "$REPO_ROOT/starter" \
+			--exclude='./node_modules' \
+			--exclude='./.svelte-kit' \
+			--exclude='./build' \
+			--exclude='./test-results' \
+			--exclude='./playwright-report' \
+			--exclude='./static/version.json' \
+			-cf - . | tar -C "$RUN_DIR/app" -xf -
+		cp -a "$REPO_ROOT/docs" "$RUN_DIR/app/docs"
+		cp "$REPO_ROOT/pi-config/AGENTS.md" "$RUN_DIR/app/AGENTS.md"
+	else
+		"$RUNTIME" run --rm \
+			${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
+			"${IMAGE}" \
+			bash -lc '
+				set -euo pipefail
+				if [ ! -d /opt/starter ] || [ ! -d /opt/docs ] || [ ! -f /opt/pi-config/AGENTS.md ]; then
+					echo "Error: container image does not include baked /opt/starter, /opt/docs, and /opt/pi-config/AGENTS.md." >&2
+					echo "Pull the latest image (--pull) or run from a cloned x-space repository." >&2
+					exit 1
+				fi
+				mkdir -p /tmp/seed
+				cp -a /opt/starter/. /tmp/seed/
+				cp -a /opt/docs /tmp/seed/docs
+				cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
+				tar -C /tmp/seed -cf - .
+			' </dev/null | tar -C "$RUN_DIR/app" -xf -
+	fi
 
 	# Initialize isolated git repository inside the run workspace
 	git -C "$RUN_DIR/app" init -b main --quiet
@@ -425,17 +520,6 @@ if [ -n "$MODELS_FILE" ]; then
 	chmod 0600 "${MODELS_MOUNT_DIR}/models.json"
 fi
 
-# Runtime-specific run flags
-NET_RUN_ARGS=()
-EVAL_NET_ARGS=()
-if [ "$RUNTIME" = "container" ]; then
-	NET_RUN_ARGS+=(--memory "${APPLE_MEMORY}" --cpus "${APPLE_CPUS}")
-	EVAL_NET_ARGS+=(--memory "${APPLE_MEMORY}" --cpus "${APPLE_CPUS}")
-else
-	NET_RUN_ARGS+=(--network="${PODMAN_NETWORK}")
-	EVAL_NET_ARGS+=(--network=none)
-fi
-
 run_milestone() {
 	local m="$1"
 	local m_dir="$RUN_DIR/milestones/m${m}"
@@ -451,9 +535,9 @@ run_milestone() {
 
 	# Fresh ephemeral container + fresh Pi session for this milestone
 	"$RUNTIME" run --rm \
-		"${NET_RUN_ARGS[@]}" \
-		"${ADD_HOST_ARGS[@]}" \
-		"${ENV_PASS_ARGS[@]}" \
+		${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
+		${ADD_HOST_ARGS[@]+"${ADD_HOST_ARGS[@]}"} \
+		${ENV_PASS_ARGS[@]+"${ENV_PASS_ARGS[@]}"} \
 		-e BENCH_MILESTONE="${m}" \
 		-e BENCH_PROVIDER="${PROVIDER}" \
 		-e BENCH_MODEL_ID="${MODEL_ID}" \
@@ -527,7 +611,7 @@ run_milestone() {
 }
 JSON
 			exit "${PI_RC}"
-		' || pi_rc=$?
+		' </dev/null || pi_rc=$?
 
 	end_epoch="$(date +%s)"
 	duration="$((end_epoch - start_epoch))"
@@ -594,18 +678,28 @@ fi
 echo "================================================================"
 echo "Collecting deterministic evaluation evidence..."
 echo "================================================================"
+EVAL_SCRIPT_MOUNT_ARGS=()
+if [ -n "$REPO_ROOT" ]; then
+	EVAL_SCRIPT_MOUNT_ARGS+=(-v "${REPO_ROOT}/scripts:/opt/bench-scripts:ro")
+fi
+
 "$RUNTIME" run --rm \
-	"${EVAL_NET_ARGS[@]}" \
+	${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
 	-v "${RUN_DIR}/app:/workspace:rw" \
 	-v "${RUN_DIR}/sessions:/sessions:ro" \
 	-v "${RUN_DIR}/eval:/eval-out:rw" \
-	-v "${ROOT}/scripts:/opt/bench-scripts:ro" \
+	${EVAL_SCRIPT_MOUNT_ARGS[@]+"${EVAL_SCRIPT_MOUNT_ARGS[@]}"} \
 	"${IMAGE}" \
 	bash -lc '
+		set -euo pipefail
+		if [ ! -f /opt/bench-scripts/collect-evidence.sh ]; then
+			echo "Error: /opt/bench-scripts/collect-evidence.sh missing in image. Pull the latest image (--pull) or run from a cloned x-space repository." >&2
+			exit 1
+		fi
 		export HOME=/tmp/bench-home
 		mkdir -p "$HOME"
 		bash /opt/bench-scripts/collect-evidence.sh /workspace /sessions /eval-out
-	'
+	' </dev/null
 
 # Clean up container symlink
 if [ -L "$RUN_DIR/app/node_modules" ]; then
@@ -647,8 +741,12 @@ echo "Screenshots:        ${RUN_DIR}/eval/screenshots/"
 echo "Pi Sessions:        ${RUN_DIR}/sessions/"
 echo ""
 echo "Next steps:"
-echo "  1. Grade with Antigravity using eval/RUBRIC.md on ${RUN_DIR}"
-echo "  2. Commit results: git add ${RUN_DIR} && git commit"
+if [ -n "$REPO_ROOT" ]; then
+	echo "  1. Grade with Antigravity using eval/RUBRIC.md on ${RUN_DIR}"
+	echo "  2. Commit results: git add ${RUN_DIR} && git commit"
+else
+	echo "  1. Grade with Antigravity using eval/RUBRIC.md (https://raw.githubusercontent.com/xpid-dev/x-space/main/eval/RUBRIC.md) on ${RUN_DIR}"
+fi
 echo "================================================================"
 if [ "$RUN_ABORTED" -ne 0 ]; then
 	exit 1
