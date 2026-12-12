@@ -1,0 +1,201 @@
+# Running the Benchmark
+
+How to run `x-space` end to end: configure a model, run the five milestones,
+grade the run, and publish it to the play gallery.
+
+- **Play gallery:** <https://xpid-dev.github.io/x-space/>
+- **Grading rubric:** [eval/RUBRIC.md](../eval/RUBRIC.md)
+- **What a run produces:** [RUN-ANATOMY.md](RUN-ANATOMY.md)
+- **Baselines & traceability:** [VERSIONING.md](VERSIONING.md)
+
+---
+
+## The container (`ghcr.io/xpid-dev/x-space`)
+
+Every model gets the **exact same** environment: a pinned multi-arch OCI
+container image (`linux/amd64` + `linux/arm64`) built natively on GitHub
+Actions from [Containerfile](../Containerfile). It pins Node.js 24, `pi`
+1.9.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and
+`starter/node_modules`, and stamps `org.opencontainers.image.revision` to the
+exact Git commit SHA.
+
+Inside the image:
+
+- **Minimal Toolchain Shell (`starter/`):** Pre-configured SvelteKit 5 +
+  TypeScript + Tailwind CSS v4 + `shadcn-svelte` (`bits-ui`) +
+  `@sveltejs/adapter-static` + Vitest + Playwright + Biome with **zero game
+  code** (`src/lib/engine/` is empty).
+- **Isolated Pi configuration (`pi-config/`):** settings, Svelte MCP config,
+  vendored `engineering` + `impeccable` skills, `loop-guard.ts`, `AGENTS.md`,
+  and the five milestone prompts (`m1.md`..`m5.md`) — with zero leakage from
+  your host workstation (`~/.pi`, `~/.agents/skills`, or prior runs in
+  `runs/`).
+
+Works with **Podman**, **Docker**, and **Apple Containers** (`container` CLI
+on macOS Apple Silicon).
+
+---
+
+## Quick Start
+
+No repository clone is required — `run-bench.sh` pulls
+`ghcr.io/xpid-dev/x-space:v1` (`amd64` + `arm64`) automatically and seeds the
+starter app, docs, and evaluation scripts directly from the container image.
+
+### 1. Configure Your Model (`models.json`)
+
+Fetch the example config directly from GitHub and set your OpenAI-compatible
+endpoint, exact model ID, context window, and the model's recommended sampling
+parameters (for example `temperature: 1.0`, `top_p: 0.95`, `top_k: 20` for
+Qwen thinking models):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/models.example.json -o models.json
+$EDITOR models.json
+```
+
+> **Endpoint notes:**
+> - On **Linux (Podman/Docker)**, `run-bench.sh` uses `--network=host` by
+>   default, so local servers on `127.0.0.1:<port>`, LAN IPs, and `.local`
+>   mDNS hostnames all work out of the box.
+> - On **macOS (Apple Containers)**, each container runs in its own
+>   lightweight micro-VM (no `--network=host`). Use your Mac's LAN IP (or
+>   gateway IP) rather than `127.0.0.1` in `baseUrl`; `.local` hostnames are
+>   resolved automatically into the container's `/etc/hosts`, and
+>   `run-bench.sh` defaults to `--memory 4g --cpus 4`.
+> - Never hardcode API keys in `models.json` — use `"apiKey":
+>   "${MODEL_API_KEY}"` and export `MODEL_API_KEY` in your shell
+>   (`run-bench.sh` forwards any `${VAR}` referenced in `models.json` and
+>   scrubs literal keys from `models.sanitized.json`).
+
+### 2. Run the Benchmark (Milestones 1–5)
+
+**Copy/paste one-liner (no clone needed):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-bench.sh \
+  | bash -s -- --models ./models.json --name qwen4-35b-q4km
+```
+
+`--name qwen4-35b-q4km` labels this benchmark run: the script auto-names the
+output directory `runs/qwen4-35b-q4km-<bench-version>-<short-sha>/`. Pick a
+unique slug per model/quantization so different runs don't overwrite each
+other (or pass `--run-dir <dir>` for an explicit output path).
+
+Or download `run-bench.sh` once if you plan to run several models/quants or
+resume milestones:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-bench.sh
+chmod +x run-bench.sh
+./run-bench.sh --models ./models.json --name qwen4-35b-q4km
+```
+
+> **Pinning a baseline:** Replace `/main/` in the `raw.githubusercontent.com`
+> URL with a tag such as `/bench/v1/`, or pass
+> `--image ghcr.io/xpid-dev/x-space:v1-<short-sha>`.
+>
+> **From a cloned repo:** Run `./scripts/run-bench.sh --models ./qwen4-35b-q4km.models.json --name qwen4-35b-q4km --strict`
+> to verify that the local repo `HEAD` matches the container image's
+> `org.opencontainers.image.revision`.
+
+Useful options:
+- `--name <slug>`: label for this run; output directory defaults to
+  `./runs/<slug>-<bench-version>-<short-sha>` (alternative to `--run-dir`).
+- `--runtime <auto|podman|docker|container>`: select container CLI (default:
+  `auto`, detects `podman` → `docker` → Apple `container`).
+- `--image <ref>`: override the container image (e.g., pin
+  `ghcr.io/xpid-dev/x-space:v1-<short-sha>`).
+- `--pull`: pull the latest image tag before starting.
+- `--run-dir <dir>`: explicit output directory instead of `--name <slug>`
+  (default: `./runs/<slug>-<bench-version>-<short-sha>`).
+- `--strict`: fail closed if a cloned harness working tree is dirty or
+  mismatched with the image revision, or if a standalone image has no pinned
+  revision label.
+- `--provider <name>` / `--model-id <id>`: required only if your
+  `models.json` defines multiple providers or models.
+- `--thinking <level>`: Pi thinking level
+  (`off|minimal|low|medium|high|xhigh|max`, default: `high`).
+- `--timeout <seconds>`: per-milestone hard timeout (default: `3600`s / 60 min).
+- `--from <N>` / `--to <N>` / `--only <N>`: resume or run a subset of milestones.
+- `--keep-work`: keep `app/.git` and `build/` instead of finalizing for git
+  check-in.
+- `--eval-only`: re-run deterministic evidence collection on an existing run
+  directory.
+
+Each milestone runs in a brand-new ephemeral container and fresh Pi session
+mounted onto the run's workspace. Just like a real developer receiving the
+next milestone from a PM, each session must inspect and cleanly extend the
+code written in earlier milestones. All raw Pi transcripts
+(`sessions/m1.jsonl`..`m5.jsonl`) are preserved and ready to check into git
+alongside the generated app so graders can inspect both the code and the
+model's reasoning.
+
+---
+
+## Grade & Compare Runs
+
+If you ran standalone without cloning the repo, grab the grading rubric first:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/xpid-dev/x-space/main/eval/RUBRIC.md
+```
+
+Then point Antigravity (or your preferred frontier judge harness) at a
+completed run:
+
+> Grade `runs/qwen4-35b-q4km-v1-<sha>` using `RUBRIC.md` (or `eval/RUBRIC.md`)
+> and write `eval/grade.json` and `eval/grade.md`.
+
+Or compare two quants side by side:
+
+> Compare `runs/qwen4-35b-q4_0-v1-<sha>` and `runs/qwen4-35b-q4_k_m-v1-<sha>`
+> using `eval/RUBRIC.md`, inspecting their code, screenshots, evidence
+> bundles, and Pi session transcripts.
+
+---
+
+## Check the Run into Git (Optional, Cloned Repo)
+
+Finalized runs strip `.git`, `node_modules`, and `build` from `app/` (while
+preserving the full commit history in `history.bundle` and `git-log.txt`), so
+you can check a run straight in:
+
+```bash
+git add runs/qwen4-35b-q4km-v1-<sha>
+git commit -m "bench(runs): record qwen4-35b-q4km-v1-<sha> run"
+```
+
+---
+
+## Publish the Play Gallery (GitHub Pages)
+
+Every checked-in run can be built into a playable static site and published at
+<https://xpid-dev.github.io/x-space/> — a landing page of all runs
+(screenshot, model, date, gate chips) with a **Play** link into each game.
+
+**One-time setup:** in the repo's **Settings → Pages**, set **Source** to
+**GitHub Actions**.
+
+After that it is automatic: any push to `main` touching `runs/**` (or a manual
+*Run workflow*) triggers
+[deploy-gallery.yml](../.github/workflows/deploy-gallery.yml), which:
+
+1. builds every `runs/*/app` with `npm ci` + `vite build` under
+   `BASE_PATH=/<repo>/runs/<run-id>` (the starter already uses
+   `@sveltejs/adapter-static` with a `404.html` fallback, so each game works
+   as a static subdirectory),
+2. generates the landing page from each run's `meta.json` + `eval/summary.json`,
+3. deploys the combined site to GitHub Pages.
+
+To preview the whole gallery locally:
+
+```bash
+node scripts/build-gallery.mjs          # builds all runs into _site/
+cd _site && python3 -m http.server 8080 # open http://localhost:8080
+```
+
+Flags: `--only <run-id>` (repeatable) builds a subset, `--index-only`
+regenerates just the landing page, `--strict` fails when any run fails to
+build. CI is lenient by default: a run that fails to build gets a "build
+failed" badge instead of blocking the whole gallery.
