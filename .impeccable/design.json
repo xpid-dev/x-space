@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T00:20:00.000Z",
+  "title": "Design System: x-space play gallery — ground control",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Deep Space Ground", "canonical": "#060a13", "tonalRamp": ["#060a13", "#0a101d", "#0d1526", "#1b2537"] },
+      "ion": { "role": "primary", "displayName": "Ion Cyan", "canonical": "#4be1ff", "tonalRamp": ["#03121a", "#0a3a4a", "#1f7d99", "#4be1ff", "#74ebff"] },
+      "mint": { "role": "secondary", "displayName": "Gate Mint", "canonical": "#4fe3a5", "tonalRamp": ["#0f2318", "#1d4331", "#2f8f68", "#4fe3a5"] },
+      "rose": { "role": "secondary", "displayName": "Failure Rose", "canonical": "#ff7d92", "tonalRamp": ["#251016", "#4a2530", "#a34457", "#ff7d92"] },
+      "violet": { "role": "tertiary", "displayName": "Nebula Violet", "canonical": "#8f7bff", "tonalRamp": ["#150f2b", "#2c2254", "#5a4a99", "#8f7bff"] },
+      "micro": { "role": "neutral", "displayName": "Instrument Micro", "canonical": "#8493ad", "tonalRamp": ["#8493ad", "#9aa7c0", "#e9eefb"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Flight Deck Display", "purpose": "Observation-deck h1 only; Chakra Petch 700, balanced wrap, never gradient." },
+      "micro": { "displayName": "Micro Label", "purpose": "Uppercase tracked mono labels for data blocks and HUD tags; never a kicker above a heading." },
+      "data": { "displayName": "Telemetry Numeral", "purpose": "Every measured value, always tabular-nums." }
+    },
+    "shadows": [
+      { "name": "frame-ambient", "value": "0 26px 60px -26px rgba(0, 0, 0, 0.85)", "purpose": "Observation frame sitting off the starfield." },
+      { "name": "play-glow", "value": "0 12px 30px -12px rgba(75, 225, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.4)", "purpose": "Primary action lift; hover deepens to 0 16px 38px -12px rgba(75, 225, 255, 0.75)." },
+      { "name": "card-hover", "value": "0 20px 46px -20px rgba(0, 0, 0, 0.9)", "purpose": "Flight-log card hover only; rest state is border-only." }
+    ],
+    "motion": [
+      { "name": "ease-instrument", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "One exponential ease-out family for sweep, profile draw, and image settle." },
+      { "name": "telemetry-sweep", "value": "sweep 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.4s 1 both", "purpose": "The single authored moment: a cyan scanline crosses the observation frame once on load." },
+      { "name": "profile-draw", "value": "grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; delay 0.35s + i*0.08s", "purpose": "Milestone flight profiles scale in from left, staggered per segment." },
+      { "name": "orbit-spin", "value": "spin 90s linear infinite", "purpose": "Decorative orbit ellipses behind the deck; hidden under reduced motion and below 960px." }
+    ],
+    "breakpoints": [
+      { "name": "stack-deck", "value": "960px" },
+      { "name": "single-column", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Play button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action on a run record or the observation deck; launches the built game.",
+      "html": "<a class=\"ds-play\" href=\"runs/example/\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-play\"/></svg>Play</a>",
+      "css": ".ds-play { display: inline-flex; align-items: center; gap: 9px; background: #4be1ff; color: #03121a; font: 700 0.78rem/1 \"Chakra Petch\", system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; padding: 12px 19px; border-radius: 8px; box-shadow: 0 12px 30px -12px rgba(75, 225, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.4); transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease; } .ds-play .ic { width: 12px; height: 12px; } .ds-play:hover { background: #74ebff; transform: translateY(-1px); box-shadow: 0 16px 38px -12px rgba(75, 225, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.4); }"
+    },
+    {
+      "name": "Gate chip",
+      "kind": "chip",
+      "refersTo": "chip-gate-pass",
+      "description": "One of five benchmark gates (check/lint/test/build/e2e); tint, border, and drawn icon carry state together.",
+      "html": "<li class=\"ds-gate pass\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#i-check\"/></svg>check</li>",
+      "css": ".ds-gate { list-style: none; display: inline-flex; align-items: center; gap: 6px; font: 500 0.62rem/1 \"Spline Sans Mono\", ui-monospace, monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 9px; border-radius: 5px; border: 1px solid #1b2537; color: #8493ad; } .ds-gate .ic { width: 10px; height: 10px; } .ds-gate.pass { color: #4fe3a5; border-color: rgba(79, 227, 165, 0.35); background: rgba(79, 227, 165, 0.07); } .ds-gate.fail { color: #ff7d92; border-color: rgba(255, 125, 146, 0.4); background: rgba(255, 125, 146, 0.08); }"
+    },
+    {
+      "name": "Flight-log card",
+      "kind": "card",
+      "refersTo": "card-run",
+      "description": "One run record: HUD-framed screenshot, model name, run metadata, gates, milestone profile, telemetry, actions.",
+      "html": "<article class=\"ds-card\"><a class=\"ds-shot\" href=\"runs/example/\"><img src=\"runs/example/screenshot.png\" alt=\"example — Space Monopoly, as rendered by the benchmark run\"></a><div class=\"ds-card-body\"><h3>model-id</h3><ul class=\"ds-gates\"></ul><div class=\"ds-actions\"></div></div></article>",
+      "css": ".ds-card { display: flex; flex-direction: column; overflow: hidden; background: #0a101d; border: 1px solid #1b2537; border-radius: 14px; transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease; } .ds-card:hover { border-color: rgba(75, 225, 255, 0.35); transform: translateY(-2px); box-shadow: 0 20px 46px -20px rgba(0, 0, 0, 0.9); } .ds-shot { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid #1b2537; } .ds-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); } .ds-card:hover .ds-shot img { transform: scale(1.035); } .ds-card-body { padding: 16px 16px 18px; display: grid; gap: 12px; }"
+    },
+    {
+      "name": "HUD observation frame",
+      "kind": "custom",
+      "refersTo": "frame-ambient",
+      "description": "Observation-deck media frame: corner ticks held off the edge, LATEST FLIGHT tag, gradient caption bar, one telemetry sweep.",
+      "html": "<div class=\"ds-frame-hud\"><a class=\"ds-shot\" href=\"runs/example/\"><img src=\"runs/example/screenshot.png\" alt=\"example — Space Monopoly\"></a><span class=\"ds-tag\">Latest flight</span><i class=\"ds-sweep\" aria-hidden=\"true\"></i></div>",
+      "css": ".ds-frame-hud { position: relative; z-index: 1; } .ds-frame-hud::before { content: \"\"; position: absolute; inset: -9px; pointer-events: none; background: linear-gradient(#4be1ff, #4be1ff) 0 0/14px 1px, linear-gradient(#4be1ff, #4be1ff) 0 0/1px 14px, linear-gradient(#4be1ff, #4be1ff) 100% 0/14px 1px, linear-gradient(#4be1ff, #4be1ff) 100% 0/1px 14px, linear-gradient(#4be1ff, #4be1ff) 0 100%/14px 1px, linear-gradient(#4be1ff, #4be1ff) 0 100%/1px 14px, linear-gradient(#4be1ff, #4be1ff) 100% 100%/14px 1px, linear-gradient(#4be1ff, #4be1ff) 100% 100%/1px 14px; background-repeat: no-repeat; opacity: 0.75; } .ds-tag { position: absolute; top: 10px; left: 10px; padding: 4px 9px; border-radius: 4px; background: rgba(6, 10, 19, 0.78); border: 1px solid rgba(75, 225, 255, 0.4); color: #4be1ff; font: 500 0.62rem/1.5 \"Spline Sans Mono\", monospace; letter-spacing: 0.16em; text-transform: uppercase; } .ds-sweep { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(75, 225, 255, 0.85), transparent); box-shadow: 0 0 14px 2px rgba(75, 225, 255, 0.35); animation: sweep 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.4s 1 both; } @keyframes sweep { from { top: -2%; opacity: 0; } 10% { opacity: 1; } to { top: 102%; opacity: 0; } } @media (prefers-reduced-motion: reduce) { .ds-sweep { display: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Ground control for every run",
+    "overview": "The gallery is a mission-control console, not a link list: each checked-in benchmark run is a completed mission and the page reads its telemetry the way ground control reads a launch log. The world is the benchmark's own subject — deep space seen from a darkened control room — so the interface recedes behind the runs' own screenshots and their machine-checked evidence. Everything measured on the page comes from the run's meta.json and eval/summary.json; the build refuses to let a dark or blank capture become a run's face.",
+    "keyCharacteristics": [
+      "Instrument strip of tabular readouts above everything",
+      "Observation deck: latest flight framed in HUD corner ticks with a one-time telemetry sweep",
+      "Milestone flight profiles: five segments, width proportional to wall time",
+      "Ion cyan carries every live signal; mint and rose are reserved for gate states"
+    ],
+    "rules": [
+      { "name": "One live color", "body": "Ion cyan is the only accent that means 'live': primary action, pass gates, sweep, orbit ticks. Anything else tinted cool neutral or reserved for a gate state.", "section": "colors" },
+      { "name": "Numbers speak mono", "body": "Every measured value renders in Spline Sans Mono with tabular numerals; Chakra Petch never carries data.", "section": "typography" },
+      { "name": "Evidence or nothing", "body": "A record shows only values present in meta.json or eval/summary.json; missing data reads as an em dash or a no-data chip, never a fabricated number.", "section": "components" }
+    ],
+    "dos": [
+      "Do draw every icon from the single SVG sprite at one stroke weight.",
+      "Do keep depth to offset-and-blur shadows and hairlines.",
+      "Do honor prefers-reduced-motion by settling all motion to its final state.",
+      "Do pick each run's gallery frame by ink coverage, not by filename."
+    ],
+    "donts": [
+      "Don't use gradient text, glass blur, or hard offset shadows.",
+      "Don't put a kicker or eyebrow above a heading.",
+      "Don't reuse the rose failure tint for runs that are merely not built.",
+      "Don't substitute unicode glyphs or emoji for sprite icons."
+    ]
+  }
+}
