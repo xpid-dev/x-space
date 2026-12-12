@@ -1,0 +1,18 @@
+ src/app.css                                    |  23 ++
+ src/lib/components/board/board.svelte          |  13 +-
+ src/lib/components/board/space-backdrop.svelte | 216 ++++++++++
+ src/lib/components/hud/command-deck.svelte     |   5 +
+ src/lib/components/hud/graphics-switch.svelte  |  50 +++
+ src/lib/components/hud/sound-switch.svelte     |   2 +-
+ src/lib/graphics/adapters.ts                   | 292 ++++++++++++++
+ src/lib/graphics/animation.test.ts             | 242 +++++++++++
+ src/lib/graphics/animation.ts                  | 299 ++++++++++++++
+ src/lib/graphics/flight.ts                     | 265 ++++++++++++
+ src/lib/graphics/paint.ts                      | 531 +++++++++++++++++++++++++
+ src/lib/graphics/policy.test.ts                | 189 +++++++++
+ src/lib/graphics/policy.ts                     | 278 +++++++++++++
+ src/lib/graphics/scene.ts                      | 134 +++++++
+ src/lib/stores/graphics.svelte.ts              | 178 +++++++++
+ src/routes/+page.svelte                        |  15 +-
+ tests/e2e/graphics.spec.ts                     | 147 +++++++
+ 17 files changed, 2875 insertions(+), 4 deletions(-)

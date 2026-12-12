@@ -1,0 +1,34 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+[90mstdout[2m | src/lib/engine/economy.test.ts[2m > [22m[2mrent[2m > [22m[2mbills a warp toll and a planet rent on the same flight
+[22m[39mfees [["P1",24,1100],["P2",2,1300]]
+fees log [{"id":1,"playerId":"P1","message":"Rolled 1 + 1 = 2. Flew 2 spaces to Triangulum.","pending":false},{"id":2,"playerId":"P1","message":"Warped through Whirlpool to Triangulum.","pending":false},{"id":3,"playerId":"P1","message":"Paid 50 CR for rent on Whirlpool to P2.","pending":false},{"id":4,"playerId":"P1","message":"Paid 50 CR for rent on Triangulum to P2.","pending":false}]
+
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/game.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/animation.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/board.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/policy.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/audio/sfx.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+[90mstdout[2m | src/lib/engine/balance.test.ts[2m > [22m[2mbalance sweep: every seeded match finishes on its own[2m > [22m[2mplays fifty-two 2-player matches to the end
+[22m[39m[sweep:2p-greedy] 26 matches · average 80.0 turns · max 80 · endings {"round-cap":26}
+[sweep:2p-tourist] 26 matches · average 80.0 turns · max 80 · endings {"round-cap":26}
+
+[90mstdout[2m | src/lib/engine/balance.test.ts[2m > [22m[2mbalance sweep: every seeded match finishes on its own[2m > [22m[2mplays fifty-two 4-player matches to the end
+[22m[39m[sweep:4p-greedy] 26 matches · average 160.0 turns · max 160 · endings {"round-cap":26}
+[sweep:4p-tourist] 26 matches · average 160.0 turns · max 160 · endings {"round-cap":26}
+
+ [32m✓[39m src/lib/engine/balance.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 91[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persist.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m111 passed[39m[22m[90m (111)[39m
+[2m   Start at [22m 16:05:37
+[2m   Duration [22m 471ms[2m (transform 456ms, setup 0ms, import 606ms, tests 139ms, environment 2ms)[22m
+

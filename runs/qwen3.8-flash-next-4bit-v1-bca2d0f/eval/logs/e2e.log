@@ -1,0 +1,36 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 27 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/board.spec.ts:49:1 › the board, the deck and the four starting markers render (264ms)
+  ✓   2 [chromium] › tests/e2e/board.spec.ts:73:1 › the die rotates clockwise; wrap-around and wormholes pay the grant (987ms)
+  ✓   4 [chromium] › tests/e2e/cards.spec.ts:51:1 › a draw presents its card as a card, and the deck never waits for it (412ms)
+  ✓   3 [chromium] › tests/e2e/board.spec.ts:114:1 › the Event Horizon traps ships that fly in; fuel buys them out (1.3s)
+  ✓   5 [chromium] › tests/e2e/cards.spec.ts:112:1 › a card that bills a crew, and a card that throws it backwards, both replay exactly (295ms)
+  ✓   6 [chromium] › tests/e2e/economy.spec.ts:39:1 › landings buy and pay rent: markers, ledger lines and the money that moves (482ms)
+  ✓   7 [chromium] › tests/e2e/economy.spec.ts:94:1 › an offer nobody answers dies with the turn — the planet stays in open orbit (403ms)
+  ✓   9 [chromium] › tests/e2e/graphics.spec.ts:55:2 › Enhanced Visuals › switches Graphics Modes mid-game without spending a credit, a card or a marker (299ms)
+  ✓  10 [chromium] › tests/e2e/graphics.spec.ts:90:2 › Enhanced Visuals › never eats a click, a scroll or the Property Inspector's popover (173ms)
+  ✓  11 [chromium] › tests/e2e/graphics.spec.ts:105:2 › Enhanced Visuals › survives being torn down and rebuilt, with no error and no runaway loop (221ms)
+  ✓  12 [chromium] › tests/e2e/graphics.spec.ts:125:2 › reduced motion › mounts no canvas at all, and moves no marker (208ms)
+  ✓   8 [chromium] › tests/e2e/economy.spec.ts:119:1 › the same seed replays the same match, twice over (1.3s)
+  ✓  14 [chromium] › tests/e2e/polish.spec.ts:92:2 › auto-save & resume › Start New Game retires the saved match and returns to the setup console (354ms)
+  ✓  13 [chromium] › tests/e2e/polish.spec.ts:42:2 › auto-save & resume › a reloaded match is offered to be flown again — and resuming continues it (692ms)
+  ✓  16 [chromium] › tests/e2e/polish.spec.ts:140:2 › auto-save & resume › a save from an incompatible build is ignored too (78ms)
+  ✓  15 [chromium] › tests/e2e/polish.spec.ts:114:2 › auto-save & resume › a corrupt save is ignored, not fatal (227ms)
+  ✓  18 [chromium] › tests/e2e/polish.spec.ts:208:2 › the Property Inspector › an owned space names its landlord — and the sheet still does not block play (563ms)
+  ✓  19 [chromium] › tests/e2e/polish.spec.ts:258:2 › the mute switch › sound mutes, stays muted across a reload, and comes back on (357ms)
+  ✓  20 [chromium] › tests/e2e/polish.spec.ts:300:2 › desktop and tablet fit › a 1440 × 900 desktop shows the whole game without a single scrollbar (231ms)
+  ✓  21 [chromium] › tests/e2e/polish.spec.ts:337:2 › desktop and tablet fit › a 1024 × 768 tablet fits too — board, deck and all (155ms)
+  ✓  17 [chromium] › tests/e2e/polish.spec.ts:162:2 › the Property Inspector › all 28 spaces quote their ladder — and inspecting never disturbs the turn (1.6s)
+  ✓  22 [chromium] › tests/e2e/reflow.spec.ts:12:2 › narrow-screen reflow › the command deck reflows into a band under the board (233ms)
+  ✓  23 [chromium] › tests/e2e/setup.spec.ts:49:1 › a session handed to the harness skips the setup console (268ms)
+  ✓  24 [chromium] › tests/e2e/setup.spec.ts:87:1 › a visitor with no session gets the setup console, and can launch from it (297ms)
+  ✓  25 [chromium] › tests/e2e/setup.spec.ts:127:1 › the optional Fast-Pace Modifiers are switched on and priced in words (270ms)
+  ✓  27 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (74ms)
+  ✓  26 [chromium] › tests/e2e/setup.spec.ts:155:1 › the command deck offers a way back to the setup console (287ms)
+
+  27 passed (6.9s)

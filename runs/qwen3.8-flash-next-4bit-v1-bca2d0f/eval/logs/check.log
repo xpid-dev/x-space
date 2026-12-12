@@ -1,0 +1,15 @@
+
+> x-space@0.1.0 check
+> svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+
+Loading svelte-check in workspace: /workspace
+Getting Svelte diagnostics...
+
+/workspace/src/lib/components/hud/sound-switch.svelte:19:32
+Warn: This reference only captures the initial value of `audio`. Did you mean to reference it inside a `$derived(...)` instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+
+	let soundOn = $state<boolean>(audio.muted() === false);
+
+====================================
+svelte-check found 0 errors and 1 warning in 1 file

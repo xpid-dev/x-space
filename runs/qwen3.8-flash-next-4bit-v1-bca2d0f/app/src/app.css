@@ -1,0 +1,434 @@
+@import "tailwindcss";
+
+/* -------------------------------------------------------------------------- */
+/* Design tokens                                                              */
+/*                                                                            */
+/* The board paints a ship in exactly four paints, and the shadcn-svelte     */
+/* primitives it sits in are written against Tailwind theme tokens            */
+/* (`bg-secondary`, `text-muted-foreground`, `border-border`). Both read this */
+/* table, so the board centre, the tiles and the panels are one system.       */
+/* -------------------------------------------------------------------------- */
+
+@theme {
+	--color-background: #05070e;
+	--color-foreground: #e7ecff;
+	--color-card: #0b1220;
+	--color-card-foreground: #e7ecff;
+	--color-popover: #0b1220;
+	--color-popover-foreground: #e7ecff;
+	--color-primary: #4fe3ff;
+	--color-primary-foreground: #041019;
+	--color-secondary: #16203a;
+	--color-secondary-foreground: #e7ecff;
+	--color-muted: #121a2c;
+	--color-muted-foreground: #8b93a7;
+	--color-accent: #16203a;
+	--color-accent-foreground: #e7ecff;
+	--color-destructive: #ff4d6d;
+	--color-destructive-foreground: #fff5f7;
+	--color-border: #1d2a44;
+	--color-input: #1d2a44;
+	--color-ring: #00e5ff;
+
+	/* The four ship paints, in seat order. */
+	--color-ion: #4fe3ff;
+	--color-plasma: #ff4d9d;
+	--color-ember: #ffb020;
+	--color-quartz: #a78bfa;
+
+	--radius-sm: calc(0.4rem - 4px);
+	--radius-md: calc(0.4rem - 2px);
+	--radius-lg: 0.4rem;
+}
+
+@layer components {
+	/* ---------------------------------------------------------------------- */
+	/* Stage: one viewport, no page scroll                                    */
+	/* ---------------------------------------------------------------------- */
+
+	.stage {
+		position: relative;
+		display: flex;
+		height: 100dvh;
+		min-height: 100dvh;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.5rem;
+		overflow: hidden;
+		background: radial-gradient(circle at 12% 4%, rgb(111 124 255 / 0.14), transparent 44%),
+			radial-gradient(circle at 88% 96%, rgb(0 229 255 / 0.1), transparent 46%), #05070e;
+	}
+
+	.board-area {
+		display: flex;
+		min-height: 0;
+		height: 100%;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: center;
+	}
+
+	/* ---------------------------------------------------------------------- */
+	/* Board: 28-space perimeter on an 8×8 grid + centred HUD deck             */
+	/* ---------------------------------------------------------------------- */
+
+	.board {
+		--board-gap: clamp(2px, 0.55vmin, 6px);
+		display: grid;
+		position: relative;
+		overflow: hidden;
+		/* Square on every screen: one square sized by the *smaller* axis, so
+		   cells never stretch into tall rectangles on narrow screens. */
+		width: min(100%, calc(100dvh - 1.5rem));
+		max-width: 72rem;
+		height: auto;
+		aspect-ratio: 1 / 1;
+		margin-inline: auto;
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+		grid-template-rows: repeat(8, minmax(0, 1fr));
+		gap: var(--board-gap);
+		padding: var(--board-gap);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: radial-gradient(circle at 50% 44%, #16233f 0%, #0a0f1c 58%, #05070e 100%);
+		box-shadow: inset 0 0 clamp(18px, 4vmin, 48px) rgb(0 0 0 / 0.55);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* The void behind the board. Absolutely positioned so it is a *layer* and never a
+	   sixth column of the ring, `pointer-events: none` so it can never eat a click
+	   aimed at a tile, and `isolation: isolate` so the canvas below it composites
+	   behind the tiles instead of in front of them. */
+	.board__backdrop {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		pointer-events: none;
+		isolation: isolate;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		/* The scroll-hint is the animation; the blur and saturation are the other
+		   half of the compositor's budget on a weak GPU. */
+		.board__backdrop {
+			filter: none;
+			backdrop-filter: none;
+		}
+	}
+
+	/* One space of the perimeter. `data-group` drives the accent colour, so the
+	   board can never drift away from the colour table in `engine/board.ts`. */
+	.tile {
+		position: relative;
+		display: flex;
+		min-width: 0;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 1px;
+		padding: clamp(2px, 0.5vmin, 6px) clamp(1px, 0.35vmin, 4px);
+		overflow: hidden;
+		border: 1px solid color-mix(in oklab, var(--tile-accent, #8b93a7) 34%, transparent);
+		border-radius: calc(var(--radius) - 6px);
+		background: radial-gradient(
+				120% 60% at 50% 118%,
+				color-mix(in oklab, var(--tile-accent, #8b93a7) 40%, transparent) 0%,
+				transparent 62%
+			),
+			linear-gradient(165deg, #131e35 0%, #0a1020 100%);
+		box-shadow: inset 0 0 10px rgb(0 0 0 / 0.6);
+	}
+
+	/* The space's 2×2 token sub-grid: four fixed slots, so four markers spread
+	   into a diamond instead of stacking into one blob. */
+	.tile__cluster {
+		display: grid;
+		flex: 0 0 auto;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-rows: repeat(2, minmax(0, 1fr));
+		gap: 1px;
+		width: clamp(18px, 42%, 34px);
+		height: clamp(18px, 42%, 34px);
+	}
+
+	.tile__label {
+		display: flex;
+		width: 100%;
+		min-width: 0;
+		flex: 0 0 auto;
+		flex-direction: column;
+		gap: 1px;
+		align-items: center;
+		text-align: center;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+
+	.tile__name {
+		width: 100%;
+		overflow: hidden;
+		font-size: clamp(0.5625rem, 1.05vmin, 0.75rem);
+		font-weight: 600;
+		line-height: 1.15;
+		white-space: nowrap;
+		text-align: center;
+		text-overflow: ellipsis;
+	}
+
+	/* A space somebody holds: the deed (owner + rent marker) replaces the price
+	   hint and the border borrows the landlord's paint. */
+	.tile--held {
+		border-color: color-mix(in oklab, var(--tile-deed, #8b93a7) 55%, transparent);
+	}
+
+	.tile__hint--deed {
+		color: var(--foreground);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+	}
+
+	.tile__hint {
+		width: 100%;
+		overflow: hidden;
+		color: var(--muted-foreground);
+		font-size: clamp(0.4375rem, 0.82vmin, 0.625rem);
+		line-height: 1.1;
+		white-space: nowrap;
+		text-align: center;
+		text-overflow: ellipsis;
+	}
+
+	/* The empty middle of the board (the inner six cells). It is a real layout
+	   child, never an absolute overlay, so it can never cover a tile. */
+	.board__center {
+		position: relative;
+		z-index: 30;
+		grid-column: 2 / -2;
+		grid-row: 2 / -2;
+		width: calc(100% - (var(--board-gap) * 2));
+		height: calc(100% - (var(--board-gap) * 2));
+		place-self: center;
+		overflow: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
+
+	/* One column: handover banner on top, command deck below it. Both the board
+	   centre and the narrow-screen band mount it, so neither can overflow. */
+	.deck-stack {
+		display: flex;
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	/* The setup console mirrors that column: crew manifest, then rules package. */
+	.setup-grid {
+		display: grid;
+		min-height: 0;
+		flex: 1 1 auto;
+		grid-template-rows: auto auto;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.5rem;
+	}
+
+	@media (min-width: 64rem) {
+		.setup-grid {
+			grid-template-rows: minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) 19rem;
+		}
+	}
+
+	/* On screens too narrow for the board's deck, the same panel reflows into
+	   a band under the ring instead of shrinking until it becomes unreadable. */
+	.hud-area {
+		display: flex;
+		min-height: 0;
+		flex: 1 1 auto;
+		overflow: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
+
+	/* ---------------------------------------------------------------------- */
+	/* Panels, ship markers and dice                                          */
+	/* ---------------------------------------------------------------------- */
+
+	.panel {
+		min-height: 0;
+		padding: clamp(10px, 1.6vmin, 14px);
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) - 2px);
+		background: linear-gradient(165deg, #131e35 0%, #0a1020 100%);
+		box-shadow: inset 0 0 14px rgb(0 0 0 / 0.55);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.token {
+		position: relative;
+		display: flex;
+		overflow: hidden;
+		width: 100%;
+		height: 100%;
+		gap: 1px;
+		align-items: center;
+		justify-content: center;
+		border-radius: 999px;
+		border: 1px solid rgb(0 0 0 / 0.55);
+		background: var(--cockpit, #8b93a7);
+		color: #05070e;
+		font-size: clamp(0.4375rem, 0.82vmin, 0.625rem);
+		font-weight: 700;
+		text-shadow: 0 1px 1px rgb(0 0 0 / 0.35);
+		box-shadow: inset 0 0 4px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.8);
+	}
+
+	/* The hull silhouette, punched out of the paint job. It is a *stroke*, so it
+	   stays readable at the eight or nine pixels a marker actually gets. */
+	.token__hull {
+		flex: 0 0 auto;
+		width: 46%;
+		height: 46%;
+		fill: none;
+		stroke: currentcolor;
+		stroke-width: 1.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.token__label {
+		flex: 0 0 auto;
+	}
+
+	/* Parked and travelling ships differ in opacity, which is why a ghost
+	   marker stays readable while its real marker is already ahead. */
+	.token--ghost {
+		z-index: 5;
+		opacity: 0.34;
+	}
+
+	.token--queued,
+	.token--active {
+		z-index: 10;
+	}
+
+	.token--active {
+		box-shadow: inset 0 0 4px rgb(0 0 0 / 0.6), 0 0 0 1.5px rgb(255 255 255 / 0.4),
+			0 0 7px color-mix(in oklab, var(--cockpit, #8b93a7) 70%, transparent);
+	}
+
+	.token--ion {
+		--cockpit: var(--color-ion);
+	}
+
+	.token--plasma {
+		--cockpit: var(--color-plasma);
+	}
+
+	.token--ember {
+		--cockpit: var(--color-ember);
+	}
+
+	.token--quartz {
+		--cockpit: var(--color-quartz);
+	}
+
+	.die {
+		position: relative;
+	}
+
+	.die__pips {
+		position: absolute;
+		inset: 3px;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-template-rows: repeat(3, 1fr);
+		gap: 1px;
+	}
+
+	.die__pips i {
+		place-self: center;
+		width: 3px;
+		height: 3px;
+		border-radius: 1.5px;
+		background: currentcolor;
+	}
+}
+
+/* ---------------------------------------------------------------------- */
+/* Polish: inspectable tiles, the Resume prompt, motion safety             */
+/* ---------------------------------------------------------------------- */
+
+@layer components {
+	/* A tile is a button now (it opens the Property Inspector): shed the UA
+	   button chrome, then give it the affordances a control needs — it sits
+	   in the same grid cell the old static panel did, so nothing else moves. */
+	button.tile {
+		appearance: none;
+		color: inherit;
+		font-family: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	button.tile:hover {
+		z-index: 20;
+		border-color: color-mix(in oklab, var(--tile-accent, #8b93a7) 62%, transparent);
+		box-shadow:
+			inset 0 0 10px rgb(0 0 0 / 0.6),
+			0 4px 14px rgb(0 0 0 / 0.55);
+	}
+
+	button.tile:focus-visible {
+		z-index: 20;
+		outline: 1px solid color-mix(in oklab, var(--color-ring, #00e5ff) 75%, transparent);
+		outline-offset: -1px;
+	}
+
+	/* The resume prompt: a dimmed scrim over the stage and one centred card.
+	   Both are click-through (`pointer-events: none`) except the card itself,
+	   so inspecting a tile or handing the device over still works while the
+	   prompt is up — it asks, it does not trap. */
+	.resume-scrim {
+		position: absolute;
+		inset: 0;
+		z-index: 40;
+		background: rgb(5 7 14 / 0.66);
+		backdrop-filter: blur(2px);
+		pointer-events: none;
+	}
+
+	.resume-prompt {
+		display: grid;
+		position: absolute;
+		inset: 0;
+		z-index: 41;
+		place-items: center;
+		padding: 0.5rem;
+		pointer-events: none;
+	}
+
+	.resume-card {
+		width: min(26rem, 100%);
+		padding: 0.75rem 0.85rem;
+		pointer-events: auto;
+		border: 1px solid var(--border);
+		border-radius: calc(var(--radius) - 2px);
+		background: linear-gradient(165deg, #131e35 0%, #0a1020 100%);
+		box-shadow:
+			inset 0 0 14px rgb(0 0 0 / 0.55),
+			0 18px 48px rgb(0 0 0 / 0.6);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms;
+		animation-iteration-count: 1;
+		transition-duration: 0.001ms;
+	}
+}

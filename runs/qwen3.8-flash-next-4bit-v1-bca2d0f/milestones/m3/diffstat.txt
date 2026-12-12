@@ -1,0 +1,26 @@
+ src/app.css                                 | 103 +++++-
+ src/lib/components/board/ship-token.svelte  |  14 +-
+ src/lib/components/board/space-tile.svelte  |   6 +-
+ src/lib/components/hud/card-draw.svelte     |  67 ++++
+ src/lib/components/hud/command-deck.svelte  | 172 +++++++---
+ src/lib/components/hud/index.ts             |   5 +-
+ src/lib/components/hud/player-roster.svelte |   2 +-
+ src/lib/components/hud/setup-console.svelte | 261 ++++++++++++++
+ src/lib/components/hud/turn-handoff.svelte  |  67 ++++
+ src/lib/engine/board.test.ts                |  44 ++-
+ src/lib/engine/board.ts                     | 102 ++++--
+ src/lib/engine/cards.test.ts                | 260 ++++++++++++++
+ src/lib/engine/cards.ts                     | 504 ++++++++++++++++++++++++++++
+ src/lib/engine/economy.ts                   | 153 ++++++++-
+ src/lib/engine/game.test.ts                 |   3 +-
+ src/lib/engine/game.ts                      | 133 +++++++-
+ src/lib/engine/modifiers.ts                 | 136 ++++++++
+ src/lib/engine/placement.ts                 |   6 +-
+ src/lib/engine/ships.ts                     |  51 +++
+ src/lib/engine/types.ts                     | 114 ++++++-
+ src/lib/format.ts                           |  68 ++--
+ src/lib/stores/game.svelte.ts               | 181 ++++++++--
+ src/routes/+page.svelte                     |  54 ++-
+ tests/e2e/cards.spec.ts                     | 151 +++++++++
+ tests/e2e/setup.spec.ts                     | 183 ++++++++++
+ 25 files changed, 2624 insertions(+), 216 deletions(-)

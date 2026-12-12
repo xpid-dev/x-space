@@ -1,0 +1,25 @@
+ .github/workflows/deploy.yml                |  53 ++++
+ src/app.css                                 | 282 ++++++++++++++----
+ src/lib/components/board/board.svelte       |  28 ++
+ src/lib/components/board/index.ts           |   5 +
+ src/lib/components/board/ship-token.svelte  |  16 ++
+ src/lib/components/board/space-tile.svelte  |  98 +++++++
+ src/lib/components/hud/command-deck.svelte  | 117 ++++++++
+ src/lib/components/hud/event-log.svelte     |  37 +++
+ src/lib/components/hud/index.ts             |   5 +
+ src/lib/components/hud/player-roster.svelte |  33 +++
+ src/lib/components/ui/dice/die.svelte       |  72 +++++
+ src/lib/components/ui/dice/index.ts         |   3 +
+ src/lib/engine/board.test.ts                | 220 ++++++++++++++
+ src/lib/engine/board.ts                     | 425 ++++++++++++++++++++++++++++
+ src/lib/engine/game.test.ts                 | 315 +++++++++++++++++++++
+ src/lib/engine/game.ts                      | 355 +++++++++++++++++++++++
+ src/lib/engine/placement.ts                 |  69 +++++
+ src/lib/engine/rng.ts                       |  49 ++++
+ src/lib/engine/types.ts                     | 218 ++++++++++++++
+ src/lib/format.ts                           |  46 +++
+ src/lib/stores/game.svelte.ts               | 109 +++++++
+ src/routes/+page.svelte                     |  41 ++-
+ tests/e2e/board.spec.ts                     | 157 ++++++++++
+ tests/e2e/reflow.spec.ts                    |  47 +++
+ 24 files changed, 2741 insertions(+), 59 deletions(-)

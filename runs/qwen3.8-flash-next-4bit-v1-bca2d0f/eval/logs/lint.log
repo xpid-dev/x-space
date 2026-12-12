@@ -1,0 +1,19 @@
+
+> x-space@0.1.0 lint
+> biome check .
+
+src/lib/graphics/animation.test.ts:137:26 lint/correctness/noUnusedVariables ━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This variable painted is unused.
+  
+    136 │ 	it("goes straight back to sleep when it is woken on a board that is not moving", () => {
+  > 137 │ 		const { clock, driver, painted } = loop(false);
+        │ 		                       ^^^^^^^
+    138 │ 
+    139 │ 		driver.start();
+  
+  i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
+  
+
+Checked 58 files in 27ms. No fixes applied.
+Found 1 warning.

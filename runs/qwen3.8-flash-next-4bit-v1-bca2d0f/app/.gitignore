@@ -1,0 +1,9 @@
+node_modules/
+.svelte-kit/
+build/
+test-results/
+playwright-report/
+static/version.json
+.env
+.env.*
+!.env.example

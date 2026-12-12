@@ -1,0 +1,15 @@
+ src/app.css                                 |  12 +
+ src/lib/components/board/board.svelte       |   9 +-
+ src/lib/components/board/space-tile.svelte  |  49 ++-
+ src/lib/components/hud/command-deck.svelte  | 144 +++++++-
+ src/lib/components/hud/player-roster.svelte |   8 +-
+ src/lib/engine/board.test.ts                |  47 ++-
+ src/lib/engine/board.ts                     | 119 ++++++
+ src/lib/engine/economy.test.ts              | 374 +++++++++++++++++++
+ src/lib/engine/economy.ts                   | 544 ++++++++++++++++++++++++++++
+ src/lib/engine/game.ts                      | 401 +++++++++++++++++---
+ src/lib/engine/types.ts                     |  91 ++++-
+ src/lib/stores/game.svelte.ts               |  49 ++-
+ src/routes/+page.svelte                     |   2 +-
+ tests/e2e/economy.spec.ts                   | 138 +++++++
+ 14 files changed, 1895 insertions(+), 92 deletions(-)
