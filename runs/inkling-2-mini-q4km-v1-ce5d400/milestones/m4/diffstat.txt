@@ -1,0 +1,23 @@
+ docs/4-milestone-twists.md                     |   2 +-
+ playwright.config.ts                           |   2 +-
+ src/app.css                                    |   7 +
+ src/lib/audio/sfx.test.ts                      |  72 ++++++
+ src/lib/audio/sfx.ts                           | 304 +++++++++++++++++++++++++
+ src/lib/components/board/BoardTile.svelte      | 281 ++++++++++++-----------
+ src/lib/components/board/SpaceInspector.svelte | 281 +++++++++++++++++++++++
+ src/lib/components/hud/LandingDialog.svelte    |   2 +-
+ src/lib/components/hud/MuteToggle.svelte       |  35 +++
+ src/lib/components/hud/TurnBanner.svelte       |   2 +-
+ src/lib/components/setup/GameSetup.svelte      |  10 +-
+ src/lib/components/setup/ResumeDialog.svelte   |  94 ++++++++
+ src/lib/engine/game.ts                         |   5 +-
+ src/lib/engine/simulation.test.ts              | 240 +++++++++++++++++++
+ src/lib/engine/speed-modifiers.test.ts         |   2 +-
+ src/lib/stores/game.svelte.ts                  |  54 +++--
+ src/lib/stores/persistence.test.ts             | 136 +++++++++++
+ src/lib/stores/persistence.ts                  | 228 +++++++++++++++++++
+ src/routes/+page.svelte                        | 106 ++++++++-
+ tests/e2e/milestone4-audio.spec.ts             |  84 +++++++
+ tests/e2e/milestone4-inspector.spec.ts         | 114 ++++++++++
+ tests/e2e/milestone4-persistence.spec.ts       | 144 ++++++++++++
+ 22 files changed, 2040 insertions(+), 165 deletions(-)

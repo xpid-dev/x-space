@@ -1,0 +1,16 @@
+ .github/workflows/deploy.yml              |  55 +++++
+ .gitignore                                |   2 +-
+ src/app.css                               |   5 +
+ src/lib/components/board/BoardTile.svelte | 120 ++++++++++
+ src/lib/components/hud/HudPanel.svelte    | 123 ++++++++++
+ src/lib/components/hud/PlayerStrip.svelte |  35 +++
+ src/lib/engine/.gitkeep                   |   0
+ src/lib/engine/board.ts                   | 385 ++++++++++++++++++++++++++++++
+ src/lib/engine/game.test.ts               | 265 ++++++++++++++++++++
+ src/lib/engine/game.ts                    | 185 ++++++++++++++
+ src/lib/engine/types.ts                   | 123 ++++++++++
+ src/lib/stores/game.svelte.ts             |  34 +++
+ src/routes/+layout.svelte                 |   5 +
+ src/routes/+page.svelte                   | 162 ++++++++++++-
+ tests/e2e/movement.spec.ts                | 139 +++++++++++
+ 15 files changed, 1631 insertions(+), 7 deletions(-)

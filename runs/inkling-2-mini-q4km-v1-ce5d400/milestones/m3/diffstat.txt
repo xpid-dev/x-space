@@ -1,0 +1,21 @@
+ src/lib/components/ShipIcon.svelte          |  30 ++
+ src/lib/components/cards/CardDialog.svelte  | 167 ++++++++++
+ src/lib/components/hud/HudPanel.svelte      |  60 +++-
+ src/lib/components/hud/LandingDialog.svelte |  79 ++++-
+ src/lib/components/hud/PlayerStrip.svelte   |   7 +-
+ src/lib/components/hud/TurnBanner.svelte    |  53 ++++
+ src/lib/components/hud/VictoryDialog.svelte |  10 +-
+ src/lib/components/hud/VictoryModal.svelte  |  26 +-
+ src/lib/components/setup/GameSetup.svelte   | 267 ++++++++++++++++
+ src/lib/engine/cards.test.ts                | 325 +++++++++++++++++++
+ src/lib/engine/cards.ts                     | 477 ++++++++++++++++++++++++++++
+ src/lib/engine/game.ts                      | 435 +++++++++++++++++++++++--
+ src/lib/engine/speed-modifiers.test.ts      | 247 ++++++++++++++
+ src/lib/engine/types.ts                     |  35 +-
+ src/lib/stores/game.svelte.ts               |  48 ++-
+ src/routes/+page.svelte                     |  45 ++-
+ tests/e2e/bankruptcy.spec.ts                |  96 +++---
+ tests/e2e/economy.spec.ts                   |  57 ++--
+ tests/e2e/milestone3.spec.ts                | 218 +++++++++++++
+ tests/e2e/movement.spec.ts                  |  53 +++-
+ 20 files changed, 2578 insertions(+), 157 deletions(-)

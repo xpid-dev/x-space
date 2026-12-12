@@ -1,0 +1,5 @@
+
+> x-space@0.1.0 lint
+> biome check .
+
+Checked 44 files in 23ms. No fixes applied.

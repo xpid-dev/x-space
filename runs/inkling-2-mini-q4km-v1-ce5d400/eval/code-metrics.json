@@ -1,0 +1,44 @@
+{
+  "sourceFiles": 64,
+  "sourceLoc": 8335,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 2,
+    "lib/components": 40,
+    "lib/engine": 9,
+    "lib/stores": 7,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 84,
+    "app.html": 12,
+    "lib/audio": 376,
+    "lib/components": 3077,
+    "lib/engine": 3565,
+    "lib/stores": 845,
+    "lib/utils.ts": 6,
+    "routes": 370
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 2,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 8,
+  "unitTestCases": 137,
+  "e2eTestFiles": 9,
+  "e2eTestCases": 31,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 505316
+  }
+}

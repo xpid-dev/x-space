@@ -1,0 +1,12 @@
+ src/app.css                                   |  16 +-
+ src/lib/components/board/BoardTile.svelte     |   3 +-
+ src/lib/components/board/EffectsLayer.svelte  | 504 ++++++++++++++++++++++++++
+ src/lib/components/board/SpaceBackdrop.svelte | 245 +++++++++++++
+ src/lib/components/hud/GraphicsToggle.svelte  |  54 +++
+ src/lib/stores/animation.svelte.ts            |  16 +
+ src/lib/stores/graphics.svelte.ts             |  34 ++
+ src/lib/stores/graphics.test.ts               | 159 ++++++++
+ src/lib/stores/graphics.ts                    | 129 +++++++
+ src/routes/+page.svelte                       |  74 +++-
+ tests/e2e/milestone5-graphics.spec.ts         | 278 ++++++++++++++
+ 11 files changed, 1495 insertions(+), 17 deletions(-)

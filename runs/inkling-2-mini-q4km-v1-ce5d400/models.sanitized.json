@@ -1,0 +1,60 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "splash": {
+      "baseUrl": "http://192.168.1.144:8001/v1",
+      "api": "openai-completions",
+      "apiKey": "[REDACTED]",
+      "authHeader": false,
+      "compat": {
+        "supportsStore": false,
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": true,
+        "thinkingFormat": "openai",
+        "supportsUsageInStreaming": true,
+        "maxTokensField": "max_tokens",
+        "supportsStrictMode": false
+      },
+      "models": [
+        {
+          "id": "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M",
+          "name": "Inkling 2 Mini UD-Q4_K_M (Splash local)",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "minimal",
+            "minimal": "minimal",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh"
+          },
+          "input": [
+            "text",
+            "image"
+          ],
+          "inputLimits": {
+            "maxRequestBytes": 134217728,
+            "images": {
+              "maxPerMessage": 64,
+              "maxPerRequest": 64
+            }
+          },
+          "contextWindow": 262144,
+          "maxTokens": 32768,
+          "samplingParams": {
+            "temperature": 1.0,
+            "top_p": 1.0,
+            "top_k": 0,
+            "min_p": 0.0
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      ]
+    }
+  }
+}

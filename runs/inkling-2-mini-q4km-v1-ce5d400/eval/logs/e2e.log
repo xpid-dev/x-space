@@ -1,0 +1,40 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 31 tests using 2 workers
+
+  ✓   1 [chromium] › tests/e2e/economy.spec.ts:110:2 › Milestone 2 economy flow › buy → rent → upgrade → activity log (4.3s)
+  ✓   3 [chromium] › tests/e2e/milestone3.spec.ts:38:2 › Milestone 3 — setup screen, cards & speed modifiers › Game setup screen: configure players, toggles and start a match (621ms)
+  ✓   4 [chromium] › tests/e2e/milestone3.spec.ts:77:2 › Milestone 3 — setup screen, cards & speed modifiers › Quick Start is off by default (fresh match has zero spaces) (284ms)
+  ✓   5 [chromium] › tests/e2e/milestone3.spec.ts:93:2 › Milestone 3 — setup screen, cards & speed modifiers › Turn banner announces the active ship on game start (160ms)
+  ✓   6 [chromium] › tests/e2e/milestone3.spec.ts:100:2 › Milestone 3 — setup screen, cards & speed modifiers › Card space: Cosmic Anomaly draws a card and resolves it (446ms)
+  ✓   2 [chromium] › tests/e2e/bankruptcy.spec.ts:110:2 › Milestone 2 bankruptcy & victory flow › P1 exhausts credits, is eliminated, and P2 triggers the victory modal (7.1s)
+  ✓   8 [chromium] › tests/e2e/milestone4-audio.spec.ts:31:1 › mute toggle persists across reloads and presses correctly (375ms)
+  ✓   7 [chromium] › tests/e2e/milestone3.spec.ts:130:2 › Milestone 3 — setup screen, cards & speed modifiers › Escape Thrusters: keepable card stays in hand (2.0s)
+  ✓   9 [chromium] › tests/e2e/milestone4-audio.spec.ts:58:1 › game actions never crash the page (SFX + transitions) (414ms)
+  ✓  10 [chromium] › tests/e2e/milestone4-inspector.spec.ts:27:1 › clicking a property tile opens the inspector without disrupting the turn (371ms)
+  ✓  11 [chromium] › tests/e2e/milestone4-inspector.spec.ts:59:1 › clicking a card space and a corner space both open the inspector (384ms)
+  ✓  12 [chromium] › tests/e2e/milestone4-inspector.spec.ts:78:1 › clicking an owned property shows the owner and current rent (467ms)
+  ✓  13 [chromium] › tests/e2e/milestone4-persistence.spec.ts:65:1 › reload restores the exact match state behind a Resume prompt (598ms)
+  ✓  15 [chromium] › tests/e2e/milestone4-persistence.spec.ts:121:1 › corrupt saves are discarded without crashing the app (257ms)
+  ✓  16 [chromium] › tests/e2e/milestone4-persistence.spec.ts:132:1 › saves with an incompatible schema version are discarded (188ms)
+  ✓  14 [chromium] › tests/e2e/milestone4-persistence.spec.ts:94:1 › Start New Game discards the saved match and boots a fresh one (650ms)
+  ✓  17 [chromium] › tests/e2e/milestone5-graphics.spec.ts:66:2 › graphics toggle & enhanced visuals › Enhanced Visuals renders the animated backdrop by default on capable devices (162ms)
+  ✓  18 [chromium] › tests/e2e/milestone5-graphics.spec.ts:82:2 › graphics toggle & enhanced visuals › Graphics Mode toggles mid-game without resetting state (1.6s)
+  ✓  19 [chromium] › tests/e2e/milestone5-graphics.spec.ts:115:2 › graphics toggle & enhanced visuals › Enhanced mode reveals the travel token and wormhole streak on a warp (1.5s)
+  ✓  21 [chromium] › tests/e2e/milestone5-graphics.spec.ts:169:2 › graphics toggle & enhanced visuals › Black Hole trap flashes a vortex — persistent while trapped (2.3s)
+  ✓  20 [chromium] › tests/e2e/milestone5-graphics.spec.ts:142:2 › graphics toggle & enhanced visuals › Earth grant badge appears and fades after a warp across Earth (2.4s)
+  ✓  23 [chromium] › tests/e2e/milestone5-graphics.spec.ts:236:2 › prefers-reduced-motion › defaults to Classic HUD with no backdrop when reduced motion is on (127ms)
+  ✓  24 [chromium] › tests/e2e/milestone5-graphics.spec.ts:249:2 › prefers-reduced-motion › even when force-enabled, no heavy animations run under reduced motion (370ms)
+  ✓  25 [chromium] › tests/e2e/movement.spec.ts:93:2 › movement, wrap-around, wormholes, Black Hole › ships roll, move and wrap around Earth with the Mission Grant (646ms)
+  ✓  22 [chromium] › tests/e2e/milestone5-graphics.spec.ts:198:2 › graphics toggle & enhanced visuals › rAF loops stop cleanly when enhanced mode is toggled off (1.7s)
+  ✓  27 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (58ms)
+  ✓  26 [chromium] › tests/e2e/movement.spec.ts:121:2 › movement, wrap-around, wormholes, Black Hole › Wormhole Alpha warps a ship to Wormhole Beta (1.4s)
+  ✓  28 [chromium] › tests/e2e/movement.spec.ts:134:2 › movement, wrap-around, wormholes, Black Hole › Wormhole Beta warps to Wormhole Alpha and collects Earth payout (1.7s)
+  ✓  29 [chromium] › tests/e2e/movement.spec.ts:157:2 › movement, wrap-around, wormholes, Black Hole › Black Hole trap: trapped player pays fuel to escape (1.6s)
+  ✓  30 [chromium] › tests/e2e/movement.spec.ts:182:2 › movement, wrap-around, wormholes, Black Hole › Black Hole doubles escape frees and moves the ship (1.7s)
+  ✓  31 [chromium] › tests/e2e/movement.spec.ts:204:2 › movement, wrap-around, wormholes, Black Hole › 2–4 ships selectable from the hotseat header (207ms)
+
+  31 passed (22.0s)
