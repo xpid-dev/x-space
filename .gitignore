@@ -14,6 +14,15 @@ starter/test-results/
 starter/playwright-report/
 starter/static/version.json
 
+# Gallery build artifacts & per-run local installs (produced by scripts/build-gallery.mjs)
+_site/
+runs/*/app/node_modules/
+runs/*/app/.svelte-kit/
+runs/*/app/build/
+runs/*/app/test-results/
+runs/*/app/playwright-report/
+runs/*/app/static/version.json
+
 # Scratch / temporary workspace files
 .tmp/
 *.log
