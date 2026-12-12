@@ -16,6 +16,8 @@ starter/static/version.json
 
 # Gallery build artifacts & per-run local installs (produced by scripts/build-gallery.mjs)
 _site/
+# Transient design-review captures (impeccable shot evidence), regenerated per build
+.impeccable/review/
 runs/*/app/node_modules/
 runs/*/app/.svelte-kit/
 runs/*/app/build/
