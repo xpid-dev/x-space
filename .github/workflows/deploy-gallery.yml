@@ -1,0 +1,55 @@
+name: Deploy Play Gallery to GitHub Pages
+
+# Builds every completed run in runs/*/app into a static site (landing page +
+# playable games) and deploys it to GitHub Pages. Triggered automatically when
+# a new run is checked into runs/**, or manually via workflow_dispatch.
+#
+# One-time repo setup: Settings → Pages → Source = "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "runs/**"
+      - "scripts/build-gallery.mjs"
+      - ".github/workflows/deploy-gallery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: runs/*/app/package-lock.json
+      - name: Build gallery
+        env:
+          # GitHub Pages serves the project site under /<repo-name>
+          GALLERY_BASE_PATH: /${{ github.event.repository.name }}
+        run: node scripts/build-gallery.mjs
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

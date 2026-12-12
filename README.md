@@ -102,6 +102,27 @@ git add runs/qwen4-35b-q4km-v1-<sha>
 git commit -m "bench(runs): record qwen4-35b-q4km-v1-<sha> run"
 ```
 
+### 5. Publish the Play Gallery (GitHub Pages)
+
+Every checked-in run can be built into a playable static site and published at `https://xpid-dev.github.io/x-space/` — a landing page of all runs (screenshot, model, date, gate chips) with a **Play** link into each game.
+
+**One-time setup:** in the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
+
+After that it is automatic: any push to `main` touching `runs/**` (or a manual *Run workflow*) triggers [deploy-gallery.yml](.github/workflows/deploy-gallery.yml), which:
+
+1. builds every `runs/*/app` with `npm ci` + `vite build` under `BASE_PATH=/<repo>/runs/<run-id>` (the starter already uses `@sveltejs/adapter-static` with a `404.html` fallback, so each game works as a static subdirectory),
+2. generates the landing page from each run's `meta.json` + `eval/summary.json`,
+3. deploys the combined site to GitHub Pages.
+
+To preview the whole gallery locally:
+
+```bash
+node scripts/build-gallery.mjs          # builds all runs into _site/
+cd _site && python3 -m http.server 8080 # open http://localhost:8080
+```
+
+Flags: `--only <run-id>` (repeatable) builds a subset, `--index-only` regenerates just the landing page, `--strict` fails when any run fails to build. CI is lenient by default: a run that fails to build gets a "build failed" badge instead of blocking the whole gallery.
+
 ---
 
 ## Versioning & Tagging a Benchmark Baseline
@@ -158,8 +179,9 @@ runs/<model-name>-<bench-version>-<short-sha>/
 - [BENCH_VERSION](BENCH_VERSION) — pinned benchmark container version (`v1`).
 - [Containerfile](Containerfile) — multi-arch (`amd64` + `arm64`) OCI image definition.
 - [.github/workflows/publish-bench-image.yml](.github/workflows/publish-bench-image.yml) — native `amd64` + `arm64` GHCR build, manifest merge, and per-arch smoke tests.
+- [.github/workflows/deploy-gallery.yml](.github/workflows/deploy-gallery.yml) — builds every `runs/*/app` and deploys the play gallery to GitHub Pages.
 - [starter/](starter/) — minimal SvelteKit 5 + Tailwind + `shadcn-svelte` + Vitest + Playwright shell.
 - [docs/](docs/) — Space Monopoly overview, 5 milestone specs, and [ENGINEERING.md](docs/ENGINEERING.md).
 - [pi-config/](pi-config/) — isolated Pi settings, Svelte MCP config, vendored `engineering` + `impeccable` skills, `loop-guard.ts`, `AGENTS.md`, and milestone prompts (`m1.md`..`m5.md`).
-- [scripts/](scripts/) — `run-bench.sh`, `collect-evidence.sh`, `analyze_evidence.py`, `capture_screenshots.mjs`.
+- [scripts/](scripts/) — `run-bench.sh`, `collect-evidence.sh`, `analyze_evidence.py`, `capture_screenshots.mjs`, `build-gallery.mjs`.
 - [eval/RUBRIC.md](eval/RUBRIC.md) — 100-point grading rubric for Antigravity / frontier judge models.
