@@ -1,0 +1,51 @@
+# Milestone 1: Skeleton, Board & Movement POC
+
+**Goal:** Prove the SvelteKit SPA deployment pipeline, headless TypeScript engine, and 28-space board movement mechanics end-to-end.
+
+---
+
+## Deliverables
+
+### 1. Project & Deployment Setup
+* Initialize SvelteKit (Svelte 5 + TypeScript) with Tailwind CSS and `shadcn-svelte` + UI SDK primitives.
+* Configure `@sveltejs/adapter-static` with `fallback: '404.html'` and `ssr = false` in `src/routes/+layout.ts`.
+* Configure `paths.base` for GitHub Pages subpath routing.
+* Add `.github/workflows/deploy.yml` to automatically build and deploy to GitHub Pages on push to `main`.
+
+### 2. Data-Driven Board (`src/lib/engine/board.ts`)
+* Define TypeScript interfaces for `Space`, `PropertySpace`, `GalaxySpace`, `CardSpace`, and `CornerSpace`.
+* Populate all 28 spaces with their 8×8 grid coordinates (`row`, `col`), names, color groups, base prices, and rent tiers:
+  * `0`: Earth (GO)
+  * `7`: Wormhole Alpha
+  * `14`: Black Hole (Jail)
+  * `21`: Wormhole Beta
+  * `27`: The Moon
+
+### 3. Headless Movement Engine (`src/lib/engine/game.ts`)
+* `createGame(playerCount: 2 | 3 | 4)`: Initializes 2–4 players at Space `0` (Earth) with starting credits.
+* `rollDiceAndMove(state)`:
+  * Rolls 2d6, advances active player clockwise (`(pos + roll) % 28`).
+  * Awards **+200 Credits** when passing or landing on Space `0` (Earth).
+  * **Wormhole Warp:** Landing on `7` warps forward 14 spaces to `21`; landing on `21` warps forward 14 spaces to `7` (passing Earth and collecting +200 Credits).
+  * **Black Hole Trap:** Landing on `14` sets `inBlackHole = true` and `blackHoleTurns = 0`.
+  * **Black Hole Escape:** On trapped turns, rolling doubles frees the player and moves them; otherwise they may pay fuel credits (or auto-pay on turn 3).
+* `endTurn(state)`: Advances `currentPlayerIndex` across active players.
+
+### 4. Unit Tests (`src/lib/engine/game.test.ts`)
+* Configure Vitest and write unit tests covering:
+  * 2, 3, and 4 player turn rotation.
+  * Board wrap-around from space `26` → `2` and Earth payout.
+  * Wormhole Alpha (`7` → `21`) and Wormhole Beta (`21` → `7` + Earth payout).
+  * Black Hole trapping, doubles escape, and paid escape.
+
+### 5. Minimal POC UI (`src/routes/+page.svelte`)
+* Render the 8×8 CSS Grid perimeter with all 28 tiles clearly labeled.
+* Include a **2×2 token sub-grid** inside each tile so up to 4 player ships can occupy the same space without overlapping.
+* Center HUD built with `shadcn-svelte` `Card` and `Button` components showing active player, dice result, and a "Roll Dice" / "End Turn" button.
+
+---
+
+## Acceptance Criteria (Definition of Done)
+- [ ] App builds cleanly as a static SPA (`build/index.html`, `build/404.html`, `build/version.json`) and includes `.github/workflows/deploy.yml` ready for GitHub Pages (local build + preview verification only; do not push remotely).
+- [ ] All Vitest engine tests pass (`npm test`).
+- [ ] 2–4 ships can roll dice, loop the 28-space board, warp via both Wormholes, and get trapped/released by the Black Hole in the browser (verified with Playwright against the built preview).

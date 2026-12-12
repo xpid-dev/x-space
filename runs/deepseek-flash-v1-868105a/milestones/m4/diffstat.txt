@@ -1,0 +1,23 @@
+ docs/1-overview.md                                |   4 +-
+ src/app.css                                       |  89 ++-
+ src/lib/audio/cues.test.ts                        | 163 +++++
+ src/lib/audio/cues.ts                             |  86 +++
+ src/lib/audio/sfx.ts                              | 451 ++++++++++++++
+ src/lib/components/board/Board.svelte             |  15 +-
+ src/lib/components/board/BoardTile.svelte         |  87 ++-
+ src/lib/components/board/PropertyInspector.svelte | 723 ++++++++++++++++++++++
+ src/lib/components/hud/GameHud.svelte             | 113 +++-
+ src/lib/components/hud/ResumeDialog.svelte        | 264 ++++++++
+ src/lib/components/hud/TurnBanner.svelte          |   4 +-
+ src/lib/engine/board.ts                           |   4 +
+ src/lib/engine/economy.ts                         |  34 +-
+ src/lib/engine/simulation.test.ts                 | 211 +++++++
+ src/lib/engine/simulation.ts                      | 222 +++++++
+ src/lib/engine/types.ts                           |   2 +
+ src/lib/stores/audio.svelte.ts                    |  57 ++
+ src/lib/stores/game.svelte.ts                     | 155 ++++-
+ src/lib/stores/persistence.test.ts                | 202 ++++++
+ src/lib/stores/persistence.ts                     | 430 +++++++++++++
+ src/routes/+page.svelte                           | 247 +++++++-
+ tests/e2e/polish.spec.ts                          | 280 +++++++++
+ 22 files changed, 3741 insertions(+), 102 deletions(-)

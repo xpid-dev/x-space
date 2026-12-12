@@ -1,0 +1,17 @@
+ docs/1-overview.md                               |   4 +-
+ src/lib/components/board/Board.svelte            |  23 +-
+ src/lib/components/board/BoardTile.svelte        |  28 ++
+ src/lib/components/graphics/SpaceBackdrop.svelte | 225 +++++++++++
+ src/lib/components/graphics/TravelLayer.svelte   | 474 +++++++++++++++++++++++
+ src/lib/components/hud/GameHud.svelte            |  44 ++-
+ src/lib/components/hud/GraphicsToggle.svelte     | 102 +++++
+ src/lib/components/hud/SetupDialog.svelte        |  32 +-
+ src/lib/graphics/capabilities.test.ts            | 173 +++++++++
+ src/lib/graphics/capabilities.ts                 | 206 ++++++++++
+ src/lib/graphics/motion.test.ts                  | 147 +++++++
+ src/lib/graphics/motion.ts                       | 165 ++++++++
+ src/lib/stores/game.svelte.ts                    |  16 +
+ src/lib/stores/graphics.svelte.ts                | 120 ++++++
+ src/routes/+page.svelte                          |  60 ++-
+ tests/e2e/graphics.spec.ts                       | 377 ++++++++++++++++++
+ 16 files changed, 2172 insertions(+), 24 deletions(-)

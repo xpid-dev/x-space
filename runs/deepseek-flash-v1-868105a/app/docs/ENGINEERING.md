@@ -1,0 +1,44 @@
+# Engineering Standards
+
+Concise engineering standards for building **Space Monopoly** as a static SvelteKit 5 Single Page Application (SPA).
+
+---
+
+## 1. Architecture & Boundaries
+- **Headless Game Engine:** Keep all game rules, board definitions, card decks, and state transitions in pure TypeScript under `src/lib/engine/`. Zero Svelte or DOM imports in `src/lib/engine/`.
+- **Single Source of Truth for Domain Rules:** Never duplicate domain calculations (pricing, formulas, multipliers) or shared failure/recovery state transitions in UI components or secondary modules. Always call the canonical engine helper so secondary triggers and UI copy stay consistent with core rules.
+- **Reactive UI Layer:** Keep Svelte 5 state wrappers and `localStorage` sync under `src/lib/stores/`, audio synthesis under `src/lib/audio/`, and UI components under `src/lib/components/`.
+- **Static SPA Only:** `@sveltejs/adapter-static` with `fallback: '404.html'` and `ssr = false` in `src/routes/+layout.ts`. No server routes, server secrets, or backend dependencies.
+- **Svelte 5 Runes Idiomatically:** Use `$state`, `$derived`, `$props`, `$bindable` (only when needed), and snippets (`{@render ...}`). Do not use legacy Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`). Use `$effect` only for external side effects (DOM listeners, `localStorage`, `<canvas>` loops, Web Audio) and always return a cleanup function.
+- **Strict TypeScript:** Avoid `any` and unsafe casts. Model game states, space variants, and actions with discriminated unions and explicit types.
+
+## 2. Dependencies & Pre-Bundled UI Primitives
+- Prefer the libraries already installed in `package.json` (`bits-ui`, `@lucide/svelte`, `tailwind-variants`, `clsx`, `tailwind-merge`, Tailwind CSS v4) and the pre-installed `shadcn-svelte` primitives under `src/lib/components/ui/`.
+- Do not add unnecessary npm dependencies or assume live internet access during runs.
+
+## 3. Testing & TDD Discipline
+- **Behavioral Unit Tests (Vitest):** Write fast, deterministic unit tests for every rule, state transition, edge case, and bug fix. Inject RNG/dice functions and clocks so tests never flake or sleep.
+- **Test Contracts & Real Outcomes:** Assert observable state transitions, payouts, ownership, bankruptcy, card cycling, and speed-modifier rules — not brittle private implementation details. When a test or simulation reveals that the implementation misses a target requirement, fix the implementation rather than weakening assertions or loosening thresholds.
+- **Explicit Timeouts & Fail-Fast Ceilings:** A timeout is a ceiling, not a schedule. Keep per-test timeouts bounded (`5000ms` in Vitest, `30000ms` per Playwright spec, `10000ms` action timeout, `maxFailures` fail-fast in Playwright) so broken test suites fail fast instead of burning minutes timing out every spec. Never use blind `waitForTimeout` sleeps when web-first assertions (`expect(locator).toBeVisible()`) apply.
+- **Browser E2E Tests (Playwright):** Verify primary UI flows against the **production static build** (`vite preview`) and assert zero uncaught `pageerror` or `console.error` events. For movement, animations, or interactive state changes, assert the actual observable change (such as updated coordinates, layout, or state), not only that a DOM container mounted.
+
+## 4. Verification Pipeline (Run Bare — Never Pipe Exit Codes)
+Before committing or finishing a milestone, run every check bare (never pipe through `tail` or `head` in a way that masks exit codes):
+
+```bash
+npm run check     # svelte-kit sync && svelte-check
+npm run lint      # biome check
+npm test          # vitest unit suites
+npm run build     # static production build + static/version.json
+npm run test:e2e  # headless Playwright against built preview
+```
+
+Never weaken assertions, skip failing tests, or fabricate passing results.
+
+## 5. Resilience, Cleanup & Visual Craft
+- **Persistence Safety:** Include an explicit schema version in `localStorage` payloads and gracefully reset corrupt or incompatible saves without crashing.
+- **Resource Cleanup:** Cleanly cancel `requestAnimationFrame` loops, event listeners, and `visibilitychange` handlers on component unmount or mode switch. Respect `prefers-reduced-motion`.
+- **Use Your Tools Proactively:**
+  - Run the **Svelte MCP** `svelte-autofixer` on newly created or non-trivial `.svelte` components, and query `get-documentation` for Svelte 5 directives, runes, or SvelteKit APIs before finalizing a milestone instead of relying on memory.
+  - Follow the **Impeccable** skill for visual hierarchy, dark sci-fi craft, legibility, and responsive layout, and visually verify the rendered board via headless screenshots when polishing the UI.
+- **Clean Git Checkpoints:** Commit cohesive, verified units of work at milestone completion so the next milestone session can cleanly inspect `git log` and current source.

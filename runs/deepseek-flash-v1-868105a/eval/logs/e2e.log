@@ -1,0 +1,37 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 28 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/graphics.spec.ts:161:1 › reduced motion forces the classic HUD and strips heavy animations (531ms)
+  ✓   3 [chromium] › tests/e2e/graphics.spec.ts:197:1 › falls back to classic on low-core hardware (163ms)
+  ✓   4 [chromium] › tests/e2e/graphics.spec.ts:217:1 › pauses the canvas when hidden and cancels every frame loop on mode switch (704ms)
+  ✓   1 [chromium] › tests/e2e/graphics.spec.ts:89:1 › defaults to enhanced on capable hardware and persists the mode mid-game (1.8s)
+  ✓   5 [chromium] › tests/e2e/graphics.spec.ts:298:1 › animates a wormhole warp with a hyperspace streak (2.0s)
+  ✓   6 [chromium] › tests/e2e/graphics.spec.ts:320:1 › swirls a vortex ring when a ship is trapped in the Black Hole (2.4s)
+  ✓   8 [chromium] › tests/e2e/polish.spec.ts:59:1 › auto-saves the exact state and resumes it after a reload (1.7s)
+  ✓   9 [chromium] › tests/e2e/polish.spec.ts:96:1 › offers a fresh launch that replaces the saved match (1.5s)
+  ✓  10 [chromium] › tests/e2e/polish.spec.ts:117:1 › discards a corrupt save without crashing and starts clean (557ms)
+  ✓  11 [chromium] › tests/e2e/polish.spec.ts:142:1 › discards an incompatible save schema gracefully (190ms)
+  ✓   7 [chromium] › tests/e2e/graphics.spec.ts:344:1 › floats a +200 CR badge when a ship flies past Earth (5.6s)
+  ✓  12 [chromium] › tests/e2e/polish.spec.ts:163:1 › opens the Property Inspector for any tile without disturbing the turn (1.3s)
+  ✓  14 [chromium] › tests/e2e/polish.spec.ts:248:1 › persists the mute toggle across reloads (460ms)
+  ✓  15 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (157ms)
+  ✓  16 [chromium] › tests/e2e/space-monopoly.spec.ts:108:1 › renders 28 labeled spaces with 2x2 token stacks and all four pilots (391ms)
+  ✓  13 [chromium] › tests/e2e/polish.spec.ts:228:1 › shows an owned sector's owner and rent in the inspector (1.4s)
+  ✓  17 [chromium] › tests/e2e/space-monopoly.spec.ts:132:1 › rolls dice, moves the active ship, and rotates 2-player turns (2.8s)
+  ✓  19 [chromium] › tests/e2e/space-monopoly.spec.ts:192:1 › warps Wormhole Alpha to Wormhole Beta without passing Earth (3.6s)
+  ✓  18 [chromium] › tests/e2e/space-monopoly.spec.ts:158:1 › wraps from space 26 to 2 and awards the Earth Mission Grant (9.3s)
+  ✓  21 [chromium] › tests/e2e/space-monopoly.spec.ts:242:1 › traps a landing ship in the Black Hole and releases it by paying fuel (2.3s)
+  ✓  20 [chromium] › tests/e2e/space-monopoly.spec.ts:214:1 › warps Wormhole Beta to Alpha, passing Earth for a 200 CR grant (5.6s)
+  ✓  23 [chromium] › tests/e2e/space-monopoly.spec.ts:416:1 › claims a planet, shows ownership, and collect rent automatically (1.4s)
+  ✓  22 [chromium] › tests/e2e/space-monopoly.spec.ts:271:1 › escapes the Black Hole with doubles and moves the rolled distance (4.3s)
+  ✓  24 [chromium] › tests/e2e/space-monopoly.spec.ts:452:1 › builds Outposts on landing and caps at three without the color pair (7.5s)
+  ✓  26 [chromium] › tests/e2e/twists.spec.ts:37:1 › configures a custom 3-player match with Quick Start and Turn Limit (960ms)
+  ✓  27 [chromium] › tests/e2e/twists.spec.ts:72:1 › draws a styled Cosmic Anomaly card and blocks the turn until acknowledged (1.2s)
+  ✓  28 [chromium] › tests/e2e/twists.spec.ts:104:1 › shows a non-intrusive turn-handoff banner for the next pilot (335ms)
+  ✓  25 [chromium] › tests/e2e/space-monopoly.spec.ts:510:1 › starbase rent forces liquidation, bankruptcy, and the victory modal (17.7s)
+
+  28 passed (45.1s)

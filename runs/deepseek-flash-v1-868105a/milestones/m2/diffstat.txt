@@ -1,0 +1,16 @@
+ src/lib/components/board/Board.svelte           |  10 +
+ src/lib/components/board/BoardTile.svelte       | 188 ++++++++-
+ src/lib/components/hud/GameHud.svelte           | 102 ++++-
+ src/lib/components/hud/LiquidationDialog.svelte | 433 +++++++++++++++++++++
+ src/lib/components/hud/PurchaseDialog.svelte    | 244 ++++++++++++
+ src/lib/components/hud/UpgradeDialog.svelte     | 377 ++++++++++++++++++
+ src/lib/components/hud/VictoryDialog.svelte     | 349 +++++++++++++++++
+ src/lib/engine/economy.test.ts                  | 487 ++++++++++++++++++++++++
+ src/lib/engine/economy.ts                       | 208 ++++++++++
+ src/lib/engine/game.test.ts                     |  10 +-
+ src/lib/engine/game.ts                          | 447 ++++++++++++++++++++--
+ src/lib/engine/types.ts                         |  44 ++-
+ src/lib/stores/game.svelte.ts                   |  35 ++
+ src/routes/+page.svelte                         |   7 +
+ tests/e2e/space-monopoly.spec.ts                | 329 +++++++++++++++-
+ 15 files changed, 3229 insertions(+), 41 deletions(-)

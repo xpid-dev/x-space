@@ -1,0 +1,18 @@
+ .github/workflows/deploy.yml              |  73 ++++
+ .gitignore                                |   2 +
+ src/app.css                               |  23 +
+ src/lib/components/board/Board.svelte     | 163 +++++++
+ src/lib/components/board/BoardTile.svelte | 239 ++++++++++
+ src/lib/components/board/TokenGrid.svelte |  81 ++++
+ src/lib/components/board/theme.ts         |  33 ++
+ src/lib/components/hud/DiceDisplay.svelte |  92 ++++
+ src/lib/components/hud/GameHud.svelte     | 700 ++++++++++++++++++++++++++++++
+ src/lib/engine/board.ts                   | 371 ++++++++++++++++
+ src/lib/engine/game.test.ts               | 323 ++++++++++++++
+ src/lib/engine/game.ts                    | 344 +++++++++++++++
+ src/lib/engine/types.ts                   | 106 +++++
+ src/lib/stores/game.svelte.ts             |  32 ++
+ src/routes/+page.svelte                   | 214 ++++++++-
+ static/.nojekyll                          |   0
+ tests/e2e/space-monopoly.spec.ts          | 247 +++++++++++
+ 17 files changed, 3038 insertions(+), 5 deletions(-)

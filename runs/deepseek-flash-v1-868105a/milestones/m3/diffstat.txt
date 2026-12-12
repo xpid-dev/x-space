@@ -1,0 +1,20 @@
+ src/lib/components/board/ShipGlyph.svelte          |  26 +
+ src/lib/components/board/TokenGrid.svelte          |  14 +-
+ src/lib/components/hud/CardDialog.svelte           | 270 +++++++++
+ src/lib/components/hud/GameHud.svelte              | 281 ++++++++--
+ .../components/hud/HostileTakeoverDialog.svelte    | 242 ++++++++
+ src/lib/components/hud/SetupDialog.svelte          | 537 ++++++++++++++++++
+ src/lib/components/hud/TurnBanner.svelte           | 165 ++++++
+ src/lib/components/hud/VictoryDialog.svelte        |   5 +-
+ src/lib/engine/cards.test.ts                       | 151 +++++
+ src/lib/engine/cards.ts                            | 355 ++++++++++++
+ src/lib/engine/economy.ts                          |   7 +
+ src/lib/engine/game.test.ts                        |  16 +-
+ src/lib/engine/game.ts                             | 616 +++++++++++++++++++--
+ src/lib/engine/twists.test.ts                      | 433 +++++++++++++++
+ src/lib/engine/types.ts                            |  38 ++
+ src/lib/stores/game.svelte.ts                      |  26 +
+ src/routes/+page.svelte                            |   8 +
+ tests/e2e/space-monopoly.spec.ts                   |  50 +-
+ tests/e2e/twists.spec.ts                           | 120 ++++
+ 19 files changed, 3231 insertions(+), 129 deletions(-)
