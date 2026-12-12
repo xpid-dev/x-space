@@ -1,0 +1,69 @@
+{
+  "sourceFiles": 77,
+  "sourceLoc": 11226,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 2,
+    "lib/components": 41,
+    "lib/engine": 15,
+    "lib/format.ts": 1,
+    "lib/graphics": 8,
+    "lib/stores": 4,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 434,
+    "app.html": 12,
+    "lib/audio": 629,
+    "lib/components": 1990,
+    "lib/engine": 4732,
+    "lib/format.ts": 48,
+    "lib/graphics": 2230,
+    "lib/stores": 988,
+    "lib/utils.ts": 6,
+    "routes": 157
+  },
+  "engineLeaks": [
+    {
+      "file": "src/lib/engine/board.ts",
+      "line": 41,
+      "kind": "browser global in engine"
+    },
+    {
+      "file": "src/lib/engine/game.ts",
+      "line": 7,
+      "kind": "browser global in engine"
+    },
+    {
+      "file": "src/lib/engine/types.ts",
+      "line": 5,
+      "kind": "browser global in engine"
+    },
+    {
+      "file": "src/lib/engine/types.ts",
+      "line": 5,
+      "kind": "browser global in engine"
+    }
+  ],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 9,
+  "unitTestCases": 111,
+  "e2eTestFiles": 8,
+  "e2eTestCases": 27,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 422869
+  }
+}
