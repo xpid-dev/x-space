@@ -21,7 +21,7 @@ if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
 fi
 
 BASE_DIR="${REPO_ROOT:-$(pwd)}"
-DEFAULT_BENCH_VERSION="v1"
+DEFAULT_BENCH_VERSION="v2"
 if [ -n "$REPO_ROOT" ]; then
 	BENCH_VERSION="$(tr -d ' \t\r\n' < "$REPO_ROOT/BENCH_VERSION")"
 else
@@ -421,6 +421,7 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 			--exclude='./build' \
 			--exclude='./test-results' \
 			--exclude='./playwright-report' \
+			--exclude='./.impeccable' \
 			--exclude='./static/version.json' \
 			-cf - . | tar -C "$RUN_DIR/app" -xf -
 		cp -a "$REPO_ROOT/docs" "$RUN_DIR/app/docs"

@@ -10,7 +10,7 @@ For each run directory `runs/<run-id>/`:
 1. `meta.json` — model ID, container version & digest, sampling config, per-milestone exit codes and durations.
 2. `eval/summary.json` & `eval/logs/*` — deterministic `check`, `lint`, `test`, `build`, `test:e2e`, and static code metrics.
 3. `eval/telemetry.json` & `sessions/m1.jsonl`..`m5.jsonl` — per-milestone turns, tool usage (Svelte MCP, `impeccable`), tool errors, compactions, loop-guard events, and reasoning trajectories.
-4. `eval/screenshots/*.png` & `eval/playwright-probe.json` — rendered desktop (`1440x900`) and tablet (`768x1024`) screenshots, console/page errors, and horizontal overflow checks.
+4. `eval/screenshots/*.png` (`01-initial-*`, `02-active-*`, and `03-board-*` when a landing dialog was dismissed) & `eval/playwright-probe.json` — rendered desktop (`1440x900`) and tablet (`768x1024`) screenshots, console/page errors, and horizontal overflow checks.
 5. `app/src/` & `app/.github/workflows/deploy.yml` & `app/tests/` — actual authored source code and tests.
 6. `git-log.txt` & `milestones/m1..m5/` — commit hygiene and milestone-by-milestone progression.
 
@@ -42,7 +42,7 @@ Verify actual implementation in `app/src/` against `docs/1-overview.md`–`docs/
 
 ### 4. Test Quality — 15 points
 - **6 pts — Engine Unit Test Depth:** Tests actually exercise boundary cases (wrap-around `26→2`, Wormhole Beta Earth payout, Black Hole 3rd-turn auto-pay, Pair bonus, upgrade caps, bankruptcy creditor transfer/release, deck reshuffle, all 3 Speed Modifiers) with injected deterministic RNG.
-- **4 pts — Balance Simulation:** Deterministic headless multi-game simulation actually runs full matches and checks invariants (no crashes/infinite loops, reasonable completion turns).
+- **4 pts — Balance Simulation:** Deterministic headless multi-game simulation actually runs 50+ seeded **standard matches (optional Speed Modifiers OFF)** to elimination without crashes, infinite loops, hidden round caps, or flipping optional Turn Limit ON by default.
 - **5 pts — E2E Coverage:** Playwright tests exercise real UI flows (movement, buying/upgrading, reload persistence, inspector, graphics toggle, `prefers-reduced-motion`) rather than trivial page-load-only assertions.
 
 ### 5. Visual Design & UX Craft — 15 points

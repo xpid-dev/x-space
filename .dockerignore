@@ -8,4 +8,5 @@ starter/.svelte-kit
 starter/build
 starter/test-results
 starter/playwright-report
+starter/.impeccable
 starter/static/version.json

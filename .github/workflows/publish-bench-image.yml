@@ -176,8 +176,10 @@ jobs:
             command -v svelte-mcp
             test -x "$IMPECCABLE_BROWSER"
             test -f /opt/starter/package.json
+            test -f /opt/starter/scripts/screenshot.mjs
             test ! -e /opt/starter/node_modules
             test -f /opt/docs/1-overview.md
+            test -f /opt/docs/DESIGN-BRIEF.md
             test -x /opt/bench-scripts/collect-evidence.sh
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
@@ -207,8 +209,10 @@ jobs:
             command -v svelte-mcp
             test -x "$IMPECCABLE_BROWSER"
             test -f /opt/starter/package.json
+            test -f /opt/starter/scripts/screenshot.mjs
             test ! -e /opt/starter/node_modules
             test -f /opt/docs/1-overview.md
+            test -f /opt/docs/DESIGN-BRIEF.md
             test -x /opt/bench-scripts/collect-evidence.sh
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
