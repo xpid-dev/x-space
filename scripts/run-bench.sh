@@ -42,7 +42,10 @@ THINKING="high"
 FROM_M=1
 TO_M=5
 ONLY_M=0
-TIMEOUT_SECS=3600
+# Milestone hang-killer, not a budget: 7200s covers the slowest observed
+# milestone (qwen3.8 m5 ~7.2k s incl. gate snapshots); per-test diagnosis
+# comes from the test runners themselves. Override per model with --timeout.
+TIMEOUT_SECS=7200
 FORCE=0
 KEEP_WORK=0
 EVAL_ONLY=0
@@ -73,7 +76,7 @@ Options:
   --from <1..5>         Start at milestone N (default: 1)
   --to <1..5>           Stop after milestone N (default: 5)
   --only <1..5>         Run only milestone N
-  --timeout <seconds>   Per-milestone timeout in seconds (default: 3600)
+  --timeout <seconds>   Per-milestone timeout in seconds (default: 7200)
   --strict              Fail if repo harness is dirty/mismatched or image revision is unpinned
   --force               Overwrite an existing run directory
   --keep-work           Keep app/.git and build artifacts (skip git-checkin cleanup)
@@ -595,11 +598,14 @@ run_milestone() {
 
 			echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
 
-			# Non-destructive per-milestone verification snapshot
-			CHECK_RC=0; timeout 120s npm run check > /milestone-out/check.log 2>&1 || CHECK_RC=$?
-			LINT_RC=0;  timeout 120s npm run lint  > /milestone-out/lint.log  2>&1 || LINT_RC=$?
-			TEST_RC=0;  timeout 120s npm test      > /milestone-out/test.log  2>&1 || TEST_RC=$?
-			BUILD_RC=0; timeout 120s npm run build > /milestone-out/build.log 2>&1 || BUILD_RC=$?
+			# Non-destructive per-milestone verification snapshot. These are
+			# last-resort hang-killers, not time budgets: per-test timeouts in the
+			# runners provide diagnosis; 600s leaves room for legitimately slow
+			# suites on slow hosts. rc=124 in checks.json means hung, not slow.
+			CHECK_RC=0; timeout 600s npm run check > /milestone-out/check.log 2>&1 || CHECK_RC=$?
+			LINT_RC=0;  timeout 600s npm run lint  > /milestone-out/lint.log  2>&1 || LINT_RC=$?
+			TEST_RC=0;  timeout 600s npm test      > /milestone-out/test.log  2>&1 || TEST_RC=$?
+			BUILD_RC=0; timeout 600s npm run build > /milestone-out/build.log 2>&1 || BUILD_RC=$?
 
 			cat > /milestone-out/checks.json <<JSON
 {
