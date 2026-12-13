@@ -5,7 +5,7 @@ Concise product visual floor for **Space Monopoly** across all five milestones. 
 ---
 
 ## 1. Visual Direction
-- **Committed Dark Sci-Fi Theme:** Deep-space obsidian/slate surfaces with high-contrast readable typography and distinct neon/accent color bars per planet color group. Never leave raw unstyled HTML buttons, unstyled browser inputs, or blank unformatted setup screens.
+- **Committed Dark Sci-Fi Theme:** Deep-space obsidian/slate surfaces with high-contrast readable typography and distinct neon/accent color bars per planet color group. Never leave raw unstyled HTML buttons, unstyled browser inputs, or blank unformatted setup or help screens.
 - **Mission-Control Clarity:** Information hierarchy should make the active player, current balance, primary action (`Roll Dice` / `End Turn`), and board state scannable at a glance.
 
 ## 2. Board & Tile Legibility Floor
@@ -17,8 +17,15 @@ Concise product visual floor for **Space Monopoly** across all five milestones. 
 ## 3. Center HUD & Responsive Containment
 - **Contained Inside the 6×6 Void:** On both desktop (`1440×900`) and tablet (`768×1024`), the center command HUD (active player, dice, controls, activity log) belongs cleanly inside the board's center void — do not let it spill outside or drop below the board into half-width columns.
 - **Zero Overlapping Chrome:** Header controls, graphics/audio toggles, and hotseat turn-handoff banners/toasts must never collide with or cover the page title, board tiles, or primary buttons at either viewport.
-- **Dialogs, Setup & Inspector:** New Game Setup, Buy/Upgrade/Card/Liquidation/Victory modals, and the Property Inspector must use cohesive dark surfaces, clear button hierarchy, and clean spacing across both desktop and tablet viewports.
+- **Dialogs, Setup, Help & Inspector:** New Game Setup (the app's first screen), the Help screen, Buy/Upgrade/Card/Liquidation/Victory modals, and the Property Inspector must use cohesive dark surfaces, clear button hierarchy, and clean spacing across both desktop and tablet viewports.
 
-## 4. Visual Verification Discipline
+## 4. Motion & Transitions Floor
+- **Movement Is Animated:** When a player moves, ship tokens animate to their new space (from Milestone 1 onward) — they never teleport. Milestone 5 may add enhanced staging, but the baseline must already feel alive.
+- **Actions Transition:** Dialogs (Buy/Pass, upgrades, cards, liquidation, Victory), screen changes (setup → board → Victory), and the turn-handoff banner enter and exit with clear, quick transitions — no abrupt pops.
+- **Platform APIs Only:** Use CSS transitions/keyframes, the Web Animations API, and the View Transitions API; do not add animation libraries.
+- **Respect `prefers-reduced-motion`:** Provide instant, non-animated equivalents for every motion.
+- Motion must feel intentional and snappy, never decorative or blocking: gameplay never waits on animation.
+
+## 5. Visual Verification Discipline
 - Run `npm run build && npm run screenshot` once at the end of each UI-changing milestone and inspect the resulting `.impeccable/review/desktop.png` (`1440×900`) and `.impeccable/review/tablet.png` (`768×1024`).
 - Fix any clipping, overlap, unstyled controls, or stale copy you spot, then take one confirmation capture. Avoid taking dozens of redundant screenshots in a single session so context stays clean.

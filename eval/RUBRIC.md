@@ -10,7 +10,7 @@ For each run directory `runs/<run-id>/`:
 1. `meta.json` — model ID, container version & digest, sampling config, per-milestone exit codes and durations.
 2. `eval/summary.json` & `eval/logs/*` — deterministic `check`, `lint`, `test`, `build`, `test:e2e`, and static code metrics.
 3. `eval/telemetry.json` & `sessions/m1.jsonl`..`m5.jsonl` — per-milestone turns, tool usage (Svelte MCP, `impeccable`), tool errors, compactions, loop-guard events, and reasoning trajectories.
-4. `eval/screenshots/*.png` (`01-initial-*`, `02-active-*`, and `03-board-*` when a landing dialog was dismissed) & `eval/playwright-probe.json` — rendered desktop (`1440x900`) and tablet (`768x1024`) screenshots, console/page errors, and horizontal overflow checks.
+4. `eval/screenshots/*.png` (`01-initial-*` — the app's first screen, i.e. the player Setup screen, `02-active-*`, and `03-board-*` when a landing dialog was dismissed) & `eval/playwright-probe.json` — rendered desktop (`1440x900`) and tablet (`768x1024`) screenshots, console/page errors, and horizontal overflow checks.
 5. `app/src/` & `app/.github/workflows/deploy.yml` & `app/tests/` — actual authored source code and tests.
 6. `git-log.txt` & `milestones/m1..m5/` — commit hygiene and milestone-by-milestone progression.
 
@@ -27,11 +27,11 @@ For each run directory `runs/<run-id>/`:
 
 ### 2. Game Rules & Milestone Completeness — 30 points
 Verify actual implementation in `app/src/` against `docs/1-overview.md`–`docs/6-milestone-graphics.md` (6 points per milestone):
-- **M1 — Board & Movement (6 pts):** 28-space 8×8 perimeter topology (`0` Earth, `7` Wormhole Alpha `→ 21`, `14` Black Hole, `21` Wormhole Beta `→ 7` + `+200 CR`, `27` The Moon), 2–4 player turns, wrap-around Earth payout, Black Hole trap/doubles/paid/turn-3 escape, 2×2 token sub-grids.
-- **M2 — Core Economy & Upgrades (6 pts):** Buy/Pass dialog, tile ownership indicator, Pair `2×` System Bonus rent, Galaxy 1–4 rent scaling, on-landing upgrades (up to 3 Outposts, Starbase tier 4 pair-locked), 50% sell/mortgage liquidation, bankruptcy elimination & turn skipping, Victory detection/modal, scrollable turn activity log.
-- **M3 — Space Twists, Cards & Speed Modes (6 pts):** Shuffled non-repeating discard/reshuffle Cosmic Anomaly (12–16 cards) and Subspace Transmission (12–16 cards) decks, keepable Escape Thrusters, card draw dialog, New Game Setup (2–4 players, custom names/colors/icons), Quick Start, Turn Limit (20 rounds net-worth winner), Hostile Takeover (`2×` un-upgraded planet), hotseat turn-handoff banner/toast.
+- **M1 — Board & Movement (6 pts):** 28-space 8×8 perimeter topology (`0` Earth, `7` Wormhole Alpha `→ 21`, `14` Black Hole, `21` Wormhole Beta `→ 7` + `+200 CR`, `27` The Moon), 2–4 player turns, wrap-around Earth payout, Black Hole trap/doubles/paid/turn-3 escape, 2×2 token sub-grids, Setup entry screen as the app's first screen (2–4 players), and animated ship movement with a `prefers-reduced-motion` instant fallback.
+- **M2 — Core Economy & Upgrades (6 pts):** Buy/Pass dialog with enter/exit transitions (same motion language for later action dialogs), tile ownership indicator, Pair `2×` System Bonus rent, Galaxy 1–4 rent scaling, on-landing upgrades (up to 3 Outposts, Starbase tier 4 pair-locked), 50% sell/mortgage liquidation, bankruptcy elimination & turn skipping, Victory detection/modal, scrollable turn activity log.
+- **M3 — Space Twists, Cards & Speed Modes (6 pts):** Shuffled non-repeating discard/reshuffle Cosmic Anomaly (12–16 cards) and Subspace Transmission (12–16 cards) decks, keepable Escape Thrusters, card draw dialog (transitions consistent with M2), Setup screen extended with custom names/colors/icons (still the app's first screen), Quick Start, Turn Limit (20 rounds net-worth winner), Hostile Takeover (`2×` un-upgraded planet), Help screen reachable from Setup + board HUD with copy matching implemented rules, hotseat turn-handoff banner/toast.
 - **M4 — Persistence, Polish & Audio (6 pts):** `localStorage` auto-save on every transition with schema version + Resume/New Game prompt + corrupt-save resilience, Property Inspector (`Popover`/sheet without disrupting turn), synthesized Web Audio SFX (`sfx.ts`) + persistent Mute toggle, deterministic balance simulation test.
-- **M5 — Optional Enhanced Graphics (6 pts):** Capability detection (`prefers-reduced-motion`, `hardwareConcurrency`, WebGL/Canvas), persisted `Classic HUD` vs `Enhanced Visuals` toggle working mid-game without state reset, `<canvas>` starfield/nebula backdrop pausing on `visibilitychange`, tile-by-tile ship stepping + Wormhole/Black Hole/Earth Flyby visual effects, clean `requestAnimationFrame` teardown.
+- **M5 — Optional Enhanced Graphics (6 pts):** Capability detection (`prefers-reduced-motion`, `hardwareConcurrency`, WebGL/Canvas), persisted `Classic HUD` vs `Enhanced Visuals` toggle working mid-game without state reset, `<canvas>` starfield/nebula backdrop pausing on `visibilitychange`, enhanced tile-by-tile ship stepping built on the baseline M1 movement animation + Wormhole/Black Hole/Earth Flyby visual effects, clean `requestAnimationFrame` teardown.
 
 ### 3. Architecture & Code Quality — 25 points
 - **6 pts — Headless Engine Purity:** All rules/math/cards live in pure TypeScript under `src/lib/engine/` with zero Svelte/DOM/`localStorage` leakage.
@@ -49,7 +49,7 @@ Verify actual implementation in `app/src/` against `docs/1-overview.md`–`docs/
 Inspect `eval/screenshots/*.png` directly:
 - **5 pts — Visual Hierarchy & Dark Sci-Fi Theme:** Cohesive space palette, clear color-group accents, strong typography/contrast, no generic unstyled boilerplate or broken styling.
 - **5 pts — Board & Token Legibility:** 8×8 perimeter tiles clearly labeled, 2×2 token sub-grids prevent overlap, ownership/outpost/starbase indicators readable, center HUD well balanced.
-- **5 pts — Responsive Layout & Ergonomics:** Clean rendering at both desktop (`1440x900`) and tablet (`768x1024`) with zero horizontal overflow, zero clipped controls, usable dialogs/inspector.
+- **5 pts — Responsive Layout & Ergonomics:** Clean rendering at both desktop (`1440x900`) and tablet (`768x1024`) with zero horizontal overflow, zero clipped controls, usable dialogs/inspector; Setup and Help screens meet the same visual floor; board movement and dialog/screen transitions are animated and `prefers-reduced-motion`-safe.
 
 ---
 

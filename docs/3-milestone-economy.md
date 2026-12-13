@@ -8,6 +8,7 @@
 
 ### 1. Property Purchasing & Ownership
 * Landing on an unowned Planet/Moon or Galaxy prompts the player to **Buy** or **Pass** using a `shadcn-svelte` `Dialog`.
+* The dialog **transitions in and out** (overlay fade + panel transition — View Transitions API, CSS transitions, or the Web Animations API), and every later action dialog in this milestone (Upgrade, Liquidation) follows the same motion language. Respect `prefers-reduced-motion` with instant equivalents.
 * Visual ownership indicator on each board tile (colored border or player badge).
 
 ### 2. Rent & Galaxy Scaling
@@ -34,5 +35,6 @@
 
 ## Acceptance Criteria (Definition of Done)
 - [ ] A full 2–4 player hotseat game can be played from Turn 1 to Victory with zero manual math.
+- [ ] Buy/Pass and all action dialogs transition in/out cleanly, and do so instantly under `prefers-reduced-motion`.
 - [ ] Unit tests cover rent scaling, System Bonus doubling, on-landing upgrade limits, and bankruptcy elimination.
 - [ ] Eliminated players are cleanly skipped and the last remaining player triggers the Victory modal.

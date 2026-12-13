@@ -9,8 +9,11 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
 - `Containerfile` — benchmark image (Pi, Svelte MCP, Playwright, impeccable
   engine); everything version-locked at build time
 - `pi-config/` — Pi config baked into the image (settings, MCP servers,
-  milestone prompts, skills, loop-guard extension). Its `AGENTS.md` is for the
-  evaluated agent inside the container, not for agents working on this repo
+  milestone prompts, skills, loop-guard and web-search extensions). Its
+  `AGENTS.md` is for the evaluated agent inside the container, not for agents
+  working on this repo. The web-search extension reads `DEEPSEEK_API_KEY` from
+  the operator environment at runtime (`run-bench.sh` forwards it by reference,
+  never in argv) — never bake the key into the image or commit it
 - `scripts/run-bench.sh` — drives the container per milestone;
   `scripts/analyze_evidence.py` — telemetry/code metrics
 - `runs/<model>-v<bench>-<commit>/` — archived run artifacts (sessions, eval,

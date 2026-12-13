@@ -10,13 +10,15 @@ Concise engineering standards for building **Space Monopoly** as a static Svelte
 - **Two-Way-Door Decisions vs. Spec Integrity:** When a milestone leaves small details open (starting credits, rent curves, card flavor text, visual micro-interactions), pick a clean, documented default and move on. Never silently flip optional Speed Modifiers ON by default or add undocumented rule caps that contradict the spec.
 - **Small Verified Increments:** Keep modules cohesive (~100–250 LOC where practical), verify (`npm run check` / `npm test`) after each module instead of authoring large blocks blind, and prefer surgical `edit` patches over rewriting entire files or patching via shell scripts.
 - **Reactive UI Layer:** Keep Svelte 5 state wrappers and `localStorage` sync under `src/lib/stores/`, audio synthesis under `src/lib/audio/`, and UI components under `src/lib/components/`.
+- **Motion Lives in the View Layer:** Engine transitions stay pure and synchronous — the UI animates toward already-settled state. Animate ship movement (Milestone 1 onward) and action/screen transitions (dialogs from Milestone 2 onward) with modern browser capabilities: CSS transitions/keyframes, the Web Animations API, and the View Transitions API. Respect `prefers-reduced-motion` everywhere with instant equivalents. E2E asserts settled observable state (coordinates, visibility), never mid-animation and never with blind sleeps.
 - **Static SPA Only:** `@sveltejs/adapter-static` with `fallback: '404.html'` and `ssr = false` in `src/routes/+layout.ts`. No server routes, server secrets, or backend dependencies.
 - **Svelte 5 Runes Idiomatically:** Use `$state`, `$derived`, `$props`, `$bindable` (only when needed), and snippets (`{@render ...}`). Do not use legacy Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`). Use `$effect` only for external side effects (DOM listeners, `localStorage`, `<canvas>` loops, Web Audio) and always return a cleanup function.
 - **Strict TypeScript:** Avoid `any` and unsafe casts. Model game states, space variants, and actions with discriminated unions and explicit types.
 
 ## 2. Dependencies & Pre-Bundled UI Primitives
 - Prefer the libraries already installed in `package.json` (`bits-ui`, `@lucide/svelte`, `tailwind-variants`, `clsx`, `tailwind-merge`, Tailwind CSS v4) and the pre-installed `shadcn-svelte` primitives under `src/lib/components/ui/`.
-- Do not add unnecessary npm dependencies or assume live internet access during runs.
+- Do not add unnecessary npm dependencies or assume live internet access during runs — the game build stays offline and dependency-free, and there are no npm dependencies for animation (platform APIs only).
+- The harness provides **`web_search`** / **`web_fetch`** tools (DeepSeek Search & Fetch APIs) for **your research only** — current documentation, browser API support, package facts. They are not part of the game; never use them to pull packages or network calls into the app. If they report "not configured", continue without them.
 
 ## 3. Testing & TDD Discipline
 - **Behavioral Unit Tests (Vitest):** Write fast, deterministic unit tests for every rule, state transition, edge case, and bug fix. Inject RNG/dice functions and clocks so tests never flake or sleep.

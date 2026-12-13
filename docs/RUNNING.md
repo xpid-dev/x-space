@@ -84,6 +84,13 @@ $EDITOR models.json
 >   "${MODEL_API_KEY}"` and export `MODEL_API_KEY` in your shell
 >   (`run-bench.sh` forwards any `${VAR}` referenced in `models.json` and
 >   scrubs literal keys from `models.sanitized.json`).
+> - **Web research tools (optional):** The evaluated agent gets `web_search` /
+>   `web_fetch` tools (DeepSeek Search & Fetch APIs, baked in via
+>   [pi-config/extensions/web-search.ts](../pi-config/extensions/web-search.ts)).
+>   Export `DEEPSEEK_API_KEY` before running to enable them; `run-bench.sh`
+>   forwards the key by reference (bare `-e`, value never in argv) and never
+>   bakes or commits it. Without the key the tools report "not configured" and
+>   the benchmark runs unchanged.
 
 ### 2. Run the Benchmark (Milestones 1–5)
 
