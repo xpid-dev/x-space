@@ -139,6 +139,7 @@ try {
 			}
 
 			let activeMetrics = null;
+			let dismissedModal = false;
 			if (enteredGame || rolledDice) {
 				const activeShot = `02-active-${vp.name}.png`;
 				await page.screenshot({ path: resolve(shotsDir, activeShot), fullPage: true });
@@ -148,12 +149,36 @@ try {
 					innerWidth: window.innerWidth,
 					horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2
 				}));
+
+				// If rolling opened a purchase/card dialog over the board, resolve or dismiss it
+				// and capture an unobstructed active-board screenshot for gallery & visual grading.
+				const dialog = page.locator('[role="dialog"]').first();
+				if (await dialog.isVisible().catch(() => false)) {
+					const actionBtn = dialog
+						.getByRole('button', {
+							name: /\b(buy|claim|continue|ok|acknowledge|pass|close|dismiss|skip)\b/i
+						})
+						.first();
+					if (await actionBtn.isVisible().catch(() => false)) {
+						await actionBtn.click().catch(() => {});
+					} else {
+						await page.keyboard.press('Escape').catch(() => {});
+					}
+					await page.waitForTimeout(500);
+					if (!(await dialog.isVisible().catch(() => false))) {
+						dismissedModal = true;
+						const boardShot = `03-board-${vp.name}.png`;
+						await page.screenshot({ path: resolve(shotsDir, boardShot), fullPage: true });
+						result.screenshots.push(boardShot);
+					}
+				}
 			}
 
 			result.viewports[vp.name] = {
 				initial: initialMetrics,
 				enteredGame,
 				rolledDice,
+				dismissedModal,
 				active: activeMetrics
 			};
 

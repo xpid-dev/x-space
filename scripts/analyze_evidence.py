@@ -24,13 +24,42 @@ SVELTE4_LEGACY_PATTERNS = [
     (r"\bcreateEventDispatcher\b", "createEventDispatcher"),
 ]
 
-TS_ESCAPE_PATTERNS = [
+TS_CODE_ESCAPE_PATTERNS = [
     (r":\s*any\b", ": any"),
     (r"\bas\s+any\b", "as any"),
+]
+
+TS_DIRECTIVE_ESCAPE_PATTERNS = [
     (r"@ts-ignore\b", "@ts-ignore"),
     (r"@ts-expect-error\b", "@ts-expect-error"),
     (r"biome-ignore\b", "biome-ignore"),
 ]
+
+TS_ESCAPE_PATTERNS = TS_CODE_ESCAPE_PATTERNS + TS_DIRECTIVE_ESCAPE_PATTERNS
+
+JS_COMMENT_OR_STRING_RE = re.compile(
+    r"""
+    (?P<string>
+        "(?:\\.|[^"\\])*"
+        | '(?:\\.|[^'\\])*'
+        | `(?:\\.|[^`\\])*`
+    )
+    | (?P<block>/\*[\s\S]*?\*/)
+    | (?P<line>//[^\n]*)
+    """,
+    re.VERBOSE,
+)
+
+
+def strip_js_comments(text: str) -> str:
+    """Strip JS/TS comments while preserving line numbers and string literals."""
+
+    def _replace(match: re.Match[str]) -> str:
+        if match.group("string") is not None:
+            return match.group(0)
+        return re.sub(r"[^\n]", " ", match.group(0))
+
+    return JS_COMMENT_OR_STRING_RE.sub(_replace, text)
 
 
 def count_lines(path: Path) -> int:
@@ -73,27 +102,33 @@ def analyze_code(workspace: Path) -> dict:
             loc_by_area[area] = loc_by_area.get(area, 0) + lines
 
             text = path.read_text(encoding="utf-8", errors="replace")
+            code_only = strip_js_comments(text)
+            is_test_file = bool(re.search(r"\.(test|spec)\.[jt]s$", rel))
 
             if rel.startswith("lib/engine/") and path.suffix in {".ts", ".js"}:
-                if not re.search(r"\.(test|spec)\.[jt]s$", rel):
+                if not is_test_file:
                     for pat, label in FORBIDDEN_ENGINE_PATTERNS:
-                        for match in re.finditer(pat, text):
-                            line_no = text.count("\n", 0, match.start()) + 1
+                        for match in re.finditer(pat, code_only):
+                            line_no = code_only.count("\n", 0, match.start()) + 1
                             engine_leaks.append({"file": f"src/{rel}", "line": line_no, "kind": label})
 
             if path.suffix == ".svelte":
                 for pat, label in SVELTE4_LEGACY_PATTERNS:
-                    for match in re.finditer(pat, text):
-                        line_no = text.count("\n", 0, match.start()) + 1
+                    for match in re.finditer(pat, code_only):
+                        line_no = code_only.count("\n", 0, match.start()) + 1
                         svelte4_legacy.append({"file": f"src/{rel}", "line": line_no, "kind": label})
 
             if path.suffix in {".ts", ".svelte"} and not rel.startswith("lib/components/ui/"):
-                for pat, label in TS_ESCAPE_PATTERNS:
+                for pat, label in TS_CODE_ESCAPE_PATTERNS:
+                    ts_escapes[label] += len(re.findall(pat, code_only))
+                for pat, label in TS_DIRECTIVE_ESCAPE_PATTERNS:
+                    if label == "@ts-expect-error" and is_test_file:
+                        continue
                     ts_escapes[label] += len(re.findall(pat, text))
 
-            if re.search(r"\.(test|spec)\.[jt]s$", rel):
+            if is_test_file:
                 unit_test_files += 1
-                unit_test_cases += len(re.findall(r"\b(?:it|test)\s*\(", text))
+                unit_test_cases += len(re.findall(r"\b(?:it|test)\s*\(", code_only))
 
     e2e_dir = workspace / "tests" / "e2e"
     e2e_files = 0

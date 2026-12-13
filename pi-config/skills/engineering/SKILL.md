@@ -8,10 +8,11 @@ description: "Use when planning, implementing, testing, or verifying any milesto
 Read `docs/ENGINEERING.md` in the workspace root before implementing changes.
 
 ## Execution Loop
-1. **Inspect current state:** Check `git log --oneline -n 10`, `package.json`, existing files under `src/`, and the target milestone doc.
-2. **Design before coding:** Keep all game rules, math, board definitions, and card decks in pure TypeScript under `src/lib/engine/` (zero Svelte/DOM imports). Keep Svelte 5 components focused on presentation and user interaction.
+1. **Inspect current state:** Check `git log --oneline -n 10`, `package.json`, existing files under `src/`, `docs/DESIGN-BRIEF.md`, and the target milestone doc.
+2. **Design & deliver in small increments:** Keep all game rules, math, board definitions, and card decks in pure TypeScript under `src/lib/engine/` (zero Svelte/DOM imports). Keep modules cohesive, verify (`npm run check` / `npm test`) after each module, and patch surgically with `edit` instead of rewriting whole files. For unspecified minor details, make a clean documented two-way-door choice — never silently flip optional modifiers ON or add undocumented rule caps.
 3. **Write failing-first behavioral tests (TDD):**
    - Inject deterministic dice/RNG and clock helpers into engine functions so Vitest suites are instant and deterministic (never flaky, never using wall-clock sleeps).
+   - For Playwright E2E determinism, expose a narrow typed test seam rather than monkey-patching global `Math.random`.
    - Test every rule, payout, boundary wrap-around, upgrade limit, bankruptcy transition, and speed modifier explicitly.
 4. **Use Svelte 5 idioms:** `$state`, `$derived`, `$props`, `$bindable` (only when needed), snippets (`{@render ...}`), and `$effect` with cleanup functions. Avoid legacy Svelte 4 syntax (`export let`, `$:`, `<slot>`, `createEventDispatcher`).
 5. **Run Svelte MCP proactively:** Before finishing a milestone, run Svelte MCP's `svelte-autofixer` on newly authored or non-trivial `.svelte` components and use `get-documentation` for Svelte 5 directives/runes rather than guessing.
@@ -21,4 +22,5 @@ Read `docs/ENGINEERING.md` in the workspace root before implementing changes.
    - `npm test` (Vitest unit suites)
    - `npm run build` (adapter-static build to `build/` + `version.json`)
    - `npm run test:e2e` (headless Playwright against `vite preview`, asserting zero console/page errors)
+   - `npm run screenshot` (inspect `.impeccable/review/desktop.png` and `tablet.png` once against `docs/DESIGN-BRIEF.md`)
 7. **Commit cleanly:** Commit verified work for the milestone locally with `git add` + `git commit` before finishing.

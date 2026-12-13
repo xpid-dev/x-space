@@ -233,9 +233,9 @@ function chooseScreenshot(runDir) {
 		return best ? join(shots, best.name) : null;
 	};
 	return (
-		pick(["01-initial-desktop.png", "02-active-desktop.png"]) ??
+		pick(["03-board-desktop.png", "01-initial-desktop.png", "02-active-desktop.png"]) ??
 		pick(files.filter((f) => f.endsWith("-desktop.png"))) ??
-		pick(["01-initial-tablet.png", "02-active-tablet.png"]) ??
+		pick(["03-board-tablet.png", "01-initial-tablet.png", "02-active-tablet.png"]) ??
 		pick(files.filter((f) => f.endsWith(".png")))
 	);
 }
