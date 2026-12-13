@@ -12,7 +12,8 @@
 		"lint": "biome check .",
 		"format": "biome check --write .",
 		"test": "vitest run",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"screenshot": "node scripts/screenshot.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

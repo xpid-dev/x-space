@@ -26,7 +26,8 @@
 * Add a persistent **Mute / Unmute** toggle in the HUD header.
 
 ### 4. Automated Balance & Simulation Pass
-* Write a deterministic headless Vitest simulation suite running multiple 2-player and 4-player matches (e.g., 50+ seeded games) to verify zero crashes, zero infinite loops, and balanced property prices/rent curves so standard matches finish cleanly in a fast target turn range (consistent with a 10–20 minute human match).
+* Write a deterministic headless Vitest simulation suite running multiple 2-player and 4-player matches (e.g., 50+ seeded games) to verify zero crashes, zero infinite loops, and balanced property prices/rent curves so **standard matches (all optional Speed Modifiers OFF)** finish cleanly by elimination in a fast target turn range (consistent with a 10–20 minute human match) without hidden round caps.
+* If simulations show standard matches stalling from Mission Grant inflation, tune property prices/rent curves or introduce a transparent, UI-documented escalation mechanic (for example, late-round rent scaling) rather than flipping optional Turn Limit ON by default or adding a silent turn cutoff.
 
 ---
 
@@ -34,3 +35,4 @@
 - [ ] Refreshing or closing the browser mid-turn restores the exact game state on reload.
 - [ ] Clicking any board tile opens a clear Property Inspector without disrupting the active turn.
 - [ ] Web Audio SFX play reliably after first user interaction and respect the Mute toggle.
+- [ ] 50+ seeded standard matches (all optional Speed Modifiers OFF) finish cleanly by elimination without crashes, infinite loops, or undocumented round caps.

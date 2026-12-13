@@ -3,6 +3,7 @@ node_modules/
 build/
 test-results/
 playwright-report/
+.impeccable/review/
 static/version.json
 .env
 .env.*
