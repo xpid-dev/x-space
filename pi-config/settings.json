@@ -1,4 +1,15 @@
 {
 	"$schema": "https://pi.dev/schemas/settings.schema.json",
-	"defaultThinkingLevel": "high"
+	"defaultThinkingLevel": "high",
+	"thinkingBudgets": {
+		"minimal": 1024,
+		"low": 4096,
+		"medium": 12288,
+		"high": 24576
+	},
+	"compaction": {
+		"enabled": true,
+		"reserveTokens": 40960,
+		"keepRecentTokens": 24576
+	}
 }
