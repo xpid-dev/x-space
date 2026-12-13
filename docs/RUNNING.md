@@ -39,7 +39,7 @@ on macOS Apple Silicon).
 ## Quick Start
 
 No repository clone is required — `run-bench.sh` pulls
-`ghcr.io/xpid-dev/x-space:v1` (`amd64` + `arm64`) automatically and seeds the
+`ghcr.io/xpid-dev/x-space:v2` (`amd64` + `arm64`) automatically and seeds the
 starter app, docs, and evaluation scripts directly from the container image.
 
 ### 1. Configure Your Model (`models.json`)
@@ -109,8 +109,8 @@ chmod +x run-bench.sh
 ```
 
 > **Pinning a baseline:** Replace `/main/` in the `raw.githubusercontent.com`
-> URL with a tag such as `/bench/v1/`, or pass
-> `--image ghcr.io/xpid-dev/x-space:v1-<short-sha>`.
+> URL with a tag such as `/bench/v2/` (or `/bench/v1/` for the original
+> baseline), or pass `--image ghcr.io/xpid-dev/x-space:v2-<short-sha>`.
 >
 > **From a cloned repo:** Run `./scripts/run-bench.sh --models ./qwen4-35b-q4km.models.json --name qwen4-35b-q4km --strict`
 > to verify that the local repo `HEAD` matches the container image's
@@ -122,7 +122,7 @@ Useful options:
 - `--runtime <auto|podman|docker|container>`: select container CLI (default:
   `auto`, detects `podman` → `docker` → Apple `container`).
 - `--image <ref>`: override the container image (e.g., pin
-  `ghcr.io/xpid-dev/x-space:v1-<short-sha>`).
+  `ghcr.io/xpid-dev/x-space:v2-<short-sha>`).
 - `--pull`: pull the latest image tag before starting.
 - `--run-dir <dir>`: explicit output directory instead of `--name <slug>`
   (default: `./runs/<slug>-<bench-version>-<short-sha>`).
@@ -161,12 +161,12 @@ curl -fsSLO https://raw.githubusercontent.com/xpid-dev/x-space/main/eval/RUBRIC.
 Then point Antigravity (or your preferred frontier judge harness) at a
 completed run:
 
-> Grade `runs/qwen4-35b-q4km-v1-<sha>` using `RUBRIC.md` (or `eval/RUBRIC.md`)
+> Grade `runs/qwen4-35b-q4km-v2-<sha>` using `RUBRIC.md` (or `eval/RUBRIC.md`)
 > and write `eval/grade.json` and `eval/grade.md`.
 
 Or compare two quants side by side:
 
-> Compare `runs/qwen4-35b-q4_0-v1-<sha>` and `runs/qwen4-35b-q4_k_m-v1-<sha>`
+> Compare `runs/qwen4-35b-q4_0-v2-<sha>` and `runs/qwen4-35b-q4_k_m-v2-<sha>`
 > using `eval/RUBRIC.md`, inspecting their code, screenshots, evidence
 > bundles, and Pi session transcripts.
 
@@ -179,8 +179,8 @@ preserving the full commit history in `history.bundle` and `git-log.txt`), so
 you can check a run straight in:
 
 ```bash
-git add runs/qwen4-35b-q4km-v1-<sha>
-git commit -m "bench(runs): record qwen4-35b-q4km-v1-<sha> run"
+git add runs/qwen4-35b-q4km-v2-<sha>
+git commit -m "bench(runs): record qwen4-35b-q4km-v2-<sha> run"
 ```
 
 ---

@@ -33,7 +33,7 @@ Space Monopoly, delivered in 5 milestones:
 
 Each milestone runs in a **fresh container and a fresh agent session**. Like a real developer picking up the next ticket, each session must inspect and cleanly extend the code written in earlier milestones.
 
-**What the agent gets:** the milestone ticket, the product spec, engineering standards, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright), a Svelte MCP server, engineering & frontend-design skills, and a loop guard.
+**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, and a loop guard.
 
 **What the agent doesn't get:** anything from the host workstation — no prior runs, no host config, no leaked context. Every model receives the identical pinned multi-arch container image and the identical prompts.
 
@@ -80,6 +80,8 @@ Works with **Podman**, **Docker**, and **Apple Containers**.
 | [eval/RUBRIC.md](eval/RUBRIC.md) | The 100-point grading rubric |
 | [docs/1-overview.md](docs/1-overview.md) – [docs/6-milestone-graphics.md](docs/6-milestone-graphics.md) | The Space Monopoly spec and milestone tickets (what the agent receives) |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | Engineering standards (what the agent receives) |
+| [docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) | Product visual floor (what the agent receives) |
+| [analysis/v1-runs-research.md](analysis/v1-runs-research.md) | Deep research audit trail from the four `v1` runs motivating the `v2` updates |
 
 ---
 

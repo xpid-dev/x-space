@@ -66,13 +66,14 @@ RUN rm -rf \
       /opt/starter/build \
       /opt/starter/test-results \
       /opt/starter/playwright-report \
+      /opt/starter/.impeccable \
       /opt/starter/static/version.json \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
     && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh
 
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
-ARG BENCH_VERSION=v1
+ARG BENCH_VERSION=v2
 ARG HARNESS_SHA=uncommitted
 LABEL org.opencontainers.image.title="x-space" \
       org.opencontainers.image.version="${BENCH_VERSION}" \
