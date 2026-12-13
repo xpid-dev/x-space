@@ -67,12 +67,12 @@ Supporting surfaces: turn-handoff banner/toast (M3), Property Inspector and Resu
 
 * Ship movement on the board is **animated** — tokens step or glide to their new space, not teleport (Milestone 1 onward).
 * State changes **animate**: dialogs (e.g., the Buy/Pass prompt after landing on an unclaimed property) transition in and out, and screen-to-screen changes use tasteful transitions.
-* Use **modern browser capabilities** — CSS transitions/keyframes, the Web Animations API, the View Transitions API — with no new npm dependencies, and always respect `prefers-reduced-motion`.
+* Use **modern browser capabilities** — CSS transitions/keyframes, the Web Animations API, the View Transitions API — as the default for motion, and always respect `prefers-reduced-motion`.
 * Animations live in the view layer; the headless engine stays pure and synchronous (the UI animates toward already-settled engine state).
 
 ### Scope & Creative Freedom
 
-The milestone docs, `docs/ENGINEERING.md`, and `docs/DESIGN-BRIEF.md` define the **required** behavior and the quality floor. Anything not specified — styling details within the theme, copy, layout choices, micro-interactions, animation flavor, component structure — is the builder's **full creative control**. Make it feel like a real product.
+The milestone docs, `docs/ENGINEERING.md`, and `docs/DESIGN-BRIEF.md` define the **required** behavior and the quality floor. Anything not specified — styling details within the theme, copy, layout choices, micro-interactions, animation flavor, component structure — is the builder's **full creative control**. Be ambitious and bold: unconventional, polished, surprising work is the goal, not minimum-viable compliance. Research freely, try techniques you haven't used before, and make it feel like a real product players would want to keep playing.
 
 ---
 
