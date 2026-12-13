@@ -16,11 +16,5 @@ Read `docs/ENGINEERING.md` in the workspace root before implementing changes.
    - Test every rule, payout, boundary wrap-around, upgrade limit, bankruptcy transition, and speed modifier explicitly.
 4. **Use Svelte 5 idioms:** `$state`, `$derived`, `$props`, `$bindable` (only when needed), snippets (`{@render ...}`), and `$effect` with cleanup functions. Avoid legacy Svelte 4 syntax (`export let`, `$:`, `<slot>`, `createEventDispatcher`).
 5. **Run Svelte MCP proactively:** Before finishing a milestone, run Svelte MCP's `svelte-autofixer` on newly authored or non-trivial `.svelte` components and use `get-documentation` for Svelte 5 directives/runes rather than guessing.
-6. **Verify bare (never pipe exit codes):**
-   - `npm run check` (svelte-kit sync + svelte-check)
-   - `npm run lint` (biome check; use `npm run format` if formatting differs)
-   - `npm test` (Vitest unit suites)
-   - `npm run build` (adapter-static build to `build/` + `version.json`)
-   - `npm run test:e2e` (headless Playwright against `vite preview`, asserting zero console/page errors)
-   - `npm run screenshot` (inspect `.impeccable/review/desktop.png` and `tablet.png` once against `docs/DESIGN-BRIEF.md`)
+6. **Verify bare (never pipe exit codes):** Run `npm run verify` — it runs `check → lint → test → build → e2e → screenshot` in order, stops at the first failure, and prints a summary table. Use `npm run format` first if Biome reports formatting drift. Then inspect `.impeccable/review/desktop.png` and `tablet.png` once against `docs/DESIGN-BRIEF.md`.
 7. **Commit cleanly:** Commit verified work for the milestone locally with `git add` + `git commit` before finishing.

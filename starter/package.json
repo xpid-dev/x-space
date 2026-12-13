@@ -13,7 +13,8 @@
 		"format": "biome check --write .",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"screenshot": "node scripts/screenshot.mjs"
+		"screenshot": "node scripts/screenshot.mjs",
+		"verify": "bash scripts/verify.sh"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

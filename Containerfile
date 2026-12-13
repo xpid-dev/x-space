@@ -6,7 +6,8 @@ FROM node:24-bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PI_OFFLINE=1 \
-    IMPECCABLE_BIN=/usr/local/bin/impeccable-engine
+    IMPECCABLE_BIN=/usr/local/bin/impeccable-engine \
+    npm_config_update_notifier=false
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git \
@@ -15,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       tini \
       python3 \
       jq \
+      procps \
       fonts-liberation \
       fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*

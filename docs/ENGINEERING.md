@@ -23,16 +23,24 @@ Concise engineering standards for building **Space Monopoly** as a static Svelte
 - **Test Contracts & Real Outcomes:** Assert observable state transitions, payouts, ownership, bankruptcy, card cycling, and speed-modifier rules — not brittle private implementation details. When a test or simulation reveals that the implementation misses a target requirement, fix the implementation rather than weakening assertions or loosening thresholds.
 - **Explicit Timeouts & Fail-Fast Ceilings:** A timeout is a ceiling, not a schedule. Keep per-test timeouts bounded (`5000ms` in Vitest, `30000ms` per Playwright spec, `10000ms` action timeout, `maxFailures` fail-fast in Playwright) so broken test suites fail fast instead of burning minutes timing out every spec. Never use blind `waitForTimeout` sleeps when web-first assertions (`expect(locator).toBeVisible()`) apply.
 - **Browser E2E Tests (Playwright):** Verify primary UI flows against the **production static build** (`vite preview`) and assert zero uncaught `pageerror` or `console.error` events. For deterministic dice or state setup in E2E tests, inject RNG/test controls through a narrow typed seam (such as a small window test hook or query-param seed) — **never monkey-patch global `Math.random`**, which collides with Web Audio synthesis and UI libraries. For movement, animations, or interactive state changes, assert the actual observable change (such as updated coordinates, layout, or state), not only that a DOM container mounted.
+- **No Trace Viewer in the Container:** `npx playwright show-trace` cannot open a viewer headlessly — on failure, read the error context, page snapshot, and failure screenshots Playwright prints to stdout instead.
 
 ## 4. Verification Pipeline (Run Bare — Never Pipe Exit Codes)
-Before committing or finishing a milestone, run every check bare (never pipe through `tail` or `head` in a way that masks exit codes):
+Before committing or finishing a milestone, run the full pipeline with one command, bare (never pipe through `tail` or `head` in a way that masks exit codes):
 
 ```bash
-npm run check     # svelte-kit sync && svelte-check
-npm run lint      # biome check
-npm test          # vitest unit suites
-npm run build     # static production build + static/version.json
-npm run test:e2e  # headless Playwright against built preview
+npm run verify    # check → lint → test → build → e2e → screenshot; stops at first failure
+```
+
+The gates it runs, in order:
+
+```bash
+npm run check      # svelte-kit sync && svelte-check
+npm run lint       # biome check
+npm test           # vitest unit suites
+npm run build      # static production build + static/version.json
+npm run test:e2e   # headless Playwright against built preview
+npm run screenshot # desktop + tablet captures into .impeccable/review/
 ```
 
 Never weaken assertions, skip failing tests, or fabricate passing results.
@@ -42,5 +50,5 @@ Never weaken assertions, skip failing tests, or fabricate passing results.
 - **Resource Cleanup:** Cleanly cancel `requestAnimationFrame` loops, event listeners, and `visibilitychange` handlers on component unmount or mode switch. Respect `prefers-reduced-motion`.
 - **Use Your Tools Proactively:**
   - Run the **Svelte MCP** `svelte-autofixer` on newly created or non-trivial `.svelte` components, and query `get-documentation` for Svelte 5 directives, runes, or SvelteKit APIs before finalizing a milestone instead of relying on memory.
-  - Follow `docs/DESIGN-BRIEF.md` and the **Impeccable** skill for visual hierarchy, dark sci-fi craft, legibility, and responsive layout. Run `npm run screenshot` (after `npm run build`) once at the end of each UI milestone to inspect `.impeccable/review/desktop.png` (`1440×900`) and `.impeccable/review/tablet.png` (`768×1024`) — verify zero clipping, overlap, unstyled controls, or stale tile copy, and avoid redundant screenshot loops that bloat context.
+  - Follow `docs/DESIGN-BRIEF.md` and the **Impeccable** skill for visual hierarchy, dark sci-fi craft, legibility, and responsive layout. Run `npm run screenshot` (after `npm run build`) once at the end of each UI milestone to inspect `.impeccable/review/desktop.png` (`1440×900`) and `.impeccable/review/tablet.png` (`768×1024`) — verify zero clipping, overlap, unstyled controls, or stale tile copy, and avoid redundant screenshot loops that bloat context. To capture a post-interaction state (an open dialog, a moved token) without writing an ad-hoc script, use `npm run screenshot -- --click <selector> --wait-for <selector>` (see `npm run screenshot -- --help`).
 - **Clean Git Checkpoints:** Commit cohesive, verified units of work at milestone completion so the next milestone session can cleanly inspect `git log` and current source.

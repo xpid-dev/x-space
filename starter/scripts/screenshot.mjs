@@ -14,8 +14,39 @@ function readFlag(name, fallback) {
 	return args[index + 1];
 }
 
+if (args.includes("--help") || args.includes("-h")) {
+	console.log(`Usage: npm run screenshot [-- --path <route>] [--out <dir>] [--click <selector>] [--wait-for <selector>]
+
+Captures desktop (1440x900) and tablet (768x1024) screenshots of the built app
+into .impeccable/review/. Run \`npm run build\` first.
+
+  --path <route>        Route to capture (default: /)
+  --out <dir>           Output directory (default: .impeccable/review)
+  --click <selector>    After load, click the first match and settle before
+                        capturing (e.g. a "Roll Dice" button or a tile)
+  --wait-for <selector> Wait up to 10s for this selector to become visible
+                        right before each capture (e.g. a dialog opened by
+                        --click). Exits 1 if it never appears.
+
+Exits 1 on console/page errors or a failed --click/--wait-for.`);
+	process.exit(0);
+}
+
+function requireFlagValue(name) {
+	const index = args.indexOf(name);
+	if (index === -1) return undefined;
+	const value = args[index + 1];
+	if (!value || value.startsWith("--")) {
+		console.error(`${name} requires a selector argument.`);
+		process.exit(1);
+	}
+	return value;
+}
+
 const outDir = resolve(root, readFlag("--out", ".impeccable/review"));
 const urlPath = readFlag("--path", "/");
+const clickSelector = requireFlagValue("--click");
+const waitForSelector = requireFlagValue("--wait-for");
 
 if (!existsSync(resolve(root, "build/index.html"))) {
 	console.error("Missing build/index.html. Run `npm run build` before `npm run screenshot`.");
@@ -70,10 +101,16 @@ preview.stderr.on("data", (chunk) => {
 const summary = {
 	url: targetUrl,
 	outDir,
+	interaction:
+		clickSelector || waitForSelector
+			? { click: clickSelector ?? null, waitFor: waitForSelector ?? null }
+			: null,
 	consoleErrors: [],
 	pageErrors: [],
 	viewports: {},
 };
+
+let abortReason = "";
 
 try {
 	const ready = await waitForServer(baseUrl);
@@ -107,6 +144,32 @@ try {
 			await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 20_000 });
 			await page.waitForTimeout(400);
 
+			if (clickSelector) {
+				const clicked = await page
+					.click(clickSelector, { timeout: 10_000 })
+					.then(() => true)
+					.catch(() => false);
+				if (!clicked) {
+					abortReason = `--click selector was not clickable within 10s: ${clickSelector}`;
+					await context.close();
+					break;
+				}
+				await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
+				await page.waitForTimeout(400);
+			}
+
+			if (waitForSelector) {
+				const appeared = await page
+					.waitForSelector(waitForSelector, { state: "visible", timeout: 10_000 })
+					.then(() => true)
+					.catch(() => false);
+				if (!appeared) {
+					abortReason = `--wait-for selector never became visible within 10s: ${waitForSelector}`;
+					await context.close();
+					break;
+				}
+			}
+
 			const file = resolve(outDir, `${vp.name}.png`);
 			await page.screenshot({ path: file, fullPage: true });
 
@@ -133,6 +196,7 @@ try {
 }
 
 console.log(JSON.stringify(summary, null, 2));
-if (summary.consoleErrors.length > 0 || summary.pageErrors.length > 0) {
+if (abortReason) console.error(`screenshot: ${abortReason}`);
+if (abortReason || summary.consoleErrors.length > 0 || summary.pageErrors.length > 0) {
 	process.exit(1);
 }

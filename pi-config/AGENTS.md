@@ -15,16 +15,7 @@ You are building **Space Monopoly**, a fast-paced 2–4 player hotseat static Sv
    - Run the **Svelte MCP** tools (`svelte-autofixer`, `get-documentation`, `list-sections`) proactively on new or non-trivial `.svelte` components and whenever checking Svelte 5 / SvelteKit patterns.
    - Use the **engineering** and **impeccable** skills for engineering rigor and dark sci-fi visual craft.
    - Prefer `read` + surgical `edit` (with `edits` as a JSON array of objects) over rewriting entire files or patching via Python/heredocs in `bash`.
-   - **Container environment:** `ps` and `pkill` are not installed, and `/tmp/*.mjs` scripts cannot resolve `/workspace/node_modules`. Never leave background `vite preview` servers running — use `npm run screenshot` (after `npm run build`) to capture `.impeccable/review/desktop.png` and `tablet.png` cleanly.
+   - **Container environment:** `/tmp/*.mjs` scripts cannot resolve `/workspace/node_modules` — keep scratch scripts inside the workspace. `ps`/`pkill` are available, but never leave background `vite preview` servers running — use `npm run screenshot` (after `npm run build`) to capture `.impeccable/review/desktop.png` and `tablet.png` cleanly.
    - Dependencies are already installed locally in `node_modules/` — do not rely on internet access or add unnecessary packages.
-5. **Verify bare before finishing:** Run these commands bare (never piped so exit codes stay visible):
-   ```bash
-   npm run check
-   npm run lint
-   npm test
-   npm run build
-   npm run test:e2e
-   npm run screenshot
-   ```
-   Inspect `.impeccable/review/desktop.png` and `tablet.png` once to verify layout/legibility against `docs/DESIGN-BRIEF.md` (re-check only after a visual fix; avoid redundant screenshot loops).
+5. **Verify before finishing:** Run `npm run verify` bare (never piped so exit codes stay visible). It runs `check → lint → test → build → e2e → screenshot` in order, stops at the first failure, and prints a summary table. Then inspect `.impeccable/review/desktop.png` and `tablet.png` once to verify layout/legibility against `docs/DESIGN-BRIEF.md` (re-check only after a visual fix; avoid redundant screenshot loops).
 6. **Commit your milestone:** Before exiting, commit all verified milestone changes to git with a clear commit message. Do not push to any remote.
