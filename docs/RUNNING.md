@@ -15,7 +15,7 @@ grade the run, and publish it to the play gallery.
 Every model gets the **exact same** environment: a pinned multi-arch OCI
 container image (`linux/amd64` + `linux/arm64`) built natively on GitHub
 Actions from [Containerfile](../Containerfile). It pins Node.js 24, `pi`
-1.9.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and
+1.10.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and
 `starter/node_modules`, and stamps `org.opencontainers.image.revision` to the
 exact Git commit SHA.
 

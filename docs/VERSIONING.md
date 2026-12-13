@@ -36,4 +36,4 @@ that produced it. For how to run a benchmark, see [RUNNING.md](RUNNING.md).
 
 ## Baseline History
 - **`bench/v1`:** Initial Space Monopoly benchmark harness and four baseline runs (`runs/*-v1-*`); deep analysis archived in [analysis/v1-runs-research.md](../analysis/v1-runs-research.md).
-- **`bench/v2`:** Explicit Pi thinking budgets and overflow-safe compaction (`reserveTokens: 40960`), starter `npm run screenshot` helper, concise [DESIGN-BRIEF.md](DESIGN-BRIEF.md), clarified standard-match balance & E2E determinism standards, comment-safe static analyzer, and unobstructed `03-board-*.png` captures.
+- **`bench/v2`:** Explicit Pi thinking budgets and overflow-safe compaction (`reserveTokens: 40960`), starter `npm run screenshot` helper, concise [DESIGN-BRIEF.md](DESIGN-BRIEF.md), clarified standard-match balance & E2E determinism standards, comment-safe static analyzer, unobstructed `03-board-*.png` captures, and Pi pinned to 1.10.0.
