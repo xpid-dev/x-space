@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pinned Pi coding agent + official Svelte MCP server
-ARG PI_VERSION=1.9.0
+ARG PI_VERSION=1.10.0
 ARG SVELTE_MCP_VERSION=0.1.31
 RUN npm install -g \
       @earendil-works/pi-coding-agent@${PI_VERSION} \
