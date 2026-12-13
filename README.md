@@ -33,7 +33,7 @@ Space Monopoly, delivered in 5 milestones:
 
 Each milestone runs in a **fresh container and a fresh agent session**. Like a real developer picking up the next ticket, each session must inspect and cleanly extend the code written in earlier milestones.
 
-**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, `web_search`/`web_fetch` research tools (DeepSeek APIs; enabled by the operator's `DEEPSEEK_API_KEY`, research-only — the game build stays offline), and a loop guard.
+**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, `web_search`/`web_fetch` research tools (DeepSeek APIs; enabled by the operator's `DEEPSEEK_API_KEY` — research is unrestricted; the shipped game stays a static, client-side SPA), and a loop guard.
 
 **What the agent doesn't get:** anything from the host workstation — no prior runs, no host config, no leaked context. Every model receives the identical pinned multi-arch container image and the identical prompts.
 

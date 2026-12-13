@@ -161,8 +161,8 @@ export default function webSearchExtension(pi: ExtensionAPI) {
 			"operators: site:, -site:, -term, \"exact phrase\", lang:, after:, before:.",
 		promptSnippet: "Search the live web for current documentation or facts (DeepSeek Search API)",
 		promptGuidelines: [
-			"Use web_search to look up current technical documentation or browser API support when local knowledge may be stale; keep queries specific and prefer official docs (use site: to restrict).",
-			"Keep web research out of the game build: Space Monopoly stays a static, offline, dependency-free SPA — never add npm packages or runtime network calls to the app based on web_search results.",
+			"Research boldly: use web_search as much as you need — current documentation, browser API support, state-of-the-art techniques, or inspiration worth adapting into the game. There is no cap on how much you research. Keep queries specific and prefer official docs (use site: to restrict).",
+			"The only rule is about the artifact: the shipped game stays a static, client-side SPA with no runtime network calls — implement what you learn in your own code, or in a justified npm dependency you install and commit.",
 		],
 		parameters: Type.Object({
 			query: Type.String({
