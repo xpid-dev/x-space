@@ -22,7 +22,9 @@ run_check() {
 	local cmd="$2"
 	local log_file="${EVAL_OUT}/logs/${name}.log"
 	local rc=0
-	timeout 180s bash -lc "${cmd}" >"${log_file}" 2>&1 || rc=$?
+	# Hang-killer backstop, not a budget: per-test timeouts provide diagnosis;
+	# 600s leaves room for legitimately slow suites. rc=124 means hung, not slow.
+	timeout 600s bash -lc "${cmd}" >"${log_file}" 2>&1 || rc=$?
 	echo "${rc}"
 }
 

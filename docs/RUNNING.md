@@ -133,7 +133,7 @@ Useful options:
   `models.json` defines multiple providers or models.
 - `--thinking <level>`: Pi thinking level
   (`off|minimal|low|medium|high|xhigh|max`, default: `high`).
-- `--timeout <seconds>`: per-milestone hard timeout (default: `3600`s / 60 min).
+- `--timeout <seconds>`: per-milestone hard timeout (default: `7200`s / 120 min).
 - `--from <N>` / `--to <N>` / `--only <N>`: resume or run a subset of milestones.
 - `--keep-work`: keep `app/.git` and `build/` instead of finalizing for git
   check-in.
