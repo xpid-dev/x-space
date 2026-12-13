@@ -13,8 +13,8 @@
 ### 2. Animated Space Backdrop
 * Add a lightweight `<canvas>` layer behind the board rendering a parallax starfield and subtle nebula glow that pauses when the tab is hidden (`visibilitychange`).
 
-### 3. Smooth Ship Movement & Special Effects
-* Animate ships stepping tile-by-tile along the board perimeter instead of teleporting instantly.
+### 3. Enhanced Movement & Special Effects
+* Enhance the baseline Milestone 1 movement animation: in `Enhanced Visuals`, ships step tile-by-tile along the board perimeter with a motion trail or glow suited to the theme (`Classic HUD` keeps the baseline animation).
 * Add dedicated visual effects for key space events:
   * **Wormhole Warp:** Brief hyperspace streak/flash when jumping 14 spaces from `7 → 21` or `21 → 7`.
   * **Black Hole Pull:** Swirling vortex ring effect on Space `14` when a ship is trapped in the Event Horizon.

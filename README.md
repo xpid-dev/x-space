@@ -25,15 +25,15 @@ The result is a level playing field: small models aren't propped up by hand-hold
 
 Space Monopoly, delivered in 5 milestones:
 
-1. **M1 — Board & movement:** data-driven 28-space board, headless TypeScript game engine, responsive board UI, unit + E2E tests.
-2. **M2 — Core economy:** buying planets, rent, upgrades, bankruptcy — the full Monopoly loop.
-3. **M3 — Twists & cards:** card decks, hotseat ergonomics, optional speed modifiers.
+1. **M1 — Board & movement:** data-driven 28-space board, headless TypeScript game engine, Setup entry screen (first screen), responsive board UI with animated ship movement, unit + E2E tests.
+2. **M2 — Core economy:** buying planets, rent, upgrades, bankruptcy — the full Monopoly loop, with animated dialogs and action transitions.
+3. **M3 — Twists & cards:** card decks, hotseat ergonomics, optional speed modifiers, Help screen, and the extended player Setup screen.
 4. **M4 — Polish & audio:** persistence, responsive visuals, synthesized sound.
 5. **M5 — Enhanced graphics:** an opt-in Canvas/WebGL visual layer with a graceful CSS fallback.
 
 Each milestone runs in a **fresh container and a fresh agent session**. Like a real developer picking up the next ticket, each session must inspect and cleanly extend the code written in earlier milestones.
 
-**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, and a loop guard.
+**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, `web_search`/`web_fetch` research tools (DeepSeek APIs; enabled by the operator's `DEEPSEEK_API_KEY`, research-only — the game build stays offline), and a loop guard.
 
 **What the agent doesn't get:** anything from the host workstation — no prior runs, no host config, no leaked context. Every model receives the identical pinned multi-arch container image and the identical prompts.
 

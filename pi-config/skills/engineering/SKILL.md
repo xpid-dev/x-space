@@ -9,7 +9,7 @@ Read `docs/ENGINEERING.md` in the workspace root before implementing changes.
 
 ## Execution Loop
 1. **Inspect current state:** Check `git log --oneline -n 10`, `package.json`, existing files under `src/`, `docs/DESIGN-BRIEF.md`, and the target milestone doc.
-2. **Design & deliver in small increments:** Keep all game rules, math, board definitions, and card decks in pure TypeScript under `src/lib/engine/` (zero Svelte/DOM imports). Keep modules cohesive, verify (`npm run check` / `npm test`) after each module, and patch surgically with `edit` instead of rewriting whole files. For unspecified minor details, make a clean documented two-way-door choice — never silently flip optional modifiers ON or add undocumented rule caps.
+2. **Design & deliver in small increments:** Keep all game rules, math, board definitions, and card decks in pure TypeScript under `src/lib/engine/` (zero Svelte/DOM imports). Keep modules cohesive, verify (`npm run check` / `npm test`) after each module, and patch surgically with `edit` instead of rewriting whole files. Keep motion in the view layer: animate toward already-settled engine state (CSS transitions / Web Animations API / View Transitions API) and respect `prefers-reduced-motion`. For unspecified minor details, make a clean documented two-way-door choice — never silently flip optional modifiers ON or add undocumented rule caps.
 3. **Write failing-first behavioral tests (TDD):**
    - Inject deterministic dice/RNG and clock helpers into engine functions so Vitest suites are instant and deterministic (never flaky, never using wall-clock sleeps).
    - For Playwright E2E determinism, expose a narrow typed test seam rather than monkey-patching global `Math.random`.

@@ -8,7 +8,7 @@ A fast-paced, 2–4 player hotseat, space-themed Monopoly-style web game built a
 * **Zero-Server Architecture:** 100% client-side execution with `localStorage` persistence. Deployed as static assets via GitHub Actions to GitHub Pages.
 * **Fast-Paced 2–4 Player Hotseat:** Shorter 28-space board, no trading phase, and instant on-landing upgrades to eliminate downtime between turns.
 * **Headless Game Engine:** All game rules, state transitions, and math live in pure TypeScript (`src/lib/engine/`), completely decoupled from Svelte UI components for deterministic unit testing.
-* **Progressive Visuals:** Built first with a clean, responsive CSS Grid + `shadcn-svelte` HUD, with an optional hardware-accelerated graphics layer added in Milestone 5.
+* **Progressive Visuals:** Built first with a clean, responsive CSS Grid + `shadcn-svelte` HUD, with animated movement and transitions from the start and an optional hardware-accelerated graphics layer added in Milestone 5.
 
 ---
 
@@ -52,7 +52,31 @@ Each side of the board follows a symmetrical 6-tile rhythm: **2-property pair �
 
 ---
 
-## 4. Tech Stack & Directory Structure
+## 4. Game Screens & Flow
+
+The app is a sequence of views over one persistent game state. Expected screens:
+
+1. **Setup screen (first screen).** On load, the player first sees the **New Game Setup** screen: choose **2–4 players** (from Milestone 3 onward: custom names, ship colors/icons, and optional Fast-Pace Modifiers). Starting a match transitions to the board. There is no path straight to the board that skips setup.
+2. **Board (game) screen.** The 8×8 perimeter board with center HUD, plus dialogs for Buy/Pass, upgrades, cards, liquidation, and the Victory modal.
+3. **Help screen.** A screen explaining how the game works — objective, turn structure, movement and special spaces (Wormholes, Black Hole, Galaxies), buying/rent/upgrades, card decks, optional modifiers, and controls — reachable from the setup screen and from the board HUD.
+4. **Victory screen.** End-of-match winner presentation (modal or screen).
+
+Supporting surfaces: turn-handoff banner/toast (M3), Property Inspector and Resume/New Game prompt (M4).
+
+### Motion & Transitions
+
+* Ship movement on the board is **animated** — tokens step or glide to their new space, not teleport (Milestone 1 onward).
+* State changes **animate**: dialogs (e.g., the Buy/Pass prompt after landing on an unclaimed property) transition in and out, and screen-to-screen changes use tasteful transitions.
+* Use **modern browser capabilities** — CSS transitions/keyframes, the Web Animations API, the View Transitions API — with no new npm dependencies, and always respect `prefers-reduced-motion`.
+* Animations live in the view layer; the headless engine stays pure and synchronous (the UI animates toward already-settled engine state).
+
+### Scope & Creative Freedom
+
+The milestone docs, `docs/ENGINEERING.md`, and `docs/DESIGN-BRIEF.md` define the **required** behavior and the quality floor. Anything not specified — styling details within the theme, copy, layout choices, micro-interactions, animation flavor, component structure — is the builder's **full creative control**. Make it feel like a real product.
+
+---
+
+## 5. Tech Stack & Directory Structure
 * **Framework:** SvelteKit (Svelte 5 runes) + TypeScript
 * **UI & Styling:** `shadcn-svelte` + UI SDK primitives (Bits UI) + Tailwind CSS + Lucide icons
 * **Testing:** Vitest (headless engine unit tests)
@@ -73,12 +97,12 @@ src/
 │       └── hud/         # Player panels, dice controls, modals, action log
 └── routes/
     ├── +layout.ts       # export const ssr = false;
-    └── +page.svelte     # Main game view
+    └── +page.svelte     # App entry: Setup screen (first) → board (screens may also be split into routes)
 ```
 
 ---
 
-## 5. Milestone Roadmap
+## 6. Milestone Roadmap
 1. **Milestone 1:** Skeleton, Board & Movement POC (`2-milestone-poc.md`)
 2. **Milestone 2:** Core Economy & Upgrades (`3-milestone-economy.md`)
 3. **Milestone 3:** Space Twists, Cards & Speed Modes (`4-milestone-twists.md`)

@@ -117,10 +117,11 @@ try {
 			}));
 
 			// Best-effort attempt to enter active game board if a setup screen is shown
+			// (the app's first screen is the player setup screen since bench v2).
 			let enteredGame = false;
 			const startBtn = page
 				.getByRole('button', {
-					name: /\b(launch(\s+(mission|game))?|start(\s+new)?\s+(game|mission)|begin(\s+(game|mission))?|play(\s+(game|now))?)\b/i
+					name: /\b(start|launch|begin|play)(\s+(new\s+)?(game|mission|match))?\b/i
 				})
 				.first();
 			if (await startBtn.isVisible().catch(() => false)) {

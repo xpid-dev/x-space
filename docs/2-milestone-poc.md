@@ -1,6 +1,6 @@
 # Milestone 1: Skeleton, Board & Movement POC
 
-**Goal:** Prove the SvelteKit SPA deployment pipeline, headless TypeScript engine, and 28-space board movement mechanics end-to-end.
+**Goal:** Prove the SvelteKit SPA deployment pipeline, headless TypeScript engine, and 28-space board movement mechanics end-to-end — behind a Setup entry screen, with animated ship movement.
 
 ---
 
@@ -43,9 +43,21 @@
 * Include a **2×2 token sub-grid** inside each tile so up to 4 player ships can occupy the same space without overlapping.
 * Center HUD built with `shadcn-svelte` `Card` and `Button` components showing active player, dice result, and a "Roll Dice" / "End Turn" button.
 
+### 6. Setup Screen — App Entry
+* The **first screen** the player sees on load is a New Game Setup screen: choose **2–4 players** and start the match. Milestone 3 extends this screen with custom names, ship colors/icons, and Speed Modifiers.
+* Starting a match calls `createGame(playerCount)` and transitions to the board — there is no path that skips setup.
+* Style it to the `docs/DESIGN-BRIEF.md` floor: no unstyled controls, no blank screens.
+
+### 7. Animated Ship Movement
+* On each roll, animate the active player's token from its current space to the destination — tile-by-tile steps or a smooth glide (your choice; CSS transitions or the Web Animations API).
+* The engine stays pure and synchronous: state settles immediately and the view animates toward it. E2E tests assert the **settled** token position (web-first assertions or a settled-state test seam), never a blind sleep.
+* Respect `prefers-reduced-motion`: render the move instantly when motion is reduced.
+
 ---
 
 ## Acceptance Criteria (Definition of Done)
 - [ ] App builds cleanly as a static SPA (`build/index.html`, `build/404.html`, `build/version.json`) and includes `.github/workflows/deploy.yml` ready for GitHub Pages (local build + preview verification only; do not push remotely).
+- [ ] The app opens on the Setup screen (2–4 players); starting a match transitions to the board.
 - [ ] All Vitest engine tests pass (`npm test`).
+- [ ] Ship movement is animated, `prefers-reduced-motion` falls back to instant moves, and Playwright asserts settled positions after each roll.
 - [ ] 2–4 ships can roll dice, loop the 28-space board, warp via both Wormholes, and get trapped/released by the Black Hole in the browser (verified with Playwright against the built preview).
