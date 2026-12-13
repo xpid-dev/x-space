@@ -54,6 +54,23 @@ curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/models.exampl
 $EDITOR models.json
 ```
 
+> **Uniform budget & compaction contract:**
+> - Set **`contextWindow: 262144`** (256K) and **`maxTokens: 32768`** (32K)
+>   uniformly across every evaluated model (including 1M-context cloud APIs
+>   such as DeepSeek) so every model faces the exact same context envelope and
+>   compaction point. Never set `contextWindow` higher than a local server's
+>   actual KV-cache size.
+> - [pi-config/settings.json](../pi-config/settings.json) explicitly pins
+>   `compaction.reserveTokens: 40960` (`maxTokens` + 8K single-turn headroom),
+>   `compaction.keepRecentTokens: 24576`, and `thinkingBudgets` (`high: 24576`,
+>   leaving 8K for final output). This triggers compaction at `221,184` tokens
+>   (~84% of 256K) so `prompt + max_tokens` never overflows `262,144`.
+> - For OpenAI-compatible backends that support an explicit numeric thinking
+>   cap, set it to **`24576`** (e.g., `samplingParams.thinking_token_budget` on
+>   MLX/Splash or `--reasoning-budget 24576` on `llama-server`). For APIs that
+>   only expose effort tiers (such as DeepSeek V4.1), rely on
+>   `reasoning_effort` + `maxTokens: 32768` and omit unsupported budget fields.
+
 > **Endpoint notes:**
 > - On **Linux (Podman/Docker)**, `run-bench.sh` uses `--network=host` by
 >   default, so local servers on `127.0.0.1:<port>`, LAN IPs, and `.local`
