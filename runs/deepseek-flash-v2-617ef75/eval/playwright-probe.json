@@ -1,0 +1,54 @@
+{
+  "url": "http://127.0.0.1:4179",
+  "serverReady": true,
+  "versionJson": {
+    "sha": "a9d84198e81890715c22a45544d54f0c05d78452",
+    "builtAt": "2026-12-14T15:39:37.070Z"
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "viewports": {
+    "desktop": {
+      "initial": {
+        "title": "Space Monopoly — Sol Relay Command",
+        "bodyTextLength": 1172,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "enteredGame": true,
+      "rolledDice": false,
+      "dismissedModal": true,
+      "active": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      }
+    },
+    "tablet": {
+      "initial": {
+        "title": "Space Monopoly — Sol Relay Command",
+        "bodyTextLength": 1172,
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false
+      },
+      "enteredGame": true,
+      "rolledDice": false,
+      "dismissedModal": true,
+      "active": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false
+      }
+    }
+  },
+  "screenshots": [
+    "01-initial-desktop.png",
+    "02-active-desktop.png",
+    "03-board-desktop.png",
+    "01-initial-tablet.png",
+    "02-active-tablet.png",
+    "03-board-tablet.png"
+  ]
+}
