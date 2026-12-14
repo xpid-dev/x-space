@@ -1,0 +1,56 @@
+{
+  "sourceFiles": 67,
+  "sourceLoc": 11448,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 1,
+    "lib/card-icons.ts": 1,
+    "lib/components": 37,
+    "lib/engine": 12,
+    "lib/graphics": 4,
+    "lib/ship-icons.ts": 1,
+    "lib/stores": 5,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 768,
+    "app.html": 15,
+    "lib/audio": 523,
+    "lib/card-icons.ts": 64,
+    "lib/components": 5162,
+    "lib/engine": 3648,
+    "lib/graphics": 315,
+    "lib/ship-icons.ts": 30,
+    "lib/stores": 783,
+    "lib/utils.ts": 16,
+    "routes": 124
+  },
+  "engineLeaks": [
+    {
+      "file": "src/lib/engine/board.ts",
+      "line": 215,
+      "kind": "browser global in engine"
+    }
+  ],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 9,
+  "unitTestCases": 97,
+  "e2eTestFiles": 8,
+  "e2eTestCases": 44,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 541943
+  }
+}
