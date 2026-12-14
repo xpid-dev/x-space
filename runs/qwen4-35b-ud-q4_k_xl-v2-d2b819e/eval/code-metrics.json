@@ -1,0 +1,50 @@
+{
+  "sourceFiles": 84,
+  "sourceLoc": 13478,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 1,
+    "lib/components": 50,
+    "lib/engine": 11,
+    "lib/graphics": 6,
+    "lib/ship-colors.ts": 1,
+    "lib/ship-icons.ts": 1,
+    "lib/stores": 8,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 422,
+    "app.html": 12,
+    "lib/audio": 263,
+    "lib/components": 6125,
+    "lib/engine": 4505,
+    "lib/graphics": 1046,
+    "lib/ship-colors.ts": 25,
+    "lib/ship-icons.ts": 35,
+    "lib/stores": 970,
+    "lib/utils.ts": 6,
+    "routes": 69
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 10,
+  "unitTestCases": 157,
+  "e2eTestFiles": 10,
+  "e2eTestCases": 50,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 787713
+  }
+}

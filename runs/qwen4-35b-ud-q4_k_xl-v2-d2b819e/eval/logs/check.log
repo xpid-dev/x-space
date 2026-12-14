@@ -1,0 +1,16 @@
+
+> x-space@0.1.0 check
+> svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+
+Loading svelte-check in workspace: /workspace
+Getting Svelte diagnostics...
+
+/workspace/src/lib/components/board/Board.svelte:369:2
+Warn: Unused CSS selector ".board-center > *"
+https://svelte.dev/e/css_unused_selector (svelte)
+
+	.board-center > * {
+		position: relative;
+
+====================================
+svelte-check found 0 errors and 1 warning in 1 file

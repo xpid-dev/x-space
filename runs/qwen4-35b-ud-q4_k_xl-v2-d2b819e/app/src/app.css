@@ -1,0 +1,422 @@
+@import '@fontsource/chakra-petch/400.css';
+@import '@fontsource/chakra-petch/500.css';
+@import '@fontsource/chakra-petch/600.css';
+@import '@fontsource/chakra-petch/700.css';
+@import 'tailwindcss';
+
+:root {
+	--background: oklch(0.13 0.02 260);
+	--foreground: oklch(0.95 0.01 240);
+	--card: oklch(0.17 0.025 260);
+	--card-foreground: oklch(0.95 0.01 240);
+	--popover: oklch(0.17 0.025 260);
+	--popover-foreground: oklch(0.95 0.01 240);
+	--primary: oklch(0.72 0.16 220);
+	--primary-foreground: oklch(0.13 0.02 260);
+	--secondary: oklch(0.24 0.03 260);
+	--secondary-foreground: oklch(0.92 0.01 240);
+	--muted: oklch(0.22 0.02 250);
+	--muted-foreground: oklch(0.7 0.02 250);
+	--accent: oklch(0.28 0.04 260);
+	--accent-foreground: oklch(0.95 0.01 240);
+	--destructive: oklch(0.62 0.22 25);
+	--destructive-foreground: oklch(0.98 0.01 240);
+	--border: oklch(0.3 0.03 260);
+	--input: oklch(0.3 0.03 260);
+	--ring: oklch(0.72 0.16 220);
+	--radius: 0.625rem;
+
+	/* Board chassis + special-space accents */
+	--chassis: oklch(0.16 0.03 262);
+	--chassis-edge: oklch(0.34 0.05 262);
+	--void-glow: oklch(0.55 0.12 262 / 0.14);
+	--accent-earth: #60a5fa;
+	--accent-galaxy: #67e8f9;
+	--accent-anomaly: #fb7185;
+	--accent-transmission: #34d399;
+	--accent-wormhole: #c084fc;
+	--accent-blackhole: #8b5cf6;
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--font-sans: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	html {
+		color-scheme: dark;
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+	::selection {
+		background: oklch(0.72 0.16 220 / 0.35);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Deep-space backdrop: nebula wash + two drifting star layers        */
+/* ------------------------------------------------------------------ */
+
+.starfield {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	pointer-events: none;
+	overflow: hidden;
+	background:
+		radial-gradient(ellipse 90% 65% at 72% 18%, oklch(0.38 0.14 285 / 0.16), transparent 62%),
+		radial-gradient(ellipse 65% 55% at 18% 82%, oklch(0.4 0.12 205 / 0.13), transparent 60%),
+		radial-gradient(ellipse 55% 45% at 48% 55%, oklch(0.32 0.1 330 / 0.09), transparent 65%);
+}
+
+.starfield::before,
+.starfield::after {
+	content: '';
+	position: absolute;
+	inset: -60%;
+	background-repeat: repeat;
+}
+
+.starfield::before {
+	background-image:
+		radial-gradient(1.6px 1.6px at 22px 44px, rgb(255 255 255 / 0.9) 50%, transparent 51%),
+		radial-gradient(1.3px 1.3px at 158px 112px, rgb(186 230 253 / 0.75) 50%, transparent 51%),
+		radial-gradient(1.8px 1.8px at 284px 62px, rgb(255 255 255 / 0.65) 50%, transparent 51%),
+		radial-gradient(1.3px 1.3px at 86px 218px, rgb(221 214 254 / 0.8) 50%, transparent 51%),
+		radial-gradient(1.4px 1.4px at 236px 264px, rgb(255 255 255 / 0.6) 50%, transparent 51%),
+		radial-gradient(1.3px 1.3px at 318px 186px, rgb(165 243 252 / 0.7) 50%, transparent 51%),
+		radial-gradient(1.7px 1.7px at 44px 306px, rgb(255 255 255 / 0.75) 50%, transparent 51%),
+		radial-gradient(1.3px 1.3px at 196px 348px, rgb(254 249 195 / 0.55) 50%, transparent 51%);
+	background-size: 380px 380px;
+}
+
+.starfield::after {
+	background-image:
+		radial-gradient(1px 1px at 52px 28px, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+		radial-gradient(1px 1px at 128px 88px, rgb(191 219 254 / 0.55) 50%, transparent 51%),
+		radial-gradient(1px 1px at 96px 156px, rgb(255 255 255 / 0.4) 50%, transparent 51%),
+		radial-gradient(1px 1px at 176px 44px, rgb(233 213 255 / 0.5) 50%, transparent 51%),
+		radial-gradient(1px 1px at 36px 128px, rgb(255 255 255 / 0.45) 50%, transparent 51%),
+		radial-gradient(1px 1px at 156px 176px, rgb(165 243 252 / 0.4) 50%, transparent 51%);
+	background-size: 220px 220px;
+}
+
+/* A lone meteor streaks by now and then (setup sky only). */
+.meteor {
+	position: absolute;
+	top: 12%;
+	left: -10%;
+	width: 130px;
+	height: 1.5px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, transparent, rgb(186 230 253 / 0.9), transparent);
+	opacity: 0;
+	transform: rotate(14deg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyframes — ambient loops live behind `prefers-reduced-motion`     */
+/* ------------------------------------------------------------------ */
+
+@keyframes star-drift {
+	from {
+		transform: translate3d(0, 0, 0);
+	}
+	to {
+		transform: translate3d(-190px, -120px, 0);
+	}
+}
+
+@keyframes star-twinkle {
+	0%,
+	100% {
+		opacity: 0.85;
+	}
+	50% {
+		opacity: 0.5;
+	}
+}
+
+@keyframes meteor-pass {
+	0% {
+		opacity: 0;
+		transform: rotate(14deg) translateX(0);
+	}
+	6% {
+		opacity: 0.9;
+	}
+	16% {
+		opacity: 0;
+		transform: rotate(14deg) translateX(120vw);
+	}
+	100% {
+		opacity: 0;
+		transform: rotate(14deg) translateX(120vw);
+	}
+}
+
+@keyframes screen-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px) scale(0.995);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes dice-stamp {
+	0% {
+		transform: scale(1.45) rotate(-6deg);
+		filter: brightness(1.8);
+	}
+	60% {
+		transform: scale(0.96) rotate(1.5deg);
+	}
+	100% {
+		transform: scale(1) rotate(0deg);
+		filter: brightness(1);
+	}
+}
+
+@keyframes token-bob {
+	0%,
+	100% {
+		transform: translateY(0);
+	}
+	50% {
+		transform: translateY(-1.6px);
+	}
+}
+
+@keyframes capture-pulse {
+	0%,
+	100% {
+		transform: scale(1);
+		opacity: 0.85;
+	}
+	50% {
+		transform: scale(0.88);
+		opacity: 0.6;
+	}
+}
+
+/* Enhanced Visuals: breathing halo ring around free-flying ship tokens. */
+@keyframes token-halo {
+	0%,
+	100% {
+		opacity: 0.12;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.6;
+		transform: scale(1.14);
+	}
+}
+
+/* Enhanced Visuals: the Earth flyby mission badge pops in, hovers, drifts
+   off — with a sonar ring pulse behind it. */
+@keyframes grant-badge-fly {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, 12px) scale(0.6);
+	}
+	14% {
+		opacity: 1;
+		transform: translate(-50%, -3px) scale(1.08);
+	}
+	26% {
+		transform: translate(-50%, 0) scale(1);
+	}
+	76% {
+		opacity: 1;
+		transform: translate(-50%, -5px) scale(1);
+	}
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -32px) scale(0.92);
+	}
+}
+
+@keyframes grant-badge-ring {
+	0%,
+	12% {
+		opacity: 0;
+		transform: scale(0.55);
+	}
+	32% {
+		opacity: 0.9;
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.55);
+	}
+}
+
+@keyframes vortex-spin {
+	from {
+		transform: rotate(0deg);
+	}
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes warp-pulse {
+	0% {
+		box-shadow:
+			0 0 0 0 rgb(192 132 252 / 0.75),
+			inset 0 0 18px rgb(192 132 252 / 0.5);
+	}
+	100% {
+		box-shadow:
+			0 0 0 14px rgb(192 132 252 / 0),
+			inset 0 0 0 rgb(192 132 252 / 0);
+	}
+}
+
+@keyframes log-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes credit-float {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, 4px) scale(0.8);
+	}
+	18% {
+		opacity: 1;
+		transform: translate(-50%, -6px) scale(1.05);
+	}
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -26px) scale(1);
+	}
+}
+
+/* Rent debt float — same rise as the Earth grant, in alarm red. */
+.rent-float {
+	position: absolute;
+	top: 26%;
+	left: 50%;
+	z-index: 3;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+	color: oklch(0.75 0.18 25);
+	text-shadow: 0 0 8px oklch(0.7 0.2 25 / 0.8);
+	opacity: 0;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.starfield::before {
+		animation:
+			star-drift 260s linear infinite,
+			star-twinkle 7s ease-in-out infinite;
+	}
+	.starfield::after {
+		animation:
+			star-drift 180s linear infinite reverse,
+			star-twinkle 5s ease-in-out 1.2s infinite;
+	}
+	.meteor {
+		animation: meteor-pass 11s ease-in 2.5s infinite;
+	}
+	.screen-in {
+		animation: screen-in 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+	}
+	.token--active:not(.token--captured) {
+		animation: token-bob 2.4s ease-in-out infinite;
+	}
+	.token--captured {
+		animation: capture-pulse 2.1s ease-in-out infinite;
+	}
+	.token--enhanced::after {
+		animation: token-halo 2s ease-in-out infinite;
+	}
+	.vortex-ring {
+		animation: vortex-spin 9s linear infinite;
+	}
+	.tile.warp-pulse {
+		animation: warp-pulse 0.7s ease-out 2;
+	}
+	.log-entry {
+		animation: log-in 0.25s ease-out both;
+	}
+	.credit-float {
+		animation: credit-float 1.15s ease-out both;
+	}
+	.rent-float {
+		animation: credit-float 1.15s ease-out both;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.screen-in,
+	.log-entry,
+	.credit-float,
+	.rent-float,
+	.token--enhanced::after {
+		animation: none;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Center-HUD button sizing (classes are passed into the Button         */
+/* component, so they must live in global scope; the element selector   */
+/* outranks the primitive's text-sm/font-medium defaults).             */
+/* ------------------------------------------------------------------ */
+
+button.hud__btn {
+	flex: 1;
+	font-size: 11.5px;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+button.hud__btn--fuel {
+	border-color: oklch(0.6 0.16 45 / 0.6);
+	color: oklch(0.82 0.14 60);
+}

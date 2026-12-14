@@ -1,0 +1,29 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/lib/engine/game.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+[90mstdout[2m | src/lib/engine/simulation.test.ts[2m > [22m[2mstandard-match balance simulation (all Speed Modifiers OFF)[2m > [22m[2mfinishes 30 seeded 2-player matches by elimination without crashes or stalls
+[22m[39m2-player: 30 matches — turns min 16 / median 27 / max 36
+
+[90mstdout[2m | src/lib/engine/simulation.test.ts[2m > [22m[2mstandard-match balance simulation (all Speed Modifiers OFF)[2m > [22m[2mfinishes 30 seeded 4-player matches by elimination without crashes or stalls
+[22m[39m4-player: 30 matches — turns min 18 / median 31 / max 55
+
+ [32m✓[39m src/lib/engine/simulation.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/lib/engine/modifiers.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/backdrop.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m41 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/fx.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persistence.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/stores/graphics-prefs.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/capabilities.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m      Tests [22m [1m[32m166 passed[39m[22m[90m (166)[39m
+[2m   Start at [22m 18:20:49
+[2m   Duration [22m 522ms[2m (transform 270ms, setup 0ms, import 400ms, tests 83ms, environment 2ms)[22m
+

@@ -1,0 +1,463 @@
+
+> x-space@0.1.0 lint
+> biome check .
+
+src/lib/audio/sfx.ts:109:14 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    107 │ 	env.gain.exponentialRampToValueAtTime(0.0001, at + options.duration);
+    108 │ 	osc.connect(env);
+  > 109 │ 	env.connect(master!);
+        │ 	            ^^^^^^^
+    110 │ 	osc.start(at);
+    111 │ 	osc.stop(at + options.duration + 0.05);
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+
+src/lib/audio/sfx.ts:141:14 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    139 │ 	source.connect(filter);
+    140 │ 	filter.connect(env);
+  > 141 │ 	env.connect(master!);
+        │ 	            ^^^^^^^
+    142 │ 	source.start(at, Math.random() * 1.5, duration + 0.1);
+    143 │ }
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+
+src/lib/engine/board.ts:170:9 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    168 │ /** Look up a space by index, wrapping into range. */
+    169 │ export function spaceAt(index: number): Space {
+  > 170 │ 	return BOARD[wrap(index)]!;
+        │ 	       ^^^^^^^^^^^^^^^^^^^
+    171 │ }
+    172 │ 
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+
+src/lib/graphics/backdrop.ts:145:12 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    143 │ 				twinkleSpeed: 0.6 + hash01(i * 17 + 5) * 2.2,
+    144 │ 				twinklePhase: hash01(i * 19 + 6) * Math.PI * 2,
+  > 145 │ 				color: STAR_COLORS[Math.floor(hash01(i * 23 + 7) * STAR_COLORS.length)]!,
+        │ 				       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    146 │ 				bright: hash01(i * 29 + 8) > 0.92,
+    147 │ 			});
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+
+src/lib/stores/test-seam.ts:50:16 lint/style/noNonNullAssertion ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    48 │ 					name: member.name,
+    49 │ 					shipColor: member.color,
+  > 50 │ 					shipIcon: DEFAULT_SHIP_ICONS[id]!,
+       │ 					          ^^^^^^^^^^^^^^^^^^^^^^^
+    51 │ 				})),
+    52 │ 				modifiers: {
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+
+tests/e2e/cards.spec.ts:257:9 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    255 │ 	const snapshot = await snapshotSeam(page);
+    256 │ 	const players = snapshot?.players as { name: string; shipColor: string; shipIcon: string }[];
+  > 257 │ 	expect(players[0]!.name).toBe("Zaphod");
+        │ 	       ^^^^^^^^^^^
+    258 │ 	expect(players[0]!.shipColor).toBe("magenta");
+    259 │ 	expect(players[0]!.shipIcon).toBe("telescope");
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    255 255 │     const snapshot = await snapshotSeam(page);
+    256 256 │     const players = snapshot?.players as { name: string; shipColor: string; shipIcon: string }[];
+    257     │ - → expect(players[0]!.name).toBe("Zaphod");
+        257 │ + → expect(players[0]?.name).toBe("Zaphod");
+    258 258 │     expect(players[0]!.shipColor).toBe("magenta");
+    259 259 │     expect(players[0]!.shipIcon).toBe("telescope");
+  
+
+tests/e2e/cards.spec.ts:258:9 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    256 │ 	const players = snapshot?.players as { name: string; shipColor: string; shipIcon: string }[];
+    257 │ 	expect(players[0]!.name).toBe("Zaphod");
+  > 258 │ 	expect(players[0]!.shipColor).toBe("magenta");
+        │ 	       ^^^^^^^^^^^
+    259 │ 	expect(players[0]!.shipIcon).toBe("telescope");
+    260 │ 	expect(players[1]!.shipColor).toBe("cyan"); // swapped out of magenta
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    256 256 │     const players = snapshot?.players as { name: string; shipColor: string; shipIcon: string }[];
+    257 257 │     expect(players[0]!.name).toBe("Zaphod");
+    258     │ - → expect(players[0]!.shipColor).toBe("magenta");
+        258 │ + → expect(players[0]?.shipColor).toBe("magenta");
+    259 259 │     expect(players[0]!.shipIcon).toBe("telescope");
+    260 260 │     expect(players[1]!.shipColor).toBe("cyan"); // swapped out of magenta
+  
+
+tests/e2e/cards.spec.ts:259:9 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    257 │ 	expect(players[0]!.name).toBe("Zaphod");
+    258 │ 	expect(players[0]!.shipColor).toBe("magenta");
+  > 259 │ 	expect(players[0]!.shipIcon).toBe("telescope");
+        │ 	       ^^^^^^^^^^^
+    260 │ 	expect(players[1]!.shipColor).toBe("cyan"); // swapped out of magenta
+    261 │ 
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    257 257 │     expect(players[0]!.name).toBe("Zaphod");
+    258 258 │     expect(players[0]!.shipColor).toBe("magenta");
+    259     │ - → expect(players[0]!.shipIcon).toBe("telescope");
+        259 │ + → expect(players[0]?.shipIcon).toBe("telescope");
+    260 260 │     expect(players[1]!.shipColor).toBe("cyan"); // swapped out of magenta
+    261 261 │   
+  
+
+tests/e2e/cards.spec.ts:260:9 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    258 │ 	expect(players[0]!.shipColor).toBe("magenta");
+    259 │ 	expect(players[0]!.shipIcon).toBe("telescope");
+  > 260 │ 	expect(players[1]!.shipColor).toBe("cyan"); // swapped out of magenta
+        │ 	       ^^^^^^^^^^^
+    261 │ 
+    262 │ 	const ownership = snapshot?.ownership as { owner: (number | null)[] };
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    258 258 │     expect(players[0]!.shipColor).toBe("magenta");
+    259 259 │     expect(players[0]!.shipIcon).toBe("telescope");
+    260     │ - → expect(players[1]!.shipColor).toBe("cyan");·//·swapped·out·of·magenta
+        260 │ + → expect(players[1]?.shipColor).toBe("cyan");·//·swapped·out·of·magenta
+    261 261 │   
+    262 262 │     const ownership = snapshot?.ownership as { owner: (number | null)[] };
+  
+
+tests/e2e/helpers.ts:59:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    57 │ 		([n, s, m]) => {
+    58 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 59 │ 			seam!.startGame(n, s, m);
+       │ 			^^^^^
+    60 │ 		},
+    61 │ 		[count, seed, modifiers] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+     57  57 │       ([n, s, m]) => {
+     58  58 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+     59     │ - → → → seam!.startGame(n,·s,·m);
+         59 │ + → → → seam?.startGame(n,·s,·m);
+     60  60 │       },
+     61  61 │       [count, seed, modifiers] as const,
+  
+
+tests/e2e/helpers.ts:75:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    73 │ 		([d, c]) => {
+    74 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 75 │ 			seam!.setNextCard(d, c);
+       │ 			^^^^^
+    76 │ 		},
+    77 │ 		[deck, cardId] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+     73  73 │       ([d, c]) => {
+     74  74 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+     75     │ - → → → seam!.setNextCard(d,·c);
+         75 │ + → → → seam?.setNextCard(d,·c);
+     76  76 │       },
+     77  77 │       [deck, cardId] as const,
+  
+
+tests/e2e/helpers.ts:85:11 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    83 │ 	return page.evaluate(() => {
+    84 │ 		const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 85 │ 		return (seam!.snapshot() as Record<string, unknown> | null) ?? null;
+       │ 		        ^^^^^
+    86 │ 	});
+    87 │ }
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+     83  83 │     return page.evaluate(() => {
+     84  84 │       const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+     85     │ - → → return·(seam!.snapshot()·as·Record<string,·unknown>·|·null)·??·null;
+         85 │ + → → return·(seam?.snapshot()·as·Record<string,·unknown>·|·null)·??·null;
+     86  86 │     });
+     87  87 │   }
+  
+
+tests/e2e/helpers.ts:93:3 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    91 │ 	await page.evaluate((t) => {
+    92 │ 		const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 93 │ 		seam!.setTurn(t);
+       │ 		^^^^^
+    94 │ 	}, turn);
+    95 │ }
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+     91  91 │     await page.evaluate((t) => {
+     92  92 │       const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+     93     │ - → → seam!.setTurn(t);
+         93 │ + → → seam?.setTurn(t);
+     94  94 │     }, turn);
+     95  95 │   }
+  
+
+tests/e2e/helpers.ts:101:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+     99 │ 		([i, s]) => {
+    100 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 101 │ 			seam!.placePlayer(i, s);
+        │ 			^^^^^
+    102 │ 		},
+    103 │ 		[playerIndex, space] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+     99  99 │       ([i, s]) => {
+    100 100 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    101     │ - → → → seam!.placePlayer(i,·s);
+        101 │ + → → → seam?.placePlayer(i,·s);
+    102 102 │       },
+    103 103 │       [playerIndex, space] as const,
+  
+
+tests/e2e/helpers.ts:111:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    109 │ 		([i, c]) => {
+    110 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 111 │ 			seam!.setCredits(i, c);
+        │ 			^^^^^
+    112 │ 		},
+    113 │ 		[playerIndex, credits] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    109 109 │       ([i, c]) => {
+    110 110 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    111     │ - → → → seam!.setCredits(i,·c);
+        111 │ + → → → seam?.setCredits(i,·c);
+    112 112 │       },
+    113 113 │       [playerIndex, credits] as const,
+  
+
+tests/e2e/helpers.ts:125:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    123 │ 		([s, i]) => {
+    124 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 125 │ 			seam!.setOwner(s, i);
+        │ 			^^^^^
+    126 │ 		},
+    127 │ 		[space, playerIndex] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    123 123 │       ([s, i]) => {
+    124 124 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    125     │ - → → → seam!.setOwner(s,·i);
+        125 │ + → → → seam?.setOwner(s,·i);
+    126 126 │       },
+    127 127 │       [space, playerIndex] as const,
+  
+
+tests/e2e/helpers.ts:135:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    133 │ 		([s, l]) => {
+    134 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 135 │ 			seam!.setBuildings(s, l);
+        │ 			^^^^^
+    136 │ 		},
+    137 │ 		[space, level] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    133 133 │       ([s, l]) => {
+    134 134 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    135     │ - → → → seam!.setBuildings(s,·l);
+        135 │ + → → → seam?.setBuildings(s,·l);
+    136 136 │       },
+    137 137 │       [space, level] as const,
+  
+
+tests/e2e/helpers.ts:145:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    143 │ 		([s, m]) => {
+    144 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 145 │ 			seam!.setMortgaged(s, m);
+        │ 			^^^^^
+    146 │ 		},
+    147 │ 		[space, mortgaged] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    143 143 │       ([s, m]) => {
+    144 144 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    145     │ - → → → seam!.setMortgaged(s,·m);
+        145 │ + → → → seam?.setMortgaged(s,·m);
+    146 146 │       },
+    147 147 │       [space, mortgaged] as const,
+  
+
+tests/e2e/helpers.ts:155:4 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    153 │ 		([da, db]) => {
+    154 │ 			const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 155 │ 			seam!.setNextDice(da, db);
+        │ 			^^^^^
+    156 │ 		},
+    157 │ 		[a, b] as const,
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    153 153 │       ([da, db]) => {
+    154 154 │         const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    155     │ - → → → seam!.setNextDice(da,·db);
+        155 │ + → → → seam?.setNextDice(da,·db);
+    156 156 │       },
+    157 157 │       [a, b] as const,
+  
+
+tests/e2e/helpers.ts:267:10 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    265 │ 	return page.evaluate(() => {
+    266 │ 		const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+  > 267 │ 		return seam!.fxLoopCount();
+        │ 		       ^^^^^
+    268 │ 	});
+    269 │ }
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    265 265 │     return page.evaluate(() => {
+    266 266 │       const seam = (window as unknown as { __xspace?: Seam }).__xspace;
+    267     │ - → → return·seam!.fxLoopCount();
+        267 │ + → → return·seam?.fxLoopCount();
+    268 268 │     });
+    269 269 │   }
+  
+
+The number of diagnostics exceeds the limit allowed. Use --max-diagnostics to increase it.
+Diagnostics not shown: 177.
+Checked 59 files in 38ms. No fixes applied.
+Found 197 warnings.

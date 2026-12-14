@@ -1,0 +1,21 @@
+ src/lib/audio/sfx.ts                              | 263 +++++++++++
+ src/lib/components/board/Board.svelte             |  23 +-
+ src/lib/components/board/BoardScreen.svelte       |  23 +-
+ src/lib/components/board/PropertyInspector.svelte | 526 ++++++++++++++++++++++
+ src/lib/components/board/Tile.svelte              |  29 +-
+ src/lib/components/hud/CenterHud.svelte           |  31 +-
+ src/lib/components/hud/HelpScreen.svelte          |  25 +
+ src/lib/components/hud/MuteToggle.svelte          |  78 ++++
+ src/lib/components/hud/SetupScreen.svelte         | 112 ++++-
+ src/lib/engine/board.ts                           |  12 +
+ src/lib/engine/economy.ts                         |  32 +-
+ src/lib/engine/simulation.test.ts                 | 235 ++++++++++
+ src/lib/stores/game.svelte.ts                     | 119 +++--
+ src/lib/stores/inspector.svelte.ts                |  21 +
+ src/lib/stores/persistence.test.ts                | 153 +++++++
+ src/lib/stores/persistence.ts                     | 213 +++++++++
+ src/routes/+page.svelte                           |   8 +-
+ tests/e2e/audio.spec.ts                           |  97 ++++
+ tests/e2e/inspector.spec.ts                       | 123 +++++
+ tests/e2e/persistence.spec.ts                     | 108 +++++
+ 20 files changed, 2186 insertions(+), 45 deletions(-)

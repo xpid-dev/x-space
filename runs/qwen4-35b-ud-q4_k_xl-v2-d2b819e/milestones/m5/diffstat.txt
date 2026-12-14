@@ -1,0 +1,25 @@
+ src/app.css                                      |  58 +++-
+ src/lib/components/board/Board.svelte            |  93 ++++-
+ src/lib/components/board/BoardScreen.svelte      |   2 +
+ src/lib/components/board/ShipToken.svelte        |  24 ++
+ src/lib/components/board/Tile.svelte             |  56 ++-
+ src/lib/components/graphics/BoardFX.svelte       | 115 +++++++
+ src/lib/components/graphics/SpaceBackdrop.svelte | 130 +++++++
+ src/lib/components/hud/GraphicsToggle.svelte     | 100 ++++++
+ src/lib/components/hud/HelpScreen.svelte         |  31 ++
+ src/lib/components/hud/SetupScreen.svelte        |   2 +
+ src/lib/graphics/backdrop.test.ts                | 109 ++++++
+ src/lib/graphics/backdrop.ts                     | 225 ++++++++++++
+ src/lib/graphics/capabilities.test.ts            |  57 ++++
+ src/lib/graphics/capabilities.ts                 |  75 ++++
+ src/lib/graphics/fx.test.ts                      | 167 +++++++++
+ src/lib/graphics/fx.ts                           | 413 +++++++++++++++++++++++
+ src/lib/stores/graphics-prefs.test.ts            |  95 ++++++
+ src/lib/stores/graphics-prefs.ts                 |  47 +++
+ src/lib/stores/graphics.svelte.ts                |  62 ++++
+ src/lib/stores/test-seam.ts                      |   4 +
+ src/routes/+page.svelte                          |  14 +-
+ tests/e2e/graphics.spec.ts                       | 198 +++++++++++
+ tests/e2e/helpers.ts                             |  45 +++
+ tests/e2e/reduced-motion.spec.ts                 |  37 +-
+ 24 files changed, 2150 insertions(+), 9 deletions(-)

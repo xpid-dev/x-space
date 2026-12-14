@@ -1,0 +1,130 @@
+
+> x-space@0.1.0 build
+> node scripts/write-version.mjs && vite build
+
+vite v7.3.8 building ssr environment for production...
+transforming...
+6:20:50 PM [vite-plugin-svelte] src/lib/components/board/Board.svelte:369:1 Unused CSS selector ".board-center > *"
+https://svelte.dev/e/css_unused_selector
+367:   }
+368: 
+369:   .board-center > * {
+                        ^
+370:     position: relative;
+371:     z-index: 1;
+✓ 5511 modules transformed.
+rendering chunks...
+vite v7.3.8 building client environment for production...
+transforming...
+6:20:56 PM [vite-plugin-svelte] src/lib/components/board/Board.svelte:369:1 Unused CSS selector ".board-center > *"
+https://svelte.dev/e/css_unused_selector
+367:   }
+368: 
+369:   .board-center > * {
+                        ^
+370:     position: relative;
+371:     z-index: 1;
+✓ 5509 modules transformed.
+rendering chunks...
+computing gzip size...
+.svelte-kit/output/client/_app/version.json                                                         0.03 kB │ gzip:  0.05 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-vietnamese-400-normal.Cn7ya5On.woff    5.04 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-vietnamese-700-normal.gQuUA8Wu.woff    5.08 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-vietnamese-600-normal.Pvj4qcw_.woff    5.11 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-vietnamese-500-normal.BVzUBLGs.woff    5.12 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-400-normal.Bw1Q-fVY.woff2         7.04 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-700-normal.B7WL5pBr.woff2         7.29 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-500-normal.DeexCGiz.woff2         7.51 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-600-normal.C620THcd.woff2         7.56 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-400-normal.C8u6EFkq.woff2    8.86 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-500-normal.gA6791b0.woff2    9.03 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-600-normal.CdGvbdDU.woff2    9.06 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-700-normal.DAkvJhej.woff2    9.07 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-400-normal.KdzBjiWs.woff          9.42 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-700-normal.vZLZ_5L8.woff          9.70 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-400-normal.SafcrIr2.woff2        9.76 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-700-normal.CnDBPjkL.woff2        9.90 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-500-normal.CJG_V2_m.woff          9.91 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-thai-600-normal.BiM5MXH8.woff          9.95 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-500-normal.BR1ody1F.woff2        9.96 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-600-normal.DVQm9bgb.woff2        9.97 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-400-normal.MNNNbyh_.woff    12.04 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-700-normal.BeviJPUl.woff    12.17 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-500-normal.BCHeNDEx.woff    12.18 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-ext-600-normal.nL80L4xU.woff    12.22 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-400-normal.D7EtbySE.woff        13.16 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-700-normal.D1s_c2du.woff        13.33 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-500-normal.CnUQnZ4D.woff        13.41 kB
+.svelte-kit/output/client/_app/immutable/assets/chakra-petch-latin-600-normal.DQKfcdKo.woff        13.43 kB
+.svelte-kit/output/client/.vite/manifest.json                                                      13.52 kB │ gzip:  1.46 kB
+.svelte-kit/output/client/_app/immutable/assets/2.h39J5yb3.css                                     40.26 kB │ gzip:  7.89 kB
+.svelte-kit/output/client/_app/immutable/assets/0.DKJ_OYZ7.css                                     62.96 kB │ gzip: 23.98 kB
+.svelte-kit/output/client/_app/immutable/chunks/D4jsohwb.js                                         0.19 kB │ gzip:  0.17 kB
+.svelte-kit/output/client/_app/immutable/chunks/DBSFOO90.js                                         0.24 kB │ gzip:  0.21 kB
+.svelte-kit/output/client/_app/immutable/nodes/0.BEVkEPzF.js                                        0.35 kB │ gzip:  0.27 kB
+.svelte-kit/output/client/_app/immutable/nodes/1.BgZoAUcA.js                                        0.47 kB │ gzip:  0.30 kB
+.svelte-kit/output/client/_app/immutable/chunks/wbPk3Yxo.js                                         1.37 kB │ gzip:  0.66 kB
+.svelte-kit/output/client/_app/immutable/chunks/BsPAZv5i.js                                         1.48 kB │ gzip:  0.71 kB
+.svelte-kit/output/client/_app/immutable/chunks/CXZNh8Cv.js                                         1.60 kB │ gzip:  0.85 kB
+.svelte-kit/output/client/_app/immutable/chunks/Btpw8Y0u.js                                         3.28 kB │ gzip:  1.50 kB
+.svelte-kit/output/client/_app/immutable/chunks/C99ccuLy.js                                         3.57 kB │ gzip:  1.70 kB
+.svelte-kit/output/client/_app/immutable/entry/app.DQ0dqmz-.js                                      5.52 kB │ gzip:  2.55 kB
+.svelte-kit/output/client/_app/immutable/chunks/qa2XoJbL.js                                         6.15 kB │ gzip:  2.85 kB
+.svelte-kit/output/client/_app/immutable/chunks/CyXnomFP.js                                         6.26 kB │ gzip:  3.02 kB
+.svelte-kit/output/client/_app/immutable/entry/start.ATNSRRDp.js                                   21.86 kB │ gzip:  8.58 kB
+.svelte-kit/output/client/_app/immutable/chunks/BU0Jx34G.js                                        30.76 kB │ gzip: 11.63 kB
+.svelte-kit/output/client/_app/immutable/nodes/2.Cdh1OZ9-.js                                      331.50 kB │ gzip: 99.18 kB
+✓ built in 4.79s
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-vietnamese-400-normal.Cn7ya5On.woff    5.04 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-vietnamese-700-normal.gQuUA8Wu.woff    5.08 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-vietnamese-600-normal.Pvj4qcw_.woff    5.11 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-vietnamese-500-normal.BVzUBLGs.woff    5.12 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-400-normal.Bw1Q-fVY.woff2         7.04 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-700-normal.B7WL5pBr.woff2         7.29 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-500-normal.DeexCGiz.woff2         7.51 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-600-normal.C620THcd.woff2         7.56 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-400-normal.C8u6EFkq.woff2    8.86 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-500-normal.gA6791b0.woff2    9.03 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-600-normal.CdGvbdDU.woff2    9.06 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-700-normal.DAkvJhej.woff2    9.07 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-400-normal.KdzBjiWs.woff          9.42 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-700-normal.vZLZ_5L8.woff          9.70 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-400-normal.SafcrIr2.woff2        9.76 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-700-normal.CnDBPjkL.woff2        9.90 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-500-normal.CJG_V2_m.woff          9.91 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-thai-600-normal.BiM5MXH8.woff          9.95 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-500-normal.BR1ody1F.woff2        9.96 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-600-normal.DVQm9bgb.woff2        9.97 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-400-normal.MNNNbyh_.woff    12.04 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-700-normal.BeviJPUl.woff    12.17 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-500-normal.BCHeNDEx.woff    12.18 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-ext-600-normal.nL80L4xU.woff    12.22 kB
+.svelte-kit/output/server/.vite/manifest.json                                                      12.58 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-400-normal.D7EtbySE.woff        13.16 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-700-normal.D1s_c2du.woff        13.33 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-500-normal.CnUQnZ4D.woff        13.41 kB
+.svelte-kit/output/server/_app/immutable/assets/chakra-petch-latin-600-normal.DQKfcdKo.woff        13.43 kB
+.svelte-kit/output/server/_app/immutable/assets/_page.D2iAJ5ro.css                                 32.38 kB
+.svelte-kit/output/server/_app/immutable/assets/_layout.BLW7rIm0.css                               62.72 kB
+.svelte-kit/output/server/entries/pages/_layout.ts.js                                               0.07 kB
+.svelte-kit/output/server/entries/pages/_layout.svelte.js                                           0.18 kB
+.svelte-kit/output/server/env.js                                                                    0.23 kB
+.svelte-kit/output/server/internal.js                                                               0.35 kB
+.svelte-kit/output/server/chunks/server.js                                                          0.62 kB
+.svelte-kit/output/server/chunks/utils2.js                                                          1.09 kB
+.svelte-kit/output/server/entries/fallbacks/error.svelte.js                                         1.22 kB
+.svelte-kit/output/server/chunks/internal.js                                                        3.32 kB
+.svelte-kit/output/server/chunks/exports.js                                                         5.59 kB
+.svelte-kit/output/server/chunks/root.js                                                           29.03 kB
+.svelte-kit/output/server/chunks/utils.js                                                          34.22 kB
+.svelte-kit/output/server/remote-entry.js                                                          37.10 kB
+.svelte-kit/output/server/chunks/index.js                                                         129.14 kB
+.svelte-kit/output/server/index.js                                                                132.36 kB
+.svelte-kit/output/server/entries/pages/_page.svelte.js                                           325.75 kB
+✓ built in 10.83s
+
+Run npm run preview to preview your production build locally.
+
+> Using @sveltejs/adapter-static
+  Wrote site to "build"
+  ✔ done
