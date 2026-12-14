@@ -1,0 +1,62 @@
+{
+  "exitCodes": {
+    "check": 0,
+    "lint": 0,
+    "test": 0,
+    "build": 0,
+    "e2e": 0,
+    "playwrightProbe": 0
+  },
+  "allGatesPassed": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 787713
+  },
+  "hasDeployWorkflow": true,
+  "codeSignals": {
+    "sourceFiles": 84,
+    "sourceLoc": 13478,
+    "unitTestFiles": 10,
+    "unitTestCases": 157,
+    "e2eTestFiles": 10,
+    "e2eTestCases": 50,
+    "engineLeakCount": 0,
+    "svelte4LegacyCount": 0,
+    "tsEscapes": {
+      ": any": 0,
+      "as any": 0,
+      "@ts-ignore": 0,
+      "@ts-expect-error": 0,
+      "biome-ignore": 0
+    }
+  },
+  "browserProbe": {
+    "serverReady": true,
+    "consoleErrorCount": 0,
+    "pageErrorCount": 0,
+    "screenshots": [
+      "01-initial-desktop.png",
+      "02-active-desktop.png",
+      "01-initial-tablet.png",
+      "02-active-tablet.png",
+      "03-board-tablet.png"
+    ]
+  },
+  "telemetryTotals": {
+    "assistantTurns": 687,
+    "totalToolCalls": 851,
+    "toolErrors": 20,
+    "compactions": 3,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 33,
+    "impeccableReferences": 46,
+    "maxGapSeconds": 389.7,
+    "tokens": {
+      "input": 771817,
+      "output": 831113,
+      "cacheRead": 86081664
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "benchVersion": "v2",
+  "runtime": "container",
+  "image": "ghcr.io/xpid-dev/x-space:v2",
+  "imageDigest": "unknown",
+  "imageRevision": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "harnessCommit": "d2b819e4573f3f43ac931ac273b2ea4002c37821",
+  "harnessCommitShort": "d2b819e",
+  "harnessDirty": false,
+  "provider": "benchmark",
+  "modelId": "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 7200,
+  "startedAt": "2026-12-14T15:45:53.278713+00:00",
+  "completedAt": "2026-12-14T18:21:56.766758+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 2017,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      }
+    },
+    "m2": {
+      "piExitCode": 0,
+      "durationSeconds": 2521,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 2,
+        "piExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      }
+    },
+    "m3": {
+      "piExitCode": 0,
+      "durationSeconds": 2400,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 3,
+        "piExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      }
+    },
+    "m4": {
+      "piExitCode": 0,
+      "durationSeconds": 1183,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 4,
+        "piExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      }
+    },
+    "m5": {
+      "piExitCode": 0,
+      "durationSeconds": 1168,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 5,
+        "piExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      }
+    }
+  }
+}
