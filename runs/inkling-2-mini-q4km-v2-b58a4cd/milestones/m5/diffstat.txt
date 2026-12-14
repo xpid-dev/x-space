@@ -1,0 +1,13 @@
+ src/app.css                                  |  32 +-
+ src/lib/components/GraphicsBackdrop.svelte   | 321 ++++++++++++++++++++
+ src/lib/components/board/Board.svelte        | 434 +++++++++++++++++++++------
+ src/lib/components/board/ShipToken.svelte    |  28 +-
+ src/lib/components/hud/GraphicsToggle.svelte |  99 ++++++
+ src/lib/graphics/detect.test.ts              |  78 +++++
+ src/lib/graphics/detect.ts                   |  97 ++++++
+ src/lib/graphics/graphics-storage.test.ts    |  80 +++++
+ src/lib/graphics/graphics-storage.ts         |  60 ++++
+ src/lib/stores/graphics.svelte.ts            |  37 +++
+ src/routes/+page.svelte                      |  12 +-
+ tests/e2e/graphics.spec.ts                   | 241 +++++++++++++++
+ 12 files changed, 1418 insertions(+), 101 deletions(-)

@@ -1,0 +1,27 @@
+ src/app.css                                     |  16 +
+ src/lib/card-icons.ts                           |  64 +++
+ src/lib/components/HelpScreen.svelte            | 347 ++++++++++++
+ src/lib/components/Setup.svelte                 | 580 +++++++++++++++++---
+ src/lib/components/board/Board.svelte           | 144 ++++-
+ src/lib/components/board/ShipToken.svelte       |   6 +-
+ src/lib/components/board/Tile.svelte            |   2 +-
+ src/lib/components/dialogs/ActionDialogs.svelte | 159 +++++-
+ src/lib/components/hud/Hud.svelte               |  76 ++-
+ src/lib/engine/cards.test.ts                    | 166 ++++++
+ src/lib/engine/cards.ts                         | 380 ++++++++++++++
+ src/lib/engine/economy.test.ts                  |   2 +-
+ src/lib/engine/economy.ts                       |  54 ++
+ src/lib/engine/game.test.ts                     |  10 +-
+ src/lib/engine/game.ts                          | 669 ++++++++++++++++++++----
+ src/lib/engine/modifiers.test.ts                | 158 ++++++
+ src/lib/engine/types.ts                         |  90 +++-
+ src/lib/ship-icons.ts                           |  30 ++
+ src/lib/stores/game-store.svelte.ts             | 151 +++++-
+ src/lib/stores/test-seam.ts                     |  13 +
+ src/lib/utils.ts                                |   9 +-
+ src/routes/+page.svelte                         |  21 +-
+ tests/e2e/economy.spec.ts                       |   2 +-
+ tests/e2e/game.spec.ts                          |   6 +-
+ tests/e2e/seam-helper.ts                        |  71 ++-
+ tests/e2e/twists.spec.ts                        | 249 +++++++++
+ 26 files changed, 3221 insertions(+), 254 deletions(-)

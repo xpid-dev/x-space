@@ -1,0 +1,22 @@
+ src/app.css                                     |  30 ++
+ src/lib/audio/sfx.ts                            | 523 ++++++++++++++++++++++
+ src/lib/components/HelpScreen.svelte            |   4 +
+ src/lib/components/ResumeDialog.svelte          | 123 +++++
+ src/lib/components/board/Board.svelte           |  89 +++-
+ src/lib/components/board/InspectorSheet.svelte  | 568 ++++++++++++++++++++++++
+ src/lib/components/board/ShipToken.svelte       |   3 +-
+ src/lib/components/board/Tile.svelte            | 130 +++---
+ src/lib/components/dialogs/ActionDialogs.svelte |  37 +-
+ src/lib/components/hud/MuteToggle.svelte        |  67 +++
+ src/lib/engine/balance.test.ts                  |  45 ++
+ src/lib/engine/economy.ts                       |  38 ++
+ src/lib/engine/escalation.test.ts               |  65 +++
+ src/lib/engine/simulation.ts                    | 256 +++++++++++
+ src/lib/stores/game-store.svelte.ts             |  66 +++
+ src/lib/stores/persistence.test.ts              |  79 ++++
+ src/lib/stores/persistence.ts                   | 189 ++++++++
+ src/routes/+page.svelte                         |  18 +
+ tests/e2e/inspector.spec.ts                     |  72 +++
+ tests/e2e/mute.spec.ts                          |  38 ++
+ tests/e2e/persistence.spec.ts                   | 148 ++++++
+ 21 files changed, 2521 insertions(+), 67 deletions(-)

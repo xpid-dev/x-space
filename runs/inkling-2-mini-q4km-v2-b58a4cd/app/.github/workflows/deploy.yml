@@ -1,0 +1,65 @@
+name: Deploy
+
+# Build the static SPA and publish it to GitHub Pages.
+# One-time setup: repo Settings → Pages → Source = "GitHub Actions".
+#
+# Routes are served under /<repo>/ — paths.base and the adapter-static 404.html
+# fallback come from BASE_PATH at build time.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check, lint and test
+        run: |
+          npm run check
+          npm run lint
+          npm test
+
+      - name: Build static SPA (with Pages base path)
+        run: npm run build
+        env:
+          # Project pages are served from /<repo>/ — the adapter falls back to
+          # 404.html for client-side SPA routing.
+          BASE_PATH: /${GITHUB_REPOSITORY#*/}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4

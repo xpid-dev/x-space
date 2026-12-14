@@ -1,0 +1,17 @@
+ .gitignore                                      |   2 +-
+ src/app.css                                     | 430 +++++++++++++++++++++-
+ src/lib/components/board/Board.svelte           |  15 +-
+ src/lib/components/board/Tile.svelte            | 125 ++++++-
+ src/lib/components/dialogs/ActionDialogs.svelte | 421 +++++++++++++++++++++
+ src/lib/components/hud/Hud.svelte               |  88 +++--
+ src/lib/engine/board.ts                         |   4 +-
+ src/lib/engine/economy.test.ts                  | 340 +++++++++++++++++
+ src/lib/engine/economy.ts                       | 126 +++++++
+ src/lib/engine/game.ts                          | 465 ++++++++++++++++++++++--
+ src/lib/engine/types.ts                         |  89 ++++-
+ src/lib/stores/game-store.svelte.ts             | 100 ++++-
+ src/lib/stores/test-seam.ts                     |  18 +-
+ src/lib/utils.ts                                |   5 +
+ tests/e2e/economy.spec.ts                       | 229 ++++++++++++
+ tests/e2e/seam-helper.ts                        |  58 +++
+ 16 files changed, 2444 insertions(+), 71 deletions(-)

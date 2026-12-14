@@ -1,0 +1,285 @@
+{
+  "milestones": {
+    "m1": {
+      "file": "m1.jsonl",
+      "bytes": 7367879,
+      "assistantTurns": 235,
+      "totalToolCalls": 234,
+      "toolCallsByName": {
+        "bash": 192,
+        "mcp__svelte__list_sections": 1,
+        "mcp__svelte__get_documentation": 5,
+        "web_search": 3,
+        "write": 18,
+        "read": 15
+      },
+      "toolErrors": 2,
+      "compactions": 1,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 6,
+      "impeccableReferences": 29,
+      "maxGapSeconds": 414.1,
+      "topGaps": [
+        {
+          "seconds": 414.1,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 247.7,
+          "from": "toolResult(bash)",
+          "to": "assistant(write)"
+        },
+        {
+          "seconds": 227.7,
+          "from": "toolResult(mcp__svelte__get_documentation)",
+          "to": "compaction"
+        },
+        {
+          "seconds": 164.6,
+          "from": "toolResult(write)",
+          "to": "assistant(write)"
+        },
+        {
+          "seconds": 160.3,
+          "from": "toolResult(bash)",
+          "to": "assistant(read)"
+        }
+      ],
+      "tokens": {
+        "input": 227310,
+        "output": 234095,
+        "cacheRead": 30591904
+      },
+      "firstTimestamp": "2026-12-14T08:36:47.851Z",
+      "lastTimestamp": "2026-12-14T10:02:02.565Z"
+    },
+    "m2": {
+      "file": "m2.jsonl",
+      "bytes": 4355451,
+      "assistantTurns": 223,
+      "totalToolCalls": 222,
+      "toolCallsByName": {
+        "bash": 206,
+        "web_search": 2,
+        "web_fetch": 1,
+        "write": 6,
+        "read": 7
+      },
+      "toolErrors": 6,
+      "compactions": 1,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 11,
+      "maxGapSeconds": 387.2,
+      "topGaps": [
+        {
+          "seconds": 387.2,
+          "from": "toolResult(web_search)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 352.2,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 202.5,
+          "from": "toolResult(write)",
+          "to": "compaction"
+        },
+        {
+          "seconds": 180.2,
+          "from": "assistant(bash)",
+          "to": "user"
+        },
+        {
+          "seconds": 176.9,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "tokens": {
+        "input": 253366,
+        "output": 183650,
+        "cacheRead": 27913632
+      },
+      "firstTimestamp": "2026-12-14T10:02:13.832Z",
+      "lastTimestamp": "2026-12-14T11:21:49.631Z"
+    },
+    "m3": {
+      "file": "m3.jsonl",
+      "bytes": 3884827,
+      "assistantTurns": 301,
+      "totalToolCalls": 308,
+      "toolCallsByName": {
+        "bash": 276,
+        "read": 27,
+        "web_search": 1,
+        "write": 4
+      },
+      "toolErrors": 8,
+      "compactions": 2,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 2,
+      "maxGapSeconds": 360.7,
+      "topGaps": [
+        {
+          "seconds": 360.7,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 305.6,
+          "from": "toolResult(bash)",
+          "to": "compaction"
+        },
+        {
+          "seconds": 233.7,
+          "from": "toolResult(bash)",
+          "to": "assistant(write)"
+        },
+        {
+          "seconds": 200.0,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 196.9,
+          "from": "toolResult(web_search)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "tokens": {
+        "input": 370508,
+        "output": 243826,
+        "cacheRead": 35835072
+      },
+      "firstTimestamp": "2026-12-14T11:22:02.982Z",
+      "lastTimestamp": "2026-12-14T12:48:49.536Z"
+    },
+    "m4": {
+      "file": "m4.jsonl",
+      "bytes": 7466629,
+      "assistantTurns": 164,
+      "totalToolCalls": 171,
+      "toolCallsByName": {
+        "bash": 128,
+        "read": 38,
+        "write": 1,
+        "mcp__svelte__svelte_autofixer": 4
+      },
+      "toolErrors": 1,
+      "compactions": 1,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 4,
+      "impeccableReferences": 15,
+      "maxGapSeconds": 192.4,
+      "topGaps": [
+        {
+          "seconds": 192.4,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 159.8,
+          "from": "toolResult(bash)",
+          "to": "compaction"
+        },
+        {
+          "seconds": 129.2,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 123.5,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 108.2,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "tokens": {
+        "input": 243332,
+        "output": 143971,
+        "cacheRead": 19169568
+      },
+      "firstTimestamp": "2026-12-14T12:49:02.829Z",
+      "lastTimestamp": "2026-12-14T13:41:14.129Z"
+    },
+    "m5": {
+      "file": "m5.jsonl",
+      "bytes": 7217679,
+      "assistantTurns": 193,
+      "totalToolCalls": 199,
+      "toolCallsByName": {
+        "bash": 160,
+        "read": 27,
+        "web_search": 2,
+        "mcp__svelte__list_sections": 1,
+        "mcp__svelte__get_documentation": 1,
+        "write": 6,
+        "mcp__svelte__svelte_autofixer": 2
+      },
+      "toolErrors": 7,
+      "compactions": 1,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 4,
+      "impeccableReferences": 17,
+      "maxGapSeconds": 148.7,
+      "topGaps": [
+        {
+          "seconds": 148.7,
+          "from": "toolResult(bash)",
+          "to": "compaction"
+        },
+        {
+          "seconds": 114.2,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 111.8,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 100.8,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        },
+        {
+          "seconds": 90.5,
+          "from": "toolResult(bash)",
+          "to": "assistant(write)"
+        }
+      ],
+      "tokens": {
+        "input": 228295,
+        "output": 123138,
+        "cacheRead": 21799808
+      },
+      "firstTimestamp": "2026-12-14T13:41:28.862Z",
+      "lastTimestamp": "2026-12-14T14:28:35.238Z"
+    }
+  },
+  "totals": {
+    "assistantTurns": 1116,
+    "totalToolCalls": 1134,
+    "toolErrors": 24,
+    "compactions": 6,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 14,
+    "impeccableReferences": 74,
+    "maxGapSeconds": 414.1,
+    "tokens": {
+      "input": 1322811,
+      "output": 928680,
+      "cacheRead": 135309984
+    }
+  }
+}

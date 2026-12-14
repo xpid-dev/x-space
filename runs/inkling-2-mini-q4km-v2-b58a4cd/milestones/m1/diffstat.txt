@@ -1,0 +1,21 @@
+ .github/workflows/deploy.yml              |  65 ++++
+ src/app.css                               | 216 ++++++++++++
+ src/app.html                              |   3 +
+ src/lib/components/Setup.svelte           | 252 ++++++++++++++
+ src/lib/components/board/Board.svelte     | 524 ++++++++++++++++++++++++++++++
+ src/lib/components/board/DiceFace.svelte  |  79 +++++
+ src/lib/components/board/ShipToken.svelte |  94 ++++++
+ src/lib/components/board/Tile.svelte      | 185 +++++++++++
+ src/lib/components/hud/Hud.svelte         | 342 +++++++++++++++++++
+ src/lib/engine/board.ts                   | 244 ++++++++++++++
+ src/lib/engine/game.test.ts               | 263 +++++++++++++++
+ src/lib/engine/game.ts                    | 315 ++++++++++++++++++
+ src/lib/engine/types.ts                   | 165 ++++++++++
+ src/lib/stores/game-store.svelte.ts       | 123 +++++++
+ src/lib/stores/test-seam.ts               |  39 +++
+ src/routes/+layout.svelte                 |   4 +-
+ src/routes/+page.svelte                   |  77 ++++-
+ static/favicon.svg                        |   7 +
+ tests/e2e/game.spec.ts                    | 217 +++++++++++++
+ tests/e2e/seam-helper.ts                  |  78 +++++
+ 20 files changed, 3286 insertions(+), 6 deletions(-)
