@@ -1,0 +1,54 @@
+# Deploys the static SPA to GitHub Pages on every push to `main`.
+#
+# One-time repo setup (Settings → Pages): choose "GitHub Actions" as the
+# Deployment source. The build step emits `build/index.html`, `build/404.html`
+# (the SPA fallback) and `build/version.json`; the whole `build/` directory is
+# uploaded as the Pages artifact. `BASE_PATH` gives the adapter the correct
+# `/REPO` asset prefix when the site is served from a project subpath.
+
+name: Deploy static site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static SPA
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+        run: npm run build
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: build
+
+      - id: deployment
+        name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

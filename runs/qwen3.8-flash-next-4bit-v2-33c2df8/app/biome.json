@@ -1,0 +1,32 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+	"files": {
+		"includes": [
+			"**",
+			"!**/node_modules",
+			"!**/.svelte-kit",
+			"!**/build",
+			"!**/test-results",
+			"!**/playwright-report",
+			"!**/*.svelte",
+			"!**/*.css",
+			"!**/*.html",
+			"!**/*.md",
+			"!**/*.yml",
+			"!**/*.yaml",
+			"!**/docs",
+			"!**/static/version.json"
+		]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineWidth": 100
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended"
+		}
+	}
+}

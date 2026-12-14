@@ -1,0 +1,158 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 36 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/audio.spec.ts:49:1 › the mute toggle flips, persists through a reload, and never breaks the page (383ms)
+  ✓   3 [chromium] › tests/e2e/cards.spec.ts:77:1 › the Field Manual opens from Setup, matches the implemented rules, and gates nothing (260ms)
+  ✓   4 [chromium] › tests/e2e/cards.spec.ts:105:1 › a card draw gates the turn: the dialog names the card, and Continue releases End Turn (865ms)
+  ✓   5 [chromium] › tests/e2e/cards.spec.ts:136:1 › both decks present themselves by name — and their effects resolve behind the dialog (918ms)
+  ✓   6 [chromium] › tests/e2e/cards.spec.ts:170:1 › Escape Thrusters rides in hand and buys free passage out of the Event Horizon (2.1s)
+  ✓   7 [chromium] › tests/e2e/economy.spec.ts:75:1 › landing on an unclaimed planet pauses for a Buy/Pass decision, and buying annexes it (822ms)
+  ✓   8 [chromium] › tests/e2e/economy.spec.ts:101:1 › Pass keeps the deed on the open market — and the next crew can still buy it (1.3s)
+  ✓   9 [chromium] › tests/e2e/economy.spec.ts:123:1 › parking on an enemy deed auto-pays base rent and streams it through the log (536ms)
+  ✓  10 [chromium] › tests/e2e/economy.spec.ts:140:1 › parking on your own estate offers the on-landing upgrade — and built towers charge tower rent (1.3s)
+  ✓  11 [chromium] › tests/e2e/economy.spec.ts:171:1 › an insolvent crew may surrender: bankruptcy eliminates them and crowns the last crew standing (674ms)
+  ✓  12 [chromium] › tests/e2e/graphics-reduced.spec.ts:87:1 › reduced motion: the default tier is Classic HUD, and the toggle still offers the choice (91ms)
+  ✓  13 [chromium] › tests/e2e/graphics-reduced.spec.ts:108:1 › reduced motion: forcing Enhanced Visuals still renders ZERO animations (no canvas, no rAF loops, no effects) (186ms)
+  ✓  14 [chromium] › tests/e2e/graphics.spec.ts:112:1 › the default graphics tier follows the hardware probe, and the mid-game toggle tears the backdrop down cleanly (201ms)
+  ✓   1 [chromium] › tests/e2e/audio.spec.ts:73:1 › the whole audio bridge stays exception-free: dice, movement and money cues through the synth (11.4s)
+  ✓  15 [chromium] › tests/e2e/graphics.spec.ts:165:1 › Enhanced Visuals: the Earth Flyby pays a +200 CR badge that rides the fly and expires with its turn (2.2s)
+  ✓  16 [chromium] › tests/e2e/graphics.spec.ts:189:1 › Enhanced Visuals: the 14-space Wormhole Transit flies as one chord across the void and releases its streak afterwards (1.5s)
+  ✓  17 [chromium] › tests/e2e/graphics.spec.ts:208:1 › Enhanced Visuals: the trapped Event Horizon marker persists while held and clears on escape with a fully idle board (4.2s)
+  ✓  19 [chromium] › tests/e2e/inspector.spec.ts:68:1 › the inspector reports the LIVE owner, charged rent and next upgrade cost (218ms)
+  ✓  20 [chromium] › tests/e2e/modifiers.spec.ts:64:1 › a default match starts with an open market — no Quick Start deals (OFF by default) (174ms)
+  ✓  21 [chromium] › tests/e2e/modifiers.spec.ts:83:1 › Quick Start deals every pilot exactly two planets the moment Setup submits (259ms)
+  ✓  22 [chromium] › tests/e2e/modifiers.spec.ts:108:1 › Turn Limit clocks rounds per crew — the HUD tag counts down Round 20 of 20 (1.3s)
+  ✓  23 [chromium] › tests/e2e/modifiers.spec.ts:135:1 › Hostile Takeover offers a 2× annex-or-rent decision on undefended enemy deeds (464ms)
+  ✓  24 [chromium] › tests/e2e/modifiers.spec.ts:158:1 › declining the takeover pays the landlord rent and leaves the deed contested (437ms)
+  ✓  25 [chromium] › tests/e2e/modifiers.spec.ts:181:1 › with the modifier OFF the same landing pays rent silently — takeover is opt-in (184ms)
+  ✓  26 [chromium] › tests/e2e/modifiers.spec.ts:199:1 › the handoff beacon names the pilot taking the controls, then fades out (3.3s)
+  ✓  27 [chromium] › tests/e2e/modifiers.spec.ts:217:1 › pilots are pilots: Setup lets each side retitle and recolour its ship before launch (286ms)
+  ✓  28 [chromium] › tests/e2e/movement.spec.ts:88:1 › setup is the first screen and a 4-ship match docks every ship on Earth without overlap (200ms)
+  ✘  18 [chromium] › tests/e2e/inspector.spec.ts:35:1 › clicking any tile floats the inspector — full rent ladder, no turn disruption (10.4s)
+  ✓  29 [chromium] › tests/e2e/movement.spec.ts:122:1 › ships loop the 28-space board, banking the +200 ₡ Earth grant on the wrap-around (1.0s)
+  ✓  30 [chromium] › tests/e2e/movement.spec.ts:146:1 › both Wormhole warps jump the ship straight across the central void (1.9s)
+  ✓  32 [chromium] › tests/e2e/movement.spec.ts:212:2 › reduced motion › ships move INSTANTLY when motion is reduced (same settled positions, no animations) (265ms)
+  ✓  33 [chromium] › tests/e2e/persistence.spec.ts:28:1 › a mid-match reload offers Resume and replays the EXACT saved position (268ms)
+  ✘  31 [chromium] › tests/e2e/movement.spec.ts:172:1 › the Black Hole traps a direct hit, and burning fuel frees the ship to move again (2.5s)
+  ✓  35 [chromium] › tests/e2e/persistence.spec.ts:81:1 › a corrupt or foreign-version save is silently reset — the app still boots and plays (168ms)
+  ✓  36 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (83ms)
+  ✘  34 [chromium] › tests/e2e/persistence.spec.ts:58:1 › discarding the autosave (New Match) never blocks setting up a fresh match (5.1s)
+
+
+  1) [chromium] › tests/e2e/inspector.spec.ts:35:1 › clicking any tile floats the inspector — full rent ladder, no turn disruption 
+
+    TimeoutError: locator.click: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for locator('[data-testid="tile"][data-space="5"]')
+        - locator resolved to <button type="button" data-owner="" data-space="5" data-buildings="" data-testid="tile" class="tile svelte-7pdxmr" title="Mars — The rust-red frontier." aria-label="Mars — open Property Inspector">…</button>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div id="bits-c12" data-state="open" data-dialog-overlay="" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs">…</div> intercepts pointer events
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <div id="bits-c12" data-state="open" data-dialog-overlay="" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs">…</div> intercepts pointer events
+        - retrying click action
+          - waiting 100ms
+        18 × waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <div id="bits-c12" data-state="open" data-dialog-overlay="" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs">…</div> intercepts pointer events
+         - retrying click action
+           - waiting 500ms
+
+
+      59 |
+      60 | 	// Esc re-opens… and Esc closes a re-targeted inspection (keyboard reachable).
+    > 61 | 	await tile(page, 5).click();
+         | 	                    ^
+      62 | 	await expect(inspector).toBeVisible();
+      63 | 	await page.keyboard.press("Escape");
+      64 | 	await expect(inspector).toBeHidden();
+        at /workspace/tests/e2e/inspector.spec.ts:61:22
+
+    Error Context: test-results/inspector-clicking-any-til-7f90b-t-ladder-no-turn-disruption-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/inspector-clicking-any-til-7f90b-t-ladder-no-turn-disruption-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/inspector-clicking-any-til-7f90b-t-ladder-no-turn-disruption-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/movement.spec.ts:172:1 › the Black Hole traps a direct hit, and burning fuel frees the ship to move again 
+
+    Error: expect(received).toBeGreaterThan(expected)
+
+    Expected: > 86.5
+    Received:   84.40625
+
+      202 | 	await settleToken(page, 0, 22);
+      203 | 	const centres = await tokenCentres(page);
+    > 204 | 	expect(centres["token-p0"].x).toBeGreaterThan(86.5); // right column, top→bottom side
+          | 	                              ^
+      205 | 	expect(centres["token-p0"].y).toBeGreaterThan(74); // second cell from the TOP of it
+      206 | 	expect(errors).toEqual([]);
+      207 | });
+        at /workspace/tests/e2e/movement.spec.ts:204:32
+
+    Error Context: test-results/movement-the-Black-Hole-tr-ef307-rees-the-ship-to-move-again-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/movement-the-Black-Hole-tr-ef307-rees-the-ship-to-move-again-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/movement-the-Black-Hole-tr-ef307-rees-the-ship-to-move-again-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/persistence.spec.ts:58:1 › discarding the autosave (New Match) never blocks setting up a fresh match 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('board-screen')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('board-screen') with timeout 5000ms
+      - waiting for getByTestId('board-screen')
+
+
+      63 | 	await page.goto("/?e2e=1");
+      64 | 	await page.evaluate(() => window.__SM?.start(2));
+    > 65 | 	await expect(page.getByTestId("board-screen")).toBeVisible();
+         | 	                                               ^
+      66 |
+      67 | 	await page.reload();
+      68 | 	await expect(page.getByTestId("resume-prompt")).toBeVisible();
+        at /workspace/tests/e2e/persistence.spec.ts:65:49
+
+    Error Context: test-results/persistence-discarding-the-6ebca-ks-setting-up-a-fresh-match-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/persistence-discarding-the-6ebca-ks-setting-up-a-fresh-match-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/persistence-discarding-the-6ebca-ks-setting-up-a-fresh-match-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [chromium] › tests/e2e/inspector.spec.ts:35:1 › clicking any tile floats the inspector — full rent ladder, no turn disruption 
+    [chromium] › tests/e2e/movement.spec.ts:172:1 › the Black Hole traps a direct hit, and burning fuel frees the ship to move again 
+    [chromium] › tests/e2e/persistence.spec.ts:58:1 › discarding the autosave (New Match) never blocks setting up a fresh match 
+  33 passed (32.7s)

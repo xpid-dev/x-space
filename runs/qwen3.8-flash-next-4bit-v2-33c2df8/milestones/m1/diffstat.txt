@@ -1,0 +1,20 @@
+ .github/workflows/deploy.yml                   |   54 +
+ package-lock.json                              | 6230 ++++++++++++------------
+ package.json                                   |    4 +-
+ src/app.css                                    |   21 +
+ src/lib/components/board/BoardScreen.svelte    |  143 +
+ src/lib/components/board/Token.svelte          |  112 +
+ src/lib/components/board/tokenGeometry.test.ts |   72 +
+ src/lib/components/board/tokenGeometry.ts      |   51 +
+ src/lib/components/hud/CommandHud.svelte       |  199 +
+ src/lib/components/setup/SetupScreen.svelte    |  245 +
+ src/lib/engine/board.ts                        |  455 ++
+ src/lib/engine/game.test.ts                    |  232 +
+ src/lib/engine/game.ts                         |  272 ++
+ src/lib/engine/types.ts                        |  150 +
+ src/lib/stores/session.svelte.ts               |   60 +
+ src/lib/stores/testSeam.ts                     |   69 +
+ src/routes/+layout.svelte                      |    2 +
+ src/routes/+page.svelte                        |  100 +-
+ tests/e2e/movement.spec.ts                     |  219 +
+ 19 files changed, 5578 insertions(+), 3112 deletions(-)

@@ -1,0 +1,21 @@
+ src/lib/components/help/HelpScreen.svelte   | 309 ++++++++++++++++++++
+ src/lib/components/hud/ActionDialog.svelte  |  56 ++++
+ src/lib/components/hud/CommandHud.svelte    |  53 +++-
+ src/lib/components/hud/TurnHandoff.svelte   | 120 ++++++++
+ src/lib/components/hud/VictoryDialog.svelte |  17 +-
+ src/lib/components/setup/SetupScreen.svelte | 419 +++++++++++++++++++++++-----
+ src/lib/engine/board.ts                     |  23 +-
+ src/lib/engine/cards.test.ts                | 206 ++++++++++++++
+ src/lib/engine/cards.ts                     | 322 +++++++++++++++++++++
+ src/lib/engine/economy.test.ts              |   8 +-
+ src/lib/engine/economy.ts                   | 157 ++++++++++-
+ src/lib/engine/game.ts                      | 308 ++++++++++++++++----
+ src/lib/engine/modifiers.test.ts            | 195 +++++++++++++
+ src/lib/engine/rng.ts                       |  33 +++
+ src/lib/engine/types.ts                     |  73 +++++
+ src/lib/stores/session.svelte.ts            |  75 ++++-
+ src/lib/stores/testSeam.ts                  |  51 +++-
+ src/routes/+page.svelte                     |  26 +-
+ tests/e2e/cards.spec.ts                     | 217 ++++++++++++++
+ tests/e2e/modifiers.spec.ts                 | 236 ++++++++++++++++
+ 20 files changed, 2741 insertions(+), 163 deletions(-)

@@ -1,0 +1,52 @@
+
+> x-space@0.1.0 lint
+> biome check .
+
+tests/e2e/graphics.spec.ts:55:10 lint/correctness/noUnusedVariables  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This function longEffects is unused.
+  
+    53 │  * draining — which is exactly what this probe catches.
+    54 │  */
+  > 55 │ function longEffects(page: Page): Promise<number> {
+       │          ^^^^^^^^^^^
+    56 │ 	return page.evaluate(
+    57 │ 		() =>
+  
+  i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
+  
+  i Unsafe fix: If this is intentional, prepend longEffects with an underscore.
+  
+     53  53 │    * draining — which is exactly what this probe catches.
+     54  54 │    */
+     55     │ - function·longEffects(page:·Page):·Promise<number>·{
+         55 │ + function·_longEffects(page:·Page):·Promise<number>·{
+     56  56 │   	return page.evaluate(
+     57  57 │   		() =>
+  
+
+tests/e2e/graphics.spec.ts:168:8 lint/correctness/noUnusedVariables  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━
+
+  ! This variable errors is unused.
+  
+    166 │ 	page,
+    167 │ }) => {
+  > 168 │ 	const errors = collectErrors(page);
+        │ 	      ^^^^^^
+    169 │ 	await seedMatch(page); // pinned to Enhanced (device-independent)
+    170 │ 
+  
+  i Unused variables are often the result of typos, incomplete refactors, or other sources of bugs.
+  
+  i Unsafe fix: If this is intentional, prepend errors with an underscore.
+  
+    166 166 │     page,
+    167 167 │   }) => {
+    168     │ - → const·errors·=·collectErrors(page);
+        168 │ + → const·_errors·=·collectErrors(page);
+    169 169 │     await seedMatch(page); // pinned to Enhanced (device-independent)
+    170 170 │   
+  
+
+Checked 52 files in 32ms. No fixes applied.
+Found 2 warnings.

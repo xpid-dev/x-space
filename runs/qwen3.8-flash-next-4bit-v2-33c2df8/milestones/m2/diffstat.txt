@@ -1,0 +1,18 @@
+ src/app.css                                 |  54 ++++
+ src/lib/components/board/BoardScreen.svelte | 115 ++++++-
+ src/lib/components/board/Token.svelte       |  12 +-
+ src/lib/components/hud/ActionDialog.svelte  | 251 +++++++++++++++
+ src/lib/components/hud/CommandHud.svelte    |  10 +-
+ src/lib/components/hud/VictoryDialog.svelte |  96 ++++++
+ src/lib/engine/board.ts                     |  49 +--
+ src/lib/engine/economy.test.ts              | 368 ++++++++++++++++++++++
+ src/lib/engine/economy.ts                   | 467 ++++++++++++++++++++++++++++
+ src/lib/engine/game.test.ts                 |  11 +-
+ src/lib/engine/game.ts                      |  24 +-
+ src/lib/engine/types.ts                     |  35 +++
+ src/lib/stores/session.svelte.ts            |  99 +++++-
+ src/lib/stores/testSeam.ts                  |  54 +++-
+ src/routes/+page.svelte                     |   9 +-
+ tests/e2e/economy.spec.ts                   | 194 ++++++++++++
+ tests/e2e/movement.spec.ts                  |  29 +-
+ 17 files changed, 1811 insertions(+), 66 deletions(-)
