@@ -1,0 +1,38 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 29 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/economy.spec.ts:92:1 › buy dialog transitions, buys Mars, marks ownership, and auto-pays rent (4.7s)
+  ✓   1 [chromium] › tests/e2e/economy.spec.ts:132:1 › upgrade prompt builds an Outpost on a planet you already own (6.0s)
+  ✓   3 [chromium] › tests/e2e/economy.spec.ts:171:1 › System Bonus rent, liquidation via mortgages, and debt settlement (4.7s)
+  ✓   5 [chromium] › tests/e2e/economy.spec.ts:277:2 › reduced motion › Buy/Pass dialog appears and dismisses instantly with no transition (524ms)
+  ✓   6 [chromium] › tests/e2e/game.spec.ts:85:1 › setup is the first screen and 3-player tokens occupy distinct 2x2 grid slots (1.3s)
+  ✓   4 [chromium] › tests/e2e/economy.spec.ts:216:1 › 3-player bankruptcy skips the eliminated pilot, releases holdings, and ends in Victory (6.9s)
+  ✓   7 [chromium] › tests/e2e/game.spec.ts:122:1 › wrap-around from 26 to 2 pays the Earth grant and animates movement (5.1s)
+  ✓   8 [chromium] › tests/e2e/game.spec.ts:144:1 › Wormhole Alpha (7 -> 21) and Wormhole Beta (21 -> 7 + Earth grant) warp in the browser (5.6s)
+  ✓   9 [chromium] › tests/e2e/game.spec.ts:173:1 › Black Hole traps, holds on failed rolls, and releases on doubles (6.2s)
+  ✓  10 [chromium] › tests/e2e/game.spec.ts:214:1 › Black Hole paid escape burns 50 CR fuel and frees the ship (4.2s)
+  ✓  12 [chromium] › tests/e2e/game.spec.ts:274:2 › reduced motion › renders movement instantly without a travelling token (466ms)
+  ✓  13 [chromium] › tests/e2e/graphics.spec.ts:98:1 › Graphics Mode persists across transitions and toggles mid-game without losing state (4.7s)
+  ✓  11 [chromium] › tests/e2e/game.spec.ts:241:1 › 4-player match: all four ships roll and rotate turns (5.9s)
+  ✓  14 [chromium] › tests/e2e/graphics.spec.ts:170:1 › switching mode mid-move settles the ship, clears trails, and leaves no runaway loops (2.0s)
+  ✓  15 [chromium] › tests/e2e/graphics.spec.ts:203:1 › Enhanced Visuals plays Wormhole Warp, Earth Flyby +200 CR, and Black Hole vortex effects (8.1s)
+  ✓  17 [chromium] › tests/e2e/graphics.spec.ts:360:2 › reduced motion › defaults to Classic HUD, blocks Enhanced, and suppresses all heavy effects (578ms)
+  ✓  16 [chromium] › tests/e2e/graphics.spec.ts:264:1 › backdrop pauses on visibilitychange, resumes, and tears down cleanly across new games (8.6s)
+  ✓  19 [chromium] › tests/e2e/polish.spec.ts:114:1 › resume restores a pending buy prompt from the saved GameState (4.9s)
+  ✓  18 [chromium] › tests/e2e/polish.spec.ts:55:1 › auto-save offers Resume with the exact board state and Start New clears it (7.7s)
+  ✓  20 [chromium] › tests/e2e/polish.spec.ts:138:1 › corrupt or incompatible saves reset gracefully to setup (1.6s)
+  ✓  22 [chromium] › tests/e2e/polish.spec.ts:238:1 › Mute toggle lives in the header and persists across screens and reloads (2.0s)
+  ✓  23 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (146ms)
+  ✓  21 [chromium] › tests/e2e/polish.spec.ts:163:1 › Property Inspector shows rent table, upgrade cost, owner, and escalation without spending a turn (4.4s)
+  ✓  24 [chromium] › tests/e2e/twists.spec.ts:98:1 › setup customizes pilots and modifiers, and Help opens from setup and HUD (3.8s)
+  ✓  25 [chromium] › tests/e2e/twists.spec.ts:185:1 › card dialog presents Cosmic Anomaly, applies effects, and reshuffles the discard pile (5.9s)
+  ✓  26 [chromium] › tests/e2e/twists.spec.ts:245:1 › card dialog opens before the follow-up purchase prompt from a movement card (4.4s)
+  ✓  27 [chromium] › tests/e2e/twists.spec.ts:273:1 › Subspace Escape Thrusters are kept in cargo and spent to leave the Black Hole free (5.0s)
+  ✓  28 [chromium] › tests/e2e/twists.spec.ts:341:1 › Hostile Takeover buys an undeveloped opponent planet at 2× or charges normal rent on decline (8.0s)
+  ✓  29 [chromium] › tests/e2e/twists.spec.ts:400:1 › Turn Limit ends after round 20 by net worth and turn handoff announces each pilot (4.8s)
+
+  29 passed (1.1m)

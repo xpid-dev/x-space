@@ -1,0 +1,23 @@
+ src/lib/audio/sfx.test.ts                       |   64 ++
+ src/lib/audio/sfx.ts                            |  400 ++++++++
+ src/lib/components/board/Board.svelte           |   75 +-
+ src/lib/components/board/BoardTile.svelte       |   33 +
+ src/lib/components/help/HelpScreen.svelte       |   32 +-
+ src/lib/components/hud/AudioToggle.svelte       |   81 ++
+ src/lib/components/hud/CenterHud.svelte         |   74 +-
+ src/lib/components/hud/PropertyInspector.svelte | 1118 +++++++++++++++++++++++
+ src/lib/components/hud/UpgradeDialog.svelte     |   41 +-
+ src/lib/components/setup/ResumeScreen.svelte    |  582 ++++++++++++
+ src/lib/components/setup/SetupScreen.svelte     |    2 +-
+ src/lib/engine/balance.test.ts                  |  201 ++++
+ src/lib/engine/economy.test.ts                  |   40 +
+ src/lib/engine/economy.ts                       |   48 +-
+ src/lib/engine/types.ts                         |    2 +
+ src/lib/stores/audioStore.svelte.ts             |   17 +
+ src/lib/stores/gameStore.svelte.ts              |  125 ++-
+ src/lib/stores/persistence.test.ts              |  147 +++
+ src/lib/stores/persistence.ts                   |  405 ++++++++
+ src/routes/+page.svelte                         |   56 +-
+ tests/e2e/polish.spec.ts                        |  278 ++++++
+ tests/e2e/twists.spec.ts                        |    4 +-
+ 22 files changed, 3771 insertions(+), 54 deletions(-)

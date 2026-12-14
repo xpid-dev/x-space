@@ -1,0 +1,23 @@
+ .github/workflows/deploy.yml                |  56 +++
+ .gitignore                                  |   2 +-
+ src/app.css                                 | 149 +++++-
+ src/app.d.ts                                |  17 +
+ src/app.html                                |   2 +
+ src/lib/components/board/Board.svelte       | 376 +++++++++++++++
+ src/lib/components/board/BoardTile.svelte   | 387 +++++++++++++++
+ src/lib/components/board/ShipToken.svelte   |  62 +++
+ src/lib/components/hud/CenterHud.svelte     | 620 ++++++++++++++++++++++++
+ src/lib/components/hud/DiceDie.svelte       |  97 ++++
+ src/lib/components/setup/SetupScreen.svelte | 710 ++++++++++++++++++++++++++++
+ src/lib/engine/board.test.ts                | 140 ++++++
+ src/lib/engine/board.ts                     | 352 ++++++++++++++
+ src/lib/engine/game.test.ts                 | 366 ++++++++++++++
+ src/lib/engine/game.ts                      | 266 +++++++++++
+ src/lib/engine/types.ts                     | 115 +++++
+ src/lib/playerTheme.ts                      |  17 +
+ src/lib/stores/gameStore.svelte.ts          | 231 +++++++++
+ src/routes/+page.svelte                     | 191 +++++++-
+ static/.nojekyll                            |   0
+ static/favicon.svg                          |  16 +
+ tests/e2e/game.spec.ts                      | 266 +++++++++++
+ 22 files changed, 4412 insertions(+), 26 deletions(-)

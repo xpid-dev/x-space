@@ -1,0 +1,24 @@
+ src/app.css                                      | 448 +++++++++++++++++++++++
+ src/app.d.ts                                     |   1 +
+ src/lib/components/board/Board.svelte            | 224 +++++++++---
+ src/lib/components/board/BoardTile.svelte        |  73 ++++
+ src/lib/components/graphics/SpaceBackdrop.svelte | 131 +++++++
+ src/lib/components/help/HelpScreen.svelte        |   8 +
+ src/lib/components/hud/GraphicsToggle.svelte     | 136 +++++++
+ src/lib/graphics/capabilities.test.ts            | 136 +++++++
+ src/lib/graphics/capabilities.ts                 | 180 +++++++++
+ src/lib/graphics/diagnostics.test.ts             |  56 +++
+ src/lib/graphics/diagnostics.ts                  |  87 +++++
+ src/lib/graphics/effects.ts                      | 256 +++++++++++++
+ src/lib/graphics/motion.test.ts                  |  63 ++++
+ src/lib/graphics/motion.ts                       |  60 +++
+ src/lib/graphics/starfield.test.ts               | 134 +++++++
+ src/lib/graphics/starfield.ts                    | 165 +++++++++
+ src/lib/graphics/starfieldScene.ts               | 228 ++++++++++++
+ src/lib/stores/gameStore.svelte.ts               |   2 +
+ src/lib/stores/graphicsStore.svelte.ts           |  75 ++++
+ src/lib/stores/graphicsStore.test.ts             | 122 ++++++
+ src/routes/+page.svelte                          |  19 +-
+ tests/e2e/game.spec.ts                           |   6 +-
+ tests/e2e/graphics.spec.ts                       | 406 ++++++++++++++++++++
+ 23 files changed, 2972 insertions(+), 44 deletions(-)
