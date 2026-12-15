@@ -126,6 +126,27 @@ Page padding `clamp(16px, 4vw, 44px)`. Below 960px the deck stacks and the orbit
 motif hides; below 640px the flight-log grid goes single-column and rubric/score
 category rows wrap cleanly.
 
+## Public surfaces & share cards
+
+The gallery is the project's public face, so its rendering rules extend to
+every surface that represents the benchmark outside the repo:
+
+- **Comparison first.** Public copy leads with head-to-head model comparison —
+  who scored what — and keeps harness and project mechanics subordinate to a
+  fairness note ("same agent, same container"). Never lead with the code.
+- **Generated, never hand-drawn.** The page and its share card are built from
+  run evidence (`meta.json`, `eval/summary.json`, `eval/grade.json`) at build
+  time, scoped to one bench version. A release never ships a hand-edited
+  public page.
+- **Models are labeled precisely.** Public surfaces show the exact model
+  identifier that was run — including version or snapshot suffix — so readers
+  can tell how current the comparison is.
+- **Share cards carry data, not prose.** `og.png` (1200×628 at 2×) renders the
+  scoreboard at timeline-readable size with only the bench tag as label text;
+  explanatory copy belongs in the post or the page, not the graphic. It is
+  screenshot from the page's own tokens by headless Chromium during the build,
+  so the card can never drift from the design system.
+
 ## Elevation & Depth
 
 Depth is offset-and-blur only: the observation frame sits on
@@ -158,6 +179,11 @@ viewport, not boxed.
   over tabular numeral.
 - **Play button** — the single primary action per record: `{colors.ion}` fill,
   dark text, uppercase tracked label, drawn play triangle.
+- **Social share card** — `og.png` (1200×628 at 2×) beside the page for Twitter/X
+  and link unfurls: the current bench's scoreboard at timeline-readable size,
+  with explanatory copy left to the post itself. Rendered from the same tokens
+  by headless Chromium during the build, never committed, and scoped to one
+  bench version like every other rollup.
 
 ## Do's and Don'ts
 
