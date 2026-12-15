@@ -1,0 +1,78 @@
+{
+  "runId": "qwen3.8-flash-next-4bit-v2-33c2df8",
+  "harnessCommit": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "image": "ghcr.io/xpid-dev/x-space:v2",
+  "imageRevision": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-15T00:56:56Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 81,
+  "scores": {
+    "buildIntegrity": { "score": 12, "max": 15 },
+    "gameRules": {
+      "score": 25,
+      "max": 30,
+      "milestones": { "m1": 6, "m2": 5, "m3": 5, "m4": 5, "m5": 4 }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 11, "max": 15 },
+    "visualCraft": { "score": 11, "max": 15 }
+  },
+  "verdict": "Strong pure-TS headless engine, clean Svelte 5 architecture, and rigorous 56-match balance simulation, held back by 3 failing E2E tests left unfixed after an abrupt M4 stop and a blank M5 canvas starfield bug.",
+  "strengths": [
+    "Pure, zero-leak headless TypeScript engine (3,473 LOC across 11 files in src/lib/engine/) with 0 Svelte 4 legacy patterns, 0 TypeScript suppression escapes, and 0 svelte-check errors or warnings.",
+    "56 seeded standard-rules balance simulations (28 x 2-player, 28 x 4-player, all optional Speed Modifiers OFF) finish cleanly by elimination with a transparent, UI-documented Sector Siege rent escalation (src/lib/engine/economy.ts:39-60, src/lib/engine/simulation.test.ts).",
+    "Deep structural save validation and schema versioning (SAVE_SCHEMA_VERSION = 5) in src/lib/stores/persistence.ts:86-296 with graceful corrupt-save reset and Resume/New Match flow.",
+    "Clean dark sci-fi Setup screen and modal dialogs with zero horizontal overflow at both desktop (1440x900) and tablet (768x1024), zero console/page errors in Playwright probe, and consistent prefers-reduced-motion guards."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "M5 Enhanced Visuals / Starfield",
+      "evidence": "app/src/lib/components/board/Starfield.svelte:21-87, app/src/lib/effects/starfield.ts:131-135,192, eval/screenshots/03-board-desktop.png, eval/screenshots/03-board-tablet.png",
+      "detail": "Starfield.svelte never calls scene.resize() on mount; because createStarfield initializes wCss=0, hCss=0, stars=[] and paint() exits early while wCss <= 0 || stars.length === 0, the Enhanced Visuals canvas starfield and nebula render completely blank until a browser window resize event fires."
+    },
+    {
+      "severity": "high",
+      "area": "Build & Verification / E2E Gate",
+      "evidence": "eval/logs/e2e.log:154-158, app/tests/e2e/inspector.spec.ts:53-61, app/tests/e2e/movement.spec.ts:201-205, app/tests/e2e/persistence.spec.ts:63-65",
+      "detail": "npm run test:e2e fails 3 of 36 tests (allGatesPassed: false): inspector.spec.ts clicks unforced Roll Dice which opens a blocking ActionDialog overlay before clicking tile 5; movement.spec.ts hits a Svelte $effect/WAAPI settleToken timing race (token still mid-flight at x=84.41%); persistence.spec.ts calls window.__SM?.start(2) before waiting for setup-screen mount/hydration. M4 ended abruptly mid-fix with an empty assistant stop (sessions/m4.jsonl:414) and M5 misdiagnosed and skipped fixing them."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 Custom Ship Icons / Token Slots",
+      "evidence": "app/src/lib/components/board/BoardScreen.svelte:19,24-40",
+      "detail": "BoardScreen ignores custom hull icons (p.icon) selected on SetupScreen and hardcodes SHIP_ICONS[i % SHIP_ICONS.length]. Filtering out bankrupt players before mapping also shifts surviving players' 2x2 sub-grid slot indices and icons after an elimination."
+    },
+    {
+      "severity": "medium",
+      "area": "M4 Audio Wiring",
+      "evidence": "app/src/lib/audio/sfx.ts:294-298, app/src/lib/components/hud/ActionDialog.svelte:184, app/src/lib/components/help/HelpScreen.svelte:212",
+      "detail": "The 'build' Outpost confirmation SFX recipe is implemented in sfx.ts and advertised in HelpScreen, but sfx.play('build') is never called anywhere in the UI; clicking Build triggers only the generic debit 'pay' cue via the balance-delta bridge."
+    },
+    {
+      "severity": "medium",
+      "area": "M4/M5 Persistence E2E Drift",
+      "evidence": "app/tests/e2e/persistence.spec.ts:17, app/src/lib/stores/persistence.ts:31-34",
+      "detail": "M5 bumped SAVE_SCHEMA_VERSION to 5 (space-monopoly.save.v5) without updating SAVE_KEY in tests/e2e/persistence.spec.ts (still space-monopoly.save.v4), turning the corrupt-save reset E2E test into a false pass against an unused storage key."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Starbase Valuation",
+      "evidence": "app/src/lib/engine/economy.ts:200,400-401",
+      "detail": "Both netWorth() and mortgageProperty() value a Starbase (buildings === 4) at space.price * 2 alone, omitting the 3 Outposts (3 * Math.round(space.price / 2)) paid before upgrading. Mortgaging a Starbase directly refunds less than scrapping the Starbase and Outposts individually via sellBuilding()."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Tile Labels & Vortex Overlap",
+      "evidence": "app/src/lib/engine/board.ts:206,254,290,374,422, app/src/lib/components/board/BoardScreen.svelte:185,212-214, eval/screenshots/03-board-desktop.png, eval/screenshots/03-board-tablet.png",
+      "detail": "Special spaces use cryptic truncated labels (W-A, W-B, BLK HOLE, RX-1, RX-2) contrary to docs/DESIGN-BRIEF.md §2; owned tiles overwrite --tile-color with owner.color instead of preserving the color-group accent; the 26%-wide Black Hole vortex spills across adjacent Saturn/Europa tiles and clips the top-left HUD corner on tablet."
+    },
+    {
+      "severity": "low",
+      "area": "Lint & Commit/Doc Hygiene",
+      "evidence": "eval/logs/lint.log:5-52, git-log.txt:11-14, app/src/lib/components/help/HelpScreen.svelte, app/src/lib/components/hud/VictoryDialog.svelte:23, app/src/lib/engine/economy.test.ts:289",
+      "detail": "Biome reports 2 unused-variable warnings in tests/e2e/graphics.spec.ts:55,168; M5 commit message claims Help-screen Display copy though HelpScreen.svelte was untouched in M5; VictoryDialog renders a redundant Dialog.Overlay; economy.test.ts:289 omits rng in createGame(4) (unseeded deck shuffle); colored system emoji glyphs render for ✳ (Setup) and ▶ (Continue)."
+    }
+  ]
+}
