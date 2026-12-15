@@ -14,13 +14,14 @@ build time, never invented. Constraints: one self-contained static page
 subpath, keyboard + screen-reader usable, `prefers-reduced-motion` safe.
 
 Chosen direction: "ground control flight deck" — the gallery is the mission-
-control console for the benchmark: instrument status strip, observation deck
-featuring the latest flight, flight-log grid of run records. Memorable
-moment: the telemetry sweep across the observation viewport while the
-milestone flight profiles draw themselves, once, on load.
+control console for the benchmark: instrument status strip, benchmark scoreboard
+deck ranking the current bench's graded runs, flight-log grid of playable run
+records. Memorable moment: the telemetry sweep across the scoreboard HUD frame
+while the score and milestone bars draw themselves, once, on load.
 
-Unresolved: per-run frontier grade scores (`eval/grade.json`) are not shown
-yet; wire them in when graders start committing scores.
+Resolved: per-run frontier grade scores (`eval/grade.json`) now lead in the
+hero scoreboard (scoped to the current bench version) and surface on graded
+flight-log cards with direct links to `eval/grade.md`.
 
 ## Direction contract
 
@@ -36,25 +37,28 @@ hairline slate borders (#1b2537) frame panels; HUD corner ticks on framed
 media; Chakra Petch (self-hosted) for display and UI, Spline Sans Mono for
 every measured value in tabular numerals.
 
-STORY: A visitor lands, sees the latest mission flying large with its gates
-and flight profile, understands each entry is a real playable game with
-machine-checked evidence, and launches one with PLAY. Success = one click
+STORY: A visitor lands, sees the current bench's ranked model scores and 5-axis
+rubric breakdown at a glance, understands each entry is a real playable game
+with machine-checked evidence, and launches one with PLAY. Success = one click
 from landing into a playable run, plus a glance-level comparison across runs.
 
 FIRST VIEWPORT: Top instrument strip (wordmark left; RUNS / GATES /
-MILESTONES / BENCH readouts right). Below, the observation deck: left, the
-latest run's screenshot in a HUD corner-ticked viewport with a LATEST FLIGHT
-tag and caption; right, the h1 ("Five milestones. One container. A different
-model each run."), the benchmark lede in the product's own words, then the
-latest flight's model name, gate chips, milestone profile, and the primary
-PLAY action. Flight-log grid begins below the fold.
+MILESTONES / BENCH readouts right). Below, the scoreboard deck (5fr/7fr): left,
+the h1 ("Five milestones. One container. A different model each run."), the
+benchmark lede, the 100-point rubric weight strip, and the primary Play #1 run
+CTA; right, the current bench's ranked scoreboard inside a HUD corner-ticked
+frame showing each model's total score, segmented 5-category bar, per-category
+breakdown, gate ratio, and quick-play action. Flight-log grid begins below the
+fold without repeating a featured screenshot above it.
 
-FORM: flight-deck order — status strip → observation deck → flight log →
-colophon. The flight log is grouped by bench version: the current version
-first with its own gates/milestones rollup, older versions kept below as
-historical blocks — metrics are never compared across versions. Within a
-block, cards sort by model name in a two-up grid so the same model keeps its
-grid slot across versions. The status strip is scoped to the current bench.
+FORM: flight-deck order — status strip → scoreboard deck → flight log →
+colophon. The scoreboard is strictly scoped to the current bench version (never
+comparing scores across versions). The flight log is grouped by bench version:
+the current version first with its own gates/milestones rollup, older versions
+kept below as historical blocks. Within a block, cards sort by model name in a
+two-up grid so the same model keeps its grid slot across versions, and graded
+cards display their rubric score and a direct Grade report link. The status
+strip is scoped to the current bench.
 seed: none (unavailable)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the

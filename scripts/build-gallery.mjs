@@ -6,12 +6,13 @@
 //   2. BASE_PATH=<GALLERY_BASE_PATH>/runs/<id> npm run build
 //   3. Copy build/ into <out>/runs/<id>/ and the eval screenshot for the gallery card
 // Then generate <out>/index.html: a ground-control landing page — instrument
-// status strip (scoped to the current bench version), observation deck
-// featuring the latest flight, and a flight log grouped by bench version:
-// current first, older versions kept below as historical blocks. Every run
-// card shows model, gates, milestone flight profile, telemetry, and a Play
-// link into the built game. Rollups are per version — metrics are never
-// compared across bench versions.
+// status strip (scoped to the current bench version), benchmark scoreboard hero
+// ranking the current bench's graded runs from eval/grade.json, and a flight
+// log grouped by bench version: current first, older versions kept below as
+// historical blocks. Every run card shows model, score (when graded), gates,
+// milestone flight profile, telemetry, and a Play link into the built game.
+// Rollups and scores are per version — metrics are never compared across bench
+// versions.
 //
 // Usage:
 //   node scripts/build-gallery.mjs [--only <runId>]... [--index-only] [--strict] [--out <dir>]
@@ -305,6 +306,13 @@ function buildRun(name) {
 
 const GATES = ["check", "lint", "test", "build", "e2e"];
 const MILESTONES = ["m1", "m2", "m3", "m4", "m5"];
+const SCORE_CATS = [
+	{ key: "buildIntegrity", short: "Build", max: 15 },
+	{ key: "gameRules", short: "Rules", max: 30 },
+	{ key: "codeQuality", short: "Code", max: 25 },
+	{ key: "testQuality", short: "Tests", max: 15 },
+	{ key: "visualCraft", short: "Visual", max: 15 },
+];
 
 // Stroke-consistent inline icons (24x24, currentColor); no glyph substitutes.
 function icon(name) {
@@ -325,7 +333,25 @@ function runData(name) {
 	return {
 		meta: readJson(join(runDir, "meta.json")) ?? {},
 		summary: readJson(join(runDir, "eval", "summary.json")) ?? {},
+		grade: readJson(join(runDir, "eval", "grade.json")),
 	};
+}
+
+function gateCount(summary) {
+	const codes = summary.exitCodes ?? {};
+	let pass = 0;
+	for (const gate of GATES) {
+		if (codes[gate] === 0) pass++;
+	}
+	return { pass, total: GATES.length };
+}
+
+function scoreTone(score, max = 100) {
+	if (!Number.isFinite(score) || max <= 0) return "none";
+	const pct = score / max;
+	if (pct >= 0.9) return "high";
+	if (pct >= 0.78) return "mid";
+	return "low";
 }
 
 function gateChips(summary) {
@@ -389,23 +415,34 @@ function mediaHtml(name, status, model, eager = false) {
 // status: "built" | "failed" | "missing" (missing = not built, e.g. --index-only)
 function runCard(name, status) {
 	const built = status === "built";
-	const { meta, summary } = runData(name);
+	const { meta, summary, grade } = runData(name);
 	const model = meta.modelId ?? name;
 	const date = (meta.startedAt ?? "").slice(0, 10) || "unknown date";
 	const duration = fmtDuration(meta);
+	const hasScore = Number.isFinite(grade?.totalScore);
+	const scoreBadge = hasScore
+		? `<a class="card-score tone-${scoreTone(grade.totalScore)}" href="${esc(repoUrl)}/blob/main/runs/${esc(name)}/eval/grade.md" title="Rubric score: ${esc(grade.totalScore)}/100 — open grading report"><span>${esc(grade.totalScore)}</span><small>/100</small></a>`
+		: "";
 
 	// The bench version is stated by the version-block heading, not per card.
 	const metaLine = [name, date, duration].filter(Boolean).join(" · ");
+	const gradeLink = hasScore
+		? `<a class="link" href="${esc(repoUrl)}/blob/main/runs/${esc(name)}/eval/grade.md">Grade${icon("arrow")}</a>`
+		: "";
 	const actions = built
 		? `<a class="play" href="runs/${esc(name)}/">${icon("play")}Play</a>
+      ${gradeLink}
       <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}">Source${icon("arrow")}</a>
       <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval">Evidence${icon("arrow")}</a>`
-		: `<a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval/logs">Build logs${icon("arrow")}</a>`;
+		: `${gradeLink}<a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval/logs">Build logs${icon("arrow")}</a>`;
 
-	return `<article class="card${status === "failed" ? " card-failed" : ""}">
+	return `<article class="card${status === "failed" ? " card-failed" : ""}" id="run-${esc(name)}">
   ${mediaHtml(name, status, model)}
   <div class="card-body">
-    <h3>${esc(model)}</h3>
+    <div class="card-head">
+      <h3>${esc(model)}</h3>
+      ${scoreBadge}
+    </div>
     <p class="run-meta">${esc(metaLine)}</p>
     <ul class="gates">${gateChips(summary)}</ul>
     ${profile(meta)}
@@ -478,45 +515,145 @@ function stripReadouts(version, names) {
 	].join("");
 }
 
-function observationDeck(sorted, statusMap) {
-	const featuredName = sorted.find((n) => statusMap.get(n) === "built") ?? sorted[0] ?? null;
-	if (!featuredName) return "";
-	const { meta } = runData(featuredName);
-	const model = meta.modelId ?? featuredName;
-	const date = (meta.startedAt ?? "").slice(0, 10) || "unknown date";
-	const duration = fmtDuration(meta);
-	const built = statusMap.get(featuredName) === "built";
+function scoreDeck(version, currentRuns, statusMap) {
+	if (!currentRuns.length) return "";
 
-	const caption = built
-		? `<span>${esc(meta.provider ?? "unknown provider")} · ${esc(model)}</span><span>${esc(date)}${duration ? ` · ${esc(duration)}` : ""}</span>`
-		: `<span>${esc(date)}</span><span>${esc(built ? "" : "not playable")}</span>`;
+	const rows = currentRuns.map((name) => {
+		const data = runData(name);
+		const score = Number.isFinite(data.grade?.totalScore) ? data.grade.totalScore : null;
+		const gates = gateCount(data.summary);
+		return {
+			name,
+			...data,
+			score,
+			gates,
+			model: data.meta.modelId ?? name,
+			duration: fmtDuration(data.meta),
+			status: statusMap.get(name),
+		};
+	});
 
-	const runBlock = built
-		? `<div class="deck-run">
-    <h2>${esc(model)}</h2>
-    <p class="run-meta">${esc(featuredName)} · bench ${esc(meta.benchVersion ?? "?")} · thinking ${esc(meta.thinkingLevel ?? "—")}</p>
-    <ul class="gates">${gateChips(runData(featuredName).summary)}</ul>
-    ${profile(meta)}
-    <div class="actions">
-      <a class="play" href="runs/${esc(featuredName)}/">${icon("play")}Play this run</a>
-      <a class="link" href="#flight-log">All runs${icon("arrow")}</a>
+	rows.sort((a, b) => {
+		if (a.score !== null && b.score !== null && b.score !== a.score) return b.score - a.score;
+		if (a.score !== null && b.score === null) return -1;
+		if (a.score === null && b.score !== null) return 1;
+		if (b.gates.pass !== a.gates.pass) return b.gates.pass - a.gates.pass;
+		return a.model.localeCompare(b.model) || a.name.localeCompare(b.name);
+	});
+
+	const gradedRows = rows.filter((r) => r.score !== null);
+	const topPlayable = rows.find((r) => r.status === "built") ?? null;
+	const graderSet = [...new Set(gradedRows.map((r) => r.grade?.grader).filter(Boolean))];
+	const versionLabel = version === "unknown" ? "Current bench" : `Bench ${version}`;
+
+	const rowHtml = rows
+		.map((r, idx) => {
+			const rank = String(idx + 1).padStart(2, "0");
+			const tone = r.score !== null ? scoreTone(r.score) : "none";
+			const gateCls = r.gates.pass === r.gates.total ? "ok" : "warn";
+			const subParts = [
+				`<span class="sb-gates ${gateCls}">${r.gates.pass}/${r.gates.total} gates</span>`,
+				r.duration ? `<span>${esc(r.duration)}</span>` : null,
+				r.meta.thinkingLevel ? `<span>thinking ${esc(r.meta.thinkingLevel)}</span>` : null,
+			].filter(Boolean);
+
+			let barHtml = "";
+			let catsHtml = "";
+			if (r.score !== null && r.grade?.scores) {
+				const segs = SCORE_CATS.map((cat, ci) => {
+					const val = Number(r.grade.scores[cat.key]?.score ?? 0);
+					const max = Number(r.grade.scores[cat.key]?.max ?? cat.max);
+					const pct = Math.max(0, Math.min(100, val));
+					const full = val >= max;
+					return `<span class="sb-seg${full ? " is-full" : ""}" style="width:${pct}%;--i:${ci}" title="${esc(cat.short)}: ${esc(val)}/${esc(max)}"></span>`;
+				}).join("");
+				barHtml = `<div class="sb-track" role="img" aria-label="Score ${esc(r.score)} out of 100"><div class="sb-fill" style="--row:${idx}">${segs}</div></div>`;
+
+				const cells = SCORE_CATS.map((cat) => {
+					const val = Number(r.grade.scores[cat.key]?.score ?? 0);
+					const max = Number(r.grade.scores[cat.key]?.max ?? cat.max);
+					const cls = val >= max ? " is-full" : val / max < 0.7 ? " is-low" : "";
+					return `<span class="sb-cat${cls}"><em>${esc(cat.short)}</em><b>${esc(val)}<small>/${esc(max)}</small></b></span>`;
+				}).join("");
+				catsHtml = `<div class="sb-cats">${cells}</div>`;
+			} else {
+				barHtml = `<div class="sb-track"><span class="sb-empty micro">Awaiting rubric grade</span></div>`;
+			}
+
+			const scoreCell =
+				r.score !== null
+					? `<a class="sb-score tone-${tone}" href="${esc(repoUrl)}/blob/main/runs/${esc(r.name)}/eval/grade.md" title="Read full grading report">${esc(r.score)}<small>/100</small></a>`
+					: `<span class="sb-score tone-none">—<small>/100</small></span>`;
+
+			const playBtn =
+				r.status === "built"
+					? `<a class="sb-play" href="runs/${esc(r.name)}/" title="Play ${esc(r.model)}" aria-label="Play ${esc(r.model)}">${icon("play")}</a>`
+					: `<a class="sb-play sb-jump" href="#run-${esc(r.name)}" title="Jump to run record" aria-label="Jump to ${esc(r.model)}">${icon("arrow")}</a>`;
+
+			return `<li class="sb-row${idx === 0 && r.score !== null ? " is-leader" : ""}">
+  <div class="sb-main">
+    <span class="sb-rank">${rank}</span>
+    <div class="sb-id">
+      <a class="sb-model" href="#run-${esc(r.name)}">${esc(r.model)}</a>
+      <div class="sb-sub">${subParts.join('<span class="sep" aria-hidden="true">·</span>')}</div>
     </div>
-  </div>`
-		: "";
-
-	return `<section class="deck" aria-labelledby="deck-title">
-  <div class="deck-media">
-    <div class="frame-hud">
-      ${mediaHtml(featuredName, statusMap.get(featuredName), model, true)}
-      <span class="deck-tag micro">Latest flight</span>
-      <div class="deck-caption micro">${caption}</div>
-      <i class="sweep" aria-hidden="true"></i>
+    <div class="sb-right">
+      ${scoreCell}
+      ${playBtn}
     </div>
   </div>
+  ${barHtml}
+  ${catsHtml}
+</li>`;
+		})
+		.join("\n");
+
+	const rubricSpec = SCORE_CATS.map(
+		(cat) => `<div><dt>${esc(cat.short)}</dt><dd>${cat.max}<span>pts</span></dd></div>`,
+	).join("");
+
+	const primaryCta = topPlayable
+		? `<a class="play" href="runs/${esc(topPlayable.name)}/">${icon("play")}${gradedRows.length ? "Play #1 run" : "Play top run"}</a>`
+		: "";
+
+	const footerLeft = gradedRows.length
+		? `Graded via <a href="${esc(repoUrl)}/blob/main/eval/RUBRIC.md">eval/RUBRIC.md</a>${graderSet.length ? ` · ${esc(graderSet.join(", "))}` : ""}`
+		: `Grade runs with <a href="${esc(repoUrl)}/blob/main/eval/RUBRIC.md">eval/RUBRIC.md</a>`;
+
+	return `<section class="deck" aria-labelledby="deck-title">
   <div class="deck-copy">
     <h1 id="deck-title">Five milestones. One container. A different model each run.</h1>
-    <p class="lede">Every run below is the Pi coding agent building Space Monopoly from the same starter shell in a pinned multi-arch container — checkpointed at five milestones, gated by check, lint, test, build and e2e, then compiled into a game you can play in your browser.</p>
-    ${runBlock}
+    <p class="lede">Every run below is the Pi coding agent building Space Monopoly from the same starter shell in a pinned multi-arch container — checkpointed at five milestones, verified by check, lint, test, build and e2e, and graded against a 100-point rubric.</p>
+    <div class="rubric-box">
+      <div class="rubric-head">
+        <span class="micro">Rubric weights</span>
+        <span class="micro dim">100 pts total</span>
+      </div>
+      <dl class="rubric-weights">${rubricSpec}</dl>
+    </div>
+    <div class="actions">
+      ${primaryCta}
+      <a class="link" href="#flight-log">Flight log${icon("arrow")}</a>
+      <a class="link" href="${esc(repoUrl)}/blob/main/eval/RUBRIC.md">Rubric${icon("arrow")}</a>
+    </div>
+  </div>
+  <div class="deck-board">
+    <div class="frame-hud">
+      <div class="sb-panel">
+        <div class="sb-head">
+          <span class="sb-tag micro">${esc(versionLabel)} · Benchmark scores</span>
+          <span class="micro dim">Ranked · ${gradedRows.length}/${rows.length} graded</span>
+        </div>
+        <ol class="sb-list">
+          ${rowHtml}
+        </ol>
+        <div class="sb-foot micro">
+          <span>${footerLeft}</span>
+          <span>Scoped to ${esc(versionLabel)}</span>
+        </div>
+      </div>
+      <i class="sweep" aria-hidden="true"></i>
+    </div>
   </div>
   <svg class="orbits" viewBox="0 0 600 600" aria-hidden="true"><g class="orbits-spin"><ellipse cx="300" cy="300" rx="272" ry="118"/><ellipse cx="300" cy="300" rx="196" ry="196" stroke-dasharray="3 7"/></g><circle class="sat" cx="300" cy="28" r="4"/></svg>
 </section>`;
@@ -535,7 +672,7 @@ function writeIndex(runs, statusMap) {
 	const builtCount = sorted.filter((n) => statusMap.get(n) === "built").length;
 	const versions = groupByBench(sorted);
 	const [currentVersion, currentRuns] = versions[0] ?? ["—", []];
-	const deck = observationDeck(sorted, statusMap);
+	const deck = scoreDeck(currentVersion, currentRuns, statusMap);
 	const { meta: latestMeta } = sorted.length ? runData(sorted[0]) : { meta: {} };
 
 	// Flight log, grouped by bench version: the newest version is "current",
@@ -661,23 +798,54 @@ body::after {
 .strip-link:hover { color: var(--cyan); border-color: rgba(75, 225, 255, 0.45); }
 .strip-link .ic { width: 11px; height: 11px; }
 
-/* observation deck */
+/* hero scoreboard deck */
 .deck {
   position: relative; overflow: clip;
-  display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: clamp(22px, 3.4vw, 44px); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(24px, 3.6vw, 48px); align-items: center;
   max-width: 1280px; margin: 0 auto;
-  padding: clamp(30px, 5vw, 64px) clamp(16px, 4vw, 44px) clamp(34px, 5vw, 60px);
+  padding: clamp(28px, 4.6vw, 58px) clamp(16px, 4vw, 44px) clamp(32px, 4.8vw, 56px);
 }
 .orbits {
   position: absolute; top: -150px; right: -170px; width: 560px; height: 560px;
-  z-index: 0; opacity: 0.55; pointer-events: none;
+  z-index: 0; opacity: 0.5; pointer-events: none;
 }
 .orbits ellipse { fill: none; stroke: rgba(75, 225, 255, 0.16); stroke-width: 1; }
 .orbits-spin { transform-origin: 300px 300px; animation: spin 90s linear infinite; }
 .orbits .sat { fill: var(--cyan); opacity: 0.7; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+.deck-copy { position: relative; z-index: 1; min-width: 0; display: grid; gap: 22px; justify-items: start; }
+.deck-copy h1 {
+  margin: 0; font-size: clamp(1.85rem, 3.1vw, 2.65rem);
+  line-height: 1.1; font-weight: 700; letter-spacing: -0.015em; text-wrap: balance;
+}
+.lede { margin: 0; color: var(--text-2); max-width: 52ch; }
+.rubric-box {
+  width: 100%; display: grid; gap: 10px;
+  padding-top: 18px; border-top: 1px solid var(--line);
+}
+.rubric-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.rubric-weights {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px; margin: 0;
+}
+.rubric-weights div {
+  display: grid; gap: 2px;
+  padding: 8px 9px; border: 1px solid var(--line); border-radius: 6px;
+  background: rgba(10, 16, 29, 0.72);
+}
+.rubric-weights dt {
+  font: 500 0.56rem/1.3 var(--font-mono); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--micro);
+}
+.rubric-weights dd {
+  margin: 0; font: 600 0.88rem/1.25 var(--font-mono);
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+.rubric-weights dd span { font-size: 0.62rem; font-weight: 500; color: var(--micro); margin-left: 2px; }
+
+.deck-board { position: relative; z-index: 1; min-width: 0; }
 .frame-hud { position: relative; z-index: 1; }
 .frame-hud::before {
   content: ""; position: absolute; inset: -9px; pointer-events: none; z-index: 2;
@@ -692,11 +860,122 @@ body::after {
     linear-gradient(var(--cyan), var(--cyan)) 100% 100% / 1px 14px;
   background-repeat: no-repeat; opacity: 0.75;
 }
+.sb-panel {
+  position: relative; overflow: hidden;
+  border: 1px solid var(--line-2); border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.85);
+}
+.sb-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--line);
+  background: rgba(6, 10, 19, 0.55);
+}
+.sb-tag {
+  padding: 4px 9px; border-radius: 4px;
+  background: rgba(75, 225, 255, 0.08); border: 1px solid rgba(75, 225, 255, 0.38); color: var(--cyan);
+}
+.sb-list { list-style: none; margin: 0; padding: 0; }
+.sb-row {
+  display: grid; gap: 8px; padding: 13px 16px 14px;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.18s ease;
+}
+.sb-row:last-child { border-bottom: 0; }
+.sb-row:hover { background: rgba(75, 225, 255, 0.035); }
+.sb-row.is-leader { background: rgba(75, 225, 255, 0.045); }
+.sb-row.is-leader:hover { background: rgba(75, 225, 255, 0.07); }
+.sb-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sb-rank {
+  flex: none; width: 24px;
+  font: 600 0.72rem/1 var(--font-mono); font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em; color: var(--micro);
+}
+.sb-row.is-leader .sb-rank { color: var(--cyan); }
+.sb-id { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.sb-model {
+  color: var(--text); text-decoration: none;
+  font: 600 0.96rem/1.25 var(--font-ui); letter-spacing: 0.01em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sb-model:hover { color: var(--cyan); }
+.sb-sub {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font: 400 0.62rem/1.4 var(--font-mono); letter-spacing: 0.06em; color: var(--micro);
+}
+.sb-sub .sep { opacity: 0.45; }
+.sb-gates.ok { color: var(--mint); }
+.sb-gates.warn { color: var(--rose); }
+.sb-right { flex: none; display: inline-flex; align-items: center; gap: 10px; }
+.sb-score {
+  display: inline-flex; align-items: baseline; gap: 1px;
+  font: 700 1.25rem/1 var(--font-mono); font-variant-numeric: tabular-nums;
+  text-decoration: none; color: var(--text);
+}
+.sb-score small { font-size: 0.64rem; font-weight: 500; color: var(--micro); }
+.sb-score.tone-high { color: var(--mint); }
+.sb-score.tone-mid { color: var(--cyan); }
+.sb-score.tone-low { color: var(--text-2); }
+.sb-score.tone-none { color: var(--micro); }
+.sb-score:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sb-play {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 7px;
+  background: rgba(75, 225, 255, 0.11); border: 1px solid rgba(75, 225, 255, 0.35);
+  color: var(--cyan); text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.sb-play .ic { width: 12px; height: 12px; }
+.sb-play:hover { background: var(--cyan); color: #03121a; border-color: var(--cyan); transform: translateY(-1px); }
+.sb-play.sb-jump { background: transparent; border-color: var(--line-2); color: var(--text-2); }
+.sb-play.sb-jump:hover { border-color: rgba(75, 225, 255, 0.45); color: var(--cyan); background: rgba(75, 225, 255, 0.06); }
+.sb-track {
+  position: relative; height: 7px; border-radius: 4px;
+  background: rgba(27, 37, 55, 0.85); overflow: hidden;
+  display: flex; align-items: center;
+}
+.sb-fill {
+  display: flex; gap: 2px; width: 100%; height: 100%;
+  transform-origin: left center;
+  animation: grow 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(0.25s + var(--row, 0) * 0.08s);
+}
+.sb-seg {
+  height: 100%; border-radius: 2px;
+  background: linear-gradient(180deg, rgba(75, 225, 255, 0.92), rgba(75, 225, 255, 0.48));
+}
+.sb-seg.is-full {
+  background: linear-gradient(180deg, rgba(79, 227, 165, 0.95), rgba(79, 227, 165, 0.5));
+}
+.sb-row:not(.is-leader) .sb-seg { opacity: 0.78; }
+.sb-empty { padding-left: 8px; font-size: 0.54rem; }
+.sb-cats {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.sb-cat {
+  display: inline-flex; align-items: baseline; gap: 4px;
+  font: 500 0.62rem/1.3 var(--font-mono); font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.sb-cat em { font-style: normal; font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--micro); }
+.sb-cat b { font-weight: 600; color: var(--text); }
+.sb-cat small { font-size: 0.55rem; font-weight: 400; color: var(--micro); }
+.sb-cat.is-full b { color: var(--mint); }
+.sb-cat.is-low b { color: var(--rose); }
+.sb-foot {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; border-top: 1px solid var(--line);
+  background: rgba(6, 10, 19, 0.55);
+  letter-spacing: 0.1em; text-transform: none;
+}
+.sb-foot a { color: var(--text-2); text-decoration: none; border-bottom: 1px solid var(--line-2); }
+.sb-foot a:hover { color: var(--cyan); border-color: rgba(75, 225, 255, 0.5); }
+
 .shot-frame {
   position: relative; display: block; overflow: hidden;
   aspect-ratio: 16 / 10; border: 1px solid var(--line-2); border-radius: 10px;
   background: #0a0f1c; text-decoration: none;
-  box-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.85);
 }
 .shot-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
 .shot-void {
@@ -706,18 +985,6 @@ body::after {
 .shot-void .ic { width: 30px; height: 30px; color: var(--cyan); }
 .shot-dead { display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--micro); }
 .shot-dead .ic { width: 40px; height: 40px; color: var(--line-2); }
-.deck-tag {
-  position: absolute; top: 10px; left: 10px; z-index: 3;
-  padding: 4px 9px; border-radius: 4px;
-  background: rgba(6, 10, 19, 0.78); border: 1px solid rgba(75, 225, 255, 0.4); color: var(--cyan);
-}
-.deck-caption {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
-  display: flex; justify-content: space-between; gap: 12px;
-  padding: 36px 12px 9px;
-  background: linear-gradient(transparent, rgba(4, 8, 16, 0.96) 72%);
-  color: var(--text-2); letter-spacing: 0.1em; text-transform: none;
-}
 .sweep {
   position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 4; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgba(75, 225, 255, 0.85), transparent);
@@ -729,18 +996,6 @@ body::after {
   10% { opacity: 1; }
   to { top: 102%; opacity: 0; }
 }
-
-.deck-copy { position: relative; z-index: 1; min-width: 0; }
-.deck-copy h1 {
-  margin: 0 0 16px; font-size: clamp(1.85rem, 3.3vw, 2.8rem);
-  line-height: 1.1; font-weight: 700; letter-spacing: -0.015em; text-wrap: balance;
-}
-.lede { margin: 0 0 26px; color: var(--text-2); max-width: 54ch; }
-.deck-run {
-  display: grid; gap: 14px; justify-items: start;
-  border-top: 1px solid var(--line); padding-top: 20px;
-}
-.deck-run h2 { margin: 0; font-size: 1.3rem; font-weight: 600; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 
 .run-meta {
   margin: 0; font: 400 0.7rem/1.6 var(--font-mono); letter-spacing: 0.04em;
@@ -821,7 +1076,7 @@ body::after {
 .tag-historical { color: var(--micro); border: 1px solid var(--line); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .card {
-  display: flex; flex-direction: column; overflow: hidden;
+  display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 24px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
@@ -834,7 +1089,19 @@ body::after {
 .card .shot-frame img { transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
 .card:hover .shot-frame img { transform: scale(1.035); }
 .card-body { padding: 16px 16px 18px; display: grid; gap: 12px; justify-items: start; flex: 1; align-content: start; }
+.card-head { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .card-body h3 { margin: 0; font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }
+.card-score {
+  flex: none; display: inline-flex; align-items: baseline; gap: 1px;
+  padding: 4px 8px; border-radius: 5px; border: 1px solid var(--line-2);
+  background: rgba(6, 10, 19, 0.65); text-decoration: none;
+  font: 700 0.84rem/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.card-score small { font-size: 0.58rem; font-weight: 500; color: var(--micro); }
+.card-score.tone-high { color: var(--mint); border-color: rgba(79, 227, 165, 0.35); background: rgba(79, 227, 165, 0.07); }
+.card-score.tone-mid { color: var(--cyan); border-color: rgba(75, 225, 255, 0.35); background: rgba(75, 225, 255, 0.07); }
+.card-score:hover { border-color: var(--cyan); }
 .card-body .actions { margin-top: auto; padding-top: 4px; }
 .empty { color: var(--text-2); }
 .empty code { font-family: var(--font-mono); font-size: 0.85em; color: var(--cyan); }
@@ -858,12 +1125,15 @@ body::after {
   .readouts { gap: 6px 18px; margin-left: 0; }
   .tele { gap: 8px 20px; }
   .grid { grid-template-columns: 1fr; }
+  .rubric-weights { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sb-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sb-model { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sweep { display: none; }
-  .seg, .orbits-spin { animation: none; }
-  .play, .card, .card .shot-frame img, .link { transition: none; }
-  .card:hover, .play:hover { transform: none; }
+  .seg, .sb-fill, .orbits-spin { animation: none; }
+  .play, .sb-play, .card, .card .shot-frame img, .link { transition: none; }
+  .card:hover, .play:hover, .sb-play:hover { transform: none; }
 }
 </style>
 </head>
