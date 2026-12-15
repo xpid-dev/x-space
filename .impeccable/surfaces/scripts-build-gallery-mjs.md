@@ -57,7 +57,10 @@ latest flight's model name, gate chips, milestone profile, and the primary
 PLAY action. Flight-log grid begins below the fold.
 
 FORM: flight-deck order — status strip → observation deck → flight log →
-colophon. seed: none (unavailable)
+colophon. The flight log is grouped by bench version: the current version
+first with its own gates/milestones rollup, older versions kept below as
+historical blocks — metrics are never compared across versions. The status
+strip is scoped to the current bench. seed: none (unavailable)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the
 finish review, the verdict, DESIGN.md, and every shipping raster carrying its

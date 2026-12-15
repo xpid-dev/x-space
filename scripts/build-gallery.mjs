@@ -6,9 +6,12 @@
 //   2. BASE_PATH=<GALLERY_BASE_PATH>/runs/<id> npm run build
 //   3. Copy build/ into <out>/runs/<id>/ and the eval screenshot for the gallery card
 // Then generate <out>/index.html: a ground-control landing page — instrument
-// status strip, observation deck featuring the latest flight, and a flight-log
-// grid of every run (model, gates, milestone flight profile, telemetry) with a
-// Play link into the built game.
+// status strip (scoped to the current bench version), observation deck
+// featuring the latest flight, and a flight log grouped by bench version:
+// current first, older versions kept below as historical blocks. Every run
+// card shows model, gates, milestone flight profile, telemetry, and a Play
+// link into the built game. Rollups are per version — metrics are never
+// compared across bench versions.
 //
 // Usage:
 //   node scripts/build-gallery.mjs [--only <runId>]... [--index-only] [--strict] [--out <dir>]
@@ -390,9 +393,9 @@ function runCard(name, status) {
 	const model = meta.modelId ?? name;
 	const date = (meta.startedAt ?? "").slice(0, 10) || "unknown date";
 	const duration = fmtDuration(meta);
-	const bench = meta.benchVersion ?? "?";
 
-	const metaLine = [name, `bench ${bench}`, date, duration].filter(Boolean).join(" · ");
+	// The bench version is stated by the version-block heading, not per card.
+	const metaLine = [name, date, duration].filter(Boolean).join(" · ");
 	const actions = built
 		? `<a class="play" href="runs/${esc(name)}/">${icon("play")}Play</a>
       <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}">Source${icon("arrow")}</a>
@@ -412,13 +415,30 @@ function runCard(name, status) {
 </article>`;
 }
 
-function aggregateReadouts(runs) {
+// Bench versions sort numerically ("v2" before "v10"); runs without one sort
+// after every known version.
+function versionKey(version) {
+	const m = /^v(\d+)(.*)$/.exec(version ?? "");
+	return m ? [0, Number(m[1]), m[2]] : [1, 0, String(version ?? "")];
+}
+
+function compareVersions(a, b) {
+	const ka = versionKey(a);
+	const kb = versionKey(b);
+	for (let i = 0; i < 3; i++) {
+		if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+	}
+	return 0;
+}
+
+// Metrics are never compared across bench versions, so every rollup is scoped
+// to a single version's runs.
+function versionStats(names) {
 	let gatesPass = 0;
 	let gatesTotal = 0;
 	let msPass = 0;
 	let msTotal = 0;
-	let bench = "—";
-	for (const name of runs) {
+	for (const name of names) {
 		const { meta, summary } = runData(name);
 		for (const gate of GATES) {
 			gatesTotal++;
@@ -428,15 +448,33 @@ function aggregateReadouts(runs) {
 			msTotal++;
 			if (meta.milestones?.[ms]?.piExitCode === 0) msPass++;
 		}
-		if (meta.benchVersion) bench = meta.benchVersion;
 	}
+	return { runs: names.length, gatesPass, gatesTotal, msPass, msTotal };
+}
+
+// Group runs by bench version, newest version first: index 0 is the current
+// bench, the rest are historical. Within each group, order follows the input
+// (callers pass runs sorted newest-first).
+function groupByBench(sortedRuns) {
+	const groups = new Map();
+	for (const name of sortedRuns) {
+		const version = runData(name).meta.benchVersion ?? "unknown";
+		if (!groups.has(version)) groups.set(version, []);
+		groups.get(version).push(name);
+	}
+	return [...groups.entries()].sort((a, b) => compareVersions(b[0], a[0]));
+}
+
+// Status-strip readouts, scoped to one bench version (the current one).
+function stripReadouts(version, names) {
+	const s = versionStats(names);
 	const ro = (label, value, ok) =>
 		`<div class="ro"><dt>${esc(label)}</dt><dd${ok ? ' class="ok"' : ""}>${esc(value)}</dd></div>`;
 	return [
-		ro("Runs", String(runs.length).padStart(2, "0")),
-		ro("Gates", `${gatesPass}/${gatesTotal}`, gatesPass === gatesTotal && gatesTotal > 0),
-		ro("Milestones", `${msPass}/${msTotal}`, msPass === msTotal && msTotal > 0),
-		ro("Bench", bench),
+		ro("Runs", String(s.runs).padStart(2, "0")),
+		ro("Gates", `${s.gatesPass}/${s.gatesTotal}`, s.gatesPass === s.gatesTotal && s.gatesTotal > 0),
+		ro("Milestones", `${s.msPass}/${s.msTotal}`, s.msPass === s.msTotal && s.msTotal > 0),
+		ro("Bench", version),
 	].join("");
 }
 
@@ -495,9 +533,28 @@ function writeIndex(runs, statusMap) {
 		return mb.localeCompare(ma);
 	});
 	const builtCount = sorted.filter((n) => statusMap.get(n) === "built").length;
-	const cards = sorted.map((name) => runCard(name, statusMap.get(name))).join("\n");
+	const versions = groupByBench(sorted);
+	const [currentVersion, currentRuns] = versions[0] ?? ["—", []];
 	const deck = observationDeck(sorted, statusMap);
 	const { meta: latestMeta } = sorted.length ? runData(sorted[0]) : { meta: {} };
+
+	// Flight log, grouped by bench version: the newest version is "current",
+	// older ones stay on the page as historical blocks.
+	const versionBlocks = versions
+		.map(([version, names], i) => {
+			const s = versionStats(names);
+			const built = names.filter((n) => statusMap.get(n) === "built").length;
+			const tag = i === 0 ? "current" : "historical";
+			const title = version === "unknown" ? "Unversioned runs" : `Bench ${esc(version)}`;
+			return `<div class="version-block">
+  <div class="version-head">
+    <h3>${title} <span class="tag tag-${tag}">${tag}</span></h3>
+    <span class="micro">${String(built).padStart(2, "0")} playable / ${String(names.length).padStart(2, "0")} runs · gates ${s.gatesPass}/${s.gatesTotal} · milestones ${s.msPass}/${s.msTotal}</span>
+  </div>
+  <div class="grid">${names.map((name) => runCard(name, statusMap.get(name))).join("\n")}</div>
+</div>`;
+		})
+		.join("\n");
 
 	const html = `<!doctype html>
 <html lang="en">
@@ -743,6 +800,18 @@ body::after {
   margin: 0; font-size: 1rem; font-weight: 600;
   letter-spacing: 0.2em; text-transform: uppercase;
 }
+.version-block + .version-block { margin-top: 48px; }
+.version-head { display: flex; align-items: baseline; gap: 8px 18px; flex-wrap: wrap; margin-bottom: 18px; }
+.version-head h3 {
+  margin: 0; display: inline-flex; align-items: center; gap: 10px;
+  font-size: 0.88rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.tag {
+  font: 500 0.56rem/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 4px 7px; border-radius: 4px;
+}
+.tag-current { color: var(--cyan); border: 1px solid rgba(75, 225, 255, 0.4); background: rgba(75, 225, 255, 0.07); }
+.tag-historical { color: var(--micro); border: 1px solid var(--line); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; }
 .card {
   display: flex; flex-direction: column; overflow: hidden;
@@ -795,7 +864,7 @@ body::after {
 ${SPRITE}
 <header class="strip">
   <a class="wordmark" href="./">${icon("orbit")}X-SPACE<span class="micro">Ground control</span></a>
-  <dl class="readouts">${aggregateReadouts(sorted)}</dl>
+  <dl class="readouts">${stripReadouts(currentVersion, currentRuns)}</dl>
   <a class="strip-link" href="${esc(repoUrl)}">Repository${icon("arrow")}</a>
 </header>
 <main>
@@ -803,9 +872,9 @@ ${deck || '<p class="empty" style="padding:40px">No runs found. Check a complete
 <section class="log" id="flight-log" aria-labelledby="log-title">
   <div class="log-head">
     <h2 id="log-title">Flight log</h2>
-    <span class="micro">${String(builtCount).padStart(2, "0")} playable / ${String(sorted.length).padStart(2, "0")} runs · newest first</span>
+    <span class="micro">${String(builtCount).padStart(2, "0")} playable / ${String(sorted.length).padStart(2, "0")} runs · ${versions.length} bench version${versions.length === 1 ? "" : "s"} · newest first</span>
   </div>
-  ${sorted.length ? `<div class="grid">${cards}</div>` : ""}
+  ${versionBlocks}
 </section>
 </main>
 <footer class="colophon">
