@@ -542,6 +542,13 @@ function writeIndex(runs, statusMap) {
 	// older ones stay on the page as historical blocks.
 	const versionBlocks = versions
 		.map(([version, names], i) => {
+			// Cards sort by model name (run id as tie-break) so the same model
+			// holds the same grid slot in every version block.
+			const ordered = [...names].sort((x, y) => {
+				const mx = runData(x).meta.modelId ?? x;
+				const my = runData(y).meta.modelId ?? y;
+				return mx.localeCompare(my) || x.localeCompare(y);
+			});
 			const s = versionStats(names);
 			const built = names.filter((n) => statusMap.get(n) === "built").length;
 			const tag = i === 0 ? "current" : "historical";
@@ -551,7 +558,7 @@ function writeIndex(runs, statusMap) {
     <h3>${title} <span class="tag tag-${tag}">${tag}</span></h3>
     <span class="micro">${String(built).padStart(2, "0")} playable / ${String(names.length).padStart(2, "0")} runs · gates ${s.gatesPass}/${s.gatesTotal} · milestones ${s.msPass}/${s.msTotal}</span>
   </div>
-  <div class="grid">${names.map((name) => runCard(name, statusMap.get(name))).join("\n")}</div>
+  <div class="grid">${ordered.map((name) => runCard(name, statusMap.get(name))).join("\n")}</div>
 </div>`;
 		})
 		.join("\n");
@@ -812,7 +819,7 @@ body::after {
 }
 .tag-current { color: var(--cyan); border: 1px solid rgba(75, 225, 255, 0.4); background: rgba(75, 225, 255, 0.07); }
 .tag-historical { color: var(--micro); border: 1px solid var(--line); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .card {
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -872,7 +879,7 @@ ${deck || '<p class="empty" style="padding:40px">No runs found. Check a complete
 <section class="log" id="flight-log" aria-labelledby="log-title">
   <div class="log-head">
     <h2 id="log-title">Flight log</h2>
-    <span class="micro">${String(builtCount).padStart(2, "0")} playable / ${String(sorted.length).padStart(2, "0")} runs · ${versions.length} bench version${versions.length === 1 ? "" : "s"} · newest first</span>
+    <span class="micro">${String(builtCount).padStart(2, "0")} playable / ${String(sorted.length).padStart(2, "0")} runs · ${versions.length} bench version${versions.length === 1 ? "" : "s"} · by model name</span>
   </div>
   ${versionBlocks}
 </section>

@@ -52,8 +52,10 @@ PLAY action. Flight-log grid begins below the fold.
 FORM: flight-deck order — status strip → observation deck → flight log →
 colophon. The flight log is grouped by bench version: the current version
 first with its own gates/milestones rollup, older versions kept below as
-historical blocks — metrics are never compared across versions. The status
-strip is scoped to the current bench. seed: none (unavailable)
+historical blocks — metrics are never compared across versions. Within a
+block, cards sort by model name in a two-up grid so the same model keeps its
+grid slot across versions. The status strip is scoped to the current bench.
+seed: none (unavailable)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the
 finish review, the verdict, DESIGN.md, and every shipping raster carrying its
