@@ -105,6 +105,8 @@ curl -fsSL https://raw.githubusercontent.com/xpid-dev/x-space/main/scripts/run-b
 output directory `runs/qwen4-35b-q4km-<bench-version>-<short-sha>/`. Pick a
 unique slug per model/quantization so different runs don't overwrite each
 other (or pass `--run-dir <dir>` for an explicit output path).
+`<short-sha>` is the container image's baked revision — the commit whose
+code actually ran.
 
 Or download `run-bench.sh` once if you plan to run several models/quants or
 resume milestones:
@@ -115,13 +117,16 @@ chmod +x run-bench.sh
 ./run-bench.sh --models ./models.json --name qwen4-35b-q4km
 ```
 
-> **Pinning a baseline:** Replace `/main/` in the `raw.githubusercontent.com`
-> URL with a tag such as `/bench/v2/` (or `/bench/v1/` for the original
-> baseline), or pass `--image ghcr.io/xpid-dev/x-space:v2-<short-sha>`.
+> **Pinning a baseline or a dev commit:** Pass the immutable per-commit tag,
+> e.g. `--image ghcr.io/xpid-dev/x-space:v3-<short-sha>` (see
+> [VERSIONING.md](VERSIONING.md)), or replace `/main/` in the
+> `raw.githubusercontent.com` URL with a tag such as `/bench/v2/` (or
+> `/bench/v1/` for the original baseline).
 >
 > **From a cloned repo:** Run `./scripts/run-bench.sh --models ./qwen4-35b-q4km.models.json --name qwen4-35b-q4km --strict`
 > to verify that the local repo `HEAD` matches the container image's
-> `org.opencontainers.image.revision`.
+> `org.opencontainers.image.revision`. Runs always execute the image's baked
+> code, never the working tree.
 
 Useful options:
 - `--name <slug>`: label for this run; output directory defaults to
@@ -133,9 +138,8 @@ Useful options:
 - `--pull`: pull the latest image tag before starting.
 - `--run-dir <dir>`: explicit output directory instead of `--name <slug>`
   (default: `./runs/<slug>-<bench-version>-<short-sha>`).
-- `--strict`: fail closed if a cloned harness working tree is dirty or
-  mismatched with the image revision, or if a standalone image has no pinned
-  revision label.
+- `--strict`: fail closed unless the image revision is pinned, clean, and
+  equal to local HEAD (standalone runs: pinned and clean).
 - `--provider <name>` / `--model-id <id>`: required only if your
   `models.json` defines multiple providers or models.
 - `--thinking <level>`: Pi thinking level

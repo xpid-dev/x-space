@@ -71,7 +71,7 @@ Write both files into `runs/<run-id>/eval/`:
 ```json
 {
   "runId": "<run-id>",
-  "harnessCommit": "<40-char git SHA from meta.json>",
+  "harnessCommit": "<40-char git SHA from meta.json — the commit baked into the image, i.e. the code that ran; equals imageRevision>",
   "image": "<image tag from meta.json>",
   "imageRevision": "<OCI image revision from meta.json>",
   "imageDigest": "<image sha256 digest from meta.json>",

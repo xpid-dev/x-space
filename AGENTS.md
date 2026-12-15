@@ -15,9 +15,24 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
   the operator environment at runtime (`run-bench.sh` forwards it by reference,
   never in argv) — never bake the key into the image or commit it
 - `scripts/run-bench.sh` — drives the container per milestone;
-  `scripts/analyze_evidence.py` — telemetry/code metrics
+  `scripts/analyze_evidence.py` — telemetry/code metrics;
+  `scripts/tag-baseline.sh` — cuts immutable `bench/vN` launch tags
 - `runs/<model>-v<bench>-<commit>/` — archived run artifacts (sessions, eval,
   `meta.json`, git history bundle)
+
+## Rules for iterating and releasing the harness
+
+1. The container image is the harness. Runs execute the image's baked code;
+   `meta.json`'s `harnessCommit` is the image revision, not the worktree.
+2. Develop on `main`, one improvement per commit. CI publishes an immutable
+   `vN-<short-sha>` image per commit; test against it with `--strict`
+   (fails unless the image revision is pinned, clean, and equal to local
+   HEAD). Never re-tag or force-push a version tag to make a run line up.
+3. Test-run results stay uncommitted until they are worth archiving; runs
+   that taught nothing get discarded.
+4. Launching a baseline is one annotated tag, created once and never moved:
+   `scripts/tag-baseline.sh vN`. Full procedure:
+   [docs/VERSIONING.md](docs/VERSIONING.md).
 
 ## Rules for analyzing runs
 
@@ -25,8 +40,9 @@ Every run under `runs/` is pinned to the exact harness commit and container
 image that produced it. The working tree moves; runs do not.
 
 1. Before interpreting any run artifact (sessions, telemetry, eval), read
-   `runs/<run>/meta.json` first: `benchVersion`, `harnessCommit`,
-   `harnessDirty`.
+   `runs/<run>/meta.json` first: `benchVersion`, `harnessCommit` (the
+   container image's baked revision — the code that actually ran),
+   `worktreeCommit`, `harnessDirty`.
 2. Never compare working-tree files (`pi-config/prompts/`, `starter/`,
    `Containerfile`, `scripts/`) against run artifacts without checking the
    run's commit. To see what the run actually saw:

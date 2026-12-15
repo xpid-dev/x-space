@@ -19,7 +19,7 @@ Point a frontier grading harness (such as Antigravity) at `<run-dir>` with
 
 ```text
 runs/<model-name>-<bench-version>-<short-sha>/
-├── meta.json               # Runtime, image tag + digest + OCI revision, harnessCommit, model ID, timings
+├── meta.json               # Runtime, image tag + digest + OCI revision, harnessCommit (= image revision: the code that ran), worktreeCommit, model ID, timings
 ├── models.sanitized.json   # Redacted copy of models.json (exact sampling/context settings)
 ├── git-log.txt             # Commit history written by the model across Milestones 1–5
 ├── history.bundle          # Full git bundle of all commits & milestone tags

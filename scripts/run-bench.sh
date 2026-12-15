@@ -21,7 +21,7 @@ if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
 fi
 
 BASE_DIR="${REPO_ROOT:-$(pwd)}"
-DEFAULT_BENCH_VERSION="v2"
+DEFAULT_BENCH_VERSION="v3"
 if [ -n "$REPO_ROOT" ]; then
 	BENCH_VERSION="$(tr -d ' \t\r\n' < "$REPO_ROOT/BENCH_VERSION")"
 else
@@ -63,7 +63,7 @@ curl from raw.githubusercontent.com, seeding starter/docs/scripts from the image
 
 Required:
   --models <file>       Path to Pi models.json for the model under test
-  --name <slug>         Auto-name run dir as runs/<slug>-${BENCH_VERSION}-<short-sha>
+  --name <slug>         Auto-name run dir as runs/<slug>-${BENCH_VERSION}-<image-short-sha>
   --run-dir <dir>       Explicit output directory (alternative to --name)
 
 Options:
@@ -77,7 +77,7 @@ Options:
   --to <1..5>           Stop after milestone N (default: 5)
   --only <1..5>         Run only milestone N
   --timeout <seconds>   Per-milestone timeout in seconds (default: 7200)
-  --strict              Fail if repo harness is dirty/mismatched or image revision is unpinned
+  --strict              Fail unless the image revision is pinned, clean, and equal to local HEAD
   --force               Overwrite an existing run directory
   --keep-work           Keep app/.git and build artifacts (skip git-checkin cleanup)
   --continue-on-error   Continue to later milestones even if Pi exits non-zero / times out
@@ -258,64 +258,72 @@ IMAGE_DIGEST="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["dige
 IMAGE_REVISION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["revision"])' "$INSPECT_PARSED")"
 IMAGE_VERSION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$INSPECT_PARSED")"
 
-# Resolve harness provenance: local git checkout when running inside repo,
-# or container OCI labels when running standalone.
+# Resolve harness provenance. The container image is the harness: its baked
+# org.opencontainers.image.revision label is the code that actually runs, so
+# it is the authoritative harnessCommit. The local git checkout (when present)
+# is recorded as worktreeCommit for reference, and --strict cross-checks that
+# the image was built from exactly that HEAD.
 HARNESS_PATHS=(BENCH_VERSION Containerfile docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml)
+WORKTREE_COMMIT="unknown"
+WORKTREE_COMMIT_SHORT="unknown"
+WORKTREE_DIRTY="true"
 if [ -n "$REPO_ROOT" ]; then
-	HARNESS_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null || echo "uncommitted")"
-	HARNESS_COMMIT_SHORT="$(git -C "$REPO_ROOT" rev-parse --short=7 --verify HEAD 2>/dev/null || echo "uncommitted")"
-	HARNESS_DIRTY="false"
-	if [ "$HARNESS_COMMIT" = "uncommitted" ]; then
-		HARNESS_DIRTY="true"
+	WORKTREE_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null || echo "uncommitted")"
+	WORKTREE_COMMIT_SHORT="$(git -C "$REPO_ROOT" rev-parse --short=7 --verify HEAD 2>/dev/null || echo "uncommitted")"
+	WORKTREE_DIRTY="false"
+	if [ "$WORKTREE_COMMIT" = "uncommitted" ]; then
+		WORKTREE_DIRTY="true"
 	elif [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "${HARNESS_PATHS[@]}" 2>/dev/null || true)" ]; then
+		WORKTREE_DIRTY="true"
+	fi
+fi
+
+if [ -z "$REPO_ROOT" ] && [ "$IMAGE_VERSION" != "unknown" ]; then
+	BENCH_VERSION="$IMAGE_VERSION"
+fi
+
+HARNESS_COMMIT="$IMAGE_REVISION"
+case "$IMAGE_REVISION" in
+	unknown|uncommitted)
+		HARNESS_COMMIT_SHORT="$IMAGE_REVISION"
 		HARNESS_DIRTY="true"
-	fi
+		;;
+	*-dirty)
+		HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
+		HARNESS_DIRTY="true"
+		;;
+	*)
+		HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
+		HARNESS_DIRTY="false"
+		;;
+esac
 
-	EXPECTED_REV="$HARNESS_COMMIT"
-	if [ "$HARNESS_DIRTY" = "true" ] && [ "$HARNESS_COMMIT" != "uncommitted" ]; then
-		EXPECTED_REV="${HARNESS_COMMIT}-dirty"
+if [ "$EVAL_ONLY" -eq 0 ]; then
+	if [ "$HARNESS_DIRTY" = "true" ]; then
+		MSG="Image revision (${IMAGE_REVISION}) is unpinned or dirty; provenance cannot be verified."
+		if [ "$STRICT" -eq 1 ]; then
+			echo "Error (--strict): $MSG" >&2
+			exit 2
+		fi
+		echo "Warning: $MSG" >&2
 	fi
-
-	if [ "$EVAL_ONLY" -eq 0 ]; then
-		if [ "$HARNESS_DIRTY" = "true" ]; then
-			MSG="Harness tree is uncommitted or dirty (commit=${HARNESS_COMMIT_SHORT})."
+	if [ -n "$REPO_ROOT" ]; then
+		if [ "$WORKTREE_DIRTY" = "true" ]; then
+			MSG="Local harness tree is uncommitted or dirty (HEAD=${WORKTREE_COMMIT_SHORT}); the run executes the image's code (${HARNESS_COMMIT_SHORT}), not the tree."
 			if [ "$STRICT" -eq 1 ]; then
 				echo "Error (--strict): $MSG Commit harness changes before running." >&2
 				exit 2
 			fi
 			echo "Warning: $MSG" >&2
 		fi
-		if [ "$IMAGE_REVISION" != "$EXPECTED_REV" ]; then
-			MSG="Image revision (${IMAGE_REVISION}) does not match current harness (${EXPECTED_REV}). Pull matching image (--image ghcr.io/xpid-dev/x-space:${BENCH_VERSION}-${HARNESS_COMMIT_SHORT}) or push to rebuild via GitHub Actions."
+		if [ "$IMAGE_REVISION" != "$WORKTREE_COMMIT" ]; then
+			MSG="Image revision (${IMAGE_REVISION}) does not match local HEAD (${WORKTREE_COMMIT}); the run will use the image's code. Once CI has built it, pull the image for your commit: --image ghcr.io/xpid-dev/x-space:${BENCH_VERSION}-${WORKTREE_COMMIT_SHORT}"
 			if [ "$STRICT" -eq 1 ]; then
 				echo "Error (--strict): $MSG" >&2
 				exit 2
 			fi
 			echo "Warning: $MSG" >&2
 		fi
-	fi
-else
-	if [ "$IMAGE_VERSION" != "unknown" ]; then
-		BENCH_VERSION="$IMAGE_VERSION"
-	fi
-	HARNESS_COMMIT="$IMAGE_REVISION"
-	case "$IMAGE_REVISION" in
-		unknown|uncommitted)
-			HARNESS_COMMIT_SHORT="$IMAGE_REVISION"
-			HARNESS_DIRTY="true"
-			;;
-		*-dirty)
-			HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
-			HARNESS_DIRTY="true"
-			;;
-		*)
-			HARNESS_COMMIT_SHORT="${IMAGE_REVISION:0:7}"
-			HARNESS_DIRTY="false"
-			;;
-	esac
-	if [ "$EVAL_ONLY" -eq 0 ] && [ "$STRICT" -eq 1 ] && [ "$HARNESS_DIRTY" = "true" ]; then
-		echo "Error (--strict): image revision (${IMAGE_REVISION}) is unpinned or dirty." >&2
-		exit 2
 	fi
 fi
 
@@ -427,37 +435,25 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 
 	mkdir -p "$RUN_DIR/app" "$RUN_DIR/sessions" "$RUN_DIR/milestones" "$RUN_DIR/eval"
 
-	# Assemble clean starter workspace (from local repo checkout, or directly from image when standalone)
-	if [ -n "$REPO_ROOT" ]; then
-		tar -C "$REPO_ROOT/starter" \
-			--exclude='./node_modules' \
-			--exclude='./.svelte-kit' \
-			--exclude='./build' \
-			--exclude='./test-results' \
-			--exclude='./playwright-report' \
-			--exclude='./.impeccable' \
-			--exclude='./static/version.json' \
-			-cf - . | tar -C "$RUN_DIR/app" -xf -
-		cp -a "$REPO_ROOT/docs" "$RUN_DIR/app/docs"
-		cp "$REPO_ROOT/pi-config/AGENTS.md" "$RUN_DIR/app/AGENTS.md"
-	else
-		"$RUNTIME" run --rm \
-			${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
-			"${IMAGE}" \
-			bash -lc '
-				set -euo pipefail
-				if [ ! -d /opt/starter ] || [ ! -d /opt/docs ] || [ ! -f /opt/pi-config/AGENTS.md ]; then
-					echo "Error: container image does not include baked /opt/starter, /opt/docs, and /opt/pi-config/AGENTS.md." >&2
-					echo "Pull the latest image (--pull) or run from a cloned x-space repository." >&2
-					exit 1
-				fi
-				mkdir -p /tmp/seed
-				cp -a /opt/starter/. /tmp/seed/
-				cp -a /opt/docs /tmp/seed/docs
-				cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
-				tar -C /tmp/seed -cf - .
-			' </dev/null | tar -C "$RUN_DIR/app" -xf -
-	fi
+	# Assemble clean starter workspace from the image, so the run executes
+	# exactly the harness code baked into the container (recorded as
+	# harnessCommit), never the local working tree.
+	"$RUNTIME" run --rm \
+		${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
+		"${IMAGE}" \
+		bash -lc '
+			set -euo pipefail
+			if [ ! -d /opt/starter ] || [ ! -d /opt/docs ] || [ ! -f /opt/pi-config/AGENTS.md ]; then
+				echo "Error: container image does not include baked /opt/starter, /opt/docs, and /opt/pi-config/AGENTS.md." >&2
+				echo "Pull the matching image (see docs/VERSIONING.md)." >&2
+				exit 1
+			fi
+			mkdir -p /tmp/seed
+			cp -a /opt/starter/. /tmp/seed/
+			cp -a /opt/docs /tmp/seed/docs
+			cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
+			tar -C /tmp/seed -cf - .
+		' </dev/null | tar -C "$RUN_DIR/app" -xf -
 
 	# Initialize isolated git repository inside the run workspace
 	git -C "$RUN_DIR/app" init -b main --quiet
@@ -486,7 +482,7 @@ for p in (data.get("providers") or {}).values():
 Path(sys.argv[2]).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PYEOF
 
-	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" <<'PYEOF'
+	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" <<'PYEOF'
 import json, sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -497,13 +493,19 @@ meta = {
     "image": sys.argv[4],
     "imageDigest": sys.argv[5],
     "imageRevision": sys.argv[6],
+    # harnessCommit is the container image's baked revision: the harness code
+    # that actually ran. worktreeCommit is the local checkout that launched
+    # the run (reference only).
     "harnessCommit": sys.argv[7],
     "harnessCommitShort": sys.argv[8],
     "harnessDirty": sys.argv[9] == "true",
-    "provider": sys.argv[10],
-    "modelId": sys.argv[11],
-    "thinkingLevel": sys.argv[12],
-    "milestoneTimeoutSeconds": int(sys.argv[13]),
+    "worktreeCommit": sys.argv[10],
+    "worktreeCommitShort": sys.argv[11],
+    "worktreeDirty": sys.argv[12] == "true",
+    "provider": sys.argv[13],
+    "modelId": sys.argv[14],
+    "thinkingLevel": sys.argv[15],
+    "milestoneTimeoutSeconds": int(sys.argv[16]),
     "startedAt": datetime.now(timezone.utc).isoformat(),
     "completedAt": None,
     "milestones": {},
@@ -697,22 +699,16 @@ fi
 echo "================================================================"
 echo "Collecting deterministic evaluation evidence..."
 echo "================================================================"
-EVAL_SCRIPT_MOUNT_ARGS=()
-if [ -n "$REPO_ROOT" ]; then
-	EVAL_SCRIPT_MOUNT_ARGS+=(-v "${REPO_ROOT}/scripts:/opt/bench-scripts:ro")
-fi
-
 "$RUNTIME" run --rm \
 	${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
 	-v "${RUN_DIR}/app:/workspace:rw" \
 	-v "${RUN_DIR}/sessions:/sessions:ro" \
 	-v "${RUN_DIR}/eval:/eval-out:rw" \
-	${EVAL_SCRIPT_MOUNT_ARGS[@]+"${EVAL_SCRIPT_MOUNT_ARGS[@]}"} \
 	"${IMAGE}" \
 	bash -lc '
 		set -euo pipefail
 		if [ ! -f /opt/bench-scripts/collect-evidence.sh ]; then
-			echo "Error: /opt/bench-scripts/collect-evidence.sh missing in image. Pull the latest image (--pull) or run from a cloned x-space repository." >&2
+			echo "Error: /opt/bench-scripts/collect-evidence.sh missing in image. Pull the matching image (--pull)." >&2
 			exit 1
 		fi
 		export HOME=/tmp/bench-home
