@@ -6,10 +6,12 @@
 //   2. BASE_PATH=<GALLERY_BASE_PATH>/runs/<id> npm run build
 //   3. Copy build/ into <out>/runs/<id>/ and the eval screenshot for the gallery card
 // Then generate <out>/index.html: a ground-control landing page — instrument
-// status strip (scoped to the current bench version), benchmark scoreboard hero
-// ranking the current bench's graded runs from eval/grade.json, and a flight
-// log grouped by bench version: current first, older versions kept below as
-// historical blocks. Every run card shows model, score (when graded), gates,
+// status strip (scoped to the current bench version), head-to-head benchmark
+// scoreboard hero ranking the current bench's graded runs from eval/grade.json,
+// and a flight log grouped by bench version: current first, older versions kept
+// below as historical blocks. Also renders <out>/og.png, a 1200×628 social share
+// card (headline + current-bench scoreboard) for Twitter/X and link unfurls, via
+// headless Chrome/Chromium when one is available. Every run card shows model, score (when graded), gates,
 // milestone flight profile, telemetry, and a Play link into the built game.
 // Rollups and scores are per version — metrics are never compared across bench
 // versions.
@@ -23,6 +25,10 @@
 //   GALLERY_REPO_URL    Repository URL used for Source/Evidence links
 //                       (default: origin remote of this checkout, else xpid-dev/x-space)
 //   GALLERY_OUT         Output directory (default "_site")
+//   GALLERY_SITE_URL     Public site URL for absolute og:url/og:image (default:
+//                       derived from the repo URL as https://<owner>.github.io/<repo>)
+//   GALLERY_CHROME       Path to a Chrome/Chromium binary for rendering og.png
+//                       (default: searched on PATH; skipped with a warning if none)
 //
 // Flags:
 //   --only <runId>  Build only the named run(s) (repeatable)
@@ -82,6 +88,16 @@ function defaultRepoUrl() {
 	return "https://github.com/xpid-dev/x-space";
 }
 const repoUrl = process.env.GALLERY_REPO_URL ?? defaultRepoUrl();
+
+// Public site URL for absolute share-card URLs. GitHub Pages serves project
+// sites at https://<owner>.github.io/<repo>, derived from the repo URL;
+// GALLERY_SITE_URL overrides (custom domains, mirrors).
+function defaultSiteUrl(url) {
+	if (process.env.GALLERY_SITE_URL) return process.env.GALLERY_SITE_URL.replace(/\/+$/, "");
+	const m = /^https:\/\/github\.com\/([^/]+)\/([^/#]+?)(?:\.git)?\/?$/.exec(url ?? "");
+	return m ? `https://${m[1]}.github.io/${m[2]}` : "";
+}
+const siteUrl = defaultSiteUrl(repoUrl);
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -212,6 +228,19 @@ function pngInkScore(path) {
 			}
 		}
 		return { coverage: ink / n, mean: sum / n / 255 };
+	} catch {
+		return null;
+	}
+}
+
+// IHDR-only PNG header read: dimensions without decoding pixels (used to
+// verify the rendered og.png is the size we asked for).
+function pngSize(path) {
+	try {
+		const buf = readFileSync(path);
+		if (buf.length < 33 || buf.readUInt32BE(0) !== 0x89504e47) return null;
+		if (buf.toString("ascii", 12, 16) !== "IHDR") return null;
+		return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 	} catch {
 		return null;
 	}
@@ -620,10 +649,15 @@ function scoreDeck(version, currentRuns, statusMap) {
 		? `Graded via <a href="${esc(repoUrl)}/blob/main/eval/RUBRIC.md">eval/RUBRIC.md</a>${graderSet.length ? ` · ${esc(graderSet.join(", "))}` : ""}`
 		: `Grade runs with <a href="${esc(repoUrl)}/blob/main/eval/RUBRIC.md">eval/RUBRIC.md</a>`;
 
+	const headline =
+		rows.length >= 2
+			? `${String(rows.length).padStart(2, "0")} models. One game. Head-to-head.`
+			: "Head-to-head: which model builds the better game?";
+
 	return `<section class="deck" aria-labelledby="deck-title">
   <div class="deck-copy">
-    <h1 id="deck-title">Five milestones. One container. A different model each run.</h1>
-    <p class="lede">Every run below is the Pi coding agent building Space Monopoly from the same starter shell in a pinned multi-arch container — checkpointed at five milestones, verified by check, lint, test, build and e2e, and graded against a 100-point rubric.</p>
+    <h1 id="deck-title">${esc(headline)}</h1>
+    <p class="lede">The same coding agent, the same pinned container, the same five milestones — the only variable is the model. Every build of Space Monopoly is verified end-to-end, graded against a 100-point rubric, and playable in your browser. Compare the scoreboard, then play the builds and judge for yourself.</p>
     <div class="rubric-box">
       <div class="rubric-head">
         <span class="micro">Rubric weights</span>
@@ -659,6 +693,251 @@ function scoreDeck(version, currentRuns, statusMap) {
 </section>`;
 }
 
+// ---- social share card (og.png) ------------------------------------------------
+
+const OG_W = 1200;
+const OG_H = 628;
+const OG_MAX_ROWS = 5;
+
+// Current-bench rows for the share card, ranked like the hero scoreboard.
+function ogCardRows(currentRuns) {
+	const rows = currentRuns.map((name) => {
+		const data = runData(name);
+		return {
+			name,
+			model: data.meta.modelId ?? name,
+			score: Number.isFinite(data.grade?.totalScore) ? data.grade.totalScore : null,
+			grade: data.grade,
+		};
+	});
+	rows.sort((a, b) => {
+		if (a.score !== null && b.score !== null && b.score !== a.score) return b.score - a.score;
+		if (a.score !== null && b.score === null) return -1;
+		if (a.score === null && b.score !== null) return 1;
+		return a.model.localeCompare(b.model);
+	});
+	return rows;
+}
+
+// Self-contained 1200×628 card: wordmark, head-to-head headline, and the
+// current bench's scoreboard — same tokens and world as the page itself. The
+// build screenshots it with headless Chrome/Chromium into og.png.
+function ogCardHtml(version, rows) {
+	const MAX_ROWS = 5;
+	const shown = rows.slice(0, MAX_ROWS);
+	const extra = rows.length - shown.length;
+	const graded = rows.filter((r) => r.score !== null).length;
+	const bench = version && version !== "unknown" ? `Bench ${version}` : "Current bench";
+
+	const rowHtml = shown.length
+		? shown
+				.map((r, i) => {
+					const tone = r.score === null ? "none" : scoreTone(r.score);
+					const score = r.score === null ? "\u2014" : esc(String(r.score));
+					let track;
+					if (r.grade?.scores) {
+						const segs = SCORE_CATS.map((cat) => {
+							const val = Number(r.grade.scores[cat.key]?.score ?? 0);
+							const max = Number(r.grade.scores[cat.key]?.max ?? cat.max);
+							const pct = Math.max(0, Math.min(100, val));
+							return `<span class="seg${val >= max ? " full" : ""}" style="width:${pct}%"></span>`;
+						}).join("");
+						track = `<span class="track"><span class="fill">${segs}</span></span>`;
+					} else {
+						track = `<span class="awaiting micro">Awaiting rubric grade</span>`;
+					}
+					return `<li class="row${i === 0 && r.score !== null ? " leader" : ""}">
+        <div class="line">
+          <span class="rank">${String(i + 1).padStart(2, "0")}</span>
+          <span class="name">${esc(r.model)}</span>
+          <span class="score tone-${tone}">${score}<small>/100</small></span>
+        </div>
+        ${track}
+      </li>`;
+				})
+				.join("\n")
+		: `<li class="row"><div class="line"><span class="awaiting micro">Awaiting rubric grades</span></div></li>`;
+
+	const moreRow =
+		extra > 0 ? `<li class="row more"><span class="micro">+${extra} more models at the gallery</span></li>` : "";
+
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 400; src: url("fonts/chakra-petch-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 600; src: url("fonts/chakra-petch-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 700; src: url("fonts/chakra-petch-700-latin.woff2") format("woff2"); }
+@font-face { font-family: "Spline Sans Mono"; font-style: normal; font-weight: 400 700; src: url("fonts/spline-sans-mono-latin.woff2") format("woff2"); }
+:root {
+  --bg: #060a13; --panel: #0a101d; --line: #1b2537; --line-2: #2a3852;
+  --text: #e9eefb; --text-2: #9aa7c0; --micro: #8493ad;
+  --cyan: #4be1ff; --mint: #4fe3a5;
+  --font-ui: "Chakra Petch", system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; width: ${OG_W}px; height: ${OG_H}px; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; }
+/* starfield + nebula: the page's own two quiet layers */
+body::before {
+  content: ""; position: absolute; inset: 0;
+  background-image:
+    radial-gradient(rgba(233, 238, 251, 0.5) 1px, transparent 1.4px),
+    radial-gradient(rgba(154, 167, 192, 0.3) 1px, transparent 1.5px),
+    radial-gradient(rgba(75, 225, 255, 0.3) 1.2px, transparent 1.7px);
+  background-size: 260px 260px, 380px 380px, 560px 560px;
+  background-position: 0 0, 110px 160px, 240px 70px;
+}
+body::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(56rem 32rem at 84% -8rem, rgba(143, 123, 255, 0.10), transparent 62%),
+    radial-gradient(48rem 28rem at 4% 2rem, rgba(75, 225, 255, 0.07), transparent 62%);
+}
+.micro { font: 500 14px/1.5 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--micro); }
+.card { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; padding: 36px 46px 40px; }
+.top { display: flex; align-items: center; gap: 24px; margin-bottom: 22px; }
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: 0.18em; }
+.wordmark svg { width: 22px; height: 22px; color: var(--cyan); }
+.bench {
+  margin-left: auto; padding: 7px 13px; border-radius: 5px;
+  font: 500 14px/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--cyan); background: rgba(75, 225, 255, 0.08); border: 1px solid rgba(75, 225, 255, 0.38);
+}
+.panel {
+  flex: 1; display: flex; flex-direction: column; position: relative;
+  border: 1px solid var(--line-2); border-radius: 12px;
+  background: rgba(10, 16, 29, 0.92); box-shadow: 0 26px 60px -26px rgba(0, 0, 0, 0.85);
+}
+.panel::before {
+  content: ""; position: absolute; inset: -8px; pointer-events: none;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) 0 0 / 14px 1px,
+    linear-gradient(var(--cyan), var(--cyan)) 0 0 / 1px 14px,
+    linear-gradient(var(--cyan), var(--cyan)) 100% 0 / 14px 1px,
+    linear-gradient(var(--cyan), var(--cyan)) 100% 0 / 1px 14px,
+    linear-gradient(var(--cyan), var(--cyan)) 0 100% / 14px 1px,
+    linear-gradient(var(--cyan), var(--cyan)) 0 100% / 1px 14px,
+    linear-gradient(var(--cyan), var(--cyan)) 100% 100% / 14px 1px,
+    linear-gradient(var(--cyan), var(--cyan)) 100% 100% / 1px 14px;
+  background-repeat: no-repeat; opacity: 0.75;
+}
+.panel-head { display: flex; justify-content: space-between; gap: 12px; padding: 15px 26px; border-bottom: 1px solid var(--line); }
+.rows { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.row { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 26px; }
+.row + .row { border-top: 1px solid rgba(27, 37, 55, 0.7); }
+.row.more { flex: 0 0 auto; padding: 10px 26px; }
+.line { display: flex; align-items: baseline; gap: 18px; }
+.rank { flex: none; width: 34px; font: 600 17px/1 var(--font-mono); color: var(--micro); }
+.row.leader .rank { color: var(--cyan); }
+.name { flex: 1; min-width: 0; font-size: 27px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.score { font: 700 44px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.score small { font-size: 20px; font-weight: 500; color: var(--micro); }
+.score.tone-high { color: var(--mint); }
+.score.tone-mid { color: var(--cyan); }
+.score.tone-low { color: var(--text-2); }
+.score.tone-none { color: var(--micro); }
+.track {
+  display: flex; align-items: center; gap: 3px; height: 8px; margin-left: 52px;
+  border-radius: 4px; background: rgba(27, 37, 55, 0.85); overflow: hidden;
+}
+.fill { display: flex; gap: 3px; width: 100%; height: 100%; }
+.seg { height: 100%; background: linear-gradient(180deg, rgba(75, 225, 255, 0.92), rgba(75, 225, 255, 0.48)); }
+.seg.full { background: linear-gradient(180deg, rgba(79, 227, 165, 0.95), rgba(79, 227, 165, 0.5)); }
+.awaiting { margin-left: 52px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <span class="wordmark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="18.9" cy="8" r="1.7" fill="currentColor"/></svg>X-SPACE</span>
+    <span class="bench">${esc(bench)} \u00b7 Results</span>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <span class="micro">Benchmark scores</span>
+      <span class="micro">Ranked \u00b7 ${graded}/${rows.length} graded</span>
+    </div>
+    <ul class="rows">
+      ${rowHtml}
+      ${moreRow}
+    </ul>
+  </div>
+</div>
+</body>
+</html>
+`;
+}
+
+function findChromeBin() {
+	if (process.env.GALLERY_CHROME) return process.env.GALLERY_CHROME;
+	for (const bin of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]) {
+		try {
+			const res = spawnSync(bin, ["--version"], {
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+				timeout: 10_000,
+			});
+			if (res.status === 0 && /chrom/i.test(res.stdout ?? "")) return bin;
+		} catch {
+			// not on PATH — try the next candidate
+		}
+	}
+	return null;
+}
+
+// Screenshot the card HTML with headless Chrome/Chromium at 2x and verify the
+// PNG is the size we asked for. Best effort: warns and returns false when no
+// browser is available (CI runners ship one; some workstations don't).
+function renderOgCard(html, outPath) {
+	const bin = findChromeBin();
+	if (!bin) {
+		console.warn("og card: no Chrome/Chromium on PATH — skipping og.png (set GALLERY_CHROME to override)");
+		return false;
+	}
+	const cardPath = join(outDir, "og-card.html");
+	writeFileSync(cardPath, html);
+	const expectW = OG_W * 2;
+	const expectH = OG_H * 2;
+	try {
+		for (const headless of ["--headless=new", "--headless"]) {
+			rmSync(outPath, { force: true });
+			const res = spawnSync(
+				bin,
+				[
+					headless,
+					"--disable-gpu",
+					"--no-sandbox",
+					"--hide-scrollbars",
+					"--force-device-scale-factor=2",
+					`--window-size=${OG_W},${OG_H}`,
+					"--virtual-time-budget=6000",
+					`--screenshot=${outPath}`,
+					`file://${cardPath}`,
+				],
+				{ stdio: ["ignore", "pipe", "pipe"], timeout: 90_000, encoding: "utf8" },
+			);
+			const size = pngSize(outPath);
+			if (res.status === 0 && size && size.width === expectW && size.height === expectH) {
+				console.log(`og card: ${outPath} (${size.width}×${size.height} via ${bin})`);
+				return true;
+			}
+			const detail =
+				res.status !== 0
+					? `exit ${res.status}: ${(res.stderr ?? "").trim().split("\n").slice(-2).join(" ")}`
+					: size
+						? `got ${size.width}×${size.height}, expected ${expectW}×${expectH}`
+						: "no PNG written";
+			console.warn(`og card: render failed (${headless}) — ${detail}`);
+		}
+		return false;
+	} finally {
+		rmSync(cardPath, { force: true });
+	}
+}
+
 function writeIndex(runs, statusMap) {
 	if (existsSync(FONT_DIR)) {
 		cpSync(FONT_DIR, join(outDir, "fonts"), { recursive: true });
@@ -674,6 +953,33 @@ function writeIndex(runs, statusMap) {
 	const [currentVersion, currentRuns] = versions[0] ?? ["—", []];
 	const deck = scoreDeck(currentVersion, currentRuns, statusMap);
 	const { meta: latestMeta } = sorted.length ? runData(sorted[0]) : { meta: {} };
+
+	// Link-unfurl metadata (Twitter/X card + Open Graph for the rest). The share
+	// image is og.png, rendered next to this file below.
+	const shareTitle = "x-space — AI coding models, head-to-head";
+	const shareDesc =
+		"Same agent, same container, same five milestones — the only variable is the model. Graded head-to-head on a 100-point rubric, and every build is playable in your browser.";
+	const shareImgAlt =
+		"Head-to-head coding model benchmark: the same agent builds Space Monopoly with a different model each run, graded on a 100-point rubric.";
+	const ogImage = siteUrl ? `${siteUrl}/og.png` : "";
+	const shareMeta = [
+		`<meta property="og:type" content="website">`,
+		`<meta property="og:site_name" content="x-space">`,
+		`<meta property="og:title" content="${esc(shareTitle)}">`,
+		`<meta property="og:description" content="${esc(shareDesc)}">`,
+		siteUrl ? `<meta property="og:url" content="${esc(siteUrl)}/">` : "",
+		ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : "",
+		ogImage ? `<meta property="og:image:width" content="1200">` : "",
+		ogImage ? `<meta property="og:image:height" content="628">` : "",
+		ogImage ? `<meta property="og:image:alt" content="${esc(shareImgAlt)}">` : "",
+		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta name="twitter:title" content="${esc(shareTitle)}">`,
+		`<meta name="twitter:description" content="${esc(shareDesc)}">`,
+		ogImage ? `<meta name="twitter:image" content="${esc(ogImage)}">` : "",
+		ogImage ? `<meta name="twitter:image:alt" content="${esc(shareImgAlt)}">` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
 
 	// Flight log, grouped by bench version: the newest version is "current",
 	// older ones stay on the page as historical blocks.
@@ -705,9 +1011,10 @@ function writeIndex(runs, statusMap) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Playable gallery of x-space Space Monopoly benchmark runs — same five milestones, same container, a different model each run.">
+<meta name="description" content="${esc(shareDesc)}">
 <meta name="theme-color" content="#060a13">
-<title>x-space — play gallery</title>
+<title>${esc(shareTitle)}</title>
+${shareMeta}
 <style>
 @font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/chakra-petch-400-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Chakra Petch"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/chakra-petch-400-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -1163,6 +1470,10 @@ ${deck || '<p class="empty" style="padding:40px">No runs found. Check a complete
 </html>
 `;
 	writeFileSync(join(outDir, "index.html"), html);
+
+	// Social share card: headline + current-bench scoreboard, rendered after the
+	// fonts are in place so og-card.html can reference fonts/ relatively.
+	renderOgCard(ogCardHtml(currentVersion, ogCardRows(currentRuns)), join(outDir, "og.png"));
 }
 
 // ---- main ---------------------------------------------------------------------
