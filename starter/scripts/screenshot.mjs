@@ -17,8 +17,8 @@ function readFlag(name, fallback) {
 if (args.includes("--help") || args.includes("-h")) {
 	console.log(`Usage: npm run screenshot [-- --path <route>] [--out <dir>] [--click <selector>] [--wait-for <selector>]
 
-Captures desktop (1440x900) and tablet (768x1024) screenshots of the built app
-into .impeccable/review/. Run \`npm run build\` first.
+Captures desktop (1440x900), tablet (768x1024), and mobile (390x844, touch)
+screenshots of the built app into .impeccable/review/. Run \`npm run build\` first.
 
   --path <route>        Route to capture (default: /)
   --out <dir>           Output directory (default: .impeccable/review)
@@ -124,11 +124,13 @@ try {
 		const viewports = [
 			{ name: "desktop", width: 1440, height: 900 },
 			{ name: "tablet", width: 768, height: 1024 },
+			{ name: "mobile", width: 390, height: 844, touch: true },
 		];
 
 		for (const vp of viewports) {
 			const context = await browser.newContext({
 				viewport: { width: vp.width, height: vp.height },
+				...(vp.touch ? { hasTouch: true, isMobile: true } : {}),
 			});
 			const page = await context.newPage();
 

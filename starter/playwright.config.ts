@@ -19,6 +19,16 @@ export default defineConfig({
 			name: "chromium",
 			use: { ...devices["Desktop Chrome"] },
 		},
+		{
+			// The game must be playable on a phone: every spec also runs at a
+			// touch-emulated mobile viewport (390x844).
+			name: "mobile-chromium",
+			use: {
+				viewport: { width: 390, height: 844 },
+				hasTouch: true,
+				isMobile: true,
+			},
+		},
 	],
 	webServer: {
 		command: "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",

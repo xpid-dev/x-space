@@ -21,7 +21,7 @@
   * **Earth Flyby:** Floating `+200 CR` badge animation.
 
 ### 4. Performance Guardrails
-* Ensure Enhanced Visuals maintain 60 FPS on modern laptops/tablets and cleanly unmount `<canvas>` animation loops when toggled off.
+* Ensure Enhanced Visuals maintain 60 FPS on modern laptops, tablets, and phones and cleanly unmount `<canvas>` animation loops when toggled off.
 
 ---
 

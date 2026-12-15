@@ -8,8 +8,8 @@ collected. For how to run a benchmark, see [RUNNING.md](RUNNING.md).
 ## Deterministic Evidence + Frontier-Model Grading
 
 After Milestone 5, an evaluation container runs `check`, `lint`, `test`,
-`build`, `test:e2e`, static code analysis, headless Playwright desktop &
-tablet screenshots, and Pi transcript telemetry into `<run-dir>/eval/`.
+`build`, `test:e2e`, static code analysis, headless Playwright desktop, tablet
+& mobile screenshots, and Pi transcript telemetry into `<run-dir>/eval/`.
 
 Point a frontier grading harness (such as Antigravity) at `<run-dir>` with
 [eval/RUBRIC.md](../eval/RUBRIC.md) to produce `eval/grade.json` and
@@ -32,7 +32,7 @@ runs/<model-name>-<bench-version>-<short-sha>/
     ├── telemetry.json      # Turns, tool calls, Svelte MCP & impeccable usage, compactions, max gaps, tokens
     ├── playwright-probe.json
     ├── logs/               # Raw check/lint/test/build/e2e logs
-    ├── screenshots/        # Desktop (1440×900) & tablet (768×1024) rendered captures
+    ├── screenshots/        # Desktop (1440×900), tablet (768×1024) & mobile (390×844) rendered captures
     ├── grade.json          # Produced by frontier grader (RUBRIC.md)
     └── grade.md            # Produced by frontier grader (RUBRIC.md)
 ```

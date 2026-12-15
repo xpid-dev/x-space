@@ -8,13 +8,19 @@ A fast-paced, 2–4 player hotseat, space-themed Monopoly-style web game built a
 * **Zero-Server Architecture:** 100% client-side execution with `localStorage` persistence. Deployed as static assets via GitHub Actions to GitHub Pages.
 * **Fast-Paced 2–4 Player Hotseat:** Shorter 28-space board, no trading phase, and instant on-landing upgrades to eliminate downtime between turns.
 * **Headless Game Engine:** All game rules, state transitions, and math live in pure TypeScript (`src/lib/engine/`), completely decoupled from Svelte UI components for deterministic unit testing.
-* **Progressive Visuals:** Built first with a clean, responsive CSS Grid + `shadcn-svelte` HUD, with animated movement and transitions from the start and an optional hardware-accelerated graphics layer added in Milestone 5.
+* **Progressive Visuals:** Built first with a clean, adaptive CSS Grid + `shadcn-svelte` HUD that fills the viewport on desktop, tablet, and phone, with animated movement and transitions from the start and an optional hardware-accelerated graphics layer added in Milestone 5.
 
 ---
 
-## 2. Board Layout (28 Spaces — 8×8 CSS Grid)
+## 2. Board Layout (28 Spaces — Adaptive Perimeter)
 
-The board loops clockwise starting from **Earth (Space 0)**, traveling outward through the solar system and returning to **The Moon (Space 27)** as the prime real estate.
+The board loops clockwise starting from **Earth (Space 0)**, traveling outward through the solar system and returning to **The Moon (Space 27)** as the prime real estate. The 28 spaces form a fixed **clockwise ring** — ring order and the corner indices below are invariants of the game rules. The *rendered geometry* is not: the board adapts to the screen it is played on.
+
+### Adaptive Geometry & Mobile Support (required from Milestone 1)
+
+* **Fill the screen:** the board and HUD use the available viewport — they scale to fill it instead of sitting in a small fixed square with dead margins.
+* **No square requirement:** the board does not have to be a square 8×8 grid. Geometry adapts to the screen's aspect ratio (e.g., a wider-than-tall perimeter on landscape desktop, a reflowed board with a docked HUD on a phone). The square layout below is the reference topology, not a constraint.
+* **Mobile playability:** at phone size (`390×844`) the game is fully playable: zero horizontal overflow, readable tiles and labels, touch-friendly interactive targets (≥44px), and a HUD that reflows cleanly instead of overflowing or shrinking to unreadability.
 
 ### Corners
 | Index | Position | Name | Mechanic |
@@ -57,7 +63,7 @@ Each side of the board follows a symmetrical 6-tile rhythm: **2-property pair �
 The app is a sequence of views over one persistent game state. Expected screens:
 
 1. **Setup screen (first screen).** On load, the player first sees the **New Game Setup** screen: choose **2–4 players** (from Milestone 3 onward: custom names, ship colors/icons, and optional Fast-Pace Modifiers). Starting a match transitions to the board. There is no path straight to the board that skips setup.
-2. **Board (game) screen.** The 8×8 perimeter board with center HUD, plus dialogs for Buy/Pass, upgrades, cards, liquidation, and the Victory modal.
+2. **Board (game) screen.** The adaptive perimeter board with center HUD, plus dialogs for Buy/Pass, upgrades, cards, liquidation, and the Victory modal.
 3. **Help screen.** A screen explaining how the game works — objective, turn structure, movement and special spaces (Wormholes, Black Hole, Galaxies), buying/rent/upgrades, card decks, optional modifiers, and controls — reachable from the setup screen and from the board HUD.
 4. **Victory screen.** End-of-match winner presentation (modal or screen).
 
@@ -93,7 +99,7 @@ src/
 │   ├── stores/          # Svelte 5 reactive state wrapper & localStorage sync
 │   └── components/
 │       ├── ui/          # shadcn-svelte components
-│       ├── board/       # 8x8 CSS Grid, tiles, and 2x2 token sub-grids
+│       ├── board/       # adaptive perimeter grid, tiles, and 2x2 token sub-grids
 │       └── hud/         # Player panels, dice controls, modals, action log
 └── routes/
     ├── +layout.ts       # export const ssr = false;

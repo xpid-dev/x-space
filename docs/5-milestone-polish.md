@@ -14,7 +14,7 @@
 ### 2. Space-Themed UI & Responsive Layout
 * Apply a cohesive dark sci-fi theme using Tailwind CSS variables and `shadcn-svelte` theming (deep space slate/obsidian surfaces, neon accent borders per color group). The theme and transition polish apply to **every screen** — Setup, Help, Board, Victory — and to all dialogs, not just the board.
 * Add a **Property Inspector** (`Popover` or `Sheet`) so clicking any tile on the board shows its full rent table, upgrade cost, and owner.
-* Ensure the 8×8 board and HUD scale cleanly across desktop monitors and tablets.
+* Ensure the adaptive board and HUD scale cleanly across desktop monitors, tablets, and phones — including touch interaction at mobile size (`390×844`).
 
 ### 3. Synthesized Web Audio SFX (`src/lib/audio/sfx.ts`)
 * Generate lightweight, zero-asset sound effects using the browser's native **Web Audio API**:
@@ -33,7 +33,7 @@
 
 ## Acceptance Criteria (Definition of Done)
 - [ ] Refreshing or closing the browser mid-turn restores the exact game state on reload.
-- [ ] Every screen (Setup, Help, Board, Victory) and dialog meets the `docs/DESIGN-BRIEF.md` floor on desktop and tablet.
+- [ ] Every screen (Setup, Help, Board, Victory) and dialog meets the `docs/DESIGN-BRIEF.md` floor on desktop, tablet, and mobile.
 - [ ] Clicking any board tile opens a clear Property Inspector without disrupting the active turn.
 - [ ] Web Audio SFX play reliably after first user interaction and respect the Mute toggle.
 - [ ] 50+ seeded standard matches (all optional Speed Modifiers OFF) finish cleanly by elimination without crashes, infinite loops, or undocumented round caps.

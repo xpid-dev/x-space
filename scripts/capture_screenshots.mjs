@@ -3,8 +3,8 @@
  * Standardized headless Playwright visual + runtime probe against the built SPA.
  *
  * Serves `build/` via `vite preview` (or connects to BASE_URL), checks for console
- * and page errors, verifies responsive layout overflow at desktop & tablet viewports,
- * and captures standardized screenshots for human / frontier-model visual grading.
+ * and page errors, verifies responsive layout overflow at desktop, tablet & mobile
+ * viewports, and captures standardized screenshots for human / frontier-model visual grading.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -83,12 +83,14 @@ try {
 	try {
 		const viewports = [
 			{ name: 'desktop', width: 1440, height: 900 },
-			{ name: 'tablet', width: 768, height: 1024 }
+			{ name: 'tablet', width: 768, height: 1024 },
+			{ name: 'mobile', width: 390, height: 844, touch: true }
 		];
 
 		for (const vp of viewports) {
 			const context = await browser.newContext({
-				viewport: { width: vp.width, height: vp.height }
+				viewport: { width: vp.width, height: vp.height },
+				...(vp.touch ? { hasTouch: true, isMobile: true } : {})
 			});
 			const page = await context.newPage();
 

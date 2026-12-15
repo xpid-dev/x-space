@@ -14,7 +14,7 @@
 
 ### 2. Data-Driven Board (`src/lib/engine/board.ts`)
 * Define TypeScript interfaces for `Space`, `PropertySpace`, `GalaxySpace`, `CardSpace`, and `CornerSpace`.
-* Populate all 28 spaces with their 8×8 grid coordinates (`row`, `col`), names, color groups, base prices, and rent tiers:
+* Populate all 28 spaces with names, color groups, base prices, and rent tiers, and record each space's canonical position in the clockwise ring (indices `0`–`27`, corners at `0`/`7`/`14`/`21`). Keep the engine geometry-agnostic: do not hardcode a fixed 8×8 layout — rendered grid coordinates are a view-layer concern, because the board must adapt to the screen (§5 and `docs/DESIGN-BRIEF.md`):
   * `0`: Earth (GO)
   * `7`: Wormhole Alpha
   * `14`: Black Hole (Jail)
@@ -39,9 +39,9 @@
   * Black Hole trapping, doubles escape, and paid escape.
 
 ### 5. Minimal POC UI (`src/routes/+page.svelte`)
-* Render the 8×8 CSS Grid perimeter with all 28 tiles clearly labeled.
+* Render the perimeter board with all 28 tiles clearly labeled, **filling the available viewport**: the board scales to use the screen's space (no small fixed square with dead margins), and its geometry adapts to the screen's aspect ratio — a square 8×8 layout is one option, not a requirement. Zero horizontal overflow at desktop (`1440×900`), tablet (`768×1024`), and mobile (`390×844`); interactive targets stay touch-friendly (≥44px) on mobile.
 * Include a **2×2 token sub-grid** inside each tile so up to 4 player ships can occupy the same space without overlapping.
-* Center HUD built with `shadcn-svelte` `Card` and `Button` components showing active player, dice result, and a "Roll Dice" / "End Turn" button.
+* Center HUD built with `shadcn-svelte` `Card` and `Button` components showing active player, dice result, and a "Roll Dice" / "End Turn" button. On square layouts it sits in the board's center void; on adaptive geometries it occupies the equivalent reserved region — it never overlaps tiles or drops below the board.
 
 ### 6. Setup Screen — App Entry
 * The **first screen** the player sees on load is a New Game Setup screen: choose **2–4 players** and start the match. Milestone 3 extends this screen with custom names, ship colors/icons, and Speed Modifiers.
@@ -61,3 +61,4 @@
 - [ ] All Vitest engine tests pass (`npm test`).
 - [ ] Ship movement is animated, `prefers-reduced-motion` falls back to instant moves, and Playwright asserts settled positions after each roll.
 - [ ] 2–4 ships can roll dice, loop the 28-space board, warp via both Wormholes, and get trapped/released by the Black Hole in the browser (verified with Playwright against the built preview).
+- [ ] The board and HUD fill the viewport and adapt to the screen size (non-square geometry allowed), and the app renders with zero horizontal overflow on mobile (`390×844`) as well as desktop and tablet.

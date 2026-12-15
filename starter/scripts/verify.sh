@@ -11,7 +11,7 @@
 #   test        vitest run (unit suites)
 #   build       static production build (+ static/version.json)
 #   e2e         Playwright against the built preview
-#   screenshot  desktop + tablet captures into .impeccable/review/
+#   screenshot  desktop + tablet + mobile captures into .impeccable/review/
 #
 # Exit code: 0 when every gate passes, otherwise 1 (the summary names the
 # failing gate; that gate's own output has already been shown above).
@@ -66,4 +66,4 @@ if [ -n "$failed" ]; then
 	exit 1
 fi
 
-printf 'verify: all gates passed. Inspect .impeccable/review/desktop.png and tablet.png.\n'
+printf 'verify: all gates passed. Inspect .impeccable/review/desktop.png, tablet.png, and mobile.png.\n'
