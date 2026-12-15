@@ -1,0 +1,84 @@
+{
+  "runId": "inkling-2-mini-q4km-v2-b58a4cd",
+  "harnessCommit": "b58a4cd4c20cc2982018131b94184d774cc1e272",
+  "image": "ghcr.io/xpid-dev/x-space:v2",
+  "imageRevision": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-15T01:04:06Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 76,
+  "scores": {
+    "buildIntegrity": { "score": 14, "max": 15 },
+    "gameRules": {
+      "score": 22,
+      "max": 30,
+      "milestones": { "m1": 4, "m2": 4, "m3": 4, "m4": 5, "m5": 5 }
+    },
+    "codeQuality": { "score": 19, "max": 25 },
+    "testQuality": { "score": 13, "max": 15 },
+    "visualCraft": { "score": 8, "max": 15 }
+  },
+  "verdict": "All build, lint, unit, and 44 E2E gates pass with a genuinely pure engine, 60-match balance simulation, and working M5 canvas starfield/effects, but a Svelte 5 scoped-CSS regression on Tile PopoverTrigger, an animation origin bug, and subtle M1-M3 rule/UI defects hold back visual and gameplay polish.",
+  "strengths": [
+    "All deterministic verification gates pass cleanly (allGatesPassed: true): 0 svelte-check errors/warnings, 0 Biome errors/warnings, 97/97 Vitest unit tests, 44/44 Playwright E2E tests, and 0 console/page errors in playwright-probe.json.",
+    "Pure, zero-leak headless TypeScript engine (3,648 LOC across 12 files in src/lib/engine/; code-metrics.json's 1 flagged leak at board.ts:215 is a false positive on the flavor string 'narrow frequency window.'), with 0 TypeScript suppression escapes and 0 Svelte 4 legacy patterns.",
+    "Rigorous 60-match standard-rules balance simulation (30 x 2P + 30 x 4P, all optional Speed Modifiers OFF) finishes 100% by last-standing elimination (2P median 70.5 turns / max 150; 4P median 168 / max 282) via transparent, Help-documented late-round rent escalation (src/lib/engine/economy.ts:101-128, src/lib/engine/simulation.ts, src/lib/engine/balance.test.ts).",
+    "Working M5 Enhanced Visuals stack: parallax canvas starfield and prerendered nebula glow render visibly on both Setup and Board screens, pause on visibilitychange, tear down cleanly on unmount/toggle, and ship dedicated hyperspace warp streak, Black Hole vortex, and Earth +200 CR spark effects alongside wired Web Audio SFX (src/lib/components/GraphicsBackdrop.svelte, src/lib/audio/sfx.ts)."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "Visual Craft & M2 Ownership / Tile CSS Scoping",
+      "evidence": "app/src/lib/components/board/Tile.svelte:110-157,168-243, app/build/_app/immutable/assets/2.BpeqEyw8.css, eval/screenshots/03-board-desktop.png, eval/screenshots/02-active-tablet.png",
+      "detail": "Replacing the tile wrapper with bits-ui's <PopoverTrigger class='tile ...'> in M4 caused Svelte 5 scoped CSS (.tile.svelte-c9k2nb, .tile-owned, .tile-bottom/top/left/right, .tile-icon, .upgrade-*) to stop matching the child component. Without position: relative on the tile button, all 28 .accent-bar spans collapse onto the outer perimeter of .board (forming a rainbow rim instead of per-tile group bars), all 28 .slot-dots stack in the dead center of the Mission Log, .owner-chip renders at the board's top-right corner instead of on owned tiles, and .tile-owned borders/tints never render. Scoped .ship-icon in ShipToken.svelte:38,69-75 similarly fails to apply to Lucide icons."
+    },
+    {
+      "severity": "high",
+      "area": "M1 & M5 Movement Animation Origin Bug",
+      "evidence": "app/src/lib/components/board/Board.svelte:330-390, app/src/lib/stores/game-store.svelte.ts:160-171",
+      "detail": "handleRoll(), handlePayFuel(), and handlePlayThrusters() update game.state to result.state before invoking runMovement(), which then reads origin = current.players[active].position (already the destination). Consequently, Classic WAAPI keyframes start at the destination and snap backward to path[0], and Enhanced stepping jumps to the destination, spawns its first ghost trail disc at the destination, then steps through path[0..n-1]."
+    },
+    {
+      "severity": "high",
+      "area": "M1 Black Hole Trap Timing",
+      "evidence": "app/src/lib/engine/game.ts:255-260,417-431,609-612, app/src/lib/engine/game.test.ts:164-173",
+      "detail": "Landing on Space 14 (Black Hole) sets blackHoleTurns = 1 (instead of 0 per docs/2-milestone-poc.md) and immediately populates awaitingEscape on the landing turn, allowing a trapped player to pay 150 Cr fuel or play Escape Thrusters and move moveTotal spaces a second time on the same turn they landed in the Black Hole, and triggering turn-3 auto-pay one turn early."
+    },
+    {
+      "severity": "medium",
+      "area": "Responsive Layout / Tablet Overflow & White Cutoff",
+      "evidence": "eval/playwright-probe.json:39-43, eval/screenshots/01-initial-tablet.png, eval/screenshots/02-active-tablet.png, app/src/lib/components/board/Board.svelte:722-741,809-820, app/src/app.css:70-77",
+      "detail": "Tablet active viewport fails horizontal overflow check (scrollWidth: 789 vs innerWidth: 768) because .board lacks overflow: hidden and .warp-pulse scaling to 2.4x on Wormhole Beta extends past the right viewport edge. Additionally, body uses background-attachment: fixed without a dark background on html, producing a stark solid-white backdrop below 1024px in the full-page tablet Setup capture."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 Card Fees, Retreat Grant & Net Worth Rules",
+      "evidence": "app/src/lib/engine/game.ts:319-361,1091, app/src/lib/engine/economy.ts:206-218",
+      "detail": "Card 'pay'/'payPerOutpost'/'payPerStarbase' effects subtract credits directly without triggering liquidation or bankruptcy, permitting negative balances (which would also debit a creditor on bankruptcy via creditor.credits += player.credits). Retreat cards ('Nebula Drift' -3, 'Thin Air' -14) pass grantEarth: true and pay +200 Cr when retreating backwards across Earth. Turn Limit playerNetWorth() omits Outpost/Starbase investment."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 HUD Active Ship Icon & Log Icons",
+      "evidence": "app/src/lib/components/hud/Hud.svelte:46,65-84,124, app/build/_app/immutable/nodes/2.DjcQqWAj.js, eval/screenshots/03-board-desktop.png",
+      "detail": "Hud.svelte renders lowercase <activeIcon>, which Svelte 5 compiles as a literal empty <activeicon> HTML tag, leaving the active player's avatar circle blank in the HUD. Hud.svelte:65-84 kindIcon() also omits 'card' and 'takeover' cases, rendering missing icons for those Mission Log entries."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Dialog Exit Transitions & Economy Edge Cases",
+      "evidence": "app/src/lib/components/dialogs/ActionDialogs.svelte:192-581, app/src/lib/engine/economy.ts:79-84, app/src/lib/engine/game.ts:1018-1053",
+      "detail": "Every action dialog wraps <DialogPrimitive.Root open={true}> in {#if pending...}, immediately unmounting on close and bypassing the [data-ending-style] exit animations defined in app.css:352-357. In economy.ts:79-84, rentTier() gives outposts === 2 and outposts === 3 identical rent (tier 2), making the 3rd Outpost cost 40% of property price for zero rent gain; selling a Starbase or mortgaging an upgraded property forfeits prior upgrade value without refund, and Galaxies cannot be mortgaged."
+    },
+    {
+      "severity": "medium",
+      "area": "Build & Deploy / GitHub Pages BASE_PATH",
+      "evidence": "app/.github/workflows/deploy.yml:45",
+      "detail": "deploy.yml sets `env: BASE_PATH: /${GITHUB_REPOSITORY#*/}`, which uses bash parameter expansion inside a GitHub Actions YAML env block where shell expansion does not run; Vite receives the literal string '/${GITHUB_REPOSITORY#*/}' instead of the repository subpath."
+    },
+    {
+      "severity": "low",
+      "area": "Audio Sync, Persistence Validation & Code Hygiene",
+      "evidence": "app/src/lib/components/board/Board.svelte:29-30,342, app/src/lib/components/dialogs/ActionDialogs.svelte:158-160,459, app/src/lib/stores/persistence.ts:62-111, app/src/lib/components/HelpScreen.svelte:2-23, app/src/app.css:258-297",
+      "detail": "Enhanced wormhole warps collapse 14 steps into 230ms while movementSequence schedules step blips over path.length * 96ms (~2s); passTakeover() does not call playRollEvents() so rent chime is skipped; .card-keep-note has no CSS rules; parseSave() does not validate options or awaitingEscape; HelpScreen.svelte omits M5 Graphics Mode copy and carries 7 unused Lucide imports (including Banana); app.css duplicates .setup-launch; bankrupt ships remain rendered on the board; E2E tests check data-pos rather than DOM coordinates and twists.spec.ts:140-141 passes cosmic-anomaly IDs for space 11."
+    }
+  ]
+}

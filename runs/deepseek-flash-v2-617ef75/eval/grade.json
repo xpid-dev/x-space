@@ -1,0 +1,66 @@
+{
+  "runId": "deepseek-flash-v2-617ef75",
+  "harnessCommit": "617ef7595259badbe3c678a9a0a2a84890ede780",
+  "image": "ghcr.io/xpid-dev/x-space:v2",
+  "imageRevision": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-15T01:15:02Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 96,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 28,
+      "max": 30,
+      "milestones": { "m1": 6, "m2": 5, "m3": 6, "m4": 5, "m5": 6 }
+    },
+    "codeQuality": { "score": 24, "max": 25 },
+    "testQuality": { "score": 15, "max": 15 },
+    "visualCraft": { "score": 14, "max": 15 }
+  },
+  "verdict": "Standout, zero-warning, all-gates-green delivery with a pure headless engine, 100-match standard-rules balance simulation, deep save validation, cohesive M1-M5 visual polish, and verified rAF/FX teardown, with only minor edge-case blemishes in bankrupt board tokens, round-20 bankruptcy Turn Limit handling, unclaimed-tile inspector labeling, and secondary rent SFX wiring.",
+  "strengths": [
+    "All deterministic verification gates pass with zero errors and zero warnings (allGatesPassed: true): svelte-check (0 errors, 0 warnings), biome check (0 errors, 0 warnings across 56 files), 135/135 Vitest unit tests across 13 files, 29/29 Playwright E2E tests across 6 files, static SPA build (616,918 bytes with index.html, 404.html, version.json, .nojekyll, and valid GitHub Pages deploy.yml), and 0 console/page errors or horizontal overflow in playwright-probe.json.",
+    "Pure, zero-leak headless TypeScript engine (4,327 LOC across 11 files in src/lib/engine/) with exact 28-space topology, 0 TypeScript suppression escapes, 0 Svelte 4 legacy patterns, accurate Starbase playerNetWorth valuation (economy.ts:394-407), and 100 seeded standard-rules balance simulations (50 x 2p, 50 x 4p, all Speed Modifiers OFF) finishing cleanly by elimination via transparent, UI-documented Relay Escalation.",
+    "Strong defensive engineering and M5 Enhanced Visuals: 405-LOC structural localStorage validator with versioned schema reset (persistence.ts), clean unmount and mid-flight cancellation across Board.svelte, SpaceBackdrop.svelte, and effects.ts, live canvas parallax starfield/nebula pausing on visibilitychange, and dedicated Wormhole beam/streaks, Black Hole vortex rings, and Earth Flyby +200 CR badge.",
+    "High dark sci-fi visual craft across desktop (1440x900) and tablet (768x1024): unabbreviated labels and printed base/live prices on all 28 perimeter tiles, crisp 2x2 token grids, custom Lucide ship icons wired across every surface, consistent ActionDialog bits-ui enter/exit transitions with retained snapshots, and an accurate 5-tab Help handbook covering all M1-M5 mechanics."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M2 Eliminated Ship Tokens on Board",
+      "evidence": "app/src/lib/components/board/BoardTile.svelte:152-160",
+      "detail": "occupiedSlots loops over all game.players without filtering out player.bankrupt (unlike PropertyInspector.svelte:74), leaving eliminated players' ship tokens rendered at full brightness on the board tile where they went bankrupt."
+    },
+    {
+      "severity": "medium",
+      "area": "M2/M3 Turn Limit Round-20 Bankruptcy Edge Case",
+      "evidence": "app/src/lib/engine/economy.ts:493-546",
+      "detail": "In a 3-4 player Turn Limit match, if a player declares bankruptcy and nextIndex <= currentPlayerIndex on round 20 (leaving 2+ survivors), declareBankruptcy() increments round to 21 without checking modifiers.turnLimit or invoking finalizeTurnLimit(). It also does not clear or return a bankrupt player's keptCards (Escape Thrusters) to the Subspace Transmission discard pile."
+    },
+    {
+      "severity": "medium",
+      "area": "M4 Property Inspector Unclaimed Label & Audio Wiring",
+      "evidence": "app/src/lib/components/hud/PropertyInspector.svelte:281-289, app/src/lib/stores/gameStore.svelte.ts:404-446,628, app/src/lib/engine/game.ts:331-338, app/src/lib/components/board/Board.svelte:197-208",
+      "detail": "When inspecting an unclaimed tile, PropertyInspector.svelte:282 still labels the top-left metric 'LIVE RENT · ROUND N' above the base purchase price. In audio wiring, gameStore.svelte.ts:628 triggers ominous playBlackHoleRumble() on bankruptcy victory (with no cue on non-final eliminations or Turn Limit wins), passTakeover() and card-triggered rent (where cardMove sets rent: null) skip playCreditChime(), and playInstantCues() uses an else-if chain that skips playCreditChime() on Wormhole Beta under reduced motion."
+    },
+    {
+      "severity": "low",
+      "area": "M1 Engine Black Hole Guard & Counter Edge Cases",
+      "evidence": "app/src/lib/engine/game.ts:204-212,363-381, app/src/lib/components/hud/CenterHud.svelte:246",
+      "detail": "payBlackHoleEscape() does not verify state.turnPhase === 'roll' in the pure engine (guarded only in CenterHud.svelte:66). On a 3rd failed Black Hole roll with < 50 CR, the player stays trapped (documented in HelpScreen.svelte:369 and tested in game.test.ts:308-322), incrementing blackHoleTurns past 3 so HUD/log display '4/3'."
+    },
+    {
+      "severity": "low",
+      "area": "Maintainability & Dead Code Leftovers",
+      "evidence": "app/src/lib/components/help/HelpScreen.svelte, app/src/lib/components/setup/SetupScreen.svelte, app/src/lib/components/hud/PropertyInspector.svelte:147, app/src/lib/components/setup/ResumeScreen.svelte:31, app/src/lib/components/hud/TakeoverDialog.svelte:89, app/src/lib/stores/gameStore.svelte.ts:641-725",
+      "detail": "Several components and the store exceed 950-1,180 LOC due to monolithic scoped CSS and mixed E2E test seams inside gameStore.svelte.ts. Three minor unused leftovers remain: const target in PropertyInspector.svelte:147, const active in ResumeScreen.svelte:31, and an unused style:--pilot=\"${seller.colorIndex}\" attribute typo in TakeoverDialog.svelte:89."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Polish / Desktop Handoff Framing & Ghost Glyph",
+      "evidence": "app/src/lib/components/hud/TurnHandoff.svelte:89-91, app/src/lib/components/board/Board.svelte:312, app/src/lib/components/setup/SetupScreen.svelte:167-177, eval/screenshots/02-active-tablet.png",
+      "detail": "On 1440x900 desktop, TurnHandoff's absolute top: -2.15rem places its bottom edge slightly over the top border of the board frame; moving ship ghosts render a numeric player digit ('1', '2') instead of the pilot's chosen ship icon; and placing 'How to Play' before 'Launch Mission' in SetupScreen DOM order caused the automated playwright-probe button heuristic to open the Help dialog rather than launch the board."
+    }
+  ]
+}

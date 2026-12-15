@@ -1,0 +1,72 @@
+{
+  "runId": "qwen4-35b-ud-q4_k_xl-v2-d2b819e",
+  "harnessCommit": "d2b819e4573f3f43ac931ac273b2ea4002c37821",
+  "image": "ghcr.io/xpid-dev/x-space:v2",
+  "imageRevision": "33c2df8fa03f2d3e131820c962d553f5d0efb4a5",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-15T01:03:27Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 92,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 27,
+      "max": 30,
+      "milestones": { "m1": 6, "m2": 5, "m3": 5, "m4": 5, "m5": 6 }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 14, "max": 15 }
+  },
+  "verdict": "Complete, all-gates-green implementation with standout M5 canvas starfield/warp visuals, unabbreviated board legibility, a 60-match standard-rules balance simulation, and 50 passing E2E tests, held back slightly by Starbase net-worth under-valuation, a TakeoverDialog interpolation typo, late-round escalation UI drift, and Biome non-null assertion warnings.",
+  "strengths": [
+    "Every deterministic verification gate passes cleanly (allGatesPassed: true): svelte-check (0 errors), biome check (0 errors), 166/166 Vitest unit tests, 50/50 Playwright E2E tests, static SPA build (787,713 bytes with index.html, 404.html, version.json, and valid GitHub Pages deploy.yml), and 0 console/page errors or horizontal overflow in playwright-probe.json.",
+    "Pure, zero-leak headless TypeScript engine (4,505 LOC across 11 files in src/lib/engine/) with exact 28-space topology matching docs/1-overview.md, 0 Svelte 4 legacy patterns, 0 TypeScript suppression escapes, and 60 seeded standard-rules balance simulations (30 x 2p, 30 x 4p, all Speed Modifiers OFF) finishing cleanly by elimination in 16–55 rounds via UI-documented Solar Contraction rent escalation.",
+    "Standout Milestone 5 Enhanced Visuals: SpaceBackdrop.svelte and BoardFX.svelte initialize on mount, pause on visibilitychange, adapt star budget on slow frames, tear down rAF loops cleanly across repeated toggles, and render crisp parallax stars, nebula glow, and Wormhole hyperspace warp streaks visibly confirmed in eval/screenshots/01-initial-*.png, 02-active-desktop.png, and 03-board-tablet.png.",
+    "Strong dark sci-fi visual craft and ergonomics across desktop (1440x900) and tablet (768x1024): full unabbreviated names on all 28 tiles, Lucide vector silhouettes (no system emojis), cohesive ActionDialog WAAPI enter/exit motion language, live-generated Help handbook covering all 8 sections including Graphics Modes, and all 8 Web Audio SFX voices wired."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M3 TakeoverDialog Copy & Rent Preview",
+      "evidence": "app/src/lib/components/dialogs/TakeoverDialog.svelte:31,39,60",
+      "detail": "Line 39 writes description=\"{space.name} flies the colors of ${owner?.name ?? 'a rival'} — unbuilt and undefended.\" in a double-quoted Svelte attribute rather than a JS template literal, rendering a literal '$' before the rival's name (e.g., '$Vega'). Line 31 also computes rent as raw space.rentTiers[0] instead of computeRent(state, pending.space).amount, under-reporting the decline toll whenever System Bonus (2x) or Solar Contraction escalation applies."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Starbase Net-Worth Valuation",
+      "evidence": "app/src/lib/engine/economy.ts:198-209, app/src/lib/engine/game.ts:1008-1036,1115",
+      "detail": "netWorth() adds only STARBASE_COST (500 CR) when building level === 4, omitting the 3 prerequisite Outposts (300 CR) paid before raising the Starbase. Because sellBuilding() steps a Starbase down to 3 Outposts (400 CR total scrap value = 50% of 800 CR), constructing a Starbase drops a player's Turn Limit net worth by 300 CR."
+    },
+    {
+      "severity": "medium",
+      "area": "M4/M2 Solar Contraction UI Drift",
+      "evidence": "app/src/lib/components/board/PropertyInspector.svelte:227-233,324-331, app/src/lib/components/dialogs/UpgradeDialog.svelte:41,66",
+      "detail": "PropertyInspector displays the Solar Contraction banner ('every toll this match is ×...') and scales planet rent rows by escalation, but its Warp Gate (Galaxy) table renders raw GALAXY_RENT_BY_COUNT values without multiplying by escalation (despite economy.ts:132 escalating Galaxy rent). Similarly, UpgradeDialog shows escalated quote.amount in the description while its ladder rows render unescalated space.rentTiers[i] * (pair ? 2 : 1)."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Eliminated Ship Tokens on Board",
+      "evidence": "app/src/lib/components/board/Board.svelte:38-45, app/src/lib/components/board/ShipToken.svelte:32-44",
+      "detail": "occupantsBySpace pushes every player in game.state.players without filtering out bankrupt players, and ShipToken applies no bankrupt visual state, so eliminated ships remain rendered at full brightness on the board tile where they went bankrupt."
+    },
+    {
+      "severity": "medium",
+      "area": "Code Quality / Non-Null Assertions & Lint Warnings",
+      "evidence": "eval/logs/lint.log:5-463, eval/logs/check.log:8-16, app/src/lib/engine/game.ts, app/src/lib/stores/game.svelte.ts, app/src/lib/components/board/Board.svelte:369",
+      "detail": "Biome emits 197 warnings (180 noNonNullAssertion including 33 in production src/, 15 useOptionalChain in game.svelte.ts, 1 useMathMinMax, 1 noUnusedVariables), and svelte-check/vite-build emit 1 warning for the unused scoped selector '.board-center > *' in Board.svelte:369 (CardDialog.svelte:7 also leaves an unused cn import and BoardFX.svelte:30 tracks an unused last timestamp)."
+    },
+    {
+      "severity": "low",
+      "area": "Defensive Engineering / Board Unmount & Black Hole Edge Case",
+      "evidence": "app/src/lib/components/board/Board.svelte:23,134-264, app/src/lib/engine/game.ts:327-345,674-684",
+      "detail": "Board.svelte has no unmount cleanup $effect to cancel currentAnim or clearStepTimers() if the user exits to Setup mid-flight; game.ts:327 skips third-turn Black Hole auto fuel-purge when credits < 100 CR instead of triggering liquidation, incrementing blackHoleTurns past 3 ('4/3'); unaffordable pay-each-rival card debts open liquidation with creditor: null so settling pays the Bank rather than rivals."
+    },
+    {
+      "severity": "low",
+      "area": "Visual / UX & M5 Polish",
+      "evidence": "eval/screenshots/03-board-tablet.png, app/src/lib/components/hud/CenterHud.svelte:70-90, app/src/lib/components/board/Tile.svelte:136-156, app/src/lib/components/board/Board.svelte:51,236, app/src/lib/stores/game.svelte.ts:60-68",
+      "detail": "Unowned planet/Galaxy tiles omit list prices on the tile face (visible only on hover/inspect); after rolling in 03-board-tablet.png, the disabled cyan 'Roll dice' button remains more chromatically prominent than the active slate 'End turn' button; Board.svelte:236 checks move.passedEarth without Wormhole Beta for the canvas earthBurst (though the DOM +200 CR badge fires via line 51); 'credits' SFX triggers on Earth grants ('payout') and unmute but not card/rent collections."
+    }
+  ]
+}
