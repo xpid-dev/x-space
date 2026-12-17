@@ -1,0 +1,10 @@
+{
+	"verification": {
+		"command": "npm run check",
+		"timeoutSeconds": 300,
+		"watch": ["src/**"],
+		"maxNewErrors": 20,
+		"debounceMs": 1500,
+		"logPath": ".harness/verification.log"
+	}
+}
