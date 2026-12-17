@@ -319,5 +319,154 @@ await test("verification-loop caps appended new lines at maxNewErrors", async ()
 	});
 });
 
+// ---------------------------------------------------------------------------
+// completion-guard extension
+// ---------------------------------------------------------------------------
+
+const completionPolicy = {
+	completion: {
+		gates: ["npm run verify"],
+		timeoutSeconds: 5,
+		requireCleanTree: true,
+		evidence: ["EVIDENCE.png"],
+		maxContinuations: 2,
+		logPath: ".harness/completion-gates.log",
+		flagPath: ".harness/completion-flagged.json",
+	},
+};
+
+function settleEvent(outcome = "completed") {
+	return { type: "agent_before_settle", outcome, entries: [], continue: false };
+}
+
+/**
+ * Mock exec for completion-guard: dispatches the gate command (bash -lc) and
+ * `git status --porcelain` independently so a test can set each result.
+ */
+function completionExec({ gate = { exitCode: 0, text: "" }, git = { code: 0, stdout: "" } } = {}) {
+	return (command, args) => {
+		if (command === "git") {
+			return { stdout: git.stdout, stderr: "", code: git.code, killed: false, truncated: false };
+		}
+		return {
+			stdout: gate.text,
+			stderr: "",
+			code: gate.exitCode,
+			killed: gate.killed === true,
+			truncated: false,
+		};
+	};
+}
+
+async function loadCompletionGuard() {
+	const { default: completionGuard } = await import(`${EXTENSIONS_DIR}completion-guard.ts`);
+	return completionGuard;
+}
+
+await test("completion-guard stays disabled without a policy file", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers, execCalls } = createMockPi();
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
+		assert.equal(result, undefined);
+		assert.equal(execCalls.length, 0);
+	});
+});
+
+await test("completion-guard allows settle when gates pass, tree clean, evidence present", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, completionPolicy);
+		writeFileSync(join(dir, "EVIDENCE.png"), "x");
+		const { pi, handlers } = createMockPi(completionExec({ git: { code: 0, stdout: "" } }));
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
+		assert.equal(result, undefined, "clean settle is not intercepted");
+	});
+});
+
+await test("completion-guard blocks a red gate and requests a bounded continuation", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, completionPolicy);
+		writeFileSync(join(dir, "EVIDENCE.png"), "x");
+		const { pi, handlers } = createMockPi(
+			completionExec({ gate: { exitCode: 1, text: "verify: FAILED at e2e\n3 specs failed" }, git: { code: 0, stdout: "" } }),
+		);
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const ctx = makeContext(dir);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result, "red gate is intercepted");
+		assert.equal(result.continue, true, "continuation requested");
+		const note = result.entries[result.entries.length - 1];
+		assert.equal(note.type, "custom_message");
+		assert.equal(note.customType, "completion-guard");
+		assert.match(note.content, /npm run verify/);
+		assert.match(note.content, /FAILED at e2e/);
+		assert.match(note.content, /Continuation 1 of 2/);
+	});
+});
+
+await test("completion-guard flags a dirty working tree", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, completionPolicy);
+		writeFileSync(join(dir, "EVIDENCE.png"), "x");
+		const { pi, handlers } = createMockPi(
+			completionExec({ gate: { exitCode: 0, text: "" }, git: { code: 0, stdout: " M src/lib/game.ts\n?? src/lib/new.ts" } }),
+		);
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
+		assert.ok(result);
+		const note = result.entries[result.entries.length - 1];
+		assert.match(note.content, /working tree is dirty \(2 path\(s\)\)/);
+		assert.match(note.content, /commit the milestone work/);
+	});
+});
+
+await test("completion-guard stops and flags after the continuation budget is exhausted", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, completionPolicy);
+		// Evidence intentionally absent so every settle is red.
+		const { pi, handlers } = createMockPi(
+			completionExec({ gate: { exitCode: 1, text: "boom" }, git: { code: 0, stdout: "" } }),
+		);
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const ctx = makeContext(dir);
+
+		const first = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(first.continue, true);
+		const second = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(second.continue, true);
+
+		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.notEqual(third.continue, true, "no continuation past the budget");
+		const note = third.entries[third.entries.length - 1];
+		assert.match(note.content, /stopping with unresolved completion violations/);
+
+		const flagPath = join(dir, ".harness", "completion-flagged.json");
+		assert.ok(existsSync(flagPath), "flag file written for the operator");
+		const flag = JSON.parse(readFileSync(flagPath, "utf8"));
+		assert.equal(flag.continuationsUsed, 2);
+		assert.equal(flag.maxContinuations, 2);
+		assert.ok(Array.isArray(flag.violations) && flag.violations.length > 0);
+	});
+});
+
+await test("completion-guard skips errored or aborted runs", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, completionPolicy);
+		const { pi, handlers, execCalls } = createMockPi(completionExec({ gate: { exitCode: 1, text: "boom" } }));
+		const completionGuard = await loadCompletionGuard();
+		completionGuard(pi);
+		const ctx = makeContext(dir);
+		assert.equal(await fire(handlers, "agent_before_settle", settleEvent("error"), ctx), undefined);
+		assert.equal(await fire(handlers, "agent_before_settle", settleEvent("aborted"), ctx), undefined);
+		assert.equal(execCalls.length, 0, "no gate time spent on hard exits");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
