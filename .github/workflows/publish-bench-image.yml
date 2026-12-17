@@ -28,6 +28,7 @@ jobs:
           bash -n scripts/run-bench.sh
           bash -n scripts/collect-evidence.sh
           python3 -m py_compile scripts/analyze_evidence.py
+          node scripts/test-harness-extensions.mjs
       - name: Validate starter shell
         working-directory: starter
         run: |
