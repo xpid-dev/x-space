@@ -24,7 +24,7 @@ runs/<model-name>-<bench-version>-<short-sha>/
 ├── git-log.txt             # Commit history written by the model across Milestones 1–5
 ├── history.bundle          # Full git bundle of all commits & milestone tags
 ├── app/                    # Final SvelteKit SPA source tree (plain tracked files)
-├── milestones/m1..m5/      # Per-milestone Pi logs, check/lint/test/build exit codes, diffstats
+├── milestones/m1..m5/      # Per-milestone Pi logs, gate exit codes, diffstats, completion flag, in-run evidence bundle (probes.json, logs/, artifacts/)
 ├── sessions/m1..m5.jsonl   # Full Pi transcripts (reasoning + tool calls + results)
 └── eval/
     ├── summary.json        # Combined deterministic gate, code-signal, browser & telemetry summary

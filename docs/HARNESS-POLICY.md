@@ -90,6 +90,26 @@ tree is dirty, or evidence is missing.
 Errored and aborted runs are hard exits: the guard spends no gate time and no
 continuations on them.
 
+### `probes` — objective per-milestone evidence
+
+Consumed by `scripts/run-probes.sh`, which `run-bench.sh` runs after every
+milestone session. Each declared probe command runs with the workspace as
+cwd; the harness bundles its output instead of trusting the agent's
+self-report. Probe commands receive `HARNESS_WORKSPACE` (workspace path) and
+`HARNESS_PROBE_OUT` (the probe's pre-created artifact directory).
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | string | — (required) | Probe identity; sanitized for use as a file name. |
+| `command` | string | — (required) | Single-line shell command run via `bash -lc` in the workspace. |
+| `timeoutSeconds` | number | `300` | Hang-killer; a timeout is recorded as a non-zero exit. |
+| `artifacts` | string[] | none | Workspace-relative files/directories copied into the bundle (for probes that write outside `HARNESS_PROBE_OUT`). |
+
+Bundle layout under the milestone directory: `evidence/probes.json` (name,
+exit code, duration per probe), `evidence/logs/<name>.log` (combined output),
+`evidence/artifacts/<name>/` (probe output + declared artifacts). No probes
+declared → the mechanism disables itself.
+
 ### `.harness/` workspace directory
 
 Harness mechanisms keep runtime state (check logs, flags) under
