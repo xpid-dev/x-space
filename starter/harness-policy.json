@@ -6,5 +6,18 @@
 		"maxNewErrors": 20,
 		"debounceMs": 1500,
 		"logPath": ".harness/verification.log"
+	},
+	"completion": {
+		"gates": ["npm run verify"],
+		"timeoutSeconds": 900,
+		"requireCleanTree": true,
+		"evidence": [
+			".impeccable/review/desktop.png",
+			".impeccable/review/tablet.png",
+			".impeccable/review/mobile.png"
+		],
+		"maxContinuations": 2,
+		"logPath": ".harness/completion-gates.log",
+		"flagPath": ".harness/completion-flagged.json"
 	}
 }

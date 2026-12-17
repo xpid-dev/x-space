@@ -68,6 +68,28 @@ Example (this project):
 }
 ```
 
+### `completion` — completion enforcement
+
+Consumed by `pi-config/extensions/completion-guard.ts`. At the settle
+boundary (the moment the agent declares itself finished) the harness runs the
+project's gate commands itself, checks the working tree and the declared
+evidence files, and on any violation sends the agent back to work with the
+reason. The agent cannot declare a milestone done while gates are red, the
+tree is dirty, or evidence is missing.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `gates` | string[] | — (required) | Shell commands run in order at settle; the first failure stops the check (like the project's own verify pipeline). All must exit 0. |
+| `timeoutSeconds` | number | `900` | Per-gate hang-killer; a timeout counts as a violation. |
+| `requireCleanTree` | boolean | `true` | When true, `git status --porcelain` must be empty (skipped when the workspace is not a git repository). |
+| `evidence` | string[] | none | Workspace-relative paths that must exist at settle (objective artifacts, not self-report). |
+| `maxContinuations` | number | `2` | Bounded continuations on a premature/red stop; after the limit the harness stops, writes `flagPath`, and records why in the session. |
+| `logPath` | string | `.harness/completion-gates.log` | Workspace-relative path for the latest gate output. |
+| `flagPath` | string | `.harness/completion-flagged.json` | Where the exhausted-budget flag is written; `run-bench.sh` copies it into the milestone bundle. |
+
+Errored and aborted runs are hard exits: the guard spends no gate time and no
+continuations on them.
+
 ### `.harness/` workspace directory
 
 Harness mechanisms keep runtime state (check logs, flags) under

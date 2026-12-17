@@ -600,7 +600,7 @@ run_milestone() {
 				--agent-dir /tmp/pi-agent \
 				--approve \
 				--no-skills --skill /tmp/pi-agent/skills \
-				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts \
+				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts \
 				--no-prompt-templates --no-themes \
 				--session "/sessions/m${BENCH_MILESTONE}.jsonl" \
 				--provider "${BENCH_PROVIDER}" \
@@ -611,6 +611,12 @@ run_milestone() {
 				> /milestone-out/pi-output.log 2>&1 || PI_RC=$?
 
 			echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
+
+			# Surface the completion-guard flag (if the milestone stopped with
+			# unresolved violations) into the milestone bundle for the operator.
+			if [ -f /workspace/.harness/completion-flagged.json ]; then
+				cp /workspace/.harness/completion-flagged.json /milestone-out/completion-flagged.json || true
+			fi
 
 			# Non-destructive per-milestone verification snapshot. These are
 			# last-resort hang-killers, not time budgets: per-test timeouts in the
