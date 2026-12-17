@@ -19,5 +19,12 @@
 		"maxContinuations": 2,
 		"logPath": ".harness/completion-gates.log",
 		"flagPath": ".harness/completion-flagged.json"
-	}
+	},
+	"probes": [
+		{
+			"name": "runtime",
+			"command": "npm run build && node /opt/bench-scripts/capture_screenshots.mjs \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
+			"timeoutSeconds": 300
+		}
+	]
 }

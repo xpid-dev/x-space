@@ -618,6 +618,12 @@ run_milestone() {
 				cp /workspace/.harness/completion-flagged.json /milestone-out/completion-flagged.json || true
 			fi
 
+			# Objective per-milestone evidence: run the probes declared in the
+			# policy and bundle their output for the milestone.
+			if [ -f /opt/bench-scripts/run-probes.sh ]; then
+				bash /opt/bench-scripts/run-probes.sh /workspace /milestone-out/evidence || true
+			fi
+
 			# Non-destructive per-milestone verification snapshot. These are
 			# last-resort hang-killers, not time budgets: per-test timeouts in the
 			# runners provide diagnosis; 600s leaves room for legitimately slow
