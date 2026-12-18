@@ -1,241 +1,159 @@
 # Harness Policy — Project-Supplied Configuration for Generic Mechanisms
 
-The harness ships **generic mechanisms**; it holds no knowledge of any
-particular project. Everything a mechanism needs to know about a project —
-check commands, gate lists, globs, thresholds — arrives through one small
-policy file the project supplies at its workspace root:
+The harness is **project-agnostic across Node/Bun/TS/JS applications** and
+opinionated on the JS/TS toolchain and plan/milestone workflow. Everything a
+mechanism needs to know about a particular repository — check commands, gate
+lists, globs, thresholds — arrives through one policy file at the workspace
+root:
 
 ```text
 <workspace>/harness-policy.json
 ```
 
-This is the enforcement of the standing rule in [AGENTS.md](../AGENTS.md)
-("Rules for iterating and releasing the harness", rule 5): *harness
-improvements are always project-agnostic; project knowledge lives in a
-declared policy the harness consumes, never hardcoded into harness code.*
+This enforces standing rule 5 in [AGENTS.md](../AGENTS.md): *harness mechanisms
+never hardcode Svelte, game, or single-project assumptions; project-specific
+rules live in the declared policy.*
 
 ## Contract
 
-- **The project supplies the policy; the harness consumes it.** The file is
-  seeded from the project template (for this benchmark, `starter/`) into the
-  workspace before the first session. A different repository run under the
-  same harness supplies its own policy — the harness code does not change.
+- **The project supplies the policy; the harness consumes it.** Seeded from the
+  project template (`starter/` here) into the workspace before the first
+  session. An unrelated Node/Bun/TS/JS repository supplies its own policy and
+  runs under the exact same harness code.
 - **Read-only.** Harness mechanisms read the policy; they never write it.
-- **Loaded once per session.** Extensions load and cache the policy at
-  session start, so mid-session edits to the policy file cannot change
-  enforcement for the running session.
-- **Missing or invalid policy disables mechanisms.** No policy file (or an
-  invalid one) means the mechanisms that need it stay off and log why. The
-  harness never guesses project values and never crashes a session over
-  configuration.
-- **Portability test.** The same harness code, run against an unrelated
-  repository with its own policy, must enforce identically with zero
-  harness-code changes.
+- **Loaded once per session.** Extensions cache the policy at session start so
+  mid-session edits cannot weaken enforcement.
+- **Missing or invalid policy disables mechanisms.** Mechanisms stay inert when
+  their policy section is absent or invalid, never guessing project values.
+
+## Extensions & Scripts Overview
+
+| Component | Role | Policy Sections |
+| --- | --- | --- |
+| `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing, in-run test-determinism, optional targeted test runs | `verification`, `tests` |
+| `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation, raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
+| `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
+| `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
+| `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
+| `scripts/collect-garden.mjs` | Post-milestone churn, marker delta (vs. base commit), and metric collector | `garden` |
+| `scripts/run-probes.sh` | Objective post-milestone probe runner and artifact bundler (runs in workspace cwd) | `probes` |
 
 ## Sections
 
-### `verification` — harness-owned check feedback
+### `verification` — fast post-edit check feedback
 
-Consumed by `pi-config/extensions/verification-loop.ts`. After every
-`edit`/`write` of a file inside `watch`, the harness runs `command` itself,
-diffs the output against the previous run (line multiset), and appends only
-newly introduced lines to the tool result. Full output is written to
-`logPath` for the agent and post-hoc analysis. Because the harness runs the
-command, the feedback is immune to the agent piping output through
-`head`/`tail` and masking the exit code.
+Consumed by `pi-config/extensions/verification-loop.ts`. After every successful
+`edit`/`write` (`!isError`) matching `watch`, runs `command` (debounced and
+serialized), strips ANSI codes and volatile summary/timing lines, diffs against
+the previous run, and appends **only newly introduced lines**. When
+`quietWhenClean` is `true` and no new or resolved lines appear on a passing run,
+nothing is appended to keep context clean.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `command` | string | — (required) | Shell command run after watched edits. A nonzero exit is a normal result — check tools report findings that way. |
-| `timeoutSeconds` | number | `300` | Hang-killer for one check run; a timeout reports "no verdict this round" and never blocks the agent. |
-| `watch` | string[] | all edits | Glob patterns (workspace-relative; `**`, `*`, `?`, `{a,b}`) selecting which edited files trigger a check. |
-| `maxNewErrors` | number | `20` | Cap on newly introduced lines appended to a tool result; the rest stay in `logPath`. |
-| `debounceMs` | number | `1500` | Coalescing window: parallel/bursty edits share one check run. |
+| `command` | string | — | Shell command run after watched edits. |
+| `timeoutSeconds` | number | `300` | Hang-killer for one check run. |
+| `watch` | string[] | all edits | Workspace-relative globs (`**`, `**/`, `*`, `?`, `{a,b}`). |
+| `maxNewErrors` | number | `20` | Cap on newly introduced lines appended to a tool result; full output goes to `logPath`. |
+| `debounceMs` | number | `150` | Coalescing window for burst edits. |
+| `quietWhenClean` | boolean | `true` | Suppress tool-result banner when exit is 0 with zero diff. |
+| `relatedTestCommand` | string | none | Optional targeted test command containing `{file}` (run on edited files matching `tests.include`; silent on exit 0). |
 | `logPath` | string | `.harness/verification.log` | Workspace-relative path for the full check output. |
-
-Example (this project):
-
-```json
-{
-	"verification": {
-		"command": "npm run check",
-		"timeoutSeconds": 300,
-		"watch": ["src/**"],
-		"maxNewErrors": 20,
-		"debounceMs": 1500,
-		"logPath": ".harness/verification.log"
-	}
-}
-```
-
-### `boundary` — guard the workflow boundary
-
-Consumed by `pi-config/extensions/boundary-guard.ts`. Shell commands that
-bypass the project's own tooling are flagged (a warning appended to the tool
-result plus a line in the boundary log — flagging, not blocking):
-
-- **source writes** — a command carrying a write indicator (redirection, `tee`,
-  `sed -i`, `cp`, `mv`, `touch`, `rm`) that also touches a path inside the
-  policy's `sourceGlobs`. Source edits belong to the edit/write tools so the
-  harness can verify them. Reads are never flagged, and a touched path must
-  match a source glob to be flagged, so the heuristic cannot fire outside the
-  protected tree.
-- **raw toolchain runs** — a command matching one of the policy's
-  `bypassPatterns` (the project's raw compiler/linter invocations) when the
-  command is not the project's configured `checkCommand`.
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `sourceGlobs` | string[] | none | Globs of the protected source tree; shell writes into them are flagged. Absent disables write detection. |
-| `checkCommand` | string | none | The project's configured check; named in the bypass message, and running it is never a bypass. |
-| `bypassPatterns` | string[] (regex) | none | Raw-toolchain command shapes to flag; invalid patterns disable that entry only. |
-| `maxFlags` | number | `5` | Cap on flags appended to one tool result (all flags are logged). |
-| `logPath` | string | `.harness/boundary.log` | Append-only flag log; `run-bench.sh` copies it into the milestone bundle. |
-
-### `completion` — completion enforcement
-
-Consumed by `pi-config/extensions/completion-guard.ts`. At the settle
-boundary (the moment the agent declares itself finished) the harness runs the
-project's gate commands itself, checks the working tree and the declared
-evidence files, and on any violation sends the agent back to work with the
-reason. The agent cannot declare a milestone done while gates are red, the
-tree is dirty, or evidence is missing.
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `gates` | string[] | — (required) | Shell commands run in order at settle; the first failure stops the check (like the project's own verify pipeline). All must exit 0. |
-| `timeoutSeconds` | number | `900` | Per-gate hang-killer; a timeout counts as a violation. |
-| `requireCleanTree` | boolean | `true` | When true, `git status --porcelain` must be empty (skipped when the workspace is not a git repository). |
-| `evidence` | string[] | none | Workspace-relative paths that must exist at settle (objective artifacts, not self-report). |
-| `maxContinuations` | number | `2` | Bounded continuations on a premature/red stop; after the limit the harness stops, writes `flagPath`, and records why in the session. |
-| `logPath` | string | `.harness/completion-gates.log` | Workspace-relative path for the latest gate output. |
-| `flagPath` | string | `.harness/completion-flagged.json` | Where the exhausted-budget flag is written; `run-bench.sh` copies it into the milestone bundle. |
-
-Errored and aborted runs are hard exits: the guard spends no gate time and no
-continuations on them.
-
-### `defects` — corrections become permanent checks
-
-Consumed by `pi-config/extensions/defect-registry.ts`. The project records
-every defect worth encoding in a registry file — an id, a short summary, and
-the check command that catches it. The harness supplies the workflow, never
-the test content:
-
-- **Read on entry:** on the first run of a session the registry entries are
-  injected into the conversation (the known defect classes and their
-  permanent checks), with the instruction to encode any defect fixed during
-  the session the same way.
-- **Enforced at completion:** every registry check runs at the settle
-  boundary; a red check is a completion violation, so an encoded defect check
-  can never silently rot. All entries run (not just the first), so the agent
-  sees every red check at once.
-
-The registry file is a JSON array of `{ id, summary?, check, found? }` objects.
-A missing file is fine (nothing encoded yet); a malformed registry (not an
-array, or an entry without `id`/`check`) disables the mechanism rather than
-half-enforcing it.
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `registry` | string | — (required) | Workspace-relative path to the JSON defect registry. |
-| `timeoutSeconds` | number | `300` | Per-check hang-killer; a timeout counts as a violation. |
-| `maxInjectEntries` | number | `10` | Cap on registry entries injected on entry; the rest are summarized. |
-| `maxContinuations` | number | `2` | Bounded continuations on a red check; after the limit the harness stops and flags. |
-| `flagPath` | string | `.harness/defects-flagged.json` | Where the exhausted-budget flag is written. |
 
 ### `tests` — deterministic-test enforcement
 
-Consumed by `pi-config/extensions/test-determinism.ts` (in-run feedback) and
-`scripts/check-test-determinism.py` (standalone checker, also runnable as a
-shell gate — list it under `completion.gates` to enforce at the completion
-boundary). The rule is "deterministic or it does not count": timing-based
-waits in the test suite are rejected, and the project's declared synchronization
-primitive is named as the required alternative.
+Consumed by `scripts/check-test-determinism.mjs` (standalone CLI and settle
+gate) and `pi-config/extensions/verification-loop.ts` (immediate in-run feedback
+on test-file edits, with zero debounce sleep). The Node scanner strips `//` and
+`/* */` comments and string literals (while still scanning `${...}` template
+expressions), honors `// determinism-ignore` directives, and prunes
+`node_modules`/`.git`/build artifacts before descending.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `include` | string[] | `**/*.test.*`, `**/*.spec.*` | Globs selecting the test suite the check scans (and the edits that trigger in-run feedback). `node_modules`/`.git` are never scanned. |
-| `forbidden` | {pattern, message}[] | — (required) | Line-oriented regexes; each match is a violation reported as `file:line: message`. |
-| `syncPrimitive` | string | none | Name/description of the project's declared synchronization primitive; appended to every violation message. |
-| `command` | string | — | Shell command the in-run feedback runs after test edits (the checker, or the project's own equivalent). Absent disables in-run feedback only. |
-| `timeoutSeconds` | number | `60` | Hang-killer for one checker run. |
-| `maxViolations` | number | `20` | Cap on violation lines appended to a tool result. |
-| `logPath` | string | `.harness/test-determinism.log` | Workspace-relative path for the latest checker output. |
+| `include` | string[] | `**/*.test.*`, `**/*.spec.*` | Globs selecting test files. |
+| `forbidden` | `{pattern, message}[]` | — | Line-oriented regexes checked against stripped code lines. |
+| `syncPrimitive` | string | none | Declared synchronization primitive appended to every violation. |
+| `command` | string | none | In-run determinism command (e.g. `check-test-determinism.mjs .`). |
+| `timeoutSeconds` | number | `60` | Hang-killer for one in-run check. |
+| `maxViolations` | number | `20` | Cap on new violation lines appended to a tool result. |
+| `logPath` | string | `.harness/test-determinism.log` | Latest in-run output log. |
 
-The checker prints one `file:line: message` line per violation and nothing
-when clean, so its output diffs cleanly across runs; exit code is 1 on any
-violation, 0 when clean or disabled.
+### `boundary` — workflow boundary guard
 
-### `garden` — rot telemetry
+Consumed by `pi-config/extensions/boundary-guard.ts`. Flags three classes of
+shell bypasses on `bash` tool calls:
 
-Consumed by `pi-config/extensions/garden-report.ts`. At the settle boundary
-the harness builds a rot report and writes it to `logPath`; `run-bench.sh`
-copies it into the milestone bundle (`garden.json`). The report has three
-sources, each independently configurable:
-
-- **churn** — what the session changed: `git diff --numstat` from the commit
-  captured at session start, plus untracked files. Requires a git repository;
-  skipped otherwise.
-- **markers** — counts of the declared rot-marker words (word-boundary,
-  case-sensitive) across the declared source globs. File selection is
-  `git ls-files` filtered by `include`, or an fs scan when git is absent
-  (`include` then required).
-- **metrics** — the project's declared metric commands (dead code, unused
-  exports, …). Each metric is `signal` (telemetry only) or `blocking` (a
-  failure is a completion violation with the shared bounded-continuation
-  flow). Start metrics as `signal`; promote to `blocking` once the signal is
-  trusted.
+- **Out-of-band source mutations:** snapshots `sourceGlobs` at `tool_call` and
+  diffs at `tool_result` to detect exact created/modified/deleted files (catching
+  redirections, `node -e`, `python3 -c`, `sed -i`, etc., with zero false
+  positives on reads like `grep ... 2>/dev/null` or `git diff > /tmp/...`).
+  Commands matching `allowMutatingPatterns` (formatters, codegen, `git restore`)
+  are exempted.
+- **Raw toolchain runs:** command segments matching `bypassPatterns` when that
+  segment is not invoking `checkCommand`.
+- **Exit-code-masking pipes:** piping `checkCommand` or `verifyCommand` into
+  another stage (e.g. `| head`, `| tail`) without `set -o pipefail`.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `include` | string[] | none | Globs selecting the files markers scan. |
-| `markers` | string[] | `TODO`, `FIXME`, `HACK` | Rot-marker words counted in scanned files. |
-| `churn` | boolean | `true` | Whether to compute the git churn report. |
-| `metrics` | {name, command, mode}[] | `[]` | Metric commands; `mode` is `signal` (default) or `blocking`. |
-| `timeoutSeconds` | number | `120` | Hang-killer for one metric run. |
-| `maxContinuations` | number | `2` | Continuation budget for blocking-metric violations. |
-| `logPath` | string | `.harness/garden.json` | Workspace-relative report path. |
-| `metricsLogDir` | string | `.harness/garden` | Full metric outputs live here (one file per metric). |
-| `flagPath` | string | `.harness/garden-flagged.json` | Operator flag written when the blocking budget is exhausted. |
+| `sourceGlobs` | string[] | none | Globs of protected source files. |
+| `checkCommand` | string | none | Blessed check command; exempted from raw-bypass flags and checked for masked pipes. |
+| `verifyCommand` | string | none | Blessed full verify command; checked for masked pipes. |
+| `bypassPatterns` | string[] (regex) | none | Raw-toolchain patterns to flag per command segment. |
+| `allowMutatingPatterns` | string[] (regex) | built-in formatter/git-restore defaults | Commands permitted to touch `sourceGlobs` directly. |
+| `maxFlags` | number | `5` | Cap on flags appended to one tool result. |
+| `logPath` | string | `.harness/boundary.log` | Append-only flag log. |
 
-### `handoff` — state handoff across sessions
+### `completion`, `handoff`, `defects`, `garden` (blocking) — unified milestone settle
 
-Consumed by `pi-config/extensions/state-handoff.ts`. The mechanism is
-"require write on exit, require read on entry": on the first run of a session
-the harness injects the artifact's content into the conversation (the model
-never has to remember to read it), and at the settle boundary a missing,
-empty, or stale artifact is a completion violation with a bounded continuation
-budget and an operator flag once exhausted.
+Consumed by `pi-config/extensions/milestone-settle.ts` with **one ordered
+pipeline** and **one shared continuation budget** (`flagPath` default
+`.harness/settle-flagged.json`). Errored or aborted runs exit immediately without
+running settle checks.
+
+1. **Entry injection (`before_agent_start`):** delivers prior `handoff.path`
+   content (or Session 1 creation instructions when absent) plus any `defects`
+   registry checks once per session.
+2. **Phase 0 — Orphan cleanup:** best-effort `pkill -f` on explicit
+   `completion.orphanProcessPatterns` (e.g. leaked `vite preview` servers).
+3. **Phase 1 — Instant local invariants (fail-fast):** checks `handoff.path`
+   presence, non-emptiness, and freshness (mtime + SHA-256 hash against session
+   start), plus `completion.requireCleanTree` (`git status --porcelain`). If
+   any Phase 1 invariant fails, settle stops and requests continuation **without
+   running heavy gates**.
+4. **Phase 2 — Defect ratchet:** re-parses `defects.registry` (malformed JSON or
+   deleted/altered baseline entries are violations, never silent disables) and
+   runs non-duplicate defect checks.
+5. **Phase 3 — Heavy gates, evidence, & blocking metrics:** runs
+   `completion.gates` in order (stopping at first failure), verifies
+   `completion.evidence` files exist, and runs `garden.metrics` where
+   `mode === "blocking"`.
+
+Key fields across these sections:
+
+- `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `evidence` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
+- `handoff`: `path` (`string`), `maxChars` (`8000`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
+- `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
+- `garden`: `include` (`string[]`), `markers` (`["TODO", "FIXME", "HACK"]`), `churn` (`true`), `metrics` (`{name, command, mode}[]` where `mode` is `"signal"` or `"blocking"`), `timeoutSeconds` (`120`). Post-milestone telemetry (`churn`, `markers` with `baselineTotal` and `delta`, and all `metrics`) is collected outside the agent loop by `scripts/collect-garden.mjs`.
+
+### `probes` — objective post-milestone evidence
+
+Consumed by `scripts/run-probes.sh`, which resolves `WORKSPACE` and `OUT_DIR` to
+absolute paths and executes each declared probe with `cwd == $WORKSPACE`,
+passing `HARNESS_WORKSPACE` and `HARNESS_PROBE_OUT`.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `path` | string | — (required) | Workspace-relative artifact path. The artifact's content is project-owned; the mechanism only checks presence, non-emptiness, and freshness (last written at or after session start, allowing filesystem timestamp granularity). |
-| `maxChars` | number | `8000` | Cap on the artifact content injected on entry; longer content is clipped with a marker. |
-| `maxContinuations` | number | `2` | Continuation budget before the run is flagged. |
-| `flagPath` | string | `.harness/handoff-flagged.json` | Operator flag written when the budget is exhausted. |
-
-### `probes` — objective per-milestone evidence
-
-Consumed by `scripts/run-probes.sh`, which `run-bench.sh` runs after every
-milestone session. Each declared probe command runs with the workspace as
-cwd; the harness bundles its output instead of trusting the agent's
-self-report. Probe commands receive `HARNESS_WORKSPACE` (workspace path) and
-`HARNESS_PROBE_OUT` (the probe's pre-created artifact directory).
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name` | string | — (required) | Probe identity; sanitized for use as a file name. |
-| `command` | string | — (required) | Single-line shell command run via `bash -lc` in the workspace. |
-| `timeoutSeconds` | number | `300` | Hang-killer; a timeout is recorded as a non-zero exit. |
-| `artifacts` | string[] | none | Workspace-relative files/directories copied into the bundle (for probes that write outside `HARNESS_PROBE_OUT`). |
-
-Bundle layout under the milestone directory: `evidence/probes.json` (name,
-exit code, duration per probe), `evidence/logs/<name>.log` (combined output),
-`evidence/artifacts/<name>/` (probe output + declared artifacts). No probes
-declared → the mechanism disables itself.
+| `name` | string | — | Probe identity (sanitized for filenames). |
+| `command` | string | — | Single-line shell command run via `bash -lc`. |
+| `timeoutSeconds` | number | `300` | Hang-killer; timeouts record non-zero exit. |
+| `artifacts` | string[] | none | Additional workspace-relative paths copied into the probe artifact directory. |
 
 ### `.harness/` workspace directory
 
-Harness mechanisms keep runtime state (check logs, flags) under
-`.harness/` in the workspace. Projects gitignore it (the starter template
-does); it is never part of the delivered artifact.
+Runtime logs, flags, and `handoff.md` live under `.harness/` (gitignored).
+`scripts/run-bench.sh` clears per-milestone flags/logs before each milestone
+while preserving `.harness/handoff.md`, surfaces `settle-flagged.json`,
+`boundary.log`, `handoff.md`, `garden.json`, and `evidence/` into
+`milestones/mN/`, and strips `.harness/` before finalizing `runs/<run>/app/`.

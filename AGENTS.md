@@ -33,13 +33,16 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
 4. Launching a baseline is one annotated tag, created once and never moved:
    `scripts/tag-baseline.sh vN`. Full procedure:
    [docs/VERSIONING.md](docs/VERSIONING.md).
-5. Harness improvements are always project-agnostic. The harness ships generic
-   enforcement mechanisms plus policy hooks — what to check, which boundaries to
-   enforce, which command means "done." Project knowledge (import boundaries,
-   lint/warning codes, invariants, docs) lives in a declared policy the harness
-   consumes, never hardcoded into harness code. Test for every change: "would this
-   line still make sense in a repo with no Svelte and no game?" If not, it belongs
-   in the policy, not the harness.
+5. Harness improvements are project-agnostic across Node/Bun/TS/JS applications,
+   while staying intentionally opinionated on the JS/TS toolchain and the
+   plan/milestone workflow. The harness ships generic enforcement mechanisms
+   plus policy hooks — what to check, which boundaries to enforce, which
+   command means "done." Project knowledge (framework conventions, import
+   boundaries, lint/warning codes, invariants, docs) lives in a declared policy
+   the harness consumes, never hardcoded into harness code. Test for every
+   change: "would this still make sense in a Node/Bun/TS/JS repo with no
+   Svelte and no game?" If not, it belongs in the policy or the project's docs,
+   not the harness.
 
 ## Rules for analyzing runs
 
