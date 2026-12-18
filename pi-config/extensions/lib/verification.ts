@@ -8,9 +8,25 @@
  * match paths against globs. It deliberately imports nothing at runtime from
  * the Pi package so the mechanisms stay testable with plain Node.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+/** Directories ignored when scanning JS/TS/Node/Bun workspaces. */
+export const DEFAULT_IGNORE_DIRS = new Set([
+	"node_modules",
+	".git",
+	".harness",
+	"dist",
+	"build",
+	".svelte-kit",
+	".next",
+	".nuxt",
+	".turbo",
+	"coverage",
+	"playwright-report",
+	"test-results",
+]);
 
 /** Combined stdout+stderr of one command run, plus how it ended. */
 export interface CommandRun {
@@ -66,7 +82,7 @@ export async function runCommand(
 			output,
 			durationMs: Date.now() - start,
 			// pi.exec sets `killed` for timeout, abort, or maxBuffer termination.
-			timedOut: result.killed === true && !signal?.aborted,
+			timedOut: result.killed === true && !signal?.aborted && result.truncated !== true,
 			truncated: result.truncated === true,
 		};
 	} catch (err) {
@@ -79,12 +95,34 @@ export async function runCommand(
 	}
 }
 
-/** Split command output into meaningful lines (trimmed, non-empty). */
+// Strip ANSI CSI and OSC escape sequences so terminal colors don't poison line diffs.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional ANSI escape matching
+const ANSI_ESCAPE_RE = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
+
+/** Remove ANSI CSI/OSC escape sequences from command output. */
+export function stripAnsi(text: string): string {
+	return text.replace(ANSI_ESCAPE_RE, "");
+}
+
+/** Split command output into meaningful lines (ANSI-stripped, trimmed, non-empty). */
 export function normalizeOutputLines(output: string): string[] {
-	return output
+	return stripAnsi(output)
 		.split("\n")
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
+}
+
+const DIAGNOSTIC_NOISE_PATTERNS: RegExp[] = [
+	/^svelte-check found \d+ error/i,
+	/^Found \d+ errors?\b/i,
+	/^Checked \d+ files? in /i,
+	/^(?:Duration|Time|Start at)\s+/i,
+	/^(?:Loading svelte-check|Getting Svelte diagnostics)/i,
+];
+
+/** Filter volatile summary and timing lines from JS/TS diagnostic output. */
+export function filterDiagnosticNoise(lines: string[]): string[] {
+	return lines.filter((line) => !DIAGNOSTIC_NOISE_PATTERNS.some((re) => re.test(line)));
 }
 
 export interface OutputDiff {
@@ -139,10 +177,13 @@ export function globToRegExp(glob: string): RegExp {
 		const char = pattern[i];
 		if (char === "*") {
 			if (pattern[i + 1] === "*") {
-				let next = i + 2;
-				if (pattern[next] === "/") next += 1;
+				if (pattern[i + 2] === "/") {
+					out += "(?:.*/)?";
+					i += 3;
+					continue;
+				}
 				out += ".*";
-				i = next;
+				i += 2;
 				continue;
 			}
 			out += "[^/]*";
@@ -185,6 +226,44 @@ export function toRelativePosix(filePath: string, cwd: string): string {
 
 export function matchesAnyGlob(relativePosixPath: string, globs: string[]): boolean {
 	return globs.some((glob) => globToRegExp(glob).test(relativePosixPath));
+}
+
+/**
+ * Snapshot mtimeMs and size for all files matching `globs`, pruning
+ * `ignoreDirs` before descending. Used to detect out-of-band source edits.
+ */
+export function snapshotMatchingFiles(
+	root: string,
+	globs: string[],
+	ignoreDirs: ReadonlySet<string> = DEFAULT_IGNORE_DIRS,
+): Map<string, string> {
+	const snapshot = new Map<string, string>();
+	if (globs.length === 0) return snapshot;
+	const walk = (dir: string): void => {
+		let entries;
+		try {
+			entries = readdirSync(dir, { withFileTypes: true });
+		} catch {
+			return;
+		}
+		for (const entry of entries) {
+			if (entry.isDirectory()) {
+				if (!ignoreDirs.has(entry.name)) walk(join(dir, entry.name));
+			} else if (entry.isFile()) {
+				const full = join(dir, entry.name);
+				const rel = toRelativePosix(full, root);
+				if (!matchesAnyGlob(rel, globs)) continue;
+				try {
+					const st = statSync(full);
+					snapshot.set(rel, `${st.mtimeMs}:${st.size}`);
+				} catch {
+					// File disappeared mid-walk; ignore.
+				}
+			}
+		}
+	};
+	walk(root);
+	return snapshot;
 }
 
 /**
@@ -252,14 +331,28 @@ export interface CoalescedScheduler<T> {
 	cancel(): void;
 }
 
-export function createCoalescedScheduler<T>(debounceMs: number): CoalescedScheduler<T> {
+export function createCoalescedScheduler<T>(
+	debounceMs: number,
+	cancelledValue?: T,
+): CoalescedScheduler<T> {
 	let queue: Promise<unknown> = Promise.resolve();
 	let pending:
 		| { promise: Promise<T>; resolve: (value: T) => void; timer: ReturnType<typeof setTimeout> }
 		| undefined;
 
+	function enqueue(fn: () => Promise<T>): Promise<T> {
+		const result = queue.then(fn);
+		// Keep the queue alive even if a contract-violating fn rejects.
+		queue = result.then(
+			() => undefined,
+			() => undefined,
+		);
+		return result;
+	}
+
 	return {
 		schedule(fn) {
+			if (debounceMs <= 0) return enqueue(fn);
 			if (pending) return pending.promise;
 			let resolve!: (value: T) => void;
 			const promise = new Promise<T>((resolver) => {
@@ -280,18 +373,14 @@ export function createCoalescedScheduler<T>(debounceMs: number): CoalescedSchedu
 			pending = { promise, resolve, timer };
 			return promise;
 		},
-		enqueue(fn) {
-			const result = queue.then(fn);
-			// Keep the queue alive even if a contract-violating fn rejects.
-			queue = result.then(
-				() => undefined,
-				() => undefined,
-			);
-			return result;
-		},
+		enqueue,
 		cancel() {
-			if (pending) clearTimeout(pending.timer);
-			pending = undefined;
+			if (pending) {
+				clearTimeout(pending.timer);
+				const batch = pending;
+				pending = undefined;
+				if (cancelledValue !== undefined) batch.resolve(cancelledValue);
+			}
 		},
 	};
 }

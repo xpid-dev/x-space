@@ -1,62 +1,87 @@
 /**
- * Boundary guard — flag agent actions that bypass the project's own tooling.
+ * Boundary guard — flag shell actions that bypass project tooling.
  *
- * Generic mechanism, configured by the project's `boundary` policy section
- * (docs/HARNESS-POLICY.md). Two bypass classes are flagged on the agent's
- * shell commands:
+ * Generic mechanism for Node/Bun/TS/JS projects, configured by the `boundary`
+ * policy section (docs/HARNESS-POLICY.md). Three bypass classes are flagged:
  *
- * - source writes: a command that both carries a write indicator (redirection,
- *   tee, sed -i, cp, mv, touch, rm) and touches a path inside the policy's
- *   source globs. Source edits belong to the edit/write tools so the harness
- *   can verify them; a shell write into the source tree skips that loop.
- * - raw toolchain runs: a command matching one of the policy's bypass
- *   patterns (the project's raw compiler/linter invocations) when the
- *   project's configured check command is not what is being run.
+ * 1. Out-of-band source mutations: snapshots files matching `sourceGlobs`
+ *    before `bash` execution (`tool_call`) and diffs after (`tool_result`) to
+ *    catch exact created/modified/deleted files (from shell redirection,
+ *    `node -e`, `python3 -c`, `sed`, `rm`, etc.) with zero false positives on
+ *    read commands (`grep ... 2>/dev/null`, `ls`, `git diff > /tmp/...`).
+ *    Configured formatter/codegen/git-restore commands are exempted.
+ * 2. Raw toolchain runs: command segments matching `bypassPatterns` when that
+ *    segment is not invoking `checkCommand`.
+ * 3. Exit-code-masking pipes: piping `checkCommand` or `verifyCommand` through
+ *    another command (e.g. `| head`, `| tail`, `| grep`) without `pipefail`.
  *
- * Flagging is a warning appended to the tool result plus a line in the
- * policy's boundary log — the guard makes the bypass visible, it does not
- * block (the plan's word is "flag"). Both the protected paths and the
- * bypass patterns are project configuration; this file holds no project
- * knowledge. With no policy file (or no `boundary` section) the mechanism
- * stays disabled.
+ * Flagging appends a warning to the tool result and writes to `logPath`.
  */
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { getNumber, getString, getStringArray, getSection, loadPolicy } from "./lib/policy.ts";
-import { clipLine, matchesAnyGlob, toRelativePosix } from "./lib/verification.ts";
+import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./lib/policy.ts";
+import { clipLine, snapshotMatchingFiles } from "./lib/verification.ts";
 
 const DEFAULT_MAX_FLAGS = 5;
-const MAX_LINE_CHARS = 240;
 const MAX_LOGGED_COMMAND_CHARS = 300;
+const FALLBACK_CALL_KEY = "__default__";
 
-/**
- * Shell write indicators. A command must carry one of these AND touch a path
- * inside the source globs to be flagged, so reads (`grep x src/a.ts`) are
- * never flagged and the glob filter makes false positives outside the
- * protected tree impossible.
- */
-const WRITE_INDICATORS: RegExp[] = [
-	/>{1,2}/, // > >> 2> &> redirection
-	/\btee\b/,
-	/\bsed\b[^|;&]*\s(?:-[a-zA-Z]+\s+)*-i\b/, // sed -i / --in-place
-	/\bcp\b/,
-	/\bmv\b/,
-	/\btouch\b/,
-	/\brm\b/,
+const DEFAULT_ALLOW_MUTATING_PATTERNS: RegExp[] = [
+	/\b(?:biome\s+check\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format|svelte-kit\s+sync)\b/,
+	/\bgit\s+(?:checkout|restore|reset|stash|revert|apply|cherry-pick|merge|rebase)\b/,
 ];
+
+const PIPEFAIL_RE = /\bset\b[^\n;]*\bpipefail\b/;
 
 interface BoundaryConfig {
 	sourceGlobs: string[] | undefined;
 	checkCommand: string | undefined;
+	verifyCommand: string | undefined;
 	bypassPatterns: { pattern: RegExp; source: string }[];
+	allowMutatingPatterns: RegExp[];
 	maxFlags: number;
 	logPath: string;
+}
+
+function splitCommandSegments(command: string): string[] {
+	return command
+		.split(/&&|\|\||[;\n]+/)
+		.map((s) => s.trim())
+		.filter((s) => s !== "");
+}
+
+function splitPipelineStages(segment: string): string[] {
+	const stages: string[] = [];
+	let current = "";
+	for (let i = 0; i < segment.length; i += 1) {
+		const ch = segment[i];
+		if (ch === "|" && segment[i - 1] !== "|" && segment[i + 1] !== "|") {
+			stages.push(current.trim());
+			current = "";
+		} else {
+			current += ch;
+		}
+	}
+	if (current.trim() !== "") stages.push(current.trim());
+	return stages.filter((s) => s !== "");
+}
+
+function diffSnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
+	const changed = new Set<string>();
+	for (const [path, sig] of after) {
+		if (before.get(path) !== sig) changed.add(path);
+	}
+	for (const path of before.keys()) {
+		if (!after.has(path)) changed.add(path);
+	}
+	return [...changed].sort();
 }
 
 export default function (pi: ExtensionAPI) {
 	let cached: BoundaryConfig | undefined;
 	let disabledReason: string | undefined;
+	const preSnapshots = new Map<string, Map<string, string>>();
 
 	function getConfig(cwd: string): BoundaryConfig | undefined {
 		if (cached) return cached;
@@ -76,49 +101,67 @@ export default function (pi: ExtensionAPI) {
 			try {
 				bypassPatterns.push({ pattern: new RegExp(source), source });
 			} catch {
-				// An invalid pattern disables bypass detection for that entry
-				// only; write detection keeps working.
+				// Invalid regex disables that entry only.
 			}
 		}
+
+		const customAllowRaw = getStringArray(section, "allowMutatingPatterns");
+		const allowMutatingPatterns: RegExp[] = [];
+		if (customAllowRaw) {
+			for (const source of customAllowRaw) {
+				try {
+					allowMutatingPatterns.push(new RegExp(source));
+				} catch {
+					// Ignore invalid entry.
+				}
+			}
+		} else {
+			allowMutatingPatterns.push(...DEFAULT_ALLOW_MUTATING_PATTERNS);
+		}
+
 		cached = {
 			sourceGlobs: getStringArray(section, "sourceGlobs"),
 			checkCommand: getString(section, "checkCommand"),
+			verifyCommand: getString(section, "verifyCommand"),
 			bypassPatterns,
+			allowMutatingPatterns,
 			maxFlags: getNumber(section, "maxFlags", DEFAULT_MAX_FLAGS),
 			logPath: getString(section, "logPath") ?? ".harness/boundary.log",
 		};
 		return cached;
 	}
 
-	/** Path-like tokens of a command, quotes and redirection arrows stripped. */
-	function commandTokens(command: string): string[] {
-		const normalized = command.replace(/>/g, " ").replace(/["']/g, " ");
-		return normalized
-			.split(/[\s;|&]+/)
-			.map((token) => token.trim())
-			.filter((token) => token !== "");
+	function isAllowedMutation(command: string, config: BoundaryConfig): boolean {
+		return config.allowMutatingPatterns.some((re) => re.test(command));
 	}
 
-	/** Source-tree paths a command touches (glob-filtered). */
-	function sourceTouches(command: string, config: BoundaryConfig, cwd: string): string[] {
-		if (!config.sourceGlobs || config.sourceGlobs.length === 0) return [];
-		const hits = new Set<string>();
-		for (const token of commandTokens(command)) {
-			const relativePath = toRelativePosix(token, cwd);
-			if (matchesAnyGlob(relativePath, config.sourceGlobs)) hits.add(relativePath);
+	function findRawBypass(command: string, config: BoundaryConfig): string | undefined {
+		if (config.bypassPatterns.length === 0) return undefined;
+		for (const segment of splitCommandSegments(command)) {
+			for (const stage of splitPipelineStages(segment)) {
+				if (config.checkCommand && stage.includes(config.checkCommand)) continue;
+				for (const { pattern, source } of config.bypassPatterns) {
+					if (pattern.test(stage)) return source;
+				}
+			}
 		}
-		return [...hits];
+		return undefined;
 	}
 
-	function hasWriteIndicator(command: string): boolean {
-		return WRITE_INDICATORS.some((indicator) => indicator.test(command));
-	}
-
-	function bypassHit(command: string, config: BoundaryConfig): string | undefined {
-		// Running the project's configured check is the blessed path, not a bypass.
-		if (config.checkCommand && command.includes(config.checkCommand)) return undefined;
-		for (const { pattern, source } of config.bypassPatterns) {
-			if (pattern.test(command)) return source;
+	function findMaskedPipe(command: string, config: BoundaryConfig): string | undefined {
+		const watched = [config.checkCommand, config.verifyCommand].filter(
+			(cmd): cmd is string => typeof cmd === "string" && cmd !== "",
+		);
+		if (watched.length === 0) return undefined;
+		if (PIPEFAIL_RE.test(command)) return undefined;
+		for (const segment of splitCommandSegments(command)) {
+			const stages = splitPipelineStages(segment);
+			if (stages.length < 2) continue;
+			for (let i = 0; i < stages.length - 1; i += 1) {
+				for (const cmd of watched) {
+					if (stages[i].includes(cmd)) return cmd;
+				}
+			}
 		}
 		return undefined;
 	}
@@ -133,34 +176,70 @@ export default function (pi: ExtensionAPI) {
 				"\n\n";
 			appendFileSync(full, entry, "utf8");
 		} catch {
-			// Logging is best-effort; the tool-result flag is the enforcement.
+			// Logging is best-effort.
 		}
 	}
+
+	pi.on("session_start", async () => {
+		preSnapshots.clear();
+	});
+
+	pi.on("session_shutdown", async () => {
+		preSnapshots.clear();
+	});
+
+	pi.on("tool_call", async (event, ctx: ExtensionContext) => {
+		if (event.toolName !== "bash") return undefined;
+		const config = getConfig(ctx.cwd);
+		if (!config?.sourceGlobs || config.sourceGlobs.length === 0) return undefined;
+		const key = typeof event.toolCallId === "string" && event.toolCallId !== ""
+			? event.toolCallId
+			: FALLBACK_CALL_KEY;
+		preSnapshots.set(key, snapshotMatchingFiles(ctx.cwd, config.sourceGlobs));
+		return undefined;
+	});
 
 	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
 		if (event.toolName !== "bash") return undefined;
 		const config = getConfig(ctx.cwd);
 		if (!config) return undefined;
+		const key = typeof event.toolCallId === "string" && event.toolCallId !== ""
+			? event.toolCallId
+			: FALLBACK_CALL_KEY;
+		const before = preSnapshots.get(key);
+		preSnapshots.delete(key);
+
 		const command = event.input.command;
 		if (typeof command !== "string" || command === "") return undefined;
 
 		const flags: string[] = [];
 
-		const touched = sourceTouches(command, config, ctx.cwd);
-		if (touched.length > 0 && hasWriteIndicator(command)) {
-			flags.push(
-				`[harness boundary] this shell command writes into the protected source tree ` +
-					`(${touched.slice(0, 5).join(", ")}${touched.length > 5 ? ", …" : ""}). ` +
-					`Edit source files with the edit/write tools so the harness can verify the change.`,
-			);
+		if (before && config.sourceGlobs && config.sourceGlobs.length > 0) {
+			const after = snapshotMatchingFiles(ctx.cwd, config.sourceGlobs);
+			const mutated = diffSnapshots(before, after);
+			if (mutated.length > 0 && !isAllowedMutation(command, config)) {
+				flags.push(
+					`[harness boundary] this shell command mutated source file(s) directly ` +
+						`(${mutated.slice(0, 5).join(", ")}${mutated.length > 5 ? ", …" : ""}). ` +
+						`Edit source files with the edit/write tools so the harness can verify the change.`,
+				);
+			}
 		}
 
-		const bypass = bypassHit(command, config);
+		const bypass = findRawBypass(command, config);
 		if (bypass !== undefined) {
 			const blessed = config.checkCommand
 				? `Run the project's configured check (\`${config.checkCommand}\`) instead of the raw toolchain.`
 				: "This bypasses the project's configured check.";
 			flags.push(`[harness boundary] raw toolchain run detected (\`${bypass}\`). ${blessed}`);
+		}
+
+		const maskedCmd = findMaskedPipe(command, config);
+		if (maskedCmd !== undefined) {
+			flags.push(
+				`[harness boundary] \`${maskedCmd}\` was piped without \`set -o pipefail\`, ` +
+					`which masks its exit code. Run \`${maskedCmd}\` bare so failures stay visible.`,
+			);
 		}
 
 		if (flags.length === 0) return undefined;

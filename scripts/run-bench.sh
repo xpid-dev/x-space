@@ -595,12 +595,28 @@ run_milestone() {
 			fi
 
 			cd /workspace
+			BASE_COMMIT="$(git -C /workspace rev-parse HEAD 2>/dev/null || true)"
+
+			# Clear per-milestone .harness/ outputs before Pi runs while preserving
+			# handoff.md so prior milestone flags/logs never bleed into this one.
+			rm -f \
+				/workspace/.harness/settle-flagged.json \
+				/workspace/.harness/completion-flagged.json \
+				/workspace/.harness/handoff-flagged.json \
+				/workspace/.harness/garden-flagged.json \
+				/workspace/.harness/defects-flagged.json \
+				/workspace/.harness/boundary.log \
+				/workspace/.harness/garden.json \
+				/workspace/.harness/verification.log \
+				/workspace/.harness/completion-gates.log \
+				/workspace/.harness/test-determinism.log
+
 			PI_RC=0
 			timeout "${BENCH_TIMEOUT}s" pi \
 				--agent-dir /tmp/pi-agent \
 				--approve \
 				--no-skills --skill /tmp/pi-agent/skills \
-				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts -e /tmp/pi-agent/extensions/test-determinism.ts -e /tmp/pi-agent/extensions/state-handoff.ts -e /tmp/pi-agent/extensions/garden-report.ts -e /tmp/pi-agent/extensions/defect-registry.ts -e /tmp/pi-agent/extensions/boundary-guard.ts \
+				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 				--no-prompt-templates --no-themes \
 				--session "/sessions/m${BENCH_MILESTONE}.jsonl" \
 				--provider "${BENCH_PROVIDER}" \
@@ -612,22 +628,31 @@ run_milestone() {
 
 			echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
 
-			# Surface the completion-guard flag (if the milestone stopped with
+			# Surface the milestone-settle flag (if the milestone stopped with
 			# unresolved violations) into the milestone bundle for the operator.
-			if [ -f /workspace/.harness/completion-flagged.json ]; then
-				cp /workspace/.harness/completion-flagged.json /milestone-out/completion-flagged.json || true
-			fi
-
-			# Surface the garden report (rot telemetry: churn, markers, declared
-			# metrics) into the milestone bundle.
-			if [ -f /workspace/.harness/garden.json ]; then
-				cp /workspace/.harness/garden.json /milestone-out/garden.json || true
+			if [ -f /workspace/.harness/settle-flagged.json ]; then
+				cp /workspace/.harness/settle-flagged.json /milestone-out/settle-flagged.json || true
 			fi
 
 			# Surface boundary flags (shell actions that bypassed the configured
 			# project tooling) into the milestone bundle.
 			if [ -f /workspace/.harness/boundary.log ]; then
 				cp /workspace/.harness/boundary.log /milestone-out/boundary.log || true
+			fi
+
+			# Surface the milestone handoff artifact for auditability.
+			if [ -f /workspace/.harness/handoff.md ]; then
+				cp /workspace/.harness/handoff.md /milestone-out/handoff.md || true
+			fi
+
+			# Collect post-milestone rot telemetry (churn, marker delta, metrics)
+			# outside the agent settle loop.
+			if [ -f /opt/bench-scripts/collect-garden.mjs ]; then
+				if [ -n "${BASE_COMMIT}" ]; then
+					node /opt/bench-scripts/collect-garden.mjs /workspace /milestone-out/garden.json --base "${BASE_COMMIT}" || true
+				else
+					node /opt/bench-scripts/collect-garden.mjs /workspace /milestone-out/garden.json || true
+				fi
 			fi
 
 			# Objective per-milestone evidence: run the probes declared in the
@@ -753,6 +778,7 @@ if [ "$KEEP_WORK" -eq 0 ] && [ "$EVAL_ONLY" -eq 0 ] && [ "$TO_M" -eq 5 ] && [ "$
 		rm -rf "$RUN_DIR/app/.git"
 	fi
 	rm -rf \
+		"$RUN_DIR/app/.harness" \
 		"$RUN_DIR/app/node_modules" \
 		"$RUN_DIR/app/.svelte-kit" \
 		"$RUN_DIR/app/build" \

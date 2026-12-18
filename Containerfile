@@ -72,7 +72,10 @@ RUN rm -rf \
       /opt/starter/static/version.json \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/collect-garden.mjs
+
+ENV HARNESS_SCRIPTS=/opt/bench-scripts \
+    PATH="/opt/bench-scripts:${PATH}"
 
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
 ARG BENCH_VERSION=v2
