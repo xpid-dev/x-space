@@ -81,7 +81,6 @@ Works with **Podman**, **Docker**, and **Apple Containers**.
 | [docs/1-overview.md](docs/1-overview.md) – [docs/6-milestone-graphics.md](docs/6-milestone-graphics.md) | The Space Monopoly spec and milestone tickets (what the agent receives) |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | Engineering standards (what the agent receives) |
 | [docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) | Product visual floor (what the agent receives) |
-| [analysis/v1-runs-research.md](analysis/v1-runs-research.md) | Deep research audit trail from the four `v1` runs motivating the `v2` updates |
 
 ---
 

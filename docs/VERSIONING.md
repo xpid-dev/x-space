@@ -87,6 +87,6 @@ To inspect the exact codebase any past run used:
 `eval/grade.json` copies the same provenance fields.
 
 ## Baseline History
-- **`bench/v1`:** Initial Space Monopoly benchmark harness and four baseline runs (`runs/*-v1-*`); deep analysis archived in [analysis/v1-runs-research.md](../analysis/v1-runs-research.md).
+- **`bench/v1`:** Initial Space Monopoly benchmark harness and four baseline runs (`runs/*-v1-*`); the deep research analysis of those runs is preserved in git history (commit `34f87d2`).
 - **`bench/v2`:** Explicit Pi thinking budgets and overflow-safe compaction (`reserveTokens: 40960`), starter `npm run screenshot` helper, concise [DESIGN-BRIEF.md](DESIGN-BRIEF.md), clarified standard-match balance & E2E determinism standards, comment-safe static analyzer, unobstructed `03-board-*.png` captures, and Pi pinned to 1.10.0.
 - **v3 (in development):** Iterating on `main` with per-commit `v3-<short-sha>` images (see "Iterating" above); run provenance now records the container image's revision as `harnessCommit`. The `bench/v3` tag lands at launch.
