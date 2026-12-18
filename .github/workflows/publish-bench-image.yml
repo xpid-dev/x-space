@@ -29,7 +29,9 @@ jobs:
           bash -n scripts/collect-evidence.sh
           bash -n scripts/run-probes.sh
           python3 -m py_compile scripts/analyze_evidence.py
+          python3 scripts/test-check-test-determinism.py
           node scripts/test-harness-extensions.mjs
+          python3 scripts/check-test-determinism.py starter
       - name: Validate starter shell
         working-directory: starter
         run: |

@@ -90,6 +90,29 @@ tree is dirty, or evidence is missing.
 Errored and aborted runs are hard exits: the guard spends no gate time and no
 continuations on them.
 
+### `tests` — deterministic-test enforcement
+
+Consumed by `pi-config/extensions/test-determinism.ts` (in-run feedback) and
+`scripts/check-test-determinism.py` (standalone checker, also runnable as a
+shell gate — list it under `completion.gates` to enforce at the completion
+boundary). The rule is "deterministic or it does not count": timing-based
+waits in the test suite are rejected, and the project's declared synchronization
+primitive is named as the required alternative.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `include` | string[] | `**/*.test.*`, `**/*.spec.*` | Globs selecting the test suite the check scans (and the edits that trigger in-run feedback). `node_modules`/`.git` are never scanned. |
+| `forbidden` | {pattern, message}[] | — (required) | Line-oriented regexes; each match is a violation reported as `file:line: message`. |
+| `syncPrimitive` | string | none | Name/description of the project's declared synchronization primitive; appended to every violation message. |
+| `command` | string | — | Shell command the in-run feedback runs after test edits (the checker, or the project's own equivalent). Absent disables in-run feedback only. |
+| `timeoutSeconds` | number | `60` | Hang-killer for one checker run. |
+| `maxViolations` | number | `20` | Cap on violation lines appended to a tool result. |
+| `logPath` | string | `.harness/test-determinism.log` | Workspace-relative path for the latest checker output. |
+
+The checker prints one `file:line: message` line per violation and nothing
+when clean, so its output diffs cleanly across runs; exit code is 1 on any
+violation, 0 when clean or disabled.
+
 ### `probes` — objective per-milestone evidence
 
 Consumed by `scripts/run-probes.sh`, which `run-bench.sh` runs after every

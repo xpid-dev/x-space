@@ -218,3 +218,66 @@ export function writeCheckLog(
 export function clipLine(line: string, maxChars: number): string {
 	return line.length > maxChars ? `${line.slice(0, maxChars)}…` : line;
 }
+
+/**
+ * Coalescing + serialization scheduler for harness check runs.
+ *
+ * The first `schedule` call within the debounce window starts a run; callers
+ * that arrive while it is pending join the same result (a burst of edits
+ * shares one check run). `enqueue` appends work after everything already
+ * scheduled (used for session warm-ups) without coalescing. All runs are
+ * serialized, so check commands never overlap.
+ *
+ * Contract: the functions passed in must not reject — wrap them so a runner
+ * bug cannot poison the queue or strand a waiting caller.
+ */
+export interface CoalescedScheduler<T> {
+	schedule(fn: () => Promise<T>): Promise<T>;
+	enqueue(fn: () => Promise<T>): Promise<T>;
+	/** Drop a scheduled-but-not-yet-started run. */
+	cancel(): void;
+}
+
+export function createCoalescedScheduler<T>(debounceMs: number): CoalescedScheduler<T> {
+	let queue: Promise<unknown> = Promise.resolve();
+	let pending:
+		| { promise: Promise<T>; resolve: (value: T) => void; timer: ReturnType<typeof setTimeout> }
+		| undefined;
+
+	return {
+		schedule(fn) {
+			if (pending) return pending.promise;
+			let resolve!: (value: T) => void;
+			const promise = new Promise<T>((resolver) => {
+				resolve = resolver;
+			});
+			const timer = setTimeout(() => {
+				const batch = pending;
+				pending = undefined;
+				if (!batch) return;
+				const run = queue.then(async () => {
+					batch.resolve(await fn());
+				});
+				queue = run.then(
+					() => undefined,
+					() => undefined,
+				);
+			}, debounceMs);
+			pending = { promise, resolve, timer };
+			return promise;
+		},
+		enqueue(fn) {
+			const result = queue.then(fn);
+			// Keep the queue alive even if a contract-violating fn rejects.
+			queue = result.then(
+				() => undefined,
+				() => undefined,
+			);
+			return result;
+		},
+		cancel() {
+			if (pending) clearTimeout(pending.timer);
+			pending = undefined;
+		},
+	};
+}
