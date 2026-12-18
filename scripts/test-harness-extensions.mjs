@@ -265,7 +265,7 @@ await test("runCommand distinguishes maxBuffer truncation from timeout", async (
 	assert.equal(run.timedOut, false);
 });
 
-await test("createCoalescedScheduler handles debounceMs: 0 and resolves cancelled callers", async () => {
+await test("createCoalescedScheduler handles debounceMs: 0, deduplicate bursts, and resolves cancelled callers", async () => {
 	const immediate = createCoalescedScheduler(0, "cancelled");
 	const v = await immediate.schedule(async () => "ok");
 	assert.equal(v, "ok");
@@ -274,6 +274,21 @@ await test("createCoalescedScheduler handles debounceMs: 0 and resolves cancelle
 	const pendingPromise = delayed.schedule(async () => "late");
 	delayed.cancel();
 	assert.equal(await pendingPromise, "cancelled");
+
+	let runs = 0;
+	const dedup = createCoalescedScheduler(15, "silent", { deduplicate: true });
+	const [r1, r2, r3] = await Promise.all([
+		dedup.schedule(async () => {
+			runs += 1;
+			return "real-verdict";
+		}),
+		dedup.schedule(async () => "ignored"),
+		dedup.schedule(async () => "ignored"),
+	]);
+	assert.equal(runs, 1);
+	assert.equal(r1, "silent");
+	assert.equal(r2, "silent");
+	assert.equal(r3, "real-verdict");
 });
 
 await test("toRelativePosix normalizes tool paths against the workspace", () => {
@@ -447,7 +462,7 @@ await test("verification-loop skips failed (isError) edits and unwatched paths",
 	});
 });
 
-await test("verification-loop coalesces burst edits and runs in-run test-determinism + relatedTestCommand", async () => {
+await test("verification-loop coalesces burst edits (deduplicating parallel output) and runs in-run test-determinism + relatedTestCommand", async () => {
 	await withWorkspace(async (dir) => {
 		writePolicy(dir, {
 			verification: {
@@ -463,8 +478,19 @@ await test("verification-loop coalesces burst edits and runs in-run test-determi
 				timeoutSeconds: 5,
 			},
 		});
+		let checkRuns = 0;
 		const { pi, handlers, execCalls } = createMockPi((_cmd, args) => {
 			const shellCmd = args[1];
+			if (shellCmd === "npm run check") {
+				checkRuns += 1;
+				return {
+					stdout: checkRuns === 1 ? "" : "src/b.ts:2:1 Error: burst failure\n",
+					stderr: "",
+					code: checkRuns === 1 ? 0 : 1,
+					killed: false,
+					truncated: false,
+				};
+			}
 			if (shellCmd.includes("check-test-determinism")) {
 				return {
 					stdout: execCalls.filter((c) => c.args[1].includes("check-test-determinism")).length > 1
@@ -495,12 +521,16 @@ await test("verification-loop coalesces burst edits and runs in-run test-determi
 		await new Promise((r) => setTimeout(r, 20));
 		const baseCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
 
-		await Promise.all([
+		const [burst1, burst2] = await Promise.all([
 			fire(handlers, "tool_result", editResult("src/a.ts"), ctx),
 			fire(handlers, "tool_result", editResult("src/b.ts"), ctx),
 		]);
 		const afterCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
 		assert.equal(afterCheckCount - baseCheckCount, 1, "burst edits coalesce into 1 check");
+		assert.equal(burst1, undefined, "earlier edit in coalesced burst is deduplicated");
+		assert.ok(burst2, "last edit in coalesced burst carries the verification summary");
+		assert.match(burst2.content.at(-1).text, /\[harness verification\].*1 new output line\(s\)/);
+		assert.match(burst2.content.at(-1).text, /src\/b\.ts:2:1 Error: burst failure/);
 
 		const testEditRes = await fire(handlers, "tool_result", editResult("tests/a.spec.ts"), ctx);
 		assert.ok(testEditRes);
@@ -571,6 +601,18 @@ await test("boundary-guard flags real out-of-band source mutations and ignores r
 		writeFileSync(join(dir, "src/app.ts"), "export const x = 3;\n");
 		const fmtRes = await fire(handlers, "tool_result", bashResult("npm run format", "id-fmt"), ctx);
 		assert.equal(fmtRes, undefined);
+
+		// Pure file deletion (rm) is allowed because Pi has no delete tool
+		writeFileSync(join(dir, "src/scratch.test.ts"), "export const tmp = 1;\n");
+		await fire(handlers, "tool_call", bashCall("rm src/scratch.test.ts", "id-rm"), ctx);
+		rmSync(join(dir, "src/scratch.test.ts"));
+		const rmRes = await fire(
+			handlers,
+			"tool_result",
+			bashResult("rm src/scratch.test.ts", "id-rm"),
+			ctx,
+		);
+		assert.equal(rmRes, undefined, "pure file deletion must not trigger boundary-guard");
 	});
 });
 
@@ -660,6 +702,8 @@ await test("milestone-settle Session 1 injects handoff expectation and Phase 1 f
 		const entry = await fire(handlers, "before_agent_start", {}, ctx);
 		assert.ok(entry?.message, "Session 1 still injects handoff requirement when file missing");
 		assert.match(entry.message.content, /\.harness\/handoff\.md/);
+		assert.match(entry.message.content, /~30 lines/);
+		assert.match(entry.message.content, /git log/);
 
 		// Second call in same session does not re-inject
 		assert.equal(await fire(handlers, "before_agent_start", {}, ctx), undefined);
@@ -696,6 +740,8 @@ await test("milestone-settle catches stale untouched handoff via hash+mtime even
 		await fire(handlers, "session_start", {}, ctx);
 		const entry = await fire(handlers, "before_agent_start", {}, ctx);
 		assert.match(entry.message.content, /previous milestone summary/);
+		assert.match(entry.message.content, /~30 lines/);
+		assert.match(entry.message.content, /git log/);
 
 		// Settle immediately without touching handoff.md -> caught as stale
 		const staleRes = await fire(
@@ -815,6 +861,155 @@ await test("milestone-settle flags malformed defect registry instead of disablin
 		);
 		assert.equal(res.continue, true);
 		assert.match(res.entries[0].content, /not valid JSON/);
+	});
+});
+
+await test("milestone-settle reuses bare verified bash runs across git commits for the exact tree hash and rejects pipes, staleness, and opt-out", async () => {
+	await withWorkspace(async (dir) => {
+		gitInitRepo(dir, {
+			".gitignore": ".harness/\n",
+			"src/app.ts": "export const v = 1;\n",
+		});
+		writePolicy(dir, {
+			completion: {
+				gates: ["npm run verify"],
+				requireCleanTree: true,
+				reuseVerifiedTree: true,
+				logPath: ".harness/completion-gates.log",
+			},
+			handoff: { path: ".harness/handoff.md" },
+		});
+		execFileSync("git", ["add", "-A"], { cwd: dir });
+		execFileSync("git", ["commit", "--quiet", "-m", "add policy"], { cwd: dir });
+
+		const realStatusMock = (cmd, args) => {
+			if (cmd === "git" && args[0] === "status") {
+				const out = execFileSync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" });
+				return { stdout: out, stderr: "", code: 0, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		};
+
+		// 1. Bare `cd <dir> && npm run verify` on dirty tree -> write gitignored handoff -> commit -> settle reuses gate
+		{
+			const { pi, handlers, execCalls } = createMockPi(realStatusMock);
+			const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+
+			await fire(handlers, "session_start", {}, ctx);
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 2;\n");
+			await fire(handlers, "tool_result", bashResult(`cd ${dir} && npm run verify`, "b1"), ctx);
+			mkdirSync(join(dir, ".harness"), { recursive: true });
+			writeFileSync(join(dir, ".harness/handoff.md"), "verified v=2\n");
+			execFileSync("git", ["add", "-A"], { cwd: dir });
+			execFileSync("git", ["commit", "--quiet", "-m", "v2"], { cwd: dir });
+
+			const settleRes = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(settleRes, undefined);
+			assert.equal(
+				execCalls.some((c) => c.command === "bash" && c.args[1] === "npm run verify"),
+				false,
+				"must reuse verified bare bash run on matching git tree hash",
+			);
+			const gateLog = readFileSync(join(dir, ".harness/completion-gates.log"), "utf8");
+			assert.match(gateLog, /# reused verified bash run \(tree [0-9a-f]{40}\)/);
+		}
+
+		// 2. Piped `npm run verify 2>&1 | tail -5` must NOT populate reuse cache
+		{
+			const { pi, handlers, execCalls } = createMockPi(realStatusMock);
+			const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+
+			await fire(handlers, "session_start", {}, ctx);
+			await fire(handlers, "tool_result", bashResult("npm run verify 2>&1 | tail -5", "b2"), ctx);
+			writeFileSync(join(dir, ".harness/handoff.md"), "piped run\n");
+
+			const settleRes = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(settleRes, undefined);
+			assert.equal(
+				execCalls.filter((c) => c.command === "bash" && c.args[1] === "npm run verify").length,
+				1,
+				"piped gate must not count as verified for reuse",
+			);
+		}
+
+		// 3. Modifying a tracked file after bare verify invalidates cached tree hash
+		{
+			const { pi, handlers, execCalls } = createMockPi(realStatusMock);
+			const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+
+			await fire(handlers, "session_start", {}, ctx);
+			await fire(handlers, "tool_result", bashResult("npm run verify", "b3"), ctx);
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 3;\n");
+			writeFileSync(join(dir, ".harness/handoff.md"), "edited after verify\n");
+			execFileSync("git", ["add", "-A"], { cwd: dir });
+			execFileSync("git", ["commit", "--quiet", "-m", "v3"], { cwd: dir });
+
+			const settleRes = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(settleRes, undefined);
+			assert.equal(
+				execCalls.filter((c) => c.command === "bash" && c.args[1] === "npm run verify").length,
+				1,
+				"tree mutation after verify must invalidate cache and re-run gate",
+			);
+		}
+
+		// 4. `completion.reuseVerifiedTree: false` disables reuse
+		{
+			writePolicy(dir, {
+				completion: {
+					gates: ["npm run verify"],
+					requireCleanTree: true,
+					reuseVerifiedTree: false,
+					logPath: ".harness/completion-gates.log",
+				},
+				handoff: { path: ".harness/handoff.md" },
+			});
+			execFileSync("git", ["add", "-A"], { cwd: dir });
+			execFileSync("git", ["commit", "--quiet", "-m", "disable reuse"], { cwd: dir });
+
+			const { pi, handlers, execCalls } = createMockPi(realStatusMock);
+			const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+
+			await fire(handlers, "session_start", {}, ctx);
+			await fire(handlers, "tool_result", bashResult("npm run verify", "b4"), ctx);
+			writeFileSync(join(dir, ".harness/handoff.md"), "reuse disabled\n");
+
+			const settleRes = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(settleRes, undefined);
+			assert.equal(
+				execCalls.filter((c) => c.command === "bash" && c.args[1] === "npm run verify").length,
+				1,
+				"reuseVerifiedTree: false must always re-run gate",
+			);
+		}
 	});
 });
 

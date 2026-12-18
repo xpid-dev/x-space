@@ -23,6 +23,7 @@
 		"gates": ["check-test-determinism.mjs .", "npm run verify"],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
+		"reuseVerifiedTree": true,
 		"evidence": [
 			".impeccable/review/desktop.png",
 			".impeccable/review/tablet.png",
@@ -65,7 +66,7 @@
 	},
 	"handoff": {
 		"path": ".harness/handoff.md",
-		"maxChars": 8000,
+		"maxChars": 4000,
 		"maxContinuations": 2,
 		"flagPath": ".harness/settle-flagged.json"
 	},

@@ -30,8 +30,8 @@ rules live in the declared policy.*
 
 | Component | Role | Policy Sections |
 | --- | --- | --- |
-| `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing, in-run test-determinism, optional targeted test runs | `verification`, `tests` |
-| `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation, raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
+| `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing (deduplicated on burst edits), in-run test-determinism, optional targeted test runs | `verification`, `tests` |
+| `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation (created/modified), raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
@@ -44,10 +44,11 @@ rules live in the declared policy.*
 
 Consumed by `pi-config/extensions/verification-loop.ts`. After every successful
 `edit`/`write` (`!isError`) matching `watch`, runs `command` (debounced and
-serialized), strips ANSI codes and volatile summary/timing lines, diffs against
-the previous run, and appends **only newly introduced lines**. When
-`quietWhenClean` is `true` and no new or resolved lines appear on a passing run,
-nothing is appended to keep context clean.
+serialized; burst edits report the check summary once on the last edit), strips
+ANSI codes and volatile summary/timing lines, diffs against the previous run,
+and appends **only newly introduced lines**. When `quietWhenClean` is `true` and
+no new or resolved lines appear on a passing run, nothing is appended to keep
+context clean.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -85,11 +86,12 @@ Consumed by `pi-config/extensions/boundary-guard.ts`. Flags three classes of
 shell bypasses on `bash` tool calls:
 
 - **Out-of-band source mutations:** snapshots `sourceGlobs` at `tool_call` and
-  diffs at `tool_result` to detect exact created/modified/deleted files (catching
+  diffs at `tool_result` to detect created or modified files (catching
   redirections, `node -e`, `python3 -c`, `sed -i`, etc., with zero false
-  positives on reads like `grep ... 2>/dev/null` or `git diff > /tmp/...`).
-  Commands matching `allowMutatingPatterns` (formatters, codegen, `git restore`)
-  are exempted.
+  positives on reads like `grep ... 2>/dev/null` or `git diff > /tmp/...`, and
+  exempting pure file deletions such as `rm` since `edit`/`write` cannot remove
+  files). Commands matching `allowMutatingPatterns` (formatters, codegen, `git
+  restore`) are exempted.
 - **Raw toolchain runs:** command segments matching `bypassPatterns` when that
   segment is not invoking `checkCommand`.
 - **Exit-code-masking pipes:** piping `checkCommand` or `verifyCommand` into
@@ -126,14 +128,16 @@ running settle checks.
    deleted/altered baseline entries are violations, never silent disables) and
    runs non-duplicate defect checks.
 5. **Phase 3 — Heavy gates, evidence, & blocking metrics:** runs
-   `completion.gates` in order (stopping at first failure), verifies
-   `completion.evidence` files exist, and runs `garden.metrics` where
-   `mode === "blocking"`.
+   `completion.gates` in order (stopping at first failure) — skipping gates
+   whose exact bare command already exited `0` during the session on the
+   identical workspace git tree hash when `completion.reuseVerifiedTree` is
+   `true` — verifies `completion.evidence` files exist, and runs
+   `garden.metrics` where `mode === "blocking"`.
 
 Key fields across these sections:
 
-- `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `evidence` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
-- `handoff`: `path` (`string`), `maxChars` (`8000`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
+- `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `reuseVerifiedTree` (`true`), `evidence` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
+- `handoff`: `path` (`string`), `maxChars` (`4000`, with concise structured guidance: key files, invariants/gotchas, test seams, next starting points), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `garden`: `include` (`string[]`), `markers` (`["TODO", "FIXME", "HACK"]`), `churn` (`true`), `metrics` (`{name, command, mode}[]` where `mode` is `"signal"` or `"blocking"`), `timeoutSeconds` (`120`). Post-milestone telemetry (`churn`, `markers` with `baselineTotal` and `delta`, and all `metrics`) is collected outside the agent loop by `scripts/collect-garden.mjs`.
 
