@@ -18,13 +18,9 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type {
-	AgentBeforeSettleEvent,
-	ExtensionAPI,
-	ExtensionContext,
-	SessionBoundaryDraft,
-} from "@earendil-works/pi-coding-agent";
+import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getBoolean, getNumber, getString, getStringArray, getSection, loadPolicy } from "./lib/policy.ts";
+import { createSettleEnforcement } from "./lib/settle.ts";
 import { clipLine, runCommand } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 900;
@@ -46,7 +42,20 @@ interface CompletionConfig {
 export default function (pi: ExtensionAPI) {
 	let cached: CompletionConfig | undefined;
 	let disabledReason: string | undefined;
-	let continuationsUsed = 0;
+	let enforcement: ReturnType<typeof createSettleEnforcement> | undefined;
+
+	function getEnforcement(config: CompletionConfig) {
+		if (!enforcement) {
+			enforcement = createSettleEnforcement({
+				mechanism: "completion guard",
+				customType: "completion-guard",
+				maxContinuations: config.maxContinuations,
+				flagPath: config.flagPath,
+				remedy: ["Fix the issues above, re-verify, and commit before finishing."],
+			});
+		}
+		return enforcement;
+	}
 
 	function getConfig(cwd: string): CompletionConfig | undefined {
 		if (cached) return cached;
@@ -157,31 +166,8 @@ export default function (pi: ExtensionAPI) {
 		return { violations, gateLog };
 	}
 
-	function writeFlag(cwd: string, config: CompletionConfig, violations: string[]): void {
-		try {
-			const full = join(cwd, config.flagPath);
-			mkdirSync(dirname(full), { recursive: true });
-			writeFileSync(
-				full,
-				`${JSON.stringify(
-					{
-						flaggedAt: new Date().toISOString(),
-						continuationsUsed,
-						maxContinuations: config.maxContinuations,
-						violations,
-					},
-					null,
-					2,
-				)}\n`,
-				"utf8",
-			);
-		} catch {
-			// Flagging is best-effort; the session note still records the stop.
-		}
-	}
-
 	pi.on("session_start", async () => {
-		continuationsUsed = 0;
+		enforcement?.reset();
 	});
 
 	pi.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
@@ -192,40 +178,8 @@ export default function (pi: ExtensionAPI) {
 		if (!config) return undefined;
 
 		const { violations, gateLog } = await collectViolations(ctx, config);
-		if (violations.length === 0) return undefined;
-
-		const note: SessionBoundaryDraft = {
-			type: "custom_message",
-			customType: "completion-guard",
-			content: "", // filled below
-			display: false,
-		};
-
-		if (continuationsUsed < config.maxContinuations) {
-			continuationsUsed += 1;
-			note.content =
-				[
-					"[completion guard] this milestone cannot be declared complete yet:",
-					...violations.map((violation) => `- ${violation}`),
-					"",
-					"Fix the issues above, re-verify, and commit before finishing.",
-					`Continuation ${continuationsUsed} of ${config.maxContinuations} — after the limit the harness stops and flags the run.`,
-					`Gate output: ${gateLog}`,
-				].join("\n");
-			return { entries: [...event.entries, note], continue: true };
-		}
-
-		// Budget exhausted: stop, flag for the operator/telemetry, and record
-		// why in the session. No further continuation is requested.
-		writeFlag(ctx.cwd, config, violations);
-		note.content =
-			[
-				"[completion guard] stopping with unresolved completion violations after " +
-					`${continuationsUsed} continuation(s) (limit ${config.maxContinuations}):`,
-				...violations.map((violation) => `- ${violation}`),
-				"",
-				`The run is flagged in ${config.flagPath} for the operator.`,
-			].join("\n");
-		return { entries: [...event.entries, note] };
+		const result = getEnforcement(config).check(ctx.cwd, violations, [`Gate output: ${gateLog}`]);
+		if (!result) return undefined;
+		return { entries: [...event.entries, ...result.entries], continue: result.continue };
 	});
 }

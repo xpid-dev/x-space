@@ -37,6 +37,12 @@
 		"maxViolations": 20,
 		"logPath": ".harness/test-determinism.log"
 	},
+	"handoff": {
+		"path": ".harness/handoff.md",
+		"maxChars": 8000,
+		"maxContinuations": 2,
+		"flagPath": ".harness/handoff-flagged.json"
+	},
 	"probes": [
 		{
 			"name": "runtime",

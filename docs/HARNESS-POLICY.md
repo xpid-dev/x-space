@@ -113,6 +113,22 @@ The checker prints one `file:line: message` line per violation and nothing
 when clean, so its output diffs cleanly across runs; exit code is 1 on any
 violation, 0 when clean or disabled.
 
+### `handoff` — state handoff across sessions
+
+Consumed by `pi-config/extensions/state-handoff.ts`. The mechanism is
+"require write on exit, require read on entry": on the first run of a session
+the harness injects the artifact's content into the conversation (the model
+never has to remember to read it), and at the settle boundary a missing,
+empty, or stale artifact is a completion violation with a bounded continuation
+budget and an operator flag once exhausted.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `path` | string | — (required) | Workspace-relative artifact path. The artifact's content is project-owned; the mechanism only checks presence, non-emptiness, and freshness (last written at or after session start). |
+| `maxChars` | number | `8000` | Cap on the artifact content injected on entry; longer content is clipped with a marker. |
+| `maxContinuations` | number | `2` | Continuation budget before the run is flagged. |
+| `flagPath` | string | `.harness/handoff-flagged.json` | Operator flag written when the budget is exhausted. |
+
 ### `probes` — objective per-milestone evidence
 
 Consumed by `scripts/run-probes.sh`, which `run-bench.sh` runs after every
