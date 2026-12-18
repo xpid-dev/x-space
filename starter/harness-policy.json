@@ -37,6 +37,13 @@
 		"maxViolations": 20,
 		"logPath": ".harness/test-determinism.log"
 	},
+	"defects": {
+		"registry": "defects.json",
+		"timeoutSeconds": 300,
+		"maxInjectEntries": 10,
+		"maxContinuations": 2,
+		"flagPath": ".harness/defects-flagged.json"
+	},
 	"garden": {
 		"include": ["src/**"],
 		"markers": ["TODO", "FIXME", "HACK", "XXX"],

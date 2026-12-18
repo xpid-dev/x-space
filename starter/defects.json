@@ -1,0 +1,8 @@
+[
+	{
+		"id": "timing-race-tests",
+		"summary": "test specs waited on wall-clock time instead of settled state (race-prone; seen in v1/v2 run analysis)",
+		"check": "python3 /opt/bench-scripts/check-test-determinism.py .",
+		"found": "v1/v2 run analysis"
+	}
+]
