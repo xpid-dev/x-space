@@ -220,6 +220,20 @@ export function clipLine(line: string, maxChars: number): string {
 }
 
 /**
+ * Keep the last `maxLines` non-empty lines of command output, each clipped to
+ * `maxChars`, with an omission marker — bounded tail for gate/metric logs.
+ */
+export function clipTail(output: string, maxLines: number, maxChars: number): string {
+	const lines = output.split("\n").filter((line) => line.trim() !== "");
+	const shown = lines.slice(-maxLines);
+	const clipped = shown.map((line) => clipLine(line.trim(), maxChars));
+	if (lines.length > shown.length) {
+		clipped.unshift(`… ${lines.length - shown.length} earlier line(s) omitted`);
+	}
+	return clipped.join("\n");
+}
+
+/**
  * Coalescing + serialization scheduler for harness check runs.
  *
  * The first `schedule` call within the debounce window starts a run; callers

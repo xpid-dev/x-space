@@ -688,5 +688,215 @@ await test("state-handoff skips errored or aborted runs", async () => {
 	});
 });
 
+// ---------------------------------------------------------------------------
+// garden-report extension
+// ---------------------------------------------------------------------------
+
+const gardenPolicy = {
+	garden: {
+		include: ["src/**"],
+		markers: ["TODO", "FIXME"],
+		churn: true,
+		metrics: [],
+		timeoutSeconds: 5,
+		maxContinuations: 2,
+		logPath: ".harness/garden.json",
+		metricsLogDir: ".harness/garden",
+		flagPath: ".harness/garden-flagged.json",
+	},
+};
+
+/**
+ * Mock exec for garden-report: dispatches git subcommands and metric commands
+ * (which arrive as `bash -lc <command>`).
+ */
+function gardenExec({
+	git = {},
+	metrics = {},
+} = {}) {
+	const defaults = {
+		revParse: { code: 0, stdout: "abc1234\n" },
+		numstat: { code: 0, stdout: "10\t2\tsrc/lib/game.ts\n3\t0\tsrc/lib/new.ts\n" },
+		status: { code: 0, stdout: "?? src/lib/tmp.ts\n" },
+		lsFiles: { code: 0, stdout: "src/lib/game.ts\nREADME.md\n" },
+	};
+	return (command, args) => {
+		if (command === "git") {
+			const sub = args[0];
+			if (sub === "rev-parse") return git.revParse ?? defaults.revParse;
+			if (sub === "diff") return git.numstat ?? defaults.numstat;
+			if (sub === "status") return git.status ?? defaults.status;
+			if (sub === "ls-files") return git.lsFiles ?? defaults.lsFiles;
+			return { code: 1, stdout: "", stderr: "" };
+		}
+		// bash -lc <metric command>
+		const script = args[1] ?? "";
+		for (const [name, result] of Object.entries(metrics)) {
+			if (script.includes(name)) {
+				return {
+					stdout: result.text ?? "",
+					stderr: "",
+					code: result.exitCode ?? 0,
+					killed: result.killed === true,
+					truncated: false,
+				};
+			}
+		}
+		return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+	};
+}
+
+async function loadGardenReport() {
+	const { default: gardenReport } = await import(`${EXTENSIONS_DIR}garden-report.ts`);
+	return gardenReport;
+}
+
+function readGardenReport(dir) {
+	return JSON.parse(readFileSync(join(dir, ".harness", "garden.json"), "utf8"));
+}
+
+await test("garden-report stays disabled without a garden policy", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers, execCalls } = createMockPi();
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+		assert.equal(execCalls.length, 0, "no commands run without a policy");
+	});
+});
+
+await test("garden-report records churn, markers, and writes the report", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, gardenPolicy);
+		mkdirSync(join(dir, "src", "lib"), { recursive: true });
+		writeFileSync(join(dir, "src", "lib", "game.ts"), "// TODO: fix this\n// TODOS are not markers\n");
+		const { pi, handlers } = createMockPi(
+			gardenExec({ lsFiles: { code: 0, stdout: "src/lib/game.ts\nREADME.md\n" } }),
+		);
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined, "signal-only garden does not block");
+		const report = readGardenReport(dir);
+		assert.equal(report.churn.filesChanged, 2);
+		assert.equal(report.churn.linesAdded, 13);
+		assert.equal(report.churn.linesRemoved, 2);
+		assert.deepEqual(report.churn.untracked, ["src/lib/tmp.ts"]);
+		assert.deepEqual(report.churn.topFiles[0], { path: "src/lib/game.ts", added: 10, removed: 2 });
+		assert.equal(report.markers.filesScanned, 1, "README.md is outside the include globs");
+		assert.equal(report.markers.byPattern.TODO, 1, "word-boundary match: TODOS is not TODO");
+		assert.equal(report.markers.byPattern.FIXME, 0);
+		assert.equal(report.markers.total, 1);
+	});
+});
+
+await test("garden-report treats a failing blocking metric as a completion violation", async () => {
+	await withWorkspace(async (dir) => {
+		const policy = JSON.parse(JSON.stringify(gardenPolicy));
+		policy.garden.metrics = [{ name: "unused-exports", command: "check-unused", mode: "blocking" }];
+		writePolicy(dir, policy);
+		const { pi, handlers } = createMockPi(
+			gardenExec({
+				metrics: { "check-unused": { exitCode: 1, text: "src/lib/old.ts: unused export foo" } },
+			}),
+		);
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result, "blocking metric failure is intercepted");
+		assert.equal(result.continue, true);
+		const note = result.entries[result.entries.length - 1];
+		assert.equal(note.customType, "garden-report");
+		assert.match(note.content, /garden metric `unused-exports` failed \(blocking mode, exit 1\)/);
+		assert.match(note.content, /unused export foo/);
+		const report = readGardenReport(dir);
+		assert.equal(report.metrics.length, 1);
+		assert.equal(report.metrics[0].exitCode, 1);
+		assert.ok(existsSync(join(dir, ".harness", "garden", "unused-exports.log")), "full metric output logged");
+	});
+});
+
+await test("garden-report signal metrics never block, even when failing", async () => {
+	await withWorkspace(async (dir) => {
+		const policy = JSON.parse(JSON.stringify(gardenPolicy));
+		policy.garden.metrics = [{ name: "dead-code", command: "check-dead", mode: "signal" }];
+		writePolicy(dir, policy);
+		const { pi, handlers } = createMockPi(
+			gardenExec({ metrics: { "check-dead": { exitCode: 1, text: "3 dead files" } } }),
+		);
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined, "signal metrics do not block");
+		const report = readGardenReport(dir);
+		assert.equal(report.metrics[0].exitCode, 1, "the failing signal is still recorded");
+		assert.equal(report.metrics[0].mode, "signal");
+	});
+});
+
+await test("garden-report flags after the blocking budget is exhausted", async () => {
+	await withWorkspace(async (dir) => {
+		const policy = JSON.parse(JSON.stringify(gardenPolicy));
+		policy.garden.metrics = [{ name: "unused-exports", command: "check-unused", mode: "blocking" }];
+		writePolicy(dir, policy);
+		const { pi, handlers } = createMockPi(
+			gardenExec({ metrics: { "check-unused": { exitCode: 1, text: "unused" } } }),
+		);
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(third.continue, false);
+		assert.ok(existsSync(join(dir, ".harness", "garden-flagged.json")), "operator flag written");
+	});
+});
+
+await test("garden-report falls back to an fs scan when git is absent", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, gardenPolicy);
+		mkdirSync(join(dir, "src", "lib"), { recursive: true });
+		writeFileSync(join(dir, "src", "lib", "game.ts"), "// FIXME: broken\n");
+		const noGit = (command, _args) => {
+			if (command === "git") return { code: 128, stdout: "", stderr: "not a git repo" };
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		};
+		const { pi, handlers } = createMockPi(noGit);
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+		const report = readGardenReport(dir);
+		assert.equal(report.churn, null, "no git means no churn report");
+		assert.equal(report.markers.byPattern.FIXME, 1, "markers come from the fs scan");
+	});
+});
+
+await test("garden-report skips errored or aborted runs", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, gardenPolicy);
+		const { pi, handlers } = createMockPi();
+		const gardenReport = await loadGardenReport();
+		gardenReport(pi);
+		const ctx = makeContext(dir);
+		for (const outcome of ["aborted", "error"]) {
+			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
+			assert.equal(result, undefined);
+		}
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

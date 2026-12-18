@@ -31,6 +31,13 @@ import { createSettleEnforcement } from "./lib/settle.ts";
 
 const DEFAULT_MAX_CHARS = 8000;
 const DEFAULT_MAX_CONTINUATIONS = 2;
+/**
+ * Filesystem timestamp granularity varies (up to 2s on coarse filesystems),
+ * so an artifact written just after session start can carry an mtime slightly
+ * below it. Freshness therefore allows this tolerance; a pre-session artifact
+ * from a previous session is still far outside the window.
+ */
+const STALENESS_TOLERANCE_MS = 2000;
 
 interface HandoffConfig {
 	path: string;
@@ -145,7 +152,7 @@ export default function (pi: ExtensionAPI) {
 			} else {
 				try {
 					const mtime = statSync(fullPath).mtimeMs;
-					if (mtime < sessionStartedAt) {
+					if (mtime < sessionStartedAt - STALENESS_TOLERANCE_MS) {
 						violations.push(
 							`handoff artifact is stale: ${config.path} was last written before this ` +
 								`session started — update it with what this session changed`,

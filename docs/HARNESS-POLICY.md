@@ -113,6 +113,38 @@ The checker prints one `file:line: message` line per violation and nothing
 when clean, so its output diffs cleanly across runs; exit code is 1 on any
 violation, 0 when clean or disabled.
 
+### `garden` — rot telemetry
+
+Consumed by `pi-config/extensions/garden-report.ts`. At the settle boundary
+the harness builds a rot report and writes it to `logPath`; `run-bench.sh`
+copies it into the milestone bundle (`garden.json`). The report has three
+sources, each independently configurable:
+
+- **churn** — what the session changed: `git diff --numstat` from the commit
+  captured at session start, plus untracked files. Requires a git repository;
+  skipped otherwise.
+- **markers** — counts of the declared rot-marker words (word-boundary,
+  case-sensitive) across the declared source globs. File selection is
+  `git ls-files` filtered by `include`, or an fs scan when git is absent
+  (`include` then required).
+- **metrics** — the project's declared metric commands (dead code, unused
+  exports, …). Each metric is `signal` (telemetry only) or `blocking` (a
+  failure is a completion violation with the shared bounded-continuation
+  flow). Start metrics as `signal`; promote to `blocking` once the signal is
+  trusted.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `include` | string[] | none | Globs selecting the files markers scan. |
+| `markers` | string[] | `TODO`, `FIXME`, `HACK` | Rot-marker words counted in scanned files. |
+| `churn` | boolean | `true` | Whether to compute the git churn report. |
+| `metrics` | {name, command, mode}[] | `[]` | Metric commands; `mode` is `signal` (default) or `blocking`. |
+| `timeoutSeconds` | number | `120` | Hang-killer for one metric run. |
+| `maxContinuations` | number | `2` | Continuation budget for blocking-metric violations. |
+| `logPath` | string | `.harness/garden.json` | Workspace-relative report path. |
+| `metricsLogDir` | string | `.harness/garden` | Full metric outputs live here (one file per metric). |
+| `flagPath` | string | `.harness/garden-flagged.json` | Operator flag written when the blocking budget is exhausted. |
+
 ### `handoff` — state handoff across sessions
 
 Consumed by `pi-config/extensions/state-handoff.ts`. The mechanism is
@@ -124,7 +156,7 @@ budget and an operator flag once exhausted.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `path` | string | — (required) | Workspace-relative artifact path. The artifact's content is project-owned; the mechanism only checks presence, non-emptiness, and freshness (last written at or after session start). |
+| `path` | string | — (required) | Workspace-relative artifact path. The artifact's content is project-owned; the mechanism only checks presence, non-emptiness, and freshness (last written at or after session start, allowing filesystem timestamp granularity). |
 | `maxChars` | number | `8000` | Cap on the artifact content injected on entry; longer content is clipped with a marker. |
 | `maxContinuations` | number | `2` | Continuation budget before the run is flagged. |
 | `flagPath` | string | `.harness/handoff-flagged.json` | Operator flag written when the budget is exhausted. |

@@ -21,7 +21,7 @@ import { dirname, join } from "node:path";
 import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getBoolean, getNumber, getString, getStringArray, getSection, loadPolicy } from "./lib/policy.ts";
 import { createSettleEnforcement } from "./lib/settle.ts";
-import { clipLine, runCommand } from "./lib/verification.ts";
+import { clipTail, runCommand } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 900;
 const DEFAULT_MAX_CONTINUATIONS = 2;
@@ -83,16 +83,6 @@ export default function (pi: ExtensionAPI) {
 		return cached;
 	}
 
-	function tail(output: string): string {
-		const lines = output.split("\n").filter((line) => line.trim() !== "");
-		const shown = lines.slice(-MAX_TAIL_LINES);
-		const clipped = shown.map((line) => clipLine(line.trim(), MAX_LINE_CHARS));
-		if (lines.length > shown.length) {
-			clipped.unshift(`… ${lines.length - shown.length} earlier line(s) omitted`);
-		}
-		return clipped.join("\n");
-	}
-
 	/** Runs the configured checks; returns one violation string per failure. */
 	async function collectViolations(
 		ctx: ExtensionContext,
@@ -119,7 +109,7 @@ export default function (pi: ExtensionAPI) {
 			}
 			if (run.exitCode !== 0) {
 				violations.push(
-					`gate \`${gate}\` failed (exit ${run.exitCode}):\n${tail(run.output)}`,
+					`gate \`${gate}\` failed (exit ${run.exitCode}):\n${clipTail(run.output, MAX_TAIL_LINES, MAX_LINE_CHARS)}`,
 				);
 				break; // stop at the first failure, like the project's own verify pipeline
 			}
