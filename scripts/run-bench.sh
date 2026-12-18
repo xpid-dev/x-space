@@ -600,7 +600,7 @@ run_milestone() {
 				--agent-dir /tmp/pi-agent \
 				--approve \
 				--no-skills --skill /tmp/pi-agent/skills \
-				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts -e /tmp/pi-agent/extensions/test-determinism.ts -e /tmp/pi-agent/extensions/state-handoff.ts -e /tmp/pi-agent/extensions/garden-report.ts \
+				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts -e /tmp/pi-agent/extensions/test-determinism.ts -e /tmp/pi-agent/extensions/state-handoff.ts -e /tmp/pi-agent/extensions/garden-report.ts -e /tmp/pi-agent/extensions/defect-registry.ts \
 				--no-prompt-templates --no-themes \
 				--session "/sessions/m${BENCH_MILESTONE}.jsonl" \
 				--provider "${BENCH_PROVIDER}" \

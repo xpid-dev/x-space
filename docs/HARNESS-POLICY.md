@@ -90,6 +90,35 @@ tree is dirty, or evidence is missing.
 Errored and aborted runs are hard exits: the guard spends no gate time and no
 continuations on them.
 
+### `defects` — corrections become permanent checks
+
+Consumed by `pi-config/extensions/defect-registry.ts`. The project records
+every defect worth encoding in a registry file — an id, a short summary, and
+the check command that catches it. The harness supplies the workflow, never
+the test content:
+
+- **Read on entry:** on the first run of a session the registry entries are
+  injected into the conversation (the known defect classes and their
+  permanent checks), with the instruction to encode any defect fixed during
+  the session the same way.
+- **Enforced at completion:** every registry check runs at the settle
+  boundary; a red check is a completion violation, so an encoded defect check
+  can never silently rot. All entries run (not just the first), so the agent
+  sees every red check at once.
+
+The registry file is a JSON array of `{ id, summary?, check, found? }` objects.
+A missing file is fine (nothing encoded yet); a malformed registry (not an
+array, or an entry without `id`/`check`) disables the mechanism rather than
+half-enforcing it.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `registry` | string | — (required) | Workspace-relative path to the JSON defect registry. |
+| `timeoutSeconds` | number | `300` | Per-check hang-killer; a timeout counts as a violation. |
+| `maxInjectEntries` | number | `10` | Cap on registry entries injected on entry; the rest are summarized. |
+| `maxContinuations` | number | `2` | Bounded continuations on a red check; after the limit the harness stops and flags. |
+| `flagPath` | string | `.harness/defects-flagged.json` | Where the exhausted-budget flag is written. |
+
 ### `tests` — deterministic-test enforcement
 
 Consumed by `pi-config/extensions/test-determinism.ts` (in-run feedback) and

@@ -898,5 +898,225 @@ await test("garden-report skips errored or aborted runs", async () => {
 	});
 });
 
+// ---------------------------------------------------------------------------
+// defect-registry extension
+// ---------------------------------------------------------------------------
+
+const defectsPolicy = {
+	defects: {
+		registry: "defects.json",
+		timeoutSeconds: 5,
+		maxInjectEntries: 10,
+		maxContinuations: 2,
+		flagPath: ".harness/defects-flagged.json",
+	},
+};
+
+/** Mock exec for defect-registry: dispatches registry checks (bash -lc). */
+function defectsExec(results = {}) {
+	return (_command, args) => {
+		const script = args[1] ?? "";
+		for (const [needle, result] of Object.entries(results)) {
+			if (script.includes(needle)) {
+				return {
+					stdout: result.text ?? "",
+					stderr: "",
+					code: result.exitCode ?? 0,
+					killed: false,
+					truncated: false,
+				};
+			}
+		}
+		return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+	};
+}
+
+async function loadDefectRegistry() {
+	const { default: defectRegistry } = await import(`${EXTENSIONS_DIR}defect-registry.ts`);
+	return defectRegistry;
+}
+
+await test("defect-registry stays disabled without a defects policy", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers, execCalls } = createMockPi();
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(inject, undefined);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+		assert.equal(execCalls.length, 0);
+	});
+});
+
+await test("defect-registry is inert without a registry file", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		const { pi, handlers, execCalls } = createMockPi();
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(inject, undefined, "no registry file means nothing to inject");
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+		assert.equal(execCalls.length, 0, "no checks run without a registry");
+	});
+});
+
+await test("defect-registry disables itself on a malformed registry", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(join(dir, "defects.json"), '[{"summary": "no id or check"}]');
+		const { pi, handlers, execCalls } = createMockPi();
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(inject, undefined, "a malformed registry must not half-enforce");
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+		assert.equal(execCalls.length, 0);
+	});
+});
+
+await test("defect-registry injects entries on the first run only, with the encode instruction", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([
+				{ id: "timing-race", summary: "wall-clock waits in specs", check: "check-timing", found: "v1" },
+				{ id: "stale-save-key", check: "check-save-key" },
+			]),
+		);
+		const { pi, handlers } = createMockPi();
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const first = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.ok(first, "registry is injected on entry");
+		assert.equal(first.message.customType, "harness-defects");
+		assert.match(first.message.content, /2 defect\(s\) are encoded/);
+		assert.match(first.message.content, /timing-race — wall-clock waits in specs/);
+		assert.match(first.message.content, /permanent check: `check-timing`/);
+		assert.match(first.message.content, /stale-save-key/);
+		assert.match(first.message.content, /add an entry to defects\.json/);
+		const second = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(second, undefined, "no re-injection on later runs");
+	});
+});
+
+await test("defect-registry blocks settle when a defect check is red", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
+		);
+		const { pi, handlers } = createMockPi(
+			defectsExec({ "check-timing": { exitCode: 1, text: "tests/e2e/race.spec.ts:9: timing-based wait" } }),
+		);
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result, "red defect check is intercepted");
+		assert.equal(result.continue, true);
+		const note = result.entries[result.entries.length - 1];
+		assert.equal(note.customType, "defect-registry");
+		assert.match(note.content, /defect check `timing-race` is red \(exit 1\)/);
+		assert.match(note.content, /tests\/e2e\/race\.spec\.ts:9: timing-based wait/);
+		assert.match(note.content, /Continuation 1 of 2/);
+	});
+});
+
+await test("defect-registry allows settle when every defect check is green", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
+		);
+		const { pi, handlers } = createMockPi(defectsExec({ "check-timing": { exitCode: 0 } }));
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined, "green checks settle cleanly");
+	});
+});
+
+await test("defect-registry runs every entry, not just the first red one", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([
+				{ id: "one", check: "check-one" },
+				{ id: "two", check: "check-two" },
+			]),
+		);
+		const ran = [];
+		const exec = (_command, args) => {
+			const script = args[1] ?? "";
+			ran.push(script);
+			return { stdout: "", stderr: "", code: script.includes("check-two") ? 1 : 0, killed: false, truncated: false };
+		};
+		const { pi, handlers } = createMockPi(exec);
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result);
+		assert.match(result.entries[result.entries.length - 1].content, /defect check `two` is red/);
+		assert.ok(ran.includes("check-one"), "the green check still ran");
+		assert.ok(ran.includes("check-two"), "both entries ran");
+	});
+});
+
+await test("defect-registry flags after the continuation budget is exhausted", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
+		);
+		const { pi, handlers } = createMockPi(defectsExec({ "check-timing": { exitCode: 1 } }));
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(third.continue, false);
+		assert.ok(existsSync(join(dir, ".harness", "defects-flagged.json")), "operator flag written");
+	});
+});
+
+await test("defect-registry skips errored or aborted runs", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, defectsPolicy);
+		writeFileSync(join(dir, "defects.json"), JSON.stringify([{ id: "x", check: "check-x" }]));
+		const { pi, handlers, execCalls } = createMockPi();
+		const defectRegistry = await loadDefectRegistry();
+		defectRegistry(pi);
+		const ctx = makeContext(dir);
+		for (const outcome of ["aborted", "error"]) {
+			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
+			assert.equal(result, undefined);
+		}
+		assert.equal(execCalls.length, 0, "no check time on hard exits");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
