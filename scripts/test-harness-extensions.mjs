@@ -13,7 +13,7 @@
  * install. Run: node scripts/test-harness-extensions.mjs
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, mkdirSync, utimesSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -530,6 +530,161 @@ await test("test-determinism skips edits outside the test include globs", async 
 		const inside = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), ctx);
 		assert.ok(inside, "a test-file edit triggers the determinism check");
 		assert.equal(execCalls.length, 1);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// state-handoff extension
+// ---------------------------------------------------------------------------
+
+const handoffPolicy = {
+	handoff: {
+		path: ".harness/handoff.md",
+		maxChars: 8000,
+		maxContinuations: 2,
+		flagPath: ".harness/handoff-flagged.json",
+	},
+};
+
+function beforeAgentStartEvent() {
+	return { type: "before_agent_start", messageType: "user", prompt: "Execute Milestone 1 now." };
+}
+
+await test("state-handoff stays disabled without a handoff policy", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(inject, undefined);
+		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(settle, undefined);
+	});
+});
+
+await test("state-handoff injects the artifact on the first run only", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, ".harness", "handoff.md"), "## State\nMilestone 1 done; engine loop works.");
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const first = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.ok(first, "artifact is injected on entry");
+		assert.equal(first.message.customType, "harness-handoff");
+		assert.equal(first.message.display, true);
+		assert.match(first.message.content, /Milestone 1 done; engine loop works/);
+		assert.match(first.message.content, /Update it/);
+		const second = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(second, undefined, "no re-injection on later runs");
+	});
+});
+
+await test("state-handoff does not inject when the artifact is missing", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
+		assert.equal(inject, undefined);
+	});
+});
+
+await test("state-handoff blocks settle on a missing artifact, then flags after the budget", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+
+		const first = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(first, "missing artifact is intercepted");
+		assert.equal(first.continue, true);
+		const note = first.entries[first.entries.length - 1];
+		assert.equal(note.customType, "state-handoff");
+		assert.match(note.content, /handoff artifact is missing: \.harness\/handoff\.md/);
+		assert.match(note.content, /Write the handoff artifact, then finish\./);
+		assert.match(note.content, /Continuation 1 of 2/);
+
+		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(third.continue, false, "budget exhausted stops requesting continuations");
+		assert.match(third.entries[third.entries.length - 1].content, /flagged in \.harness\/handoff-flagged\.json/);
+		assert.ok(existsSync(join(dir, ".harness", "handoff-flagged.json")), "operator flag written");
+	});
+});
+
+await test("state-handoff blocks settle on a stale artifact", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		const artifact = join(dir, ".harness", "handoff.md");
+		writeFileSync(artifact, "old state from a previous session");
+		// Backdate the artifact so it predates the session.
+		const past = new Date(Date.now() - 60_000);
+		utimesSync(artifact, past, past);
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result);
+		assert.match(result.entries[result.entries.length - 1].content, /handoff artifact is stale/);
+	});
+});
+
+await test("state-handoff blocks settle on an empty artifact", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, ".harness", "handoff.md"), "   \n");
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.ok(result);
+		assert.match(result.entries[result.entries.length - 1].content, /handoff artifact is empty/);
+	});
+});
+
+await test("state-handoff allows settle when the artifact was written this session", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, ".harness", "handoff.md"), "fresh state written during this session");
+		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
+		assert.equal(result, undefined, "fresh artifact settles cleanly");
+	});
+});
+
+await test("state-handoff skips errored or aborted runs", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, handoffPolicy);
+		const { pi, handlers } = createMockPi();
+		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
+		stateHandoff(pi);
+		const ctx = makeContext(dir);
+		for (const outcome of ["aborted", "error"]) {
+			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
+			assert.equal(result, undefined);
+		}
 	});
 });
 
