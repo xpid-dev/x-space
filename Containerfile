@@ -72,7 +72,10 @@ RUN rm -rf \
       /opt/starter/static/version.json \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/collect-garden.mjs
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/collect-garden.mjs \
+    && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
+    && ln -sf /opt/bench-scripts/collect-garden.mjs /usr/local/bin/collect-garden.mjs \
+    && ln -sf /opt/bench-scripts/run-probes.sh /usr/local/bin/run-probes.sh
 
 ENV HARNESS_SCRIPTS=/opt/bench-scripts \
     PATH="/opt/bench-scripts:${PATH}"
