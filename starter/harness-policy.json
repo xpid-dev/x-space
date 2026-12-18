@@ -37,6 +37,17 @@
 		"maxViolations": 20,
 		"logPath": ".harness/test-determinism.log"
 	},
+	"garden": {
+		"include": ["src/**"],
+		"markers": ["TODO", "FIXME", "HACK", "XXX"],
+		"churn": true,
+		"metrics": [],
+		"timeoutSeconds": 120,
+		"maxContinuations": 2,
+		"logPath": ".harness/garden.json",
+		"metricsLogDir": ".harness/garden",
+		"flagPath": ".harness/garden-flagged.json"
+	},
 	"handoff": {
 		"path": ".harness/handoff.md",
 		"maxChars": 8000,
