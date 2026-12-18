@@ -468,5 +468,70 @@ await test("completion-guard skips errored or aborted runs", async () => {
 	});
 });
 
+// ---------------------------------------------------------------------------
+// test-determinism extension
+// ---------------------------------------------------------------------------
+
+const testsPolicy = {
+	tests: {
+		include: ["tests/**", "src/**/*.test.ts"],
+		forbidden: [{ pattern: "waitForTimeout\\s*\\(", message: "timing-based wait" }],
+		syncPrimitive: "the test seam",
+		command: "python3 check-test-determinism.py .",
+		timeoutSeconds: 5,
+		maxViolations: 20,
+		debounceMs: 5,
+		logPath: ".harness/test-determinism.log",
+	},
+};
+
+await test("test-determinism stays disabled without a policy file", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers, execCalls } = createMockPi();
+		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
+		testDeterminism(pi);
+		const result = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), makeContext(dir));
+		assert.equal(result, undefined);
+		assert.equal(execCalls.length, 0);
+	});
+});
+
+await test("test-determinism reports a newly introduced violation after a test edit", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, testsPolicy);
+		const { pi, handlers } = createMockPi(scriptedExec([
+			{ text: "" }, // warm-up baseline: clean suite
+			{ text: "tests/e2e/game.spec.ts:12: timing-based wait; use the test seam instead\n", exitCode: 1 },
+		]));
+		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
+		testDeterminism(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		const result = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), ctx);
+		const text = result.content.map((part) => part.text).join("\n");
+		assert.match(text, /1 new violation\(s\)/);
+		assert.match(text, /timing-based wait/);
+		assert.match(text, /use the test seam instead/);
+		assert.match(text, /timing-based waits do not count/);
+	});
+});
+
+await test("test-determinism skips edits outside the test include globs", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, testsPolicy);
+		const { pi, handlers, execCalls } = createMockPi();
+		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
+		testDeterminism(pi);
+		const ctx = makeContext(dir);
+		const outside = await fire(handlers, "tool_result", editResult("src/lib/engine/game.ts"), ctx);
+		assert.equal(outside, undefined);
+		assert.equal(execCalls.length, 0);
+		const inside = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), ctx);
+		assert.ok(inside, "a test-file edit triggers the determinism check");
+		assert.equal(execCalls.length, 1);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

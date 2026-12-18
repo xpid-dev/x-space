@@ -8,7 +8,10 @@
 		"logPath": ".harness/verification.log"
 	},
 	"completion": {
-		"gates": ["npm run verify"],
+		"gates": [
+			"python3 /opt/bench-scripts/check-test-determinism.py .",
+			"npm run verify"
+		],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
 		"evidence": [
@@ -19,6 +22,20 @@
 		"maxContinuations": 2,
 		"logPath": ".harness/completion-gates.log",
 		"flagPath": ".harness/completion-flagged.json"
+	},
+	"tests": {
+		"include": ["tests/**", "src/**/*.test.ts", "src/**/*.spec.ts"],
+		"forbidden": [
+			{ "pattern": "waitForTimeout\\s*\\(", "message": "timing-based wait" },
+			{ "pattern": "\\bsleep\\s*\\(", "message": "blind sleep" },
+			{ "pattern": "\\bsetTimeout\\s*\\(", "message": "wall-clock timer in test code" },
+			{ "pattern": "\\bsetInterval\\s*\\(", "message": "wall-clock timer in test code" }
+		],
+		"syncPrimitive": "the test seam (force outcomes, assert settled state)",
+		"command": "python3 /opt/bench-scripts/check-test-determinism.py .",
+		"timeoutSeconds": 60,
+		"maxViolations": 20,
+		"logPath": ".harness/test-determinism.log"
 	},
 	"probes": [
 		{

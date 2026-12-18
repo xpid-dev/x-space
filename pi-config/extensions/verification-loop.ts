@@ -17,12 +17,14 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { getNumber, getString, getStringArray, getSection, loadPolicy } from "./lib/policy.ts";
 import {
 	clipLine,
+	createCoalescedScheduler,
 	diffOutputLines,
 	matchesAnyGlob,
 	normalizeOutputLines,
 	runCommand,
 	toRelativePosix,
 	writeCheckLog,
+	type CoalescedScheduler,
 } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 300;
@@ -49,11 +51,7 @@ export default function (pi: ExtensionAPI) {
 	let cached: VerificationConfig | undefined;
 	let disabledReason: string | undefined;
 	let baseline: string[] | undefined;
-	/** Serializes check runs so parallel tool batches never overlap. */
-	let queue: Promise<unknown> = Promise.resolve();
-	let pending:
-		| { promise: Promise<Verdict>; resolve: (verdict: Verdict) => void; timer: ReturnType<typeof setTimeout> }
-		| undefined;
+	let scheduler: CoalescedScheduler<Verdict> | undefined;
 
 	function getConfig(cwd: string): VerificationConfig | undefined {
 		if (cached) return cached;
@@ -145,7 +143,7 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	/**
-	 * runAndDiff never rejects: a runner bug must not poison the serialized
+	 * runAndDiff never rejects: a runner bug must not poison the scheduler
 	 * queue or strand a waiting tool-result handler.
 	 */
 	async function safeRunAndDiff(ctx: ExtensionContext): Promise<Verdict> {
@@ -157,28 +155,9 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
-	/**
-	 * Coalesce a burst of edits into one check run: the first edit schedules,
-	 * siblings within the debounce window join the same verdict.
-	 */
-	function scheduleVerdict(ctx: ExtensionContext): Promise<Verdict> {
-		if (pending) return pending.promise;
-		let resolve!: (verdict: Verdict) => void;
-		const promise = new Promise<Verdict>((resolver) => {
-			resolve = resolver;
-		});
-		const config = getConfig(ctx.cwd);
-		const debounceMs = config?.debounceMs ?? DEFAULT_DEBOUNCE_MS;
-		const timer = setTimeout(() => {
-			const batch = pending;
-			pending = undefined;
-			if (!batch) return;
-			queue = queue.then(async () => {
-				batch.resolve(await safeRunAndDiff(ctx));
-			});
-		}, debounceMs);
-		pending = { promise, resolve, timer };
-		return promise;
+	function getScheduler(config: VerificationConfig): CoalescedScheduler<Verdict> {
+		if (!scheduler) scheduler = createCoalescedScheduler<Verdict>(config.debounceMs);
+		return scheduler;
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
@@ -186,15 +165,16 @@ export default function (pi: ExtensionAPI) {
 		// the first edit of the session usually gets a true diff instead of a
 		// baseline-establishing run.
 		baseline = undefined;
-		if (pending) clearTimeout(pending.timer);
-		pending = undefined;
-		if (!getConfig(ctx.cwd)) return;
-		queue = queue.then(() => safeRunAndDiff(ctx));
+		scheduler?.cancel();
+		scheduler = undefined;
+		const config = getConfig(ctx.cwd);
+		if (!config) return;
+		getScheduler(config).enqueue(() => safeRunAndDiff(ctx));
 	});
 
 	pi.on("session_shutdown", async () => {
-		if (pending) clearTimeout(pending.timer);
-		pending = undefined;
+		scheduler?.cancel();
+		scheduler = undefined;
 	});
 
 	pi.on("tool_result", async (event, ctx) => {
@@ -207,7 +187,9 @@ export default function (pi: ExtensionAPI) {
 			const relativePath = toRelativePosix(rawPath, ctx.cwd);
 			if (!matchesAnyGlob(relativePath, config.watch)) return undefined;
 		}
-		const verdict = await scheduleVerdict(ctx);
+		// Coalesce a burst of edits into one check run: the first edit
+		// schedules, siblings within the debounce window join the same verdict.
+		const verdict = await getScheduler(config).schedule(() => safeRunAndDiff(ctx));
 		if (verdict.kind === "disabled" || verdict.text === "") return undefined;
 		const content = [...event.content, { type: "text" as const, text: `\n${verdict.text}` }];
 		return event.structuredContent !== undefined
