@@ -1,0 +1,670 @@
+/**
+ * Milestone settle coordinator — unified completion, handoff, defect ratchet,
+ * and blocking-metric enforcement at `agent_before_settle`.
+ *
+ * Replaces four uncoordinated settle hooks with one ordered pipeline and one
+ * shared continuation budget:
+ *   Entry (`before_agent_start`):
+ *     - Injects prior handoff content (or Session 1 creation requirement) and
+ *       any encoded defect-registry checks once per session.
+ *   Settle (`agent_before_settle`, `outcome === "completed"` only):
+ *     - Phase 0: best-effort cleanup of configured orphan process patterns.
+ *     - Phase 1 (instant local invariants): handoff freshness (content hash +
+ *       mtime) & non-emptiness, plus clean git working tree. Fails fast before
+ *       running expensive gates.
+ *     - Phase 2 (defect ratchet): verifies baseline defect entries were not
+ *       removed/weakened/corrupted and runs non-duplicate defect checks.
+ *     - Phase 3 (heavy gates): runs `completion.gates` in order (stop at first
+ *       failure), verifies `completion.evidence` files, and runs blocking
+ *       `garden.metrics`.
+ *     - Phase 4: single shared bounded-continuation & flag verdict.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type {
+	AgentBeforeSettleEvent,
+	BeforeAgentStartEvent,
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import {
+	getBoolean,
+	getNumber,
+	getSection,
+	getString,
+	getStringArray,
+	loadPolicy,
+} from "./lib/policy.ts";
+import { createSettleEnforcement } from "./lib/settle.ts";
+import { clipTail, runCommand } from "./lib/verification.ts";
+
+const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
+const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
+const DEFAULT_GARDEN_TIMEOUT_SECONDS = 120;
+const DEFAULT_MAX_CONTINUATIONS = 2;
+const DEFAULT_MAX_HANDOFF_CHARS = 8000;
+const DEFAULT_MAX_INJECT_ENTRIES = 10;
+const DEFAULT_FLAG_PATH = ".harness/settle-flagged.json";
+const MAX_TAIL_LINES = 40;
+const MAX_LINE_CHARS = 200;
+const MAX_DIRTY_PATHS = 20;
+
+const FORBIDDEN_PKILL_PATTERNS = new Set(["", ".", "node", "pi", "svelte-mcp", "bash", "sh"]);
+
+interface CompletionConfig {
+	gates: string[];
+	timeoutSeconds: number;
+	requireCleanTree: boolean;
+	evidence: string[] | undefined;
+	orphanProcessPatterns: string[] | undefined;
+	maxContinuations: number;
+	logPath: string;
+	flagPath: string;
+}
+
+interface HandoffConfig {
+	path: string;
+	maxChars: number;
+	maxContinuations: number;
+	flagPath: string;
+}
+
+interface DefectsConfig {
+	registryPath: string;
+	timeoutSeconds: number;
+	maxContinuations: number;
+	maxInjectEntries: number;
+	flagPath: string;
+}
+
+interface BlockingMetric {
+	name: string;
+	command: string;
+}
+
+interface GardenBlockingConfig {
+	metrics: BlockingMetric[];
+	timeoutSeconds: number;
+	maxContinuations: number;
+	flagPath: string;
+}
+
+interface SettleConfig {
+	completion: CompletionConfig | undefined;
+	handoff: HandoffConfig | undefined;
+	defects: DefectsConfig | undefined;
+	garden: GardenBlockingConfig | undefined;
+	maxContinuations: number;
+	flagPath: string;
+}
+
+interface HandoffBaseline {
+	exists: boolean;
+	mtimeMs: number;
+	sha256: string;
+}
+
+interface DefectEntry {
+	id: string;
+	summary: string | undefined;
+	check: string;
+	found: string | undefined;
+}
+
+interface DefectParseResult {
+	exists: boolean;
+	entries: DefectEntry[];
+	error: string | undefined;
+}
+
+function sha256Hex(text: string): string {
+	return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function parseDefectRegistry(cwd: string, registryPath: string): DefectParseResult {
+	const fullPath = join(cwd, registryPath);
+	if (!existsSync(fullPath)) {
+		return { exists: false, entries: [], error: undefined };
+	}
+	let raw: string;
+	try {
+		raw = readFileSync(fullPath, "utf8");
+	} catch (err) {
+		return {
+			exists: true,
+			entries: [],
+			error: `defect registry ${registryPath} could not be read: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	}
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch (err) {
+		return {
+			exists: true,
+			entries: [],
+			error: `defect registry ${registryPath} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	}
+	if (!Array.isArray(parsed)) {
+		return {
+			exists: true,
+			entries: [],
+			error: `defect registry ${registryPath} must be a JSON array of entries`,
+		};
+	}
+	const entries: DefectEntry[] = [];
+	for (const item of parsed) {
+		if (item === null || typeof item !== "object" || Array.isArray(item)) {
+			return {
+				exists: true,
+				entries: [],
+				error: `defect registry ${registryPath}: entries must be objects`,
+			};
+		}
+		const record = item as Record<string, unknown>;
+		const id = typeof record.id === "string" ? record.id.trim() : "";
+		const check = typeof record.check === "string" ? record.check.trim() : "";
+		if (!id || !check) {
+			return {
+				exists: true,
+				entries: [],
+				error: `defect registry ${registryPath}: every entry needs an id and a check command`,
+			};
+		}
+		entries.push({
+			id,
+			summary: typeof record.summary === "string" ? record.summary : undefined,
+			check,
+			found: typeof record.found === "string" ? record.found : undefined,
+		});
+	}
+	return { exists: true, entries, error: undefined };
+}
+
+function readHandoffState(cwd: string, relPath: string): {
+	exists: boolean;
+	content: string | undefined;
+	mtimeMs: number;
+	sha256: string;
+} {
+	const fullPath = join(cwd, relPath);
+	if (!existsSync(fullPath)) {
+		return { exists: false, content: undefined, mtimeMs: 0, sha256: "" };
+	}
+	try {
+		const content = readFileSync(fullPath, "utf8");
+		const mtimeMs = statSync(fullPath).mtimeMs;
+		return { exists: true, content, mtimeMs, sha256: sha256Hex(content) };
+	} catch {
+		return { exists: true, content: undefined, mtimeMs: 0, sha256: "" };
+	}
+}
+
+export default function (pi: ExtensionAPI) {
+	let cached: SettleConfig | undefined;
+	let disabledReason: string | undefined;
+	let enforcement: ReturnType<typeof createSettleEnforcement> | undefined;
+	let injectedThisSession = false;
+	let handoffBaseline: HandoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
+	let defectsBaseline: DefectEntry[] = [];
+
+	function getConfig(cwd: string): SettleConfig | undefined {
+		if (cached) return cached;
+		if (disabledReason !== undefined) return undefined;
+		const { policy, error, path } = loadPolicy(cwd);
+		if (!policy) {
+			disabledReason = error ?? "unusable policy";
+			return undefined;
+		}
+
+		const cSection = getSection(policy, "completion");
+		const cGates = getStringArray(cSection, "gates");
+		const cEvidence = getStringArray(cSection, "evidence");
+		const completion: CompletionConfig | undefined =
+			cSection && (cGates || cEvidence || typeof cSection.requireCleanTree === "boolean")
+				? {
+						gates: cGates ?? [],
+						timeoutSeconds: getNumber(
+							cSection,
+							"timeoutSeconds",
+							DEFAULT_GATE_TIMEOUT_SECONDS,
+						),
+						requireCleanTree: getBoolean(cSection, "requireCleanTree", true),
+						evidence: cEvidence,
+						orphanProcessPatterns: getStringArray(cSection, "orphanProcessPatterns"),
+						maxContinuations: getNumber(
+							cSection,
+							"maxContinuations",
+							DEFAULT_MAX_CONTINUATIONS,
+						),
+						logPath: getString(cSection, "logPath") ?? ".harness/completion-gates.log",
+						flagPath: getString(cSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+					}
+				: undefined;
+
+		const hSection = getSection(policy, "handoff");
+		const hPath = getString(hSection, "path");
+		const handoff: HandoffConfig | undefined = hPath
+			? {
+					path: hPath,
+					maxChars: getNumber(hSection, "maxChars", DEFAULT_MAX_HANDOFF_CHARS),
+					maxContinuations: getNumber(
+						hSection,
+						"maxContinuations",
+						DEFAULT_MAX_CONTINUATIONS,
+					),
+					flagPath: getString(hSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+				}
+			: undefined;
+
+		const dSection = getSection(policy, "defects");
+		const dRegistry = getString(dSection, "registry");
+		const defects: DefectsConfig | undefined = dRegistry
+			? {
+					registryPath: dRegistry,
+					timeoutSeconds: getNumber(
+						dSection,
+						"timeoutSeconds",
+						DEFAULT_DEFECT_TIMEOUT_SECONDS,
+					),
+					maxContinuations: getNumber(
+						dSection,
+						"maxContinuations",
+						DEFAULT_MAX_CONTINUATIONS,
+					),
+					maxInjectEntries: getNumber(
+						dSection,
+						"maxInjectEntries",
+						DEFAULT_MAX_INJECT_ENTRIES,
+					),
+					flagPath: getString(dSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+				}
+			: undefined;
+
+		const gSection = getSection(policy, "garden");
+		const blockingMetrics: BlockingMetric[] = [];
+		if (gSection && Array.isArray(gSection.metrics)) {
+			for (const raw of gSection.metrics) {
+				if (raw === null || typeof raw !== "object") continue;
+				const rec = raw as Record<string, unknown>;
+				const name = typeof rec.name === "string" ? rec.name.trim() : "";
+				const command = typeof rec.command === "string" ? rec.command.trim() : "";
+				if (name && command && rec.mode === "blocking") {
+					blockingMetrics.push({ name, command });
+				}
+			}
+		}
+		const garden: GardenBlockingConfig | undefined =
+			blockingMetrics.length > 0
+				? {
+						metrics: blockingMetrics,
+						timeoutSeconds: getNumber(
+							gSection,
+							"timeoutSeconds",
+							DEFAULT_GARDEN_TIMEOUT_SECONDS,
+						),
+						maxContinuations: getNumber(
+							gSection,
+							"maxContinuations",
+							DEFAULT_MAX_CONTINUATIONS,
+						),
+						flagPath: getString(gSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+					}
+				: undefined;
+
+		if (!completion && !handoff && !defects && !garden) {
+			disabledReason = `no completion, handoff, defects, or blocking garden rules in ${path}`;
+			return undefined;
+		}
+
+		cached = {
+			completion,
+			handoff,
+			defects,
+			garden,
+			maxContinuations:
+				completion?.maxContinuations ??
+				handoff?.maxContinuations ??
+				defects?.maxContinuations ??
+				garden?.maxContinuations ??
+				DEFAULT_MAX_CONTINUATIONS,
+			flagPath:
+				completion?.flagPath ??
+				handoff?.flagPath ??
+				defects?.flagPath ??
+				garden?.flagPath ??
+				DEFAULT_FLAG_PATH,
+		};
+		return cached;
+	}
+
+	function getEnforcement(config: SettleConfig) {
+		if (!enforcement) {
+			enforcement = createSettleEnforcement({
+				mechanism: "milestone settle",
+				customType: "milestone-settle",
+				maxContinuations: config.maxContinuations,
+				flagPath: config.flagPath,
+				remedy: ["Resolve the issues above, re-verify, and commit before finishing."],
+			});
+		}
+		return enforcement;
+	}
+
+	function captureBaselines(cwd: string, config: SettleConfig): void {
+		if (config.handoff) {
+			const state = readHandoffState(cwd, config.handoff.path);
+			handoffBaseline = {
+				exists: state.exists,
+				mtimeMs: state.mtimeMs,
+				sha256: state.sha256,
+			};
+		} else {
+			handoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
+		}
+
+		if (config.defects) {
+			const parsed = parseDefectRegistry(cwd, config.defects.registryPath);
+			defectsBaseline = parsed.error ? [] : parsed.entries;
+		} else {
+			defectsBaseline = [];
+		}
+	}
+
+	pi.on("session_start", async (_event, ctx) => {
+		injectedThisSession = false;
+		const config = getConfig(ctx.cwd);
+		if (!config) return;
+		getEnforcement(config).reset();
+		captureBaselines(ctx.cwd, config);
+	});
+
+	pi.on("before_agent_start", async (_event: BeforeAgentStartEvent, ctx: ExtensionContext) => {
+		if (injectedThisSession) return undefined;
+		injectedThisSession = true;
+		const config = getConfig(ctx.cwd);
+		if (!config) return undefined;
+
+		const parts: string[] = [];
+
+		if (config.handoff) {
+			const state = readHandoffState(ctx.cwd, config.handoff.path);
+			if (state.exists && state.content && state.content.trim() !== "") {
+				const clipped =
+					state.content.length > config.handoff.maxChars
+						? `${state.content.slice(0, config.handoff.maxChars)}\n… [clipped at ${config.handoff.maxChars} characters]`
+						: state.content;
+				parts.push(
+					`[harness handoff] State artifact from the previous session (${config.handoff.path}). ` +
+						`Update it with what this session changes before finishing:\n\n${clipped}`,
+				);
+			} else {
+				parts.push(
+					`[harness handoff] Before finishing this milestone, write a concise handoff note to ` +
+						`${config.handoff.path} summarizing what was implemented, verified, and left for the next session.`,
+				);
+			}
+		}
+
+		if (config.defects) {
+			const parsed = parseDefectRegistry(ctx.cwd, config.defects.registryPath);
+			if (parsed.error) {
+				parts.push(
+					`[harness defect registry] ${parsed.error}. Repair ${config.defects.registryPath} before finishing.`,
+				);
+			} else if (parsed.entries.length > 0) {
+				const shown = parsed.entries.slice(0, config.defects.maxInjectEntries);
+				const lines = shown.map((entry) => {
+					const summary = entry.summary ? ` — ${entry.summary}` : "";
+					return `- ${entry.id}${summary}\n  permanent check: \`${entry.check}\``;
+				});
+				if (parsed.entries.length > shown.length) {
+					lines.push(
+						`- … ${parsed.entries.length - shown.length} more in ${config.defects.registryPath}`,
+					);
+				}
+				parts.push(
+					`[harness defect registry] ${parsed.entries.length} permanent check(s) run at settle. ` +
+						`Do not reintroduce these defect classes:\n\n${lines.join("\n")}\n\n` +
+						`If you fix a defect class during this session, encode its permanent check in ${config.defects.registryPath}.`,
+				);
+			}
+		}
+
+		if (parts.length === 0) return undefined;
+		return {
+			message: {
+				customType: "harness-entry",
+				content: parts.join("\n\n---\n\n"),
+				display: true,
+			},
+		};
+	});
+
+	pi.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
+		if (event.outcome !== "completed") return undefined;
+		const config = getConfig(ctx.cwd);
+		if (!config) return undefined;
+
+		// Phase 0: best-effort cleanup of explicit orphan process patterns.
+		if (config.completion?.orphanProcessPatterns) {
+			for (const pattern of config.completion.orphanProcessPatterns) {
+				const trimmed = pattern.trim();
+				if (FORBIDDEN_PKILL_PATTERNS.has(trimmed) || /\b(?:pi|svelte-mcp)\b/.test(trimmed)) {
+					continue;
+				}
+				try {
+					await pi.exec("pkill", ["-f", trimmed], {
+						cwd: ctx.cwd,
+						signal: ctx.signal,
+					});
+				} catch {
+					// pkill missing or no matching process: safe to ignore.
+				}
+			}
+		}
+
+		const violations: string[] = [];
+		const extra: string[] = [];
+
+		// Phase 1: Instant local invariants (fail-fast before running heavy gates).
+		if (config.handoff) {
+			const state = readHandoffState(ctx.cwd, config.handoff.path);
+			if (!state.exists) {
+				violations.push(
+					`handoff artifact is missing: ${config.handoff.path} — write the state the next session needs`,
+				);
+			} else if (state.content === undefined) {
+				violations.push(`handoff artifact could not be read: ${config.handoff.path}`);
+			} else if (state.content.trim() === "") {
+				violations.push(
+					`handoff artifact is empty: ${config.handoff.path} — record the state the next session needs`,
+				);
+			} else if (
+				handoffBaseline.exists &&
+				state.sha256 === handoffBaseline.sha256 &&
+				state.mtimeMs === handoffBaseline.mtimeMs
+			) {
+				violations.push(
+					`handoff artifact is stale: ${config.handoff.path} has not been updated since this session started`,
+				);
+			}
+		}
+
+		if (config.completion?.requireCleanTree) {
+			try {
+				const status = await pi.exec("git", ["status", "--porcelain"], {
+					cwd: ctx.cwd,
+					signal: ctx.signal,
+				});
+				if (status.code === 0) {
+					const paths = status.stdout
+						.split("\n")
+						.map((l) => l.trim())
+						.filter((l) => l !== "");
+					if (paths.length > 0) {
+						const shown = paths.slice(0, MAX_DIRTY_PATHS).join(", ");
+						violations.push(
+							`working tree is dirty (${paths.length} path(s)): ${shown}` +
+								`${paths.length > MAX_DIRTY_PATHS ? ", …" : ""} — commit the milestone work`,
+						);
+					}
+				}
+			} catch {
+				// Not a git repository or git unavailable.
+			}
+		}
+
+		if (violations.length > 0) {
+			const result = getEnforcement(config).check(ctx.cwd, violations);
+			if (!result) return undefined;
+			return { entries: [...event.entries, ...result.entries], continue: result.continue };
+		}
+
+		// Phase 2: Defect registry ratchet & non-duplicate permanent checks.
+		if (config.defects) {
+			const parsed = parseDefectRegistry(ctx.cwd, config.defects.registryPath);
+			if (!parsed.exists && defectsBaseline.length > 0) {
+				violations.push(
+					`defect registry ${config.defects.registryPath} was removed (${defectsBaseline.length} baseline check(s) missing)`,
+				);
+			} else if (parsed.error) {
+				violations.push(parsed.error);
+			} else {
+				const currentById = new Map(parsed.entries.map((e) => [e.id, e]));
+				for (const base of defectsBaseline) {
+					const current = currentById.get(base.id);
+					if (!current) {
+						violations.push(
+							`defect registry ratchet: baseline entry \`${base.id}\` was deleted from ${config.defects.registryPath}`,
+						);
+					} else if (current.check !== base.check) {
+						violations.push(
+							`defect registry ratchet: baseline entry \`${base.id}\` check command was altered`,
+						);
+					}
+				}
+
+				if (violations.length === 0) {
+					const gateSet = new Set(config.completion?.gates ?? []);
+					for (const entry of parsed.entries) {
+						if (gateSet.has(entry.check)) continue;
+						const run = await runCommand(
+							pi,
+							ctx.cwd,
+							entry.check,
+							config.defects.timeoutSeconds,
+							ctx.signal,
+						);
+						if (run.error) {
+							violations.push(`defect check \`${entry.id}\` could not run: ${run.error}`);
+						} else if (run.timedOut) {
+							violations.push(
+								`defect check \`${entry.id}\` timed out after ${config.defects.timeoutSeconds}s`,
+							);
+						} else if (run.exitCode !== 0) {
+							violations.push(
+								`defect check \`${entry.id}\` is red (exit ${run.exitCode}):\n` +
+									clipTail(run.output, 20, MAX_LINE_CHARS),
+							);
+						}
+					}
+				}
+			}
+		}
+
+		if (violations.length > 0) {
+			const result = getEnforcement(config).check(ctx.cwd, violations);
+			if (!result) return undefined;
+			return { entries: [...event.entries, ...result.entries], continue: result.continue };
+		}
+
+		// Phase 3: Heavy completion gates, evidence files, & blocking garden metrics.
+		if (config.completion) {
+			const logParts: string[] = [];
+			for (const gate of config.completion.gates) {
+				const run = await runCommand(
+					pi,
+					ctx.cwd,
+					gate,
+					config.completion.timeoutSeconds,
+					ctx.signal,
+				);
+				logParts.push(
+					`# ${gate} @ ${new Date().toISOString()}\n` +
+						`# exit=${run.exitCode} duration=${(run.durationMs / 1000).toFixed(1)}s` +
+						`${run.timedOut ? " TIMED-OUT" : ""}${run.error ? ` error=${run.error}` : ""}\n\n` +
+						`${run.output}\n`,
+				);
+				if (run.error) {
+					violations.push(`gate \`${gate}\` could not run: ${run.error}`);
+					break;
+				}
+				if (run.timedOut) {
+					violations.push(
+						`gate \`${gate}\` timed out after ${config.completion.timeoutSeconds}s`,
+					);
+					break;
+				}
+				if (run.exitCode !== 0) {
+					violations.push(
+						`gate \`${gate}\` failed (exit ${run.exitCode}):\n` +
+							clipTail(run.output, MAX_TAIL_LINES, MAX_LINE_CHARS),
+					);
+					break;
+				}
+			}
+
+			if (config.completion.gates.length > 0) {
+				let gateLog = config.completion.logPath;
+				try {
+					const full = join(ctx.cwd, config.completion.logPath);
+					mkdirSync(dirname(full), { recursive: true });
+					writeFileSync(full, logParts.join("\n"), "utf8");
+				} catch {
+					gateLog = `${config.completion.logPath} (logging failed)`;
+				}
+				extra.push(`Gate output: ${gateLog}`);
+			}
+
+			if (violations.length === 0 && config.completion.evidence) {
+				for (const relativePath of config.completion.evidence) {
+					if (!existsSync(join(ctx.cwd, relativePath))) {
+						violations.push(`required evidence is missing: ${relativePath}`);
+					}
+				}
+			}
+		}
+
+		if (violations.length === 0 && config.garden) {
+			for (const metric of config.garden.metrics) {
+				const run = await runCommand(
+					pi,
+					ctx.cwd,
+					metric.command,
+					config.garden.timeoutSeconds,
+					ctx.signal,
+				);
+				if (run.error) {
+					violations.push(`garden metric \`${metric.name}\` could not run: ${run.error}`);
+				} else if (run.timedOut) {
+					violations.push(
+						`garden metric \`${metric.name}\` timed out after ${config.garden.timeoutSeconds}s`,
+					);
+				} else if (run.exitCode !== 0) {
+					violations.push(
+						`garden metric \`${metric.name}\` failed (blocking mode, exit ${run.exitCode}):\n` +
+							clipTail(run.output, 20, MAX_LINE_CHARS),
+					);
+				}
+			}
+		}
+
+		// Phase 4: Single shared settle verdict.
+		const result = getEnforcement(config).check(ctx.cwd, violations, extra);
+		if (!result) return undefined;
+		return { entries: [...event.entries, ...result.entries], continue: result.continue };
+	});
+}

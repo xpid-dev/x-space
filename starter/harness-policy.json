@@ -4,12 +4,14 @@
 		"timeoutSeconds": 300,
 		"watch": ["src/**"],
 		"maxNewErrors": 20,
-		"debounceMs": 1500,
+		"debounceMs": 150,
+		"quietWhenClean": true,
 		"logPath": ".harness/verification.log"
 	},
 	"boundary": {
 		"sourceGlobs": ["src/**"],
 		"checkCommand": "npm run check",
+		"verifyCommand": "npm run verify",
 		"bypassPatterns": [
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b",
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b"
@@ -18,10 +20,7 @@
 		"logPath": ".harness/boundary.log"
 	},
 	"completion": {
-		"gates": [
-			"python3 /opt/bench-scripts/check-test-determinism.py .",
-			"npm run verify"
-		],
+		"gates": ["check-test-determinism.mjs .", "npm run verify"],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
 		"evidence": [
@@ -29,9 +28,10 @@
 			".impeccable/review/tablet.png",
 			".impeccable/review/mobile.png"
 		],
+		"orphanProcessPatterns": ["vite preview"],
 		"maxContinuations": 2,
 		"logPath": ".harness/completion-gates.log",
-		"flagPath": ".harness/completion-flagged.json"
+		"flagPath": ".harness/settle-flagged.json"
 	},
 	"tests": {
 		"include": ["tests/**", "src/**/*.test.ts", "src/**/*.spec.ts"],
@@ -42,7 +42,7 @@
 			{ "pattern": "\\bsetInterval\\s*\\(", "message": "wall-clock timer in test code" }
 		],
 		"syncPrimitive": "the test seam (force outcomes, assert settled state)",
-		"command": "python3 /opt/bench-scripts/check-test-determinism.py .",
+		"command": "check-test-determinism.mjs .",
 		"timeoutSeconds": 60,
 		"maxViolations": 20,
 		"logPath": ".harness/test-determinism.log"
@@ -52,7 +52,7 @@
 		"timeoutSeconds": 300,
 		"maxInjectEntries": 10,
 		"maxContinuations": 2,
-		"flagPath": ".harness/defects-flagged.json"
+		"flagPath": ".harness/settle-flagged.json"
 	},
 	"garden": {
 		"include": ["src/**"],
@@ -61,20 +61,18 @@
 		"metrics": [],
 		"timeoutSeconds": 120,
 		"maxContinuations": 2,
-		"logPath": ".harness/garden.json",
-		"metricsLogDir": ".harness/garden",
-		"flagPath": ".harness/garden-flagged.json"
+		"flagPath": ".harness/settle-flagged.json"
 	},
 	"handoff": {
 		"path": ".harness/handoff.md",
 		"maxChars": 8000,
 		"maxContinuations": 2,
-		"flagPath": ".harness/handoff-flagged.json"
+		"flagPath": ".harness/settle-flagged.json"
 	},
 	"probes": [
 		{
 			"name": "runtime",
-			"command": "npm run build && node /opt/bench-scripts/capture_screenshots.mjs \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
+			"command": "npm run build && node \"${HARNESS_SCRIPTS:-/opt/bench-scripts}/capture_screenshots.mjs\" \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
 			"timeoutSeconds": 300
 		}
 	]

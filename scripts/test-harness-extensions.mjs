@@ -1,26 +1,49 @@
 #!/usr/bin/env node
 /**
- * Behavioral smoke tests for the harness extensions in pi-config/extensions/.
+ * Behavioral tests for the Node/Bun/TS/JS harness extensions and helper scripts.
  *
- * Each extension is loaded with a mock ExtensionAPI and driven through its
- * events (session_start, tool_result, ...) against a temporary workspace with
- * a harness-policy.json. Tests assert the observable contract: what gets
- * appended to tool results, what commands run, what gets logged, and that a
- * missing/invalid policy disables mechanisms instead of guessing.
- *
- * The extensions must stay runtime-package-free (type-only imports from the
- * Pi package) so this test runs with plain Node — no container, no Pi
- * install. Run: node scripts/test-harness-extensions.mjs
+ * Covers:
+ *   1. Shared verification libs (diff, ANSI strip, noise filter, globs, scheduler, runCommand)
+ *   2. check-test-determinism.mjs (lexical comment/string stripping, directives, pruning)
+ *   3. verification-loop.ts (quiet when clean, isError skip, coalescing, in-run determinism, relatedTestCommand)
+ *   4. boundary-guard.ts (ground-truth FS delta, zero read false positives, compound bypass, masked pipes)
+ *   5. milestone-settle.ts (entry injection, Phase 1 fail-fast, hash freshness, defect ratchet, deduplication, single budget)
+ *   6. loop-guard.ts (identical block/terminate, 2-cycle oscillation, failed-edit nudge)
+ *   7. run-probes.sh & collect-garden.mjs (cwd/abs path resolution, churn & marker delta)
+ *   8. Multi-extension portability test on a non-Svelte Node/TS fixture repo (Session 1 -> Session 2)
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, mkdirSync, utimesSync, writeFileSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const SCRIPTS_DIR = new URL(".", import.meta.url).pathname;
 const EXTENSIONS_DIR = new URL("../pi-config/extensions/", import.meta.url).pathname;
-const { diffOutputLines, globToRegExp, toRelativePosix } = await import(
-	`${EXTENSIONS_DIR}lib/verification.ts`
-);
+const CHECKER_SCRIPT = join(SCRIPTS_DIR, "check-test-determinism.mjs");
+const GARDEN_SCRIPT = join(SCRIPTS_DIR, "collect-garden.mjs");
+const PROBES_SCRIPT = join(SCRIPTS_DIR, "run-probes.sh");
+
+const {
+	createCoalescedScheduler,
+	diffOutputLines,
+	filterDiagnosticNoise,
+	globToRegExp,
+	runCommand,
+	stripAnsi,
+	toRelativePosix,
+} = await import(`${EXTENSIONS_DIR}lib/verification.ts`);
+
+const { stripJsCommentsAndStrings } = await import(CHECKER_SCRIPT);
 
 let passed = 0;
 let failed = 0;
@@ -50,10 +73,6 @@ function writePolicy(dir, policy) {
 	writeFileSync(join(dir, "harness-policy.json"), `${JSON.stringify(policy, null, 2)}\n`);
 }
 
-/**
- * Mock ExtensionAPI. `execImpl(command, args, options)` returns the fake
- * process result; by default every command succeeds with empty output.
- */
 function createMockPi(execImpl) {
 	const handlers = new Map();
 	const execCalls = [];
@@ -82,7 +101,51 @@ function makeContext(dir) {
 	return { cwd: dir, signal: new AbortController().signal };
 }
 
+/**
+ * Simulate Pi dispatching lifecycle hooks sequentially across registered handlers.
+ * Aggregates `agent_before_settle` proposals via `event.entries` and tracks `continue`.
+ */
 async function fire(handlers, event, payload, ctx) {
+	if (event === "agent_before_settle") {
+		let current = { ...payload, entries: [...(payload.entries ?? [])] };
+		let anyContinue;
+		let changed = false;
+		for (const handler of handlers.get(event) ?? []) {
+			const returned = await handler(current, ctx);
+			if (returned !== undefined) {
+				changed = true;
+				current = { ...current, entries: returned.entries ?? current.entries };
+				if (returned.continue === true) anyContinue = true;
+				else if (returned.continue === false && anyContinue === undefined) anyContinue = false;
+			}
+		}
+		if (!changed) return undefined;
+		return { entries: current.entries, continue: anyContinue ?? false };
+	}
+
+	if (event === "before_agent_start") {
+		const messages = [];
+		for (const handler of handlers.get(event) ?? []) {
+			const returned = await handler(payload, ctx);
+			if (returned?.message) messages.push(returned.message);
+		}
+		if (messages.length === 0) return undefined;
+		return messages.length === 1 ? { message: messages[0] } : { messages, message: messages[0] };
+	}
+
+	if (event === "tool_result") {
+		let current = payload;
+		let changed = false;
+		for (const handler of handlers.get(event) ?? []) {
+			const returned = await handler(current, ctx);
+			if (returned !== undefined) {
+				changed = true;
+				current = { ...current, ...returned };
+			}
+		}
+		return changed ? current : undefined;
+	}
+
 	let result;
 	for (const handler of handlers.get(event) ?? []) {
 		const returned = await handler(payload, ctx);
@@ -91,18 +154,36 @@ async function fire(handlers, event, payload, ctx) {
 	return result;
 }
 
-function editResult(path) {
+function editResult(path, isError = false) {
 	return {
 		type: "tool_result",
 		toolName: "edit",
 		toolCallId: `call-${Math.random().toString(36).slice(2)}`,
 		input: { path, edits: [{ oldText: "a", newText: "b" }] },
-		content: [{ type: "text", text: `Edited ${path}.` }],
+		content: [{ type: "text", text: isError ? `Edit failed on ${path}` : `Edited ${path}.` }],
+		isError,
+	};
+}
+
+function bashCall(command, toolCallId = `bash-${Math.random().toString(36).slice(2)}`) {
+	return {
+		toolName: "bash",
+		toolCallId,
+		input: { command },
+	};
+}
+
+function bashResult(command, toolCallId = `bash-${Math.random().toString(36).slice(2)}`) {
+	return {
+		type: "tool_result",
+		toolName: "bash",
+		toolCallId,
+		input: { command },
+		content: [{ type: "text", text: "(done)" }],
 		isError: false,
 	};
 }
 
-/** Scripted exec: one output per call; the last output repeats afterwards. */
 function scriptedExec(outputs) {
 	let index = 0;
 	return (_command, _args) => {
@@ -113,34 +194,28 @@ function scriptedExec(outputs) {
 			stderr: "",
 			code: output.exitCode ?? 0,
 			killed: output.killed === true,
-			truncated: false,
+			truncated: output.truncated === true,
 		};
 	};
 }
 
-const policyBase = {
-	verification: {
-		command: "npm run check",
-		timeoutSeconds: 5,
-		watch: ["src/**"],
-		maxNewErrors: 20,
-		debounceMs: 5,
-		logPath: ".harness/verification.log",
-	},
-};
+function gitInitRepo(dir, initialFiles = { "README.md": "init\n" }) {
+	execFileSync("git", ["init", "-b", "main", "--quiet"], { cwd: dir });
+	execFileSync("git", ["config", "user.name", "Test"], { cwd: dir });
+	execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: dir });
+	execFileSync("git", ["config", "commit.gpgsign", "false"], { cwd: dir });
+	for (const [rel, content] of Object.entries(initialFiles)) {
+		const full = join(dir, rel);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, content);
+	}
+	execFileSync("git", ["add", "-A"], { cwd: dir });
+	execFileSync("git", ["commit", "--quiet", "-m", "init"], { cwd: dir });
+}
 
 // ---------------------------------------------------------------------------
-// Library unit tests (pure functions)
+// 1. Shared verification library tests
 // ---------------------------------------------------------------------------
-
-await test("diffOutputLines reports only lines absent from the baseline", () => {
-	const diff = diffOutputLines(
-		["alpha:1:1 error A", "beta:2:2 error B"],
-		["alpha:1:1 error A", "beta:2:2 error B", "gamma:3:3 error C"],
-	);
-	assert.deepEqual(diff.added, ["gamma:3:3 error C"]);
-	assert.deepEqual(diff.removed, []);
-});
 
 await test("diffOutputLines is a multiset diff (repeats and resolutions)", () => {
 	const grew = diffOutputLines(["x"], ["x", "x", "y"]);
@@ -151,1106 +226,818 @@ await test("diffOutputLines is a multiset diff (repeats and resolutions)", () =>
 	assert.deepEqual(shrank.removed, ["x", "y"]);
 });
 
-await test("globToRegExp honors **, * segment boundaries, and {a,b} alternation", () => {
+await test("stripAnsi and filterDiagnosticNoise strip colors and volatile counters", () => {
+	assert.equal(stripAnsi("\x1b[31mError\x1b[0m: bad type"), "Error: bad type");
+	const filtered = filterDiagnosticNoise([
+		"Loading svelte-check in workspace: /app",
+		"Getting Svelte diagnostics...",
+		"src/a.ts:10:5 Error: Type mismatch",
+		"svelte-check found 1 error and 0 warnings",
+		"Found 3 errors in 2 files.",
+		"Checked 12 files in 45ms",
+		"Duration 1.23s",
+	]);
+	assert.deepEqual(filtered, ["src/a.ts:10:5 Error: Type mismatch"]);
+});
+
+await test("globToRegExp handles **/, **, *, and {a,b} accurately", () => {
 	assert.equal(globToRegExp("src/**").test("src/lib/engine/game.ts"), true);
 	assert.equal(globToRegExp("src/**").test("src"), false);
+	assert.equal(globToRegExp("a/**/b.ts").test("a/b.ts"), true);
+	assert.equal(globToRegExp("a/**/b.ts").test("a/x/y/b.ts"), true);
+	assert.equal(globToRegExp("a/**/b.ts").test("a/not_b.ts"), false);
 	assert.equal(globToRegExp("src/*.ts").test("src/app.ts"), true);
 	assert.equal(globToRegExp("src/*.ts").test("src/lib/app.ts"), false);
 	assert.equal(globToRegExp("src/lib/{engine,stores}/*.ts").test("src/lib/stores/game.ts"), true);
 	assert.equal(globToRegExp("src/lib/{engine,stores}/*.ts").test("src/lib/audio/sfx.ts"), false);
-	assert.equal(globToRegExp("**/*.test.ts").test("src/lib/engine/game.test.ts"), true);
+});
+
+await test("runCommand distinguishes maxBuffer truncation from timeout", async () => {
+	const { pi } = createMockPi(() => ({
+		stdout: "lots of output",
+		stderr: "",
+		code: null,
+		killed: true,
+		truncated: true,
+	}));
+	const run = await runCommand(pi, "/tmp", "echo hi", 5);
+	assert.equal(run.truncated, true);
+	assert.equal(run.timedOut, false);
+});
+
+await test("createCoalescedScheduler handles debounceMs: 0 and resolves cancelled callers", async () => {
+	const immediate = createCoalescedScheduler(0, "cancelled");
+	const v = await immediate.schedule(async () => "ok");
+	assert.equal(v, "ok");
+
+	const delayed = createCoalescedScheduler(5000, "cancelled");
+	const pendingPromise = delayed.schedule(async () => "late");
+	delayed.cancel();
+	assert.equal(await pendingPromise, "cancelled");
 });
 
 await test("toRelativePosix normalizes tool paths against the workspace", () => {
-	const cwd = "/workspace";
-	assert.equal(toRelativePosix("src/lib/game.ts", cwd), "src/lib/game.ts");
-	assert.equal(toRelativePosix("/workspace/src/lib/game.ts", cwd), "src/lib/game.ts");
-	assert.equal(toRelativePosix("../outside.ts", cwd), "/outside.ts");
+	assert.equal(toRelativePosix("src/a.ts", "/repo"), "src/a.ts");
+	assert.equal(toRelativePosix("/repo/src/a.ts", "/repo"), "src/a.ts");
+	assert.equal(toRelativePosix("/etc/hosts", "/repo"), "/etc/hosts");
 });
 
 // ---------------------------------------------------------------------------
-// verification-loop extension
+// 2. check-test-determinism.mjs tests
 // ---------------------------------------------------------------------------
 
-await test("verification-loop stays disabled without a policy file", async () => {
-	await withWorkspace(async (dir) => {
-		const { pi, handlers, execCalls } = createMockPi();
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		assert.equal(result, undefined);
-		assert.equal(execCalls.length, 0);
-	});
+await test("stripJsCommentsAndStrings ignores comments/strings but scans template expressions", () => {
+	const src = [
+		"// avoid waitForTimeout(100) in tests",
+		"/* sleep(50) inside block comment */",
+		'const label = "waitForTimeout(100) is banned";',
+		"const msg = `do not call sleep(10) or ${sleep(25)}`;",
+		"// determinism-ignore",
+		"await page.waitForTimeout(10);",
+		"setTimeout(cb, 50); // determinism-ignore",
+		"setTimeout(cb, 100);",
+	].join("\n");
+
+	const { codeLines, ignoredLines } = stripJsCommentsAndStrings(src);
+	assert.equal(codeLines.length, 8);
+	assert.equal(codeLines[0].includes("waitForTimeout"), false);
+	assert.equal(codeLines[1].includes("sleep"), false);
+	assert.equal(codeLines[2].includes("waitForTimeout"), false);
+	assert.equal(codeLines[3].includes("sleep(10)"), false);
+	assert.equal(codeLines[3].includes("sleep(25)"), true);
+	assert.equal(ignoredLines.has(6), true);
+	assert.equal(ignoredLines.has(7), true);
+	assert.equal(ignoredLines.has(8), false);
 });
 
-await test("verification-loop warms a baseline and reports only new lines", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, policyBase);
-		// Output lines are content-diffed, so the scenario keeps a stable
-		// baseline line and adds/removes one error line (no fluctuating
-		// summary line) to isolate the diff semantics.
-		const outputs = [
-			{ text: "check: clean\n" }, // warm-up baseline
-			{ text: "check: clean\nsrc/lib/game.ts:10:5 error TS2345: bad type\n", exitCode: 1 },
-			{ text: "check: clean\nsrc/lib/game.ts:10:5 error TS2345: bad type\n", exitCode: 1 },
-			{ text: "check: clean\n" },
-		];
-		const { pi, handlers, execCalls } = createMockPi(scriptedExec(outputs));
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		// Let the background warm-up run finish.
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		assert.equal(execCalls.length, 1, "warm-up ran the configured check command");
-		assert.deepEqual(execCalls[0].args, ["-lc", "npm run check"]);
-
-		// Edit introduces one new error line -> exactly that line is appended.
-		const first = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		const firstText = first.content.map((part) => part.text).join("\n");
-		assert.match(firstText, /1 new output line\(s\)/);
-		assert.match(firstText, /src\/lib\/game\.ts:10:5 error TS2345: bad type/);
-		assert.doesNotMatch(firstText, /check: clean/);
-
-		// Same state again -> nothing new.
-		const second = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		const secondText = second.content.map((part) => part.text).join("\n");
-		assert.match(secondText, /no new output lines/);
-
-		// Error fixed -> resolved count reported, no new lines.
-		const third = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		const thirdText = third.content.map((part) => part.text).join("\n");
-		assert.match(thirdText, /no new output lines/);
-		assert.match(thirdText, /1 line\(s\) resolved/);
-
-		assert.ok(existsSync(join(dir, ".harness", "verification.log")), "full output logged");
-		const log = readFileSync(join(dir, ".harness", "verification.log"), "utf8");
-		assert.match(log, /^# npm run check @/m, "log carries the run header");
-		assert.match(log, /check: clean/, "log holds the latest run output");
-	});
-});
-
-await test("verification-loop skips edits outside the watch globs", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, policyBase);
-		const { pi, handlers, execCalls } = createMockPi();
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		const outside = await fire(handlers, "tool_result", editResult("README.md"), ctx);
-		assert.equal(outside, undefined);
-		assert.equal(execCalls.length, 0);
-		const inside = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		assert.ok(inside, "watched edit gets a verdict");
-		assert.equal(execCalls.length, 1);
-	});
-});
-
-await test("verification-loop coalesces a burst of edits into one check run", async () => {
-	await withWorkspace(async (dir) => {
+await test("check-test-determinism.mjs CLI scans tests, skips node_modules, supports --json and directives", async () => {
+	await withWorkspace((dir) => {
 		writePolicy(dir, {
-			...policyBase,
-			verification: { ...policyBase.verification, debounceMs: 30 },
+			tests: {
+				include: ["tests/**/*.spec.ts"],
+				forbidden: [
+					{ pattern: "waitForTimeout\\s*\\(", message: "timing-based wait" },
+					{ pattern: "\\bsleep\\s*\\(", message: "blind sleep" },
+				],
+				syncPrimitive: "web-first assertions",
+			},
 		});
-		const { pi, handlers, execCalls } = createMockPi(scriptedExec([
-			{ text: "clean\n" },
-			{ text: "src/a.ts:1:1 Error: x\n", exitCode: 1 },
-		]));
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		// Warm the baseline so the burst itself produces a diff verdict.
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		const afterWarmup = execCalls.length;
-		const [a, b] = await Promise.all([
-			fire(handlers, "tool_result", editResult("src/a.ts"), ctx),
-			fire(handlers, "tool_result", editResult("src/b.ts"), ctx),
-		]);
-		assert.equal(execCalls.length, afterWarmup + 1, "one check run for the whole burst");
-		const verdictOf = (result) => result.content[result.content.length - 1].text;
-		assert.equal(verdictOf(a), verdictOf(b), "siblings in the burst share one verdict");
-		assert.match(verdictOf(a), /1 new output line\(s\)/);
-	});
-});
+		mkdirSync(join(dir, "tests"), { recursive: true });
+		mkdirSync(join(dir, "node_modules/pkg"), { recursive: true });
+		writeFileSync(join(dir, "node_modules/pkg/bad.spec.ts"), "sleep(999);\n");
+		writeFileSync(
+			join(dir, "tests/ui.spec.ts"),
+			[
+				"// comment mentioning waitForTimeout(100)",
+				'test("forbids sleep(50)", async () => {',
+				"  // determinism-ignore",
+				"  await page.waitForTimeout(5);",
+				"  await page.waitForTimeout(50);",
+				"  const x = `${sleep(1)}`;",
+				"});",
+			].join("\n"),
+		);
 
-await test("verification-loop reports timeouts without blocking the agent", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, policyBase);
-		const { pi, handlers } = createMockPi(() => ({
-			stdout: "",
-			stderr: "",
-			code: 143,
-			killed: true,
-			truncated: false,
-		}));
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		const result = await fire(handlers, "tool_result", editResult("src/lib/game.ts"), ctx);
-		const text = result.content.map((part) => part.text).join("\n");
-		assert.match(text, /timed out after 5s/);
-	});
-});
-
-await test("verification-loop caps appended new lines at maxNewErrors", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, {
-			...policyBase,
-			verification: { ...policyBase.verification, maxNewErrors: 2 },
+		const res = spawnSync(process.execPath, [CHECKER_SCRIPT, dir, "--json"], {
+			encoding: "utf8",
 		});
-		const many = Array.from({ length: 6 }, (_, i) => `src/x.ts:${i}:1 Error: e${i}`).join("\n");
-		const { pi, handlers } = createMockPi(scriptedExec([
-			{ text: "clean\n" },
-			{ text: `${many}\n`, exitCode: 1 },
-		]));
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		const result = await fire(handlers, "tool_result", editResult("src/x.ts"), ctx);
-		const text = result.content.map((part) => part.text).join("\n");
-		assert.match(text, /6 new output line\(s\)/);
-		assert.match(text, /4 more line\(s\) in \.harness\/verification\.log/);
-		assert.doesNotMatch(text, /Error: e5/);
+		assert.equal(res.status, 1);
+		const parsed = JSON.parse(res.stdout);
+		assert.equal(parsed.violations.length, 2);
+		assert.equal(parsed.violations[0].line, 5);
+		assert.match(parsed.violations[0].message, /web-first assertions/);
+		assert.equal(parsed.violations[1].line, 6);
+	});
+});
+
+await test("check-test-determinism.mjs disables cleanly without policy", async () => {
+	await withWorkspace((dir) => {
+		const res = spawnSync(process.execPath, [CHECKER_SCRIPT, dir], { encoding: "utf8" });
+		assert.equal(res.status, 0);
 	});
 });
 
 // ---------------------------------------------------------------------------
-// completion-guard extension
+// 3. verification-loop.ts tests
 // ---------------------------------------------------------------------------
 
-const completionPolicy = {
-	completion: {
-		gates: ["npm run verify"],
+const verificationPolicy = {
+	verification: {
+		command: "npm run check",
 		timeoutSeconds: 5,
-		requireCleanTree: true,
-		evidence: ["EVIDENCE.png"],
-		maxContinuations: 2,
-		logPath: ".harness/completion-gates.log",
-		flagPath: ".harness/completion-flagged.json",
-	},
-};
-
-function settleEvent(outcome = "completed") {
-	return { type: "agent_before_settle", outcome, entries: [], continue: false };
-}
-
-/**
- * Mock exec for completion-guard: dispatches the gate command (bash -lc) and
- * `git status --porcelain` independently so a test can set each result.
- */
-function completionExec({ gate = { exitCode: 0, text: "" }, git = { code: 0, stdout: "" } } = {}) {
-	return (command, args) => {
-		if (command === "git") {
-			return { stdout: git.stdout, stderr: "", code: git.code, killed: false, truncated: false };
-		}
-		return {
-			stdout: gate.text,
-			stderr: "",
-			code: gate.exitCode,
-			killed: gate.killed === true,
-			truncated: false,
-		};
-	};
-}
-
-async function loadCompletionGuard() {
-	const { default: completionGuard } = await import(`${EXTENSIONS_DIR}completion-guard.ts`);
-	return completionGuard;
-}
-
-await test("completion-guard stays disabled without a policy file", async () => {
-	await withWorkspace(async (dir) => {
-		const { pi, handlers, execCalls } = createMockPi();
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
-		assert.equal(result, undefined);
-		assert.equal(execCalls.length, 0);
-	});
-});
-
-await test("completion-guard allows settle when gates pass, tree clean, evidence present", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, completionPolicy);
-		writeFileSync(join(dir, "EVIDENCE.png"), "x");
-		const { pi, handlers } = createMockPi(completionExec({ git: { code: 0, stdout: "" } }));
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
-		assert.equal(result, undefined, "clean settle is not intercepted");
-	});
-});
-
-await test("completion-guard blocks a red gate and requests a bounded continuation", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, completionPolicy);
-		writeFileSync(join(dir, "EVIDENCE.png"), "x");
-		const { pi, handlers } = createMockPi(
-			completionExec({ gate: { exitCode: 1, text: "verify: FAILED at e2e\n3 specs failed" }, git: { code: 0, stdout: "" } }),
-		);
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const ctx = makeContext(dir);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result, "red gate is intercepted");
-		assert.equal(result.continue, true, "continuation requested");
-		const note = result.entries[result.entries.length - 1];
-		assert.equal(note.type, "custom_message");
-		assert.equal(note.customType, "completion-guard");
-		assert.match(note.content, /npm run verify/);
-		assert.match(note.content, /FAILED at e2e/);
-		assert.match(note.content, /Continuation 1 of 2/);
-	});
-});
-
-await test("completion-guard flags a dirty working tree", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, completionPolicy);
-		writeFileSync(join(dir, "EVIDENCE.png"), "x");
-		const { pi, handlers } = createMockPi(
-			completionExec({ gate: { exitCode: 0, text: "" }, git: { code: 0, stdout: " M src/lib/game.ts\n?? src/lib/new.ts" } }),
-		);
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), makeContext(dir));
-		assert.ok(result);
-		const note = result.entries[result.entries.length - 1];
-		assert.match(note.content, /working tree is dirty \(2 path\(s\)\)/);
-		assert.match(note.content, /commit the milestone work/);
-	});
-});
-
-await test("completion-guard stops and flags after the continuation budget is exhausted", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, completionPolicy);
-		// Evidence intentionally absent so every settle is red.
-		const { pi, handlers } = createMockPi(
-			completionExec({ gate: { exitCode: 1, text: "boom" }, git: { code: 0, stdout: "" } }),
-		);
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const ctx = makeContext(dir);
-
-		const first = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(first.continue, true);
-		const second = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(second.continue, true);
-
-		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.notEqual(third.continue, true, "no continuation past the budget");
-		const note = third.entries[third.entries.length - 1];
-		assert.match(note.content, /stopping with unresolved completion violations/);
-
-		const flagPath = join(dir, ".harness", "completion-flagged.json");
-		assert.ok(existsSync(flagPath), "flag file written for the operator");
-		const flag = JSON.parse(readFileSync(flagPath, "utf8"));
-		assert.equal(flag.continuationsUsed, 2);
-		assert.equal(flag.maxContinuations, 2);
-		assert.ok(Array.isArray(flag.violations) && flag.violations.length > 0);
-	});
-});
-
-await test("completion-guard skips errored or aborted runs", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, completionPolicy);
-		const { pi, handlers, execCalls } = createMockPi(completionExec({ gate: { exitCode: 1, text: "boom" } }));
-		const completionGuard = await loadCompletionGuard();
-		completionGuard(pi);
-		const ctx = makeContext(dir);
-		assert.equal(await fire(handlers, "agent_before_settle", settleEvent("error"), ctx), undefined);
-		assert.equal(await fire(handlers, "agent_before_settle", settleEvent("aborted"), ctx), undefined);
-		assert.equal(execCalls.length, 0, "no gate time spent on hard exits");
-	});
-});
-
-// ---------------------------------------------------------------------------
-// test-determinism extension
-// ---------------------------------------------------------------------------
-
-const testsPolicy = {
-	tests: {
-		include: ["tests/**", "src/**/*.test.ts"],
-		forbidden: [{ pattern: "waitForTimeout\\s*\\(", message: "timing-based wait" }],
-		syncPrimitive: "the test seam",
-		command: "python3 check-test-determinism.py .",
-		timeoutSeconds: 5,
-		maxViolations: 20,
+		watch: ["src/**"],
+		maxNewErrors: 20,
 		debounceMs: 5,
-		logPath: ".harness/test-determinism.log",
+		quietWhenClean: true,
+		logPath: ".harness/verification.log",
 	},
 };
 
-await test("test-determinism stays disabled without a policy file", async () => {
+await test("verification-loop stays disabled without policy", async () => {
 	await withWorkspace(async (dir) => {
 		const { pi, handlers, execCalls } = createMockPi();
-		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
-		testDeterminism(pi);
-		const result = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), makeContext(dir));
-		assert.equal(result, undefined);
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		const res = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		assert.equal(res, undefined);
 		assert.equal(execCalls.length, 0);
 	});
 });
 
-await test("test-determinism reports a newly introduced violation after a test edit", async () => {
+await test("verification-loop stays silent when clean and filters ANSI + summary noise", async () => {
 	await withWorkspace(async (dir) => {
-		writePolicy(dir, testsPolicy);
-		const { pi, handlers } = createMockPi(scriptedExec([
-			{ text: "" }, // warm-up baseline: clean suite
-			{ text: "tests/e2e/game.spec.ts:12: timing-based wait; use the test seam instead\n", exitCode: 1 },
-		]));
-		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
-		testDeterminism(pi);
+		writePolicy(dir, verificationPolicy);
+		const { pi, handlers } = createMockPi(
+			scriptedExec([
+				{ text: "Loading svelte-check\nsvelte-check found 0 errors", exitCode: 0 },
+				{ text: "Loading svelte-check\nsvelte-check found 0 errors", exitCode: 0 },
+				{
+					text: "\x1b[31msrc/a.ts:1:1 Error: bad type\x1b[0m\nsvelte-check found 1 error",
+					exitCode: 1,
+				},
+				{ text: "svelte-check found 0 errors", exitCode: 0 },
+			]),
+		);
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		verificationLoop(pi);
 		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		const result = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), ctx);
-		const text = result.content.map((part) => part.text).join("\n");
-		assert.match(text, /1 new violation\(s\)/);
-		assert.match(text, /timing-based wait/);
-		assert.match(text, /use the test seam instead/);
-		assert.match(text, /timing-based waits do not count/);
+
+		await fire(handlers, "session_start", {}, ctx);
+		await new Promise((r) => setTimeout(r, 15));
+
+		// Clean edit -> silent (undefined)
+		const cleanRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		assert.equal(cleanRes, undefined);
+
+		// Error edit -> reports stripped diagnostic line, not summary noise
+		const errRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		assert.ok(errRes);
+		const errText = errRes.content.at(-1).text;
+		assert.match(errText, /1 new output line\(s\)/);
+		assert.match(errText, /src\/a\.ts:1:1 Error: bad type/);
+		assert.doesNotMatch(errText, /svelte-check found/);
+		assert.doesNotMatch(errText, /\x1b/);
+
+		// Fix edit -> reports resolution concisely
+		const fixedRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		assert.ok(fixedRes);
+		assert.match(fixedRes.content.at(-1).text, /1 line\(s\) resolved/);
 	});
 });
 
-await test("test-determinism skips edits outside the test include globs", async () => {
+await test("verification-loop skips failed (isError) edits and unwatched paths", async () => {
 	await withWorkspace(async (dir) => {
-		writePolicy(dir, testsPolicy);
+		writePolicy(dir, verificationPolicy);
 		const { pi, handlers, execCalls } = createMockPi();
-		const { default: testDeterminism } = await import(`${EXTENSIONS_DIR}test-determinism.ts`);
-		testDeterminism(pi);
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		verificationLoop(pi);
 		const ctx = makeContext(dir);
-		const outside = await fire(handlers, "tool_result", editResult("src/lib/engine/game.ts"), ctx);
-		assert.equal(outside, undefined);
-		assert.equal(execCalls.length, 0);
-		const inside = await fire(handlers, "tool_result", editResult("tests/e2e/game.spec.ts"), ctx);
-		assert.ok(inside, "a test-file edit triggers the determinism check");
-		assert.equal(execCalls.length, 1);
+
+		await fire(handlers, "session_start", {}, ctx);
+		await new Promise((r) => setTimeout(r, 15));
+		const callsAfterWarm = execCalls.length;
+
+		const errEdit = await fire(handlers, "tool_result", editResult("src/a.ts", true), ctx);
+		assert.equal(errEdit, undefined);
+		const unwatched = await fire(handlers, "tool_result", editResult("README.md"), ctx);
+		assert.equal(unwatched, undefined);
+		assert.equal(execCalls.length, callsAfterWarm);
 	});
 });
 
-// ---------------------------------------------------------------------------
-// state-handoff extension
-// ---------------------------------------------------------------------------
-
-const handoffPolicy = {
-	handoff: {
-		path: ".harness/handoff.md",
-		maxChars: 8000,
-		maxContinuations: 2,
-		flagPath: ".harness/handoff-flagged.json",
-	},
-};
-
-function beforeAgentStartEvent() {
-	return { type: "before_agent_start", messageType: "user", prompt: "Execute Milestone 1 now." };
-}
-
-await test("state-handoff stays disabled without a handoff policy", async () => {
+await test("verification-loop coalesces burst edits and runs in-run test-determinism + relatedTestCommand", async () => {
 	await withWorkspace(async (dir) => {
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(inject, undefined);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-	});
-});
-
-await test("state-handoff injects the artifact on the first run only", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		mkdirSync(join(dir, ".harness"), { recursive: true });
-		writeFileSync(join(dir, ".harness", "handoff.md"), "## State\nMilestone 1 done; engine loop works.");
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const first = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.ok(first, "artifact is injected on entry");
-		assert.equal(first.message.customType, "harness-handoff");
-		assert.equal(first.message.display, true);
-		assert.match(first.message.content, /Milestone 1 done; engine loop works/);
-		assert.match(first.message.content, /Update it/);
-		const second = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(second, undefined, "no re-injection on later runs");
-	});
-});
-
-await test("state-handoff does not inject when the artifact is missing", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(inject, undefined);
-	});
-});
-
-await test("state-handoff blocks settle on a missing artifact, then flags after the budget", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-
-		const first = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(first, "missing artifact is intercepted");
-		assert.equal(first.continue, true);
-		const note = first.entries[first.entries.length - 1];
-		assert.equal(note.customType, "state-handoff");
-		assert.match(note.content, /handoff artifact is missing: \.harness\/handoff\.md/);
-		assert.match(note.content, /Write the handoff artifact, then finish\./);
-		assert.match(note.content, /Continuation 1 of 2/);
-
-		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(third.continue, false, "budget exhausted stops requesting continuations");
-		assert.match(third.entries[third.entries.length - 1].content, /flagged in \.harness\/handoff-flagged\.json/);
-		assert.ok(existsSync(join(dir, ".harness", "handoff-flagged.json")), "operator flag written");
-	});
-});
-
-await test("state-handoff blocks settle on a stale artifact", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		mkdirSync(join(dir, ".harness"), { recursive: true });
-		const artifact = join(dir, ".harness", "handoff.md");
-		writeFileSync(artifact, "old state from a previous session");
-		// Backdate the artifact so it predates the session.
-		const past = new Date(Date.now() - 60_000);
-		utimesSync(artifact, past, past);
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result);
-		assert.match(result.entries[result.entries.length - 1].content, /handoff artifact is stale/);
-	});
-});
-
-await test("state-handoff blocks settle on an empty artifact", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		mkdirSync(join(dir, ".harness"), { recursive: true });
-		writeFileSync(join(dir, ".harness", "handoff.md"), "   \n");
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result);
-		assert.match(result.entries[result.entries.length - 1].content, /handoff artifact is empty/);
-	});
-});
-
-await test("state-handoff allows settle when the artifact was written this session", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		mkdirSync(join(dir, ".harness"), { recursive: true });
-		writeFileSync(join(dir, ".harness", "handoff.md"), "fresh state written during this session");
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(result, undefined, "fresh artifact settles cleanly");
-	});
-});
-
-await test("state-handoff skips errored or aborted runs", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, handoffPolicy);
-		const { pi, handlers } = createMockPi();
-		const { default: stateHandoff } = await import(`${EXTENSIONS_DIR}state-handoff.ts`);
-		stateHandoff(pi);
-		const ctx = makeContext(dir);
-		for (const outcome of ["aborted", "error"]) {
-			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
-			assert.equal(result, undefined);
-		}
-	});
-});
-
-// ---------------------------------------------------------------------------
-// garden-report extension
-// ---------------------------------------------------------------------------
-
-const gardenPolicy = {
-	garden: {
-		include: ["src/**"],
-		markers: ["TODO", "FIXME"],
-		churn: true,
-		metrics: [],
-		timeoutSeconds: 5,
-		maxContinuations: 2,
-		logPath: ".harness/garden.json",
-		metricsLogDir: ".harness/garden",
-		flagPath: ".harness/garden-flagged.json",
-	},
-};
-
-/**
- * Mock exec for garden-report: dispatches git subcommands and metric commands
- * (which arrive as `bash -lc <command>`).
- */
-function gardenExec({
-	git = {},
-	metrics = {},
-} = {}) {
-	const defaults = {
-		revParse: { code: 0, stdout: "abc1234\n" },
-		numstat: { code: 0, stdout: "10\t2\tsrc/lib/game.ts\n3\t0\tsrc/lib/new.ts\n" },
-		status: { code: 0, stdout: "?? src/lib/tmp.ts\n" },
-		lsFiles: { code: 0, stdout: "src/lib/game.ts\nREADME.md\n" },
-	};
-	return (command, args) => {
-		if (command === "git") {
-			const sub = args[0];
-			if (sub === "rev-parse") return git.revParse ?? defaults.revParse;
-			if (sub === "diff") return git.numstat ?? defaults.numstat;
-			if (sub === "status") return git.status ?? defaults.status;
-			if (sub === "ls-files") return git.lsFiles ?? defaults.lsFiles;
-			return { code: 1, stdout: "", stderr: "" };
-		}
-		// bash -lc <metric command>
-		const script = args[1] ?? "";
-		for (const [name, result] of Object.entries(metrics)) {
-			if (script.includes(name)) {
+		writePolicy(dir, {
+			verification: {
+				command: "npm run check",
+				timeoutSeconds: 5,
+				watch: ["src/**"],
+				debounceMs: 30,
+				relatedTestCommand: "npx vitest run {file}",
+			},
+			tests: {
+				include: ["tests/**/*.spec.ts", "src/**/*.test.ts"],
+				command: "check-test-determinism.mjs .",
+				timeoutSeconds: 5,
+			},
+		});
+		const { pi, handlers, execCalls } = createMockPi((_cmd, args) => {
+			const shellCmd = args[1];
+			if (shellCmd.includes("check-test-determinism")) {
 				return {
-					stdout: result.text ?? "",
+					stdout: execCalls.filter((c) => c.args[1].includes("check-test-determinism")).length > 1
+						? "tests/a.spec.ts:4: timing-based wait\n"
+						: "",
 					stderr: "",
-					code: result.exitCode ?? 0,
-					killed: result.killed === true,
-					truncated: false,
-				};
-			}
-		}
-		return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
-	};
-}
-
-async function loadGardenReport() {
-	const { default: gardenReport } = await import(`${EXTENSIONS_DIR}garden-report.ts`);
-	return gardenReport;
-}
-
-function readGardenReport(dir) {
-	return JSON.parse(readFileSync(join(dir, ".harness", "garden.json"), "utf8"));
-}
-
-await test("garden-report stays disabled without a garden policy", async () => {
-	await withWorkspace(async (dir) => {
-		const { pi, handlers, execCalls } = createMockPi();
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-		assert.equal(execCalls.length, 0, "no commands run without a policy");
-	});
-});
-
-await test("garden-report records churn, markers, and writes the report", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, gardenPolicy);
-		mkdirSync(join(dir, "src", "lib"), { recursive: true });
-		writeFileSync(join(dir, "src", "lib", "game.ts"), "// TODO: fix this\n// TODOS are not markers\n");
-		const { pi, handlers } = createMockPi(
-			gardenExec({ lsFiles: { code: 0, stdout: "src/lib/game.ts\nREADME.md\n" } }),
-		);
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined, "signal-only garden does not block");
-		const report = readGardenReport(dir);
-		assert.equal(report.churn.filesChanged, 2);
-		assert.equal(report.churn.linesAdded, 13);
-		assert.equal(report.churn.linesRemoved, 2);
-		assert.deepEqual(report.churn.untracked, ["src/lib/tmp.ts"]);
-		assert.deepEqual(report.churn.topFiles[0], { path: "src/lib/game.ts", added: 10, removed: 2 });
-		assert.equal(report.markers.filesScanned, 1, "README.md is outside the include globs");
-		assert.equal(report.markers.byPattern.TODO, 1, "word-boundary match: TODOS is not TODO");
-		assert.equal(report.markers.byPattern.FIXME, 0);
-		assert.equal(report.markers.total, 1);
-	});
-});
-
-await test("garden-report treats a failing blocking metric as a completion violation", async () => {
-	await withWorkspace(async (dir) => {
-		const policy = JSON.parse(JSON.stringify(gardenPolicy));
-		policy.garden.metrics = [{ name: "unused-exports", command: "check-unused", mode: "blocking" }];
-		writePolicy(dir, policy);
-		const { pi, handlers } = createMockPi(
-			gardenExec({
-				metrics: { "check-unused": { exitCode: 1, text: "src/lib/old.ts: unused export foo" } },
-			}),
-		);
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result, "blocking metric failure is intercepted");
-		assert.equal(result.continue, true);
-		const note = result.entries[result.entries.length - 1];
-		assert.equal(note.customType, "garden-report");
-		assert.match(note.content, /garden metric `unused-exports` failed \(blocking mode, exit 1\)/);
-		assert.match(note.content, /unused export foo/);
-		const report = readGardenReport(dir);
-		assert.equal(report.metrics.length, 1);
-		assert.equal(report.metrics[0].exitCode, 1);
-		assert.ok(existsSync(join(dir, ".harness", "garden", "unused-exports.log")), "full metric output logged");
-	});
-});
-
-await test("garden-report signal metrics never block, even when failing", async () => {
-	await withWorkspace(async (dir) => {
-		const policy = JSON.parse(JSON.stringify(gardenPolicy));
-		policy.garden.metrics = [{ name: "dead-code", command: "check-dead", mode: "signal" }];
-		writePolicy(dir, policy);
-		const { pi, handlers } = createMockPi(
-			gardenExec({ metrics: { "check-dead": { exitCode: 1, text: "3 dead files" } } }),
-		);
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined, "signal metrics do not block");
-		const report = readGardenReport(dir);
-		assert.equal(report.metrics[0].exitCode, 1, "the failing signal is still recorded");
-		assert.equal(report.metrics[0].mode, "signal");
-	});
-});
-
-await test("garden-report flags after the blocking budget is exhausted", async () => {
-	await withWorkspace(async (dir) => {
-		const policy = JSON.parse(JSON.stringify(gardenPolicy));
-		policy.garden.metrics = [{ name: "unused-exports", command: "check-unused", mode: "blocking" }];
-		writePolicy(dir, policy);
-		const { pi, handlers } = createMockPi(
-			gardenExec({ metrics: { "check-unused": { exitCode: 1, text: "unused" } } }),
-		);
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(third.continue, false);
-		assert.ok(existsSync(join(dir, ".harness", "garden-flagged.json")), "operator flag written");
-	});
-});
-
-await test("garden-report falls back to an fs scan when git is absent", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, gardenPolicy);
-		mkdirSync(join(dir, "src", "lib"), { recursive: true });
-		writeFileSync(join(dir, "src", "lib", "game.ts"), "// FIXME: broken\n");
-		const noGit = (command, _args) => {
-			if (command === "git") return { code: 128, stdout: "", stderr: "not a git repo" };
-			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
-		};
-		const { pi, handlers } = createMockPi(noGit);
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-		const report = readGardenReport(dir);
-		assert.equal(report.churn, null, "no git means no churn report");
-		assert.equal(report.markers.byPattern.FIXME, 1, "markers come from the fs scan");
-	});
-});
-
-await test("garden-report skips errored or aborted runs", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, gardenPolicy);
-		const { pi, handlers } = createMockPi();
-		const gardenReport = await loadGardenReport();
-		gardenReport(pi);
-		const ctx = makeContext(dir);
-		for (const outcome of ["aborted", "error"]) {
-			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
-			assert.equal(result, undefined);
-		}
-	});
-});
-
-// ---------------------------------------------------------------------------
-// defect-registry extension
-// ---------------------------------------------------------------------------
-
-const defectsPolicy = {
-	defects: {
-		registry: "defects.json",
-		timeoutSeconds: 5,
-		maxInjectEntries: 10,
-		maxContinuations: 2,
-		flagPath: ".harness/defects-flagged.json",
-	},
-};
-
-/** Mock exec for defect-registry: dispatches registry checks (bash -lc). */
-function defectsExec(results = {}) {
-	return (_command, args) => {
-		const script = args[1] ?? "";
-		for (const [needle, result] of Object.entries(results)) {
-			if (script.includes(needle)) {
-				return {
-					stdout: result.text ?? "",
-					stderr: "",
-					code: result.exitCode ?? 0,
+					code: 1,
 					killed: false,
 					truncated: false,
 				};
 			}
-		}
-		return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
-	};
-}
-
-async function loadDefectRegistry() {
-	const { default: defectRegistry } = await import(`${EXTENSIONS_DIR}defect-registry.ts`);
-	return defectRegistry;
-}
-
-await test("defect-registry stays disabled without a defects policy", async () => {
-	await withWorkspace(async (dir) => {
-		const { pi, handlers, execCalls } = createMockPi();
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
+			if (shellCmd.includes("vitest run")) {
+				return {
+					stdout: "FAIL tests/a.spec.ts\nAssertionError: expected 1 to equal 2",
+					stderr: "",
+					code: 1,
+					killed: false,
+					truncated: false,
+				};
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		verificationLoop(pi);
 		const ctx = makeContext(dir);
-		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(inject, undefined);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-		assert.equal(execCalls.length, 0);
-	});
-});
 
-await test("defect-registry is inert without a registry file", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		const { pi, handlers, execCalls } = createMockPi();
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(inject, undefined, "no registry file means nothing to inject");
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-		assert.equal(execCalls.length, 0, "no checks run without a registry");
-	});
-});
+		await fire(handlers, "session_start", {}, ctx);
+		await new Promise((r) => setTimeout(r, 20));
+		const baseCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
 
-await test("defect-registry disables itself on a malformed registry", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(join(dir, "defects.json"), '[{"summary": "no id or check"}]');
-		const { pi, handlers, execCalls } = createMockPi();
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const inject = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(inject, undefined, "a malformed registry must not half-enforce");
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined);
-		assert.equal(execCalls.length, 0);
-	});
-});
+		await Promise.all([
+			fire(handlers, "tool_result", editResult("src/a.ts"), ctx),
+			fire(handlers, "tool_result", editResult("src/b.ts"), ctx),
+		]);
+		const afterCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
+		assert.equal(afterCheckCount - baseCheckCount, 1, "burst edits coalesce into 1 check");
 
-await test("defect-registry injects entries on the first run only, with the encode instruction", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(
-			join(dir, "defects.json"),
-			JSON.stringify([
-				{ id: "timing-race", summary: "wall-clock waits in specs", check: "check-timing", found: "v1" },
-				{ id: "stale-save-key", check: "check-save-key" },
-			]),
-		);
-		const { pi, handlers } = createMockPi();
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const first = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.ok(first, "registry is injected on entry");
-		assert.equal(first.message.customType, "harness-defects");
-		assert.match(first.message.content, /2 defect\(s\) are encoded/);
-		assert.match(first.message.content, /timing-race — wall-clock waits in specs/);
-		assert.match(first.message.content, /permanent check: `check-timing`/);
-		assert.match(first.message.content, /stale-save-key/);
-		assert.match(first.message.content, /add an entry to defects\.json/);
-		const second = await fire(handlers, "before_agent_start", beforeAgentStartEvent(), ctx);
-		assert.equal(second, undefined, "no re-injection on later runs");
-	});
-});
-
-await test("defect-registry blocks settle when a defect check is red", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(
-			join(dir, "defects.json"),
-			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
-		);
-		const { pi, handlers } = createMockPi(
-			defectsExec({ "check-timing": { exitCode: 1, text: "tests/e2e/race.spec.ts:9: timing-based wait" } }),
-		);
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result, "red defect check is intercepted");
-		assert.equal(result.continue, true);
-		const note = result.entries[result.entries.length - 1];
-		assert.equal(note.customType, "defect-registry");
-		assert.match(note.content, /defect check `timing-race` is red \(exit 1\)/);
-		assert.match(note.content, /tests\/e2e\/race\.spec\.ts:9: timing-based wait/);
-		assert.match(note.content, /Continuation 1 of 2/);
-	});
-});
-
-await test("defect-registry allows settle when every defect check is green", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(
-			join(dir, "defects.json"),
-			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
-		);
-		const { pi, handlers } = createMockPi(defectsExec({ "check-timing": { exitCode: 0 } }));
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const settle = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(settle, undefined, "green checks settle cleanly");
-	});
-});
-
-await test("defect-registry runs every entry, not just the first red one", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(
-			join(dir, "defects.json"),
-			JSON.stringify([
-				{ id: "one", check: "check-one" },
-				{ id: "two", check: "check-two" },
-			]),
-		);
-		const ran = [];
-		const exec = (_command, args) => {
-			const script = args[1] ?? "";
-			ran.push(script);
-			return { stdout: "", stderr: "", code: script.includes("check-two") ? 1 : 0, killed: false, truncated: false };
-		};
-		const { pi, handlers } = createMockPi(exec);
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		const result = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.ok(result);
-		assert.match(result.entries[result.entries.length - 1].content, /defect check `two` is red/);
-		assert.ok(ran.includes("check-one"), "the green check still ran");
-		assert.ok(ran.includes("check-two"), "both entries ran");
-	});
-});
-
-await test("defect-registry flags after the continuation budget is exhausted", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(
-			join(dir, "defects.json"),
-			JSON.stringify([{ id: "timing-race", check: "check-timing" }]),
-		);
-		const { pi, handlers } = createMockPi(defectsExec({ "check-timing": { exitCode: 1 } }));
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		await fire(handlers, "session_start", { type: "session_start", reason: "startup" }, ctx);
-		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		const third = await fire(handlers, "agent_before_settle", settleEvent(), ctx);
-		assert.equal(third.continue, false);
-		assert.ok(existsSync(join(dir, ".harness", "defects-flagged.json")), "operator flag written");
-	});
-});
-
-await test("defect-registry skips errored or aborted runs", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, defectsPolicy);
-		writeFileSync(join(dir, "defects.json"), JSON.stringify([{ id: "x", check: "check-x" }]));
-		const { pi, handlers, execCalls } = createMockPi();
-		const defectRegistry = await loadDefectRegistry();
-		defectRegistry(pi);
-		const ctx = makeContext(dir);
-		for (const outcome of ["aborted", "error"]) {
-			const result = await fire(handlers, "agent_before_settle", settleEvent(outcome), ctx);
-			assert.equal(result, undefined);
-		}
-		assert.equal(execCalls.length, 0, "no check time on hard exits");
+		const testEditRes = await fire(handlers, "tool_result", editResult("tests/a.spec.ts"), ctx);
+		assert.ok(testEditRes);
+		const text = testEditRes.content.at(-1).text;
+		assert.match(text, /\[harness determinism\] 1 new violation/);
+		assert.match(text, /\[harness related-test\]/);
+		assert.match(text, /npx vitest run 'tests\/a\.spec\.ts'/);
 	});
 });
 
 // ---------------------------------------------------------------------------
-// boundary-guard extension
+// 4. boundary-guard.ts tests
 // ---------------------------------------------------------------------------
 
 const boundaryPolicy = {
 	boundary: {
 		sourceGlobs: ["src/**"],
 		checkCommand: "npm run check",
-		bypassPatterns: ["(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b"],
+		verifyCommand: "npm run verify",
+		bypassPatterns: [
+			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b",
+			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b",
+		],
 		maxFlags: 5,
 		logPath: ".harness/boundary.log",
 	},
 };
 
-function bashResult(command) {
-	return {
-		type: "tool_result",
-		toolName: "bash",
-		toolCallId: `call-${Math.random().toString(36).slice(2)}`,
-		input: { command },
-		content: [{ type: "text", text: `ran: ${command}` }],
-		isError: false,
-	};
-}
-
-function resultText(result) {
-	return result.content.map((part) => part.text).join("\n");
-}
-
-async function loadBoundaryGuard() {
-	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
-	return boundaryGuard;
-}
-
-await test("boundary-guard stays disabled without a boundary policy", async () => {
-	await withWorkspace(async (dir) => {
-		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
-		boundaryGuard(pi);
-		const result = await fire(handlers, "tool_result", bashResult("echo x > src/lib/a.ts"), makeContext(dir));
-		assert.equal(result, undefined);
-	});
-});
-
-await test("boundary-guard flags a shell write into the source tree", async () => {
+await test("boundary-guard flags real out-of-band source mutations and ignores reads", async () => {
 	await withWorkspace(async (dir) => {
 		writePolicy(dir, boundaryPolicy);
-		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
-		boundaryGuard(pi);
-		const result = await fire(handlers, "tool_result", bashResult("echo hi > src/lib/a.ts"), makeContext(dir));
-		assert.ok(result, "the write is flagged");
-		const text = resultText(result);
-		assert.match(text, /writes into the protected source tree/);
-		assert.match(text, /src\/lib\/a\.ts/);
-		assert.match(text, /edit\/write tools/);
-		assert.ok(existsSync(join(dir, ".harness", "boundary.log")), "the flag is logged");
-		const log = readFileSync(join(dir, ".harness", "boundary.log"), "utf8");
-		assert.match(log, /echo hi > src\/lib\/a\.ts/);
-	});
-});
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/app.ts"), "export const x = 1;\n");
 
-await test("boundary-guard does not flag reads or writes outside the source tree", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, boundaryPolicy);
 		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
-		boundaryGuard(pi);
-		const ctx = makeContext(dir);
-		const read = await fire(handlers, "tool_result", bashResult("grep -rn TODO src/lib/game.ts"), ctx);
-		assert.equal(read, undefined, "reads are not writes");
-		const outside = await fire(handlers, "tool_result", bashResult("echo hi > /tmp/notes.txt"), ctx);
-		assert.equal(outside, undefined, "writes outside the globs are not flagged");
-		const tmpWrite = await fire(handlers, "tool_result", bashResult("echo hi > scratch/notes.txt"), ctx);
-		assert.equal(tmpWrite, undefined, "writes outside src/** are not flagged");
-	});
-});
-
-await test("boundary-guard flags raw toolchain runs and exempts the configured check", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, boundaryPolicy);
-		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
+		const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
 		boundaryGuard(pi);
 		const ctx = makeContext(dir);
 
-		const bare = await fire(handlers, "tool_result", bashResult("tsc --noEmit"), ctx);
-		assert.ok(bare, "a bare tsc run is flagged");
-		assert.match(resultText(bare), /raw toolchain run detected/);
-		assert.match(resultText(bare), /npm run check/);
+		// Read commands (even with 2>/dev/null, 2>&1, =>, cp to /tmp, git diff > /tmp) never trigger
+		for (const readCmd of [
+			"grep -n x src/app.ts 2>/dev/null",
+			"ls src/ 2>&1 | head",
+			'grep "a => b" src/app.ts',
+			"cp src/app.ts /tmp/bak.ts",
+			"git diff src/app.ts > /tmp/p.diff",
+		]) {
+			await fire(handlers, "tool_call", bashCall(readCmd, "id-read"), ctx);
+			const res = await fire(handlers, "tool_result", bashResult(readCmd, "id-read"), ctx);
+			assert.equal(res, undefined, `must not flag read command: ${readCmd}`);
+		}
 
-		const npxRun = await fire(handlers, "tool_result", bashResult("cd src && npx tsc -p ."), ctx);
-		assert.ok(npxRun, "npx tsc after a separator is flagged");
-
-		const blessed = await fire(handlers, "tool_result", bashResult("npm run check"), ctx);
-		assert.equal(blessed, undefined, "the configured check is not a bypass");
-	});
-});
-
-await test("boundary-guard flags both bypass classes on one command", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, boundaryPolicy);
-		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
-		boundaryGuard(pi);
-		const result = await fire(
+		// Real out-of-band mutation via node -e / shell
+		await fire(handlers, "tool_call", bashCall("node -e 'write src/app.ts'", "id-mut"), ctx);
+		writeFileSync(join(dir, "src/app.ts"), "export const x = 2;\n");
+		const mutRes = await fire(
 			handlers,
 			"tool_result",
-			bashResult("tsc --noEmit && echo patched > src/lib/a.ts"),
-			makeContext(dir),
+			bashResult("node -e 'write src/app.ts'", "id-mut"),
+			ctx,
 		);
-		assert.ok(result);
-		const text = resultText(result);
-		assert.match(text, /raw toolchain run/);
-		assert.match(text, /writes into the protected source tree/);
+		assert.ok(mutRes);
+		assert.match(mutRes.content.at(-1).text, /mutated source file\(s\) directly \(src\/app\.ts\)/);
+		assert.ok(existsSync(join(dir, ".harness/boundary.log")));
+
+		// Configured formatter mutation is allowed
+		await fire(handlers, "tool_call", bashCall("npm run format", "id-fmt"), ctx);
+		writeFileSync(join(dir, "src/app.ts"), "export const x = 3;\n");
+		const fmtRes = await fire(handlers, "tool_result", bashResult("npm run format", "id-fmt"), ctx);
+		assert.equal(fmtRes, undefined);
 	});
 });
 
-await test("boundary-guard ignores non-bash tools and keeps working with an invalid bypass pattern", async () => {
+await test("boundary-guard flags compound raw toolchain bypasses and exit-code-masking pipes", async () => {
 	await withWorkspace(async (dir) => {
-		const policy = JSON.parse(JSON.stringify(boundaryPolicy));
-		policy.boundary.bypassPatterns = ["[invalid("];
-		writePolicy(dir, policy);
+		writePolicy(dir, boundaryPolicy);
 		const { pi, handlers } = createMockPi();
-		const boundaryGuard = await loadBoundaryGuard();
+		const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
 		boundaryGuard(pi);
 		const ctx = makeContext(dir);
-		const edit = await fire(handlers, "tool_result", editResult("src/lib/a.ts"), ctx);
-		assert.equal(edit, undefined, "edit/write are the sanctioned path");
-		const write = await fire(handlers, "tool_result", bashResult("echo x > src/lib/a.ts"), ctx);
-		assert.ok(write, "write detection survives an invalid bypass pattern");
+
+		// Blessed bare check is clean
+		assert.equal(await fire(handlers, "tool_result", bashResult("npm run check"), ctx), undefined);
+
+		// Compound command with check + raw tsc must still flag tsc
+		const compoundRes = await fire(
+			handlers,
+			"tool_result",
+			bashResult("npm run check && npx tsc --noEmit"),
+			ctx,
+		);
+		assert.ok(compoundRes);
+		assert.match(compoundRes.content.at(-1).text, /raw toolchain run detected/);
+
+		// Exit-code-masking pipe without pipefail is flagged
+		const pipeRes = await fire(
+			handlers,
+			"tool_result",
+			bashResult("npm run verify 2>&1 | tail -n 20"),
+			ctx,
+		);
+		assert.ok(pipeRes);
+		assert.match(pipeRes.content.at(-1).text, /piped without `set -o pipefail`/);
+
+		// Pipe with pipefail is allowed
+		const pipefailRes = await fire(
+			handlers,
+			"tool_result",
+			bashResult("set -o pipefail; npm run verify 2>&1 | tail -n 20"),
+			ctx,
+		);
+		assert.equal(pipefailRes, undefined);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 5. milestone-settle.ts tests
+// ---------------------------------------------------------------------------
+
+await test("milestone-settle stays disabled without policy", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		assert.equal(await fire(handlers, "before_agent_start", {}, ctx), undefined);
+		assert.equal(
+			await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx),
+			undefined,
+		);
+	});
+});
+
+await test("milestone-settle Session 1 injects handoff expectation and Phase 1 fails fast without running gates", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			completion: {
+				gates: ["npm run verify"],
+				requireCleanTree: true,
+				flagPath: ".harness/settle-flagged.json",
+				maxContinuations: 2,
+			},
+			handoff: { path: ".harness/handoff.md" },
+		});
+		const { pi, handlers, execCalls } = createMockPi((cmd, args) => {
+			if (cmd === "git" && args[0] === "status") {
+				return { stdout: " M src/app.ts\n", stderr: "", code: 0, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+
+		await fire(handlers, "session_start", {}, ctx);
+		const entry = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.ok(entry?.message, "Session 1 still injects handoff requirement when file missing");
+		assert.match(entry.message.content, /\.harness\/handoff\.md/);
+
+		// Second call in same session does not re-inject
+		assert.equal(await fire(handlers, "before_agent_start", {}, ctx), undefined);
+
+		const settle1 = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(settle1.continue, true);
+		assert.match(settle1.entries[0].content, /handoff artifact is missing/);
+		assert.match(settle1.entries[0].content, /working tree is dirty/);
+		assert.equal(
+			execCalls.some((c) => c.command === "bash" && c.args[1].includes("npm run verify")),
+			false,
+			"Phase 1 fail-fast must NOT execute heavy completion.gates",
+		);
+	});
+});
+
+await test("milestone-settle catches stale untouched handoff via hash+mtime even within <2s", async () => {
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, ".harness/handoff.md"), "previous milestone summary\n");
+		writePolicy(dir, {
+			handoff: { path: ".harness/handoff.md", maxContinuations: 1 },
+		});
+		const { pi, handlers } = createMockPi();
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+
+		await fire(handlers, "session_start", {}, ctx);
+		const entry = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.match(entry.message.content, /previous milestone summary/);
+
+		// Settle immediately without touching handoff.md -> caught as stale
+		const staleRes = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(staleRes.continue, true);
+		assert.match(staleRes.entries[0].content, /handoff artifact is stale/);
+
+		// Update handoff.md -> settles cleanly
+		writeFileSync(join(dir, ".harness/handoff.md"), "updated milestone summary\n");
+		const okRes = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(okRes, undefined);
+	});
+});
+
+await test("milestone-settle enforces defect ratchet, deduplicates gates, runs blocking garden metrics, and shares one budget", async () => {
+	await withWorkspace(async (dir) => {
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([{ id: "d1", summary: "first", check: "npm test" }]),
+		);
+		writePolicy(dir, {
+			completion: {
+				gates: ["npm test", "npm run build"],
+				requireCleanTree: false,
+				maxContinuations: 1,
+				flagPath: ".harness/settle-flagged.json",
+			},
+			defects: { registry: "defects.json" },
+			garden: {
+				metrics: [
+					{ name: "deadcode", command: "npm run deadcode", mode: "blocking" },
+					{ name: "advisory", command: "npm run advisory", mode: "signal" },
+				],
+			},
+		});
+
+		const { pi, handlers, execCalls } = createMockPi((_cmd, args) => {
+			const shellCmd = args[1];
+			if (shellCmd === "npm run deadcode") {
+				return { stdout: "unused export foo", stderr: "", code: 1, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+
+		await fire(handlers, "session_start", {}, ctx);
+
+		// First settle: npm test runs once (deduplicated), deadcode fails (blocking)
+		const res1 = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(res1.continue, true);
+		assert.match(res1.entries[0].content, /garden metric `deadcode` failed/);
+		assert.equal(
+			execCalls.filter((c) => c.command === "bash" && c.args[1] === "npm test").length,
+			1,
+			"defect check matching completion.gates is deduplicated",
+		);
+		assert.equal(
+			execCalls.some((c) => c.command === "bash" && c.args[1] === "npm run advisory"),
+			false,
+			"signal garden metrics do not run inside settle",
+		);
+
+		// Agent tries to delete baseline defect entry -> caught by ratchet and exhausts single budget
+		writeFileSync(join(dir, "defects.json"), "[]");
+		const res2 = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(res2.continue, false);
+		assert.match(res2.entries[0].content, /ratchet: baseline entry `d1` was deleted/);
+		assert.ok(existsSync(join(dir, ".harness/settle-flagged.json")));
+
+		// Errored run skips settle entirely
+		const errRun = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "error", entries: [] },
+			ctx,
+		);
+		assert.equal(errRun, undefined);
+	});
+});
+
+await test("milestone-settle flags malformed defect registry instead of disabling", async () => {
+	await withWorkspace(async (dir) => {
+		writeFileSync(join(dir, "defects.json"), "[]");
+		writePolicy(dir, { defects: { registry: "defects.json", maxContinuations: 1 } });
+		const { pi, handlers } = createMockPi();
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		writeFileSync(join(dir, "defects.json"), "{broken json");
+		const res = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(res.continue, true);
+		assert.match(res.entries[0].content, /not valid JSON/);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 6. loop-guard.ts tests
+// ---------------------------------------------------------------------------
+
+await test("loop-guard detects identical repeats, 2-call oscillation, and 3 failed edits", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		const { default: loopGuard } = await import(`${EXTENSIONS_DIR}loop-guard.ts`);
+		loopGuard(pi);
+		const ctx = makeContext(dir);
+
+		// 2-call oscillation: A, B, A, B, A, B -> blocked on 6th call
+		const callA = { toolName: "read", toolCallId: "1", input: { path: "a.ts" } };
+		const callB = { toolName: "read", toolCallId: "2", input: { path: "b.ts" } };
+		for (let i = 0; i < 5; i += 1) {
+			const res = await fire(handlers, "tool_call", i % 2 === 0 ? callA : callB, ctx);
+			assert.equal(res, undefined);
+		}
+		const oscRes = await fire(handlers, "tool_call", callB, ctx);
+		assert.equal(oscRes.block, true);
+		assert.match(oscRes.reason, /oscillation/i);
+
+		// Identical repeats: 5 -> block, 8 -> terminate
+		await fire(handlers, "session_start", {}, ctx);
+		for (let i = 1; i <= 4; i += 1) {
+			assert.equal(await fire(handlers, "tool_call", callA, ctx), undefined);
+		}
+		const block5 = await fire(handlers, "tool_call", callA, ctx);
+		assert.equal(block5.block, true);
+		assert.notEqual(block5.terminate, true);
+		await fire(handlers, "tool_call", callA, ctx);
+		await fire(handlers, "tool_call", callA, ctx);
+		const term8 = await fire(handlers, "tool_call", callA, ctx);
+		assert.equal(term8.block, true);
+		assert.equal(term8.terminate, true);
+
+		// 3 consecutive failed edits -> nudge; read resets
+		await fire(handlers, "session_start", {}, ctx);
+		assert.equal(await fire(handlers, "tool_result", editResult("src/x.ts", true), ctx), undefined);
+		assert.equal(await fire(handlers, "tool_result", editResult("src/x.ts", true), ctx), undefined);
+		const nudge = await fire(handlers, "tool_result", editResult("src/x.ts", true), ctx);
+		assert.ok(nudge);
+		assert.match(nudge.content.at(-1).text, /3 consecutive failed edit/);
+
+		// Reading the file resets the failed-edit counter
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "read", input: { path: "src/x.ts" }, content: [], isError: false },
+			ctx,
+		);
+		assert.equal(await fire(handlers, "tool_result", editResult("src/x.ts", true), ctx), undefined);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 7. run-probes.sh & collect-garden.mjs tests
+// ---------------------------------------------------------------------------
+
+await test("run-probes.sh resolves relative paths and executes probes with cwd == workspace", async () => {
+	await withWorkspace((root) => {
+		const workspace = join(root, "ws");
+		const callerCwd = join(root, "elsewhere");
+		const outDir = join(root, "out");
+		mkdirSync(workspace, { recursive: true });
+		mkdirSync(callerCwd, { recursive: true });
+		writePolicy(workspace, {
+			probes: [
+				{
+					name: "cwd-check",
+					command: 'pwd > "$HARNESS_PROBE_OUT/cwd.txt" && echo "$HARNESS_WORKSPACE" > "$HARNESS_PROBE_OUT/ws.txt"',
+					timeoutSeconds: 10,
+				},
+			],
+		});
+
+		const res = spawnSync("bash", [PROBES_SCRIPT, "../ws", "../out"], {
+			cwd: callerCwd,
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+		assert.equal(readFileSync(join(outDir, "artifacts/cwd-check/cwd.txt"), "utf8").trim(), workspace);
+		assert.equal(readFileSync(join(outDir, "artifacts/cwd-check/ws.txt"), "utf8").trim(), workspace);
+	});
+});
+
+await test("collect-garden.mjs computes churn and marker delta against a git base ref", async () => {
+	await withWorkspace((dir) => {
+		gitInitRepo(dir, {
+			"harness-policy.json": `${JSON.stringify(
+				{
+					garden: {
+						include: ["src/**"],
+						markers: ["TODO", "FIXME"],
+						churn: true,
+						metrics: [{ name: "echo-signal", command: "echo ok", mode: "signal" }],
+					},
+				},
+				null,
+				2,
+			)}\n`,
+			"src/a.ts": "// TODO existing marker\nexport const a = 1;\n",
+		});
+		const baseCommit = execFileSync("git", ["rev-parse", "HEAD"], {
+			cwd: dir,
+			encoding: "utf8",
+		}).trim();
+		writeFileSync(
+			join(dir, "src/a.ts"),
+			"// TODO existing marker\n// FIXME added marker\nexport const a = 2;\n",
+		);
+		writeFileSync(join(dir, "src/b.ts"), "// TODO untracked marker\nexport const b = 1;\n");
+
+		const outJson = join(dir, "out/garden.json");
+		const res = spawnSync(process.execPath, [GARDEN_SCRIPT, dir, outJson, "--base", baseCommit], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+		const report = JSON.parse(readFileSync(outJson, "utf8"));
+		assert.equal(report.churn.filesChanged, 1);
+		assert.deepEqual(report.churn.untracked, ["src/b.ts"]);
+		assert.equal(report.markers.total, 3);
+		assert.equal(report.markers.baselineTotal, 1);
+		assert.equal(report.markers.delta, 2);
+		assert.equal(report.metrics.length, 1);
+		assert.equal(report.metrics[0].exitCode, 0);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// 8. Multi-extension portability integration test (non-Svelte Node/TS repo)
+// ---------------------------------------------------------------------------
+
+await test("portability: all harness extensions compose cleanly on a non-Svelte Node/TS repo across Session 1 -> Session 2", async () => {
+	await withWorkspace(async (dir) => {
+		gitInitRepo(dir, {
+			"package.json": JSON.stringify({ name: "bun-api", scripts: { check: "tsc --noEmit", test: "node --test" } }),
+			"src/server.ts": "export function port() { return 3000; }\n",
+			"tests/server.test.ts": "import assert from 'node:assert';\n",
+		});
+		writePolicy(dir, {
+			verification: { command: "npm run check", watch: ["src/**"], debounceMs: 0, quietWhenClean: true },
+			boundary: { sourceGlobs: ["src/**"], checkCommand: "npm run check", verifyCommand: "npm test" },
+			tests: { include: ["tests/**/*.test.ts"], command: `node ${CHECKER_SCRIPT} .` },
+			completion: { gates: ["npm run check", "npm test"], requireCleanTree: true },
+			handoff: { path: ".harness/handoff.md" },
+		});
+		execFileSync("git", ["add", "-A"], { cwd: dir });
+		execFileSync("git", ["commit", "--quiet", "-m", "add policy"], { cwd: dir });
+
+		const { pi, handlers } = createMockPi((cmd, args) => {
+			if (cmd === "git" && args[0] === "status") {
+				const out = execFileSync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" });
+				return { stdout: out, stderr: "", code: 0, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+
+		const { default: loopGuard } = await import(`${EXTENSIONS_DIR}loop-guard.ts`);
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+
+		loopGuard(pi);
+		verificationLoop(pi);
+		boundaryGuard(pi);
+		milestoneSettle(pi);
+
+		const ctx = makeContext(dir);
+
+		// Session 1
+		await fire(handlers, "session_start", {}, ctx);
+		const s1Entry = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.match(s1Entry.message.content, /\.harness\/handoff\.md/);
+
+		writeFileSync(join(dir, "src/server.ts"), "export function port() { return 4000; }\n");
+		const editRes = await fire(handlers, "tool_result", editResult("src/server.ts"), ctx);
+		assert.equal(editRes, undefined, "clean edit produces zero noise");
+
+		// Write handoff and commit git-tracked change (ignore .harness/)
+		writeFileSync(join(dir, ".gitignore"), ".harness/\n");
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, ".harness/handoff.md"), "Session 1: updated port to 4000.\n");
+		execFileSync("git", ["add", "-A"], { cwd: dir });
+		execFileSync("git", ["commit", "--quiet", "-m", "m1"], { cwd: dir });
+
+		const s1Settle = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(s1Settle, undefined, "Session 1 settles cleanly on first try");
+
+		// Session 2
+		await fire(handlers, "session_start", {}, ctx);
+		const s2Entry = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.match(s2Entry.message.content, /Session 1: updated port to 4000/);
+
+		// Untouched handoff is caught as stale on Session 2
+		const staleSettle = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(staleSettle.continue, true);
+		assert.match(staleSettle.entries[0].content, /stale/);
+
+		// Update handoff -> settles cleanly
+		writeFileSync(join(dir, ".harness/handoff.md"), "Session 2: verified.\n");
+		const s2Settle = await fire(
+			handlers,
+			"agent_before_settle",
+			{ outcome: "completed", entries: [] },
+			ctx,
+		);
+		assert.equal(s2Settle, undefined);
 	});
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+if (failed > 0) process.exit(1);

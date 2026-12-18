@@ -29,9 +29,8 @@ jobs:
           bash -n scripts/collect-evidence.sh
           bash -n scripts/run-probes.sh
           python3 -m py_compile scripts/analyze_evidence.py
-          python3 scripts/test-check-test-determinism.py
           node scripts/test-harness-extensions.mjs
-          python3 scripts/check-test-determinism.py starter
+          PATH="$PWD/scripts:$PATH" check-test-determinism.mjs starter
       - name: Validate starter shell
         working-directory: starter
         run: |
@@ -185,6 +184,17 @@ jobs:
             test -f /opt/docs/1-overview.md
             test -f /opt/docs/DESIGN-BRIEF.md
             test -x /opt/bench-scripts/collect-evidence.sh
+            test -x /opt/bench-scripts/run-probes.sh
+            test -x /opt/bench-scripts/collect-garden.mjs
+            command -v check-test-determinism.mjs
+            node -e '
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts"];
+              for (const e of exts) {
+                const mod = await import("/opt/pi-config/extensions/" + e);
+                if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
+              }
+            '
+            test -f /opt/pi-config/extensions/web-search.ts
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
 
@@ -218,5 +228,16 @@ jobs:
             test -f /opt/docs/1-overview.md
             test -f /opt/docs/DESIGN-BRIEF.md
             test -x /opt/bench-scripts/collect-evidence.sh
+            test -x /opt/bench-scripts/run-probes.sh
+            test -x /opt/bench-scripts/collect-garden.mjs
+            command -v check-test-determinism.mjs
+            node -e '
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts"];
+              for (const e of exts) {
+                const mod = await import("/opt/pi-config/extensions/" + e);
+                if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
+              }
+            '
+            test -f /opt/pi-config/extensions/web-search.ts
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '

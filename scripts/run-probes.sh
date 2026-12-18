@@ -25,6 +25,13 @@ if [ -z "$WORKSPACE" ] || [ -z "$OUT_DIR" ]; then
 	echo "Usage: run-probes.sh <workspace> <out-dir>" >&2
 	exit 2
 fi
+if [ ! -d "$WORKSPACE" ]; then
+	echo "run-probes: workspace not found: ${WORKSPACE}" >&2
+	exit 2
+fi
+WORKSPACE="$(cd "$WORKSPACE" && pwd)"
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 POLICY="${WORKSPACE}/harness-policy.json"
 
 if [ ! -f "$POLICY" ]; then
@@ -97,8 +104,11 @@ while IFS=$'\t' read -r name command timeout artifacts; do
 	echo "run-probes: ${name} ..."
 	start=$SECONDS
 	rc=0
-	HARNESS_WORKSPACE="$WORKSPACE" HARNESS_PROBE_OUT="$probe_out" \
-		timeout "${timeout}s" bash -lc "$command" >"$log_file" 2>&1 || rc=$?
+	(
+		cd "$WORKSPACE"
+		HARNESS_WORKSPACE="$WORKSPACE" HARNESS_PROBE_OUT="$probe_out" \
+			timeout "${timeout}s" bash -lc "$command"
+	) >"$log_file" 2>&1 || rc=$?
 	duration=$((SECONDS - start))
 	echo "run-probes: ${name} exit=${rc} (${duration}s)"
 
