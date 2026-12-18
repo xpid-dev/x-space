@@ -6,9 +6,10 @@
  *
  * 1. Out-of-band source mutations: snapshots files matching `sourceGlobs`
  *    before `bash` execution (`tool_call`) and diffs after (`tool_result`) to
- *    catch exact created/modified/deleted files (from shell redirection,
- *    `node -e`, `python3 -c`, `sed`, `rm`, etc.) with zero false positives on
- *    read commands (`grep ... 2>/dev/null`, `ls`, `git diff > /tmp/...`).
+ *    catch created or modified files (from shell redirection, `node -e`,
+ *    `python3 -c`, `sed`, etc.) with zero false positives on read commands
+ *    (`grep ... 2>/dev/null`, `ls`, `git diff > /tmp/...`) or pure file
+ *    deletions (`rm`, since edit/write tools cannot delete files).
  *    Configured formatter/codegen/git-restore commands are exempted.
  * 2. Raw toolchain runs: command segments matching `bypassPatterns` when that
  *    segment is not invoking `checkCommand`.
@@ -68,14 +69,11 @@ function splitPipelineStages(segment: string): string[] {
 }
 
 function diffSnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
-	const changed = new Set<string>();
+	const changed: string[] = [];
 	for (const [path, sig] of after) {
-		if (before.get(path) !== sig) changed.add(path);
+		if (before.get(path) !== sig) changed.push(path);
 	}
-	for (const path of before.keys()) {
-		if (!after.has(path)) changed.add(path);
-	}
-	return [...changed].sort();
+	return changed.sort();
 }
 
 export default function (pi: ExtensionAPI) {

@@ -331,13 +331,27 @@ export interface CoalescedScheduler<T> {
 	cancel(): void;
 }
 
+export interface CoalescedSchedulerOptions {
+	/**
+	 * When true and `cancelledValue` is provided, only the last coalesced caller
+	 * in a debounce batch receives the check result; earlier callers in the same
+	 * batch receive `cancelledValue` so parallel edits don't duplicate output.
+	 */
+	deduplicate?: boolean;
+}
+
 export function createCoalescedScheduler<T>(
 	debounceMs: number,
 	cancelledValue?: T,
+	options?: CoalescedSchedulerOptions,
 ): CoalescedScheduler<T> {
 	let queue: Promise<unknown> = Promise.resolve();
 	let pending:
-		| { promise: Promise<T>; resolve: (value: T) => void; timer: ReturnType<typeof setTimeout> }
+		| {
+				fn: () => Promise<T>;
+				resolvers: Array<(value: T) => void>;
+				timer: ReturnType<typeof setTimeout>;
+		  }
 		| undefined;
 
 	function enqueue(fn: () => Promise<T>): Promise<T> {
@@ -353,24 +367,32 @@ export function createCoalescedScheduler<T>(
 	return {
 		schedule(fn) {
 			if (debounceMs <= 0) return enqueue(fn);
-			if (pending) return pending.promise;
 			let resolve!: (value: T) => void;
 			const promise = new Promise<T>((resolver) => {
 				resolve = resolver;
 			});
+			if (pending) {
+				pending.resolvers.push(resolve);
+				return promise;
+			}
 			const timer = setTimeout(() => {
 				const batch = pending;
 				pending = undefined;
 				if (!batch) return;
 				const run = queue.then(async () => {
-					batch.resolve(await fn());
+					const value = await batch.fn();
+					const dedup = options?.deduplicate === true && cancelledValue !== undefined;
+					const lastIndex = batch.resolvers.length - 1;
+					batch.resolvers.forEach((resolver, index) => {
+						resolver(dedup && index < lastIndex ? cancelledValue : value);
+					});
 				});
 				queue = run.then(
 					() => undefined,
 					() => undefined,
 				);
 			}, debounceMs);
-			pending = { promise, resolve, timer };
+			pending = { fn, resolvers: [resolve], timer };
 			return promise;
 		},
 		enqueue,
@@ -379,7 +401,9 @@ export function createCoalescedScheduler<T>(
 				clearTimeout(pending.timer);
 				const batch = pending;
 				pending = undefined;
-				if (cancelledValue !== undefined) batch.resolve(cancelledValue);
+				if (cancelledValue !== undefined) {
+					for (const resolver of batch.resolvers) resolver(cancelledValue);
+				}
 			}
 		},
 	};

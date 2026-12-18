@@ -287,10 +287,11 @@ export default function (pi: ExtensionAPI) {
 
 	function getScheduler(debounceMs: number): CoalescedScheduler<Verdict> {
 		if (!scheduler) {
-			scheduler = createCoalescedScheduler<Verdict>(debounceMs, {
-				kind: "disabled",
-				text: "",
-			});
+			scheduler = createCoalescedScheduler<Verdict>(
+				debounceMs,
+				{ kind: "disabled", text: "" },
+				{ deduplicate: true },
+			);
 		}
 		return scheduler;
 	}

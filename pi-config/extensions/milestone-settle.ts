@@ -19,9 +19,11 @@
  *       `garden.metrics`.
  *     - Phase 4: single shared bounded-continuation & flag verdict.
  */
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type {
 	AgentBeforeSettleEvent,
 	BeforeAgentStartEvent,
@@ -43,7 +45,7 @@ const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
 const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
 const DEFAULT_GARDEN_TIMEOUT_SECONDS = 120;
 const DEFAULT_MAX_CONTINUATIONS = 2;
-const DEFAULT_MAX_HANDOFF_CHARS = 8000;
+const DEFAULT_MAX_HANDOFF_CHARS = 4000;
 const DEFAULT_MAX_INJECT_ENTRIES = 10;
 const DEFAULT_FLAG_PATH = ".harness/settle-flagged.json";
 const MAX_TAIL_LINES = 40;
@@ -51,11 +53,17 @@ const MAX_LINE_CHARS = 200;
 const MAX_DIRTY_PATHS = 20;
 
 const FORBIDDEN_PKILL_PATTERNS = new Set(["", ".", "node", "pi", "svelte-mcp", "bash", "sh"]);
+const CD_PREFIX_RE = /^cd\s+(?:'([^']*)'|"([^"]*)"|(\S+))\s*&&\s*(.+)$/s;
+const HANDOFF_FORMAT_GUIDANCE =
+	"Keep it under ~30 lines (bullet list, no narrative changelog — `git log` covers history): " +
+	"(1) key files/architecture map, (2) non-obvious invariants & gotchas, " +
+	"(3) exact test/verification seams, (4) starting points for the next session.";
 
 interface CompletionConfig {
 	gates: string[];
 	timeoutSeconds: number;
 	requireCleanTree: boolean;
+	reuseVerifiedTree: boolean;
 	evidence: string[] | undefined;
 	orphanProcessPatterns: string[] | undefined;
 	maxContinuations: number;
@@ -120,6 +128,92 @@ interface DefectParseResult {
 
 function sha256Hex(text: string): string {
 	return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function normalizeCommandWhitespace(command: string): string {
+	return command.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Match a `bash` command against configured completion gates only when run bare
+ * (optionally prefixed with a single `cd <cwd> &&`), rejecting pipes or chained
+ * commands whose exit code could differ or be masked.
+ */
+function matchBareGateCommand(command: string, cwd: string, gates: string[]): string | undefined {
+	let body = command.trim();
+	if (!body) return undefined;
+	const cdMatch = CD_PREFIX_RE.exec(body);
+	if (cdMatch) {
+		const target = cdMatch[1] ?? cdMatch[2] ?? cdMatch[3];
+		if (!target || resolve(cwd, target) !== resolve(cwd)) return undefined;
+		body = cdMatch[4].trim();
+	}
+	const normalized = normalizeCommandWhitespace(body);
+	return gates.find((gate) => normalizeCommandWhitespace(gate) === normalized);
+}
+
+/**
+ * Compute a git tree hash representing the current non-ignored workspace files
+ * without mutating `.git/index`. Used to skip duplicate gate runs when the
+ * agent already ran the identical gate bare against the same workspace state.
+ */
+function computeWorkspaceTreeHash(cwd: string): string | undefined {
+	try {
+		const inside = execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
+			cwd,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		if (inside !== "true") return undefined;
+
+		const status = execFileSync("git", ["status", "--porcelain"], {
+			cwd,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		if (status === "") {
+			const headTree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], {
+				cwd,
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+			}).trim();
+			return headTree || undefined;
+		}
+
+		// Do not pre-create tmpIdx: git rejects a 0-byte index file.
+		const tmpIdx = join(
+			tmpdir(),
+			`harness-idx-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+		);
+		const env = { ...process.env, GIT_INDEX_FILE: tmpIdx };
+		try {
+			try {
+				execFileSync("git", ["read-tree", "HEAD"], {
+					cwd,
+					env,
+					stdio: ["ignore", "ignore", "ignore"],
+				});
+			} catch {
+				// Unborn HEAD: fall through to indexing working tree from scratch.
+			}
+			execFileSync("git", ["add", "-A"], {
+				cwd,
+				env,
+				stdio: ["ignore", "ignore", "ignore"],
+			});
+			const tree = execFileSync("git", ["write-tree"], {
+				cwd,
+				env,
+				encoding: "utf8",
+				stdio: ["ignore", "pipe", "ignore"],
+			}).trim();
+			return tree || undefined;
+		} finally {
+			rmSync(tmpIdx, { force: true });
+		}
+	} catch {
+		return undefined;
+	}
 }
 
 function parseDefectRegistry(cwd: string, registryPath: string): DefectParseResult {
@@ -209,6 +303,7 @@ export default function (pi: ExtensionAPI) {
 	let injectedThisSession = false;
 	let handoffBaseline: HandoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
 	let defectsBaseline: DefectEntry[] = [];
+	const verifiedGateTrees = new Map<string, string>();
 
 	function getConfig(cwd: string): SettleConfig | undefined {
 		if (cached) return cached;
@@ -232,6 +327,7 @@ export default function (pi: ExtensionAPI) {
 							DEFAULT_GATE_TIMEOUT_SECONDS,
 						),
 						requireCleanTree: getBoolean(cSection, "requireCleanTree", true),
+						reuseVerifiedTree: getBoolean(cSection, "reuseVerifiedTree", true),
 						evidence: cEvidence,
 						orphanProcessPatterns: getStringArray(cSection, "orphanProcessPatterns"),
 						maxContinuations: getNumber(
@@ -375,10 +471,28 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		injectedThisSession = false;
+		verifiedGateTrees.clear();
 		const config = getConfig(ctx.cwd);
 		if (!config) return;
 		getEnforcement(config).reset();
 		captureBaselines(ctx.cwd, config);
+	});
+
+	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
+		if (event.toolName !== "bash" || event.isError === true) return undefined;
+		const config = getConfig(ctx.cwd);
+		if (!config?.completion?.reuseVerifiedTree || config.completion.gates.length === 0) {
+			return undefined;
+		}
+		const command = event.input.command;
+		if (typeof command !== "string" || command.trim() === "") return undefined;
+		const matchedGate = matchBareGateCommand(command, ctx.cwd, config.completion.gates);
+		if (!matchedGate) return undefined;
+		const tree = computeWorkspaceTreeHash(ctx.cwd);
+		if (tree !== undefined) {
+			verifiedGateTrees.set(matchedGate, tree);
+		}
+		return undefined;
 	});
 
 	pi.on("before_agent_start", async (_event: BeforeAgentStartEvent, ctx: ExtensionContext) => {
@@ -398,12 +512,12 @@ export default function (pi: ExtensionAPI) {
 						: state.content;
 				parts.push(
 					`[harness handoff] State artifact from the previous session (${config.handoff.path}). ` +
-						`Update it with what this session changes before finishing:\n\n${clipped}`,
+						`Update it with what this session changes before finishing. ${HANDOFF_FORMAT_GUIDANCE}\n\n${clipped}`,
 				);
 			} else {
 				parts.push(
-					`[harness handoff] Before finishing this milestone, write a concise handoff note to ` +
-						`${config.handoff.path} summarizing what was implemented, verified, and left for the next session.`,
+					`[harness handoff] Before finishing this milestone, write a handoff note to ` +
+						`${config.handoff.path}. ${HANDOFF_FORMAT_GUIDANCE}`,
 				);
 			}
 		}
@@ -584,7 +698,18 @@ export default function (pi: ExtensionAPI) {
 		// Phase 3: Heavy completion gates, evidence files, & blocking garden metrics.
 		if (config.completion) {
 			const logParts: string[] = [];
+			const currentTree =
+				config.completion.reuseVerifiedTree && verifiedGateTrees.size > 0
+					? computeWorkspaceTreeHash(ctx.cwd)
+					: undefined;
 			for (const gate of config.completion.gates) {
+				if (currentTree !== undefined && verifiedGateTrees.get(gate) === currentTree) {
+					logParts.push(
+						`# ${gate} @ ${new Date().toISOString()}\n` +
+							`# reused verified bash run (tree ${currentTree})\n\n`,
+					);
+					continue;
+				}
 				const run = await runCommand(
 					pi,
 					ctx.cwd,
