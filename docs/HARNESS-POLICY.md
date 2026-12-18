@@ -68,6 +68,30 @@ Example (this project):
 }
 ```
 
+### `boundary` — guard the workflow boundary
+
+Consumed by `pi-config/extensions/boundary-guard.ts`. Shell commands that
+bypass the project's own tooling are flagged (a warning appended to the tool
+result plus a line in the boundary log — flagging, not blocking):
+
+- **source writes** — a command carrying a write indicator (redirection, `tee`,
+  `sed -i`, `cp`, `mv`, `touch`, `rm`) that also touches a path inside the
+  policy's `sourceGlobs`. Source edits belong to the edit/write tools so the
+  harness can verify them. Reads are never flagged, and a touched path must
+  match a source glob to be flagged, so the heuristic cannot fire outside the
+  protected tree.
+- **raw toolchain runs** — a command matching one of the policy's
+  `bypassPatterns` (the project's raw compiler/linter invocations) when the
+  command is not the project's configured `checkCommand`.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sourceGlobs` | string[] | none | Globs of the protected source tree; shell writes into them are flagged. Absent disables write detection. |
+| `checkCommand` | string | none | The project's configured check; named in the bypass message, and running it is never a bypass. |
+| `bypassPatterns` | string[] (regex) | none | Raw-toolchain command shapes to flag; invalid patterns disable that entry only. |
+| `maxFlags` | number | `5` | Cap on flags appended to one tool result (all flags are logged). |
+| `logPath` | string | `.harness/boundary.log` | Append-only flag log; `run-bench.sh` copies it into the milestone bundle. |
+
 ### `completion` — completion enforcement
 
 Consumed by `pi-config/extensions/completion-guard.ts`. At the settle

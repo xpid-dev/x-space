@@ -1118,5 +1118,139 @@ await test("defect-registry skips errored or aborted runs", async () => {
 	});
 });
 
+// ---------------------------------------------------------------------------
+// boundary-guard extension
+// ---------------------------------------------------------------------------
+
+const boundaryPolicy = {
+	boundary: {
+		sourceGlobs: ["src/**"],
+		checkCommand: "npm run check",
+		bypassPatterns: ["(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b"],
+		maxFlags: 5,
+		logPath: ".harness/boundary.log",
+	},
+};
+
+function bashResult(command) {
+	return {
+		type: "tool_result",
+		toolName: "bash",
+		toolCallId: `call-${Math.random().toString(36).slice(2)}`,
+		input: { command },
+		content: [{ type: "text", text: `ran: ${command}` }],
+		isError: false,
+	};
+}
+
+function resultText(result) {
+	return result.content.map((part) => part.text).join("\n");
+}
+
+async function loadBoundaryGuard() {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+	return boundaryGuard;
+}
+
+await test("boundary-guard stays disabled without a boundary policy", async () => {
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const result = await fire(handlers, "tool_result", bashResult("echo x > src/lib/a.ts"), makeContext(dir));
+		assert.equal(result, undefined);
+	});
+});
+
+await test("boundary-guard flags a shell write into the source tree", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, boundaryPolicy);
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const result = await fire(handlers, "tool_result", bashResult("echo hi > src/lib/a.ts"), makeContext(dir));
+		assert.ok(result, "the write is flagged");
+		const text = resultText(result);
+		assert.match(text, /writes into the protected source tree/);
+		assert.match(text, /src\/lib\/a\.ts/);
+		assert.match(text, /edit\/write tools/);
+		assert.ok(existsSync(join(dir, ".harness", "boundary.log")), "the flag is logged");
+		const log = readFileSync(join(dir, ".harness", "boundary.log"), "utf8");
+		assert.match(log, /echo hi > src\/lib\/a\.ts/);
+	});
+});
+
+await test("boundary-guard does not flag reads or writes outside the source tree", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, boundaryPolicy);
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		const read = await fire(handlers, "tool_result", bashResult("grep -rn TODO src/lib/game.ts"), ctx);
+		assert.equal(read, undefined, "reads are not writes");
+		const outside = await fire(handlers, "tool_result", bashResult("echo hi > /tmp/notes.txt"), ctx);
+		assert.equal(outside, undefined, "writes outside the globs are not flagged");
+		const tmpWrite = await fire(handlers, "tool_result", bashResult("echo hi > scratch/notes.txt"), ctx);
+		assert.equal(tmpWrite, undefined, "writes outside src/** are not flagged");
+	});
+});
+
+await test("boundary-guard flags raw toolchain runs and exempts the configured check", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, boundaryPolicy);
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+
+		const bare = await fire(handlers, "tool_result", bashResult("tsc --noEmit"), ctx);
+		assert.ok(bare, "a bare tsc run is flagged");
+		assert.match(resultText(bare), /raw toolchain run detected/);
+		assert.match(resultText(bare), /npm run check/);
+
+		const npxRun = await fire(handlers, "tool_result", bashResult("cd src && npx tsc -p ."), ctx);
+		assert.ok(npxRun, "npx tsc after a separator is flagged");
+
+		const blessed = await fire(handlers, "tool_result", bashResult("npm run check"), ctx);
+		assert.equal(blessed, undefined, "the configured check is not a bypass");
+	});
+});
+
+await test("boundary-guard flags both bypass classes on one command", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, boundaryPolicy);
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const result = await fire(
+			handlers,
+			"tool_result",
+			bashResult("tsc --noEmit && echo patched > src/lib/a.ts"),
+			makeContext(dir),
+		);
+		assert.ok(result);
+		const text = resultText(result);
+		assert.match(text, /raw toolchain run/);
+		assert.match(text, /writes into the protected source tree/);
+	});
+});
+
+await test("boundary-guard ignores non-bash tools and keeps working with an invalid bypass pattern", async () => {
+	await withWorkspace(async (dir) => {
+		const policy = JSON.parse(JSON.stringify(boundaryPolicy));
+		policy.boundary.bypassPatterns = ["[invalid("];
+		writePolicy(dir, policy);
+		const { pi, handlers } = createMockPi();
+		const boundaryGuard = await loadBoundaryGuard();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		const edit = await fire(handlers, "tool_result", editResult("src/lib/a.ts"), ctx);
+		assert.equal(edit, undefined, "edit/write are the sanctioned path");
+		const write = await fire(handlers, "tool_result", bashResult("echo x > src/lib/a.ts"), ctx);
+		assert.ok(write, "write detection survives an invalid bypass pattern");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
