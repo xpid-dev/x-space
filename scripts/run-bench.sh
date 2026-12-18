@@ -600,7 +600,7 @@ run_milestone() {
 				--agent-dir /tmp/pi-agent \
 				--approve \
 				--no-skills --skill /tmp/pi-agent/skills \
-				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts -e /tmp/pi-agent/extensions/test-determinism.ts -e /tmp/pi-agent/extensions/state-handoff.ts -e /tmp/pi-agent/extensions/garden-report.ts -e /tmp/pi-agent/extensions/defect-registry.ts \
+				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/completion-guard.ts -e /tmp/pi-agent/extensions/test-determinism.ts -e /tmp/pi-agent/extensions/state-handoff.ts -e /tmp/pi-agent/extensions/garden-report.ts -e /tmp/pi-agent/extensions/defect-registry.ts -e /tmp/pi-agent/extensions/boundary-guard.ts \
 				--no-prompt-templates --no-themes \
 				--session "/sessions/m${BENCH_MILESTONE}.jsonl" \
 				--provider "${BENCH_PROVIDER}" \
@@ -622,6 +622,12 @@ run_milestone() {
 			# metrics) into the milestone bundle.
 			if [ -f /workspace/.harness/garden.json ]; then
 				cp /workspace/.harness/garden.json /milestone-out/garden.json || true
+			fi
+
+			# Surface boundary flags (shell actions that bypassed the configured
+			# project tooling) into the milestone bundle.
+			if [ -f /workspace/.harness/boundary.log ]; then
+				cp /workspace/.harness/boundary.log /milestone-out/boundary.log || true
 			fi
 
 			# Objective per-milestone evidence: run the probes declared in the

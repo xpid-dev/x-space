@@ -7,6 +7,16 @@
 		"debounceMs": 1500,
 		"logPath": ".harness/verification.log"
 	},
+	"boundary": {
+		"sourceGlobs": ["src/**"],
+		"checkCommand": "npm run check",
+		"bypassPatterns": [
+			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b",
+			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b"
+		],
+		"maxFlags": 5,
+		"logPath": ".harness/boundary.log"
+	},
 	"completion": {
 		"gates": [
 			"python3 /opt/bench-scripts/check-test-determinism.py .",
