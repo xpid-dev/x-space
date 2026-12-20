@@ -34,7 +34,12 @@ rules live in the declared policy.*
 | `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation (created/modified), raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
+| `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
+| `scripts/check-arch-boundaries.mjs` | Import, relative-path, global, and SFC-aware pattern boundary checker (`arch-ignore` supported) | `architecture` |
+| `scripts/check-ratchet.mjs` | Monotonic quality ratchet (`check`/`update` with `initialMax` and `softFloor`) | `ratchet` |
+| `scripts/probe-runtime-ux.mjs` | Interactive spatial DOM, canvas liveness, filmstrip, and reload resilience prober | `runtimeProbe` |
+| `scripts/run-milestone.sh` | Container-side per-milestone multi-role orchestrator (RFC → Review → Build → Probe/Review/QA → Remediation) | `workflow`, `runtimeProbe` |
 | `scripts/collect-garden.mjs` | Post-milestone churn, marker delta (vs. base commit), and metric collector | `garden` |
 | `scripts/run-probes.sh` | Objective post-milestone probe runner and artifact bundler (runs in workspace cwd) | `probes` |
 
@@ -140,6 +145,64 @@ Key fields across these sections:
 - `handoff`: `path` (`string`), `maxChars` (`4000`, with concise structured guidance: key files, invariants/gotchas, test seams, next starting points), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `garden`: `include` (`string[]`), `markers` (`["TODO", "FIXME", "HACK"]`), `churn` (`true`), `metrics` (`{name, command, mode}[]` where `mode` is `"signal"` or `"blocking"`), `timeoutSeconds` (`120`). Post-milestone telemetry (`churn`, `markers` with `baselineTotal` and `delta`, and all `metrics`) is collected outside the agent loop by `scripts/collect-garden.mjs`.
+
+### `architecture` — live architectural boundary enforcement
+
+Consumed by `scripts/check-arch-boundaries.mjs` (standalone CLI and settle
+gate) and `pi-config/extensions/verification-loop.ts` (in-run diffed feedback
+on watched edits). Resolves relative imports (`./`, `../`) against the
+importing file to workspace-relative POSIX paths so `forbidImports` matches
+both package specifiers and internal directories. For SFC/HTML files,
+extracts `<script>` blocks for import/global checks and strips HTML + JS
+comments for pattern checks. Supports `// arch-ignore` and `<!-- arch-ignore -->`.
+
+Fields: `command`, `watch` (`["src/**"]`), `timeoutSeconds` (`60`),
+`maxViolations` (`20`), `logPath` (`.harness/arch-boundaries.log`), and
+`rules` (`{id, description?, from, exclude?, forbidImports?, forbidGlobals?, forbidPatterns?}[]`).
+
+### `ratchet` — monotonic quality ceilings
+
+Consumed by `scripts/check-ratchet.mjs` (`check` / `update`),
+`scripts/run-milestone.sh` (tightens baseline after green milestones), and
+`pi-config/extensions/milestone-settle.ts` (injects active ceilings on Builder
+entry). Metrics can only stay the same or improve over time.
+
+Fields: `baselinePath` (`.harness/ratchet-baseline.json`) and `metrics`
+(`{id, kind, direction?, initialMax?, softFloor?, include?, exclude?, codePatterns?, rawPatterns?, patterns?, stripComments?, command?, regex?, group?, missingValue?, timeoutSeconds?}[]`).
+Supported `kind` values: `code-pattern-count`, `max-file-lines`,
+`command-number-match`.
+
+### `runtimeProbe` — interactive & spatial runtime UX prober
+
+Consumed by `scripts/probe-runtime-ux.mjs` and `scripts/run-milestone.sh`.
+Boots the app on an ephemeral localhost port (preserving inherited `PATH` and
+killing the process group on exit), audits horizontal overflow, clipped text,
+offscreen/overlapping controls, touch targets on touch viewports, and canvas
+pixel liveness across multi-step interaction filmstrips and reload checks.
+Emits `report.json` and `summary.md`.
+
+Fields: `buildCommand`, `serveCommand` (supports `{port}`), `readyPath` (`"/"`),
+`viewports`, `minTouchTargetPx` (`44`), `maxActionsPerViewport` (`6`),
+`outDir` (`.harness/qa-probe`), `timeoutSeconds` (`180`).
+
+### `workflow` — per-milestone multi-role engineering loop
+
+Consumed by `scripts/run-milestone.sh` (disabled cleanly when absent or when
+`--skip-roles` / `BENCH_SKIP_ROLES=1` is passed). Runs fresh-context sessions
+using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
+
+1. **RFC + Skeptical Review** (`rfcReview`): writes `.harness/rfc.md` and
+   `.harness/rfc-review.md`, injected into the Builder session on entry.
+2. **Builder**: full V3 extensions + verification/boundary/settle guards.
+3. **Runtime Probe + Blind Code Review + Exploratory QA** (`codeReview`, `qa`):
+   emits `.harness/qa-probe/`, `.harness/review.json`, and
+   `.harness/qa-report.json`.
+4. **Bounded Remediation** (`remediation`, `maxRounds` default `1`): fixes any
+   consolidated blocking findings via `.harness/remediation-brief.md` and
+   re-verifies before finalizing the milestone.
+
+Each role section accepts `{ enabled: boolean, timeoutSeconds?: number }` (plus
+`maxRounds` on `remediation`).
 
 ### `probes` — objective post-milestone evidence
 

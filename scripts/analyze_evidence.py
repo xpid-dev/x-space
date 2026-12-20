@@ -283,8 +283,26 @@ def analyze_session(session_file: Path) -> dict:
     }
 
 
+def infer_role(stem: str) -> str:
+    """Infer multi-role session type from JSONL filename stem."""
+    if re.match(r"^m\d+$", stem):
+        return "build"
+    if re.match(r"^m\d+-rfc-review\b", stem):
+        return "rfc-review"
+    if re.match(r"^m\d+-rfc\b", stem):
+        return "rfc"
+    if re.match(r"^m\d+-review\b", stem):
+        return "code-review"
+    if re.match(r"^m\d+-qa\b", stem):
+        return "qa"
+    if re.match(r"^m\d+-fix\b", stem):
+        return "remediate"
+    return "other"
+
+
 def analyze_sessions(sessions_dir: Path) -> dict:
     per_milestone: dict[str, dict] = {}
+    role_totals: dict[str, dict] = {}
     totals = {
         "assistantTurns": 0,
         "totalToolCalls": 0,
@@ -316,7 +334,23 @@ def analyze_sessions(sessions_dir: Path) -> dict:
             for tfield in ("input", "output", "cacheRead"):
                 totals["tokens"][tfield] += stats["tokens"][tfield]
 
-    return {"milestones": per_milestone, "totals": totals}
+            role = infer_role(key)
+            rt = role_totals.setdefault(
+                role,
+                {
+                    "sessions": 0,
+                    "turns": 0,
+                    "toolCalls": 0,
+                    "tokens": {"input": 0, "output": 0, "cacheRead": 0},
+                },
+            )
+            rt["sessions"] += 1
+            rt["turns"] += stats["assistantTurns"]
+            rt["toolCalls"] += stats["totalToolCalls"]
+            for tfield in ("input", "output", "cacheRead"):
+                rt["tokens"][tfield] += stats["tokens"][tfield]
+
+    return {"milestones": per_milestone, "totals": totals, "roleTotals": role_totals}
 
 
 def main() -> int:

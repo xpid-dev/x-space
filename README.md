@@ -23,15 +23,18 @@ The result is a level playing field: small models aren't propped up by hand-hold
 
 ## The job
 
-Space Monopoly, delivered in 5 milestones:
+Space Monopoly, delivered in 8 milestones:
 
 1. **M1 — Board & movement:** data-driven 28-space board, headless TypeScript game engine, Setup entry screen (first screen), responsive board UI with animated ship movement, unit + E2E tests.
 2. **M2 — Core economy:** buying planets, rent, upgrades, bankruptcy — the full Monopoly loop, with animated dialogs and action transitions.
 3. **M3 — Twists & cards:** card decks, hotseat ergonomics, optional speed modifiers, Help screen, and the extended player Setup screen.
 4. **M4 — Polish & audio:** persistence, responsive visuals, synthesized sound.
 5. **M5 — Enhanced graphics:** an opt-in Canvas/WebGL visual layer with a graceful CSS fallback.
+6. **M6 — AI opponents & save migration:** deterministic AI Pilots with distinct strategy profiles, pacing controls, and lossless `v1 → v2` save migration.
+7. **M7 — Orbital auctions & asset trading:** mid-project requirement reversal adding Orbital Auctions, Direct Asset Trading across Human/AI players, and lossless `v1/v2 → v3` save migration.
+8. **M8 — Architectural hardening & refactor:** debt paydown, zero-warning/zero-escape ratchets, accessibility/mobile polish, and stress simulations.
 
-Each milestone runs in a **fresh container and a fresh agent session**. Like a real developer picking up the next ticket, each session must inspect and cleanly extend the code written in earlier milestones.
+Each milestone runs in a **fresh container** with isolated multi-role sessions (RFC → Skeptical Review → Builder → Runtime UX Probe + Blind Code Review + Exploratory QA → bounded Remediation) backed by architectural boundary checks and monotonic quality ratchets.
 
 **What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, engineering & frontend-design skills, `web_search`/`web_fetch` research tools (DeepSeek APIs; enabled by the operator's `DEEPSEEK_API_KEY` — research is unrestricted; the shipped game stays a static, client-side SPA), and a loop guard.
 
@@ -78,7 +81,7 @@ Works with **Podman**, **Docker**, and **Apple Containers**.
 | [docs/RUN-ANATOMY.md](docs/RUN-ANATOMY.md) | What a run produces: code, evidence, transcripts, git history |
 | [docs/VERSIONING.md](docs/VERSIONING.md) | Baselines, image publishing, and run traceability |
 | [eval/RUBRIC.md](eval/RUBRIC.md) | The 100-point grading rubric |
-| [docs/1-overview.md](docs/1-overview.md) – [docs/6-milestone-graphics.md](docs/6-milestone-graphics.md) | The Space Monopoly spec and milestone tickets (what the agent receives) |
+| [docs/1-overview.md](docs/1-overview.md) – [docs/9-milestone-hardening.md](docs/9-milestone-hardening.md) | The Space Monopoly spec and milestone tickets (what the agent receives) |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | Engineering standards (what the agent receives) |
 | [docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) | Product visual floor (what the agent receives) |
 

@@ -39,9 +39,11 @@ RUN_NAME=""
 PROVIDER=""
 MODEL_ID=""
 THINKING="high"
+MAX_MILESTONE=8
 FROM_M=1
-TO_M=5
+TO_M="$MAX_MILESTONE"
 ONLY_M=0
+SKIP_ROLES=0
 # Milestone hang-killer, not a budget: 7200s covers the slowest observed
 # milestone (qwen3.8 m5 ~7.2k s incl. gate snapshots); per-test diagnosis
 # comes from the test runners themselves. Override per model with --timeout.
@@ -73,10 +75,11 @@ Options:
   --provider <name>     Provider name in models.json (auto-detected if single)
   --model-id <id>       Model ID in models.json (auto-detected if single)
   --thinking <level>    Thinking level: off|minimal|low|medium|high|xhigh|max (default: high)
-  --from <1..5>         Start at milestone N (default: 1)
-  --to <1..5>           Stop after milestone N (default: 5)
-  --only <1..5>         Run only milestone N
+  --from <1..8>         Start at milestone N (default: 1)
+  --to <1..8>           Stop after milestone N (default: 8)
+  --only <1..8>         Run only milestone N
   --timeout <seconds>   Per-milestone timeout in seconds (default: 7200)
+  --skip-roles          Skip RFC/review/QA/remediation roles (Builder only)
   --strict              Fail unless the image revision is pinned, clean, and equal to local HEAD
   --force               Overwrite an existing run directory
   --keep-work           Keep app/.git and build artifacts (skip git-checkin cleanup)
@@ -101,6 +104,7 @@ while [ $# -gt 0 ]; do
 		--to) TO_M="$2"; shift 2 ;;
 		--only) ONLY_M="$2"; shift 2 ;;
 		--timeout) TIMEOUT_SECS="$2"; shift 2 ;;
+		--skip-roles) SKIP_ROLES=1; shift ;;
 		--strict) STRICT=1; shift ;;
 		--force) FORCE=1; shift ;;
 		--keep-work) KEEP_WORK=1; shift ;;
@@ -341,6 +345,13 @@ if [ "$ONLY_M" -gt 0 ]; then
 	TO_M="$ONLY_M"
 fi
 
+for val in "$FROM_M" "$TO_M"; do
+	if ! [[ "$val" =~ ^[0-9]+$ ]] || [ "$val" -lt 1 ] || [ "$val" -gt "$MAX_MILESTONE" ]; then
+		echo "Error: milestone bounds must be in 1..${MAX_MILESTONE} (got '${val}')." >&2
+		exit 2
+	fi
+done
+
 # Inspect models.json for provider/model defaults + referenced env vars + mDNS host resolution
 ENV_PASS_ARGS=()
 ADD_HOST_ARGS=()
@@ -482,7 +493,7 @@ for p in (data.get("providers") or {}).values():
 Path(sys.argv[2]).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PYEOF
 
-	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" <<'PYEOF'
+	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" "$SKIP_ROLES" <<'PYEOF'
 import json, sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -506,6 +517,7 @@ meta = {
     "modelId": sys.argv[14],
     "thinkingLevel": sys.argv[15],
     "milestoneTimeoutSeconds": int(sys.argv[16]),
+    "skipRoles": sys.argv[17] == "1",
     "startedAt": datetime.now(timezone.utc).isoformat(),
     "completedAt": None,
     "milestones": {},
@@ -665,7 +677,7 @@ if [ -L "$RUN_DIR/app/node_modules" ]; then
 fi
 
 # Finalize run directory for clean git check-in (unless --keep-work, partial, or aborted run)
-if [ "$KEEP_WORK" -eq 0 ] && [ "$EVAL_ONLY" -eq 0 ] && [ "$TO_M" -eq 5 ] && [ "$RUN_ABORTED" -eq 0 ]; then
+if [ "$KEEP_WORK" -eq 0 ] && [ "$EVAL_ONLY" -eq 0 ] && [ "$TO_M" -eq "$MAX_MILESTONE" ] && [ "$RUN_ABORTED" -eq 0 ]; then
 	if [ -d "$RUN_DIR/app/.git" ]; then
 		git -C "$RUN_DIR/app" bundle create "$RUN_DIR/history.bundle" --all --quiet
 		git -C "$RUN_DIR/app" log --stat > "$RUN_DIR/git-log.txt"

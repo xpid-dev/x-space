@@ -334,7 +334,14 @@ function buildRun(name) {
 // ---- landing page ---------------------------------------------------------------
 
 const GATES = ["check", "lint", "test", "build", "e2e"];
-const MILESTONES = ["m1", "m2", "m3", "m4", "m5"];
+const DEFAULT_MILESTONES = ["m1", "m2", "m3", "m4", "m5"];
+
+function milestoneKeys(meta) {
+	const keys = Object.keys(meta?.milestones ?? {})
+		.filter((k) => /^m\d+$/.test(k))
+		.sort((a, b) => Number.parseInt(a.slice(1), 10) - Number.parseInt(b.slice(1), 10));
+	return keys.length > 0 ? keys : DEFAULT_MILESTONES;
+}
 const SCORE_CATS = [
 	{ key: "buildIntegrity", short: "Build", max: 15 },
 	{ key: "gameRules", short: "Rules", max: 30 },
@@ -393,22 +400,25 @@ function gateChips(summary) {
 	}).join("");
 }
 
-// Milestone flight profile: five segments, width proportional to wall time.
+// Milestone flight profile: dynamic segments per run, width proportional to wall time.
 function profile(meta) {
-	const segs = MILESTONES.map((k) => meta.milestones?.[k]);
+	const keys = milestoneKeys(meta);
+	const segs = keys.map((k) => meta.milestones?.[k]);
 	if (!segs.some((m) => Number.isFinite(m?.durationSeconds))) return "";
 	const durs = segs.map((m) => (Number.isFinite(m?.durationSeconds) ? m.durationSeconds : 0));
 	const total = durs.reduce((a, b) => a + b, 0);
+	const shareFallback = keys.length > 0 ? 1 / keys.length : 0.2;
 	const bars = durs
 		.map((d, i) => {
-			const share = total > 0 ? d / total : 0.2;
+			const share = total > 0 ? d / total : shareFallback;
 			const grow = Math.max(share, 0.05).toFixed(3);
-			const label = d > 0 ? `M${i + 1} · ${fmtDur(d)}` : `M${i + 1} · no data`;
+			const label = `${keys[i].toUpperCase()} · ${d > 0 ? fmtDur(d) : "no data"}`;
 			return `<span class="seg${d > 0 ? "" : " seg-none"}" style="flex-grow:${grow};--i:${i}" title="${esc(label)}"></span>`;
 		})
 		.join("");
+	const rangeLabel = `${keys[0].toUpperCase()} → ${keys[keys.length - 1].toUpperCase()}`;
 	return `<div class="profile">
-  <div class="profile-head"><span class="micro">Milestone profile</span><span class="micro dim">${esc(total > 0 ? `${fmtDur(total)} total` : "")} · M1 → M5</span></div>
+  <div class="profile-head"><span class="micro">Milestone profile</span><span class="micro dim">${esc(total > 0 ? `${fmtDur(total)} total` : "")} · ${esc(rangeLabel)}</span></div>
   <div class="bars">${bars}</div>
 </div>`;
 }
@@ -510,7 +520,7 @@ function versionStats(names) {
 			gatesTotal++;
 			if (summary.exitCodes?.[gate] === 0) gatesPass++;
 		}
-		for (const ms of MILESTONES) {
+		for (const ms of milestoneKeys(meta)) {
 			msTotal++;
 			if (meta.milestones?.[ms]?.piExitCode === 0) msPass++;
 		}

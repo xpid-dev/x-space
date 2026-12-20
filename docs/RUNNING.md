@@ -1,6 +1,6 @@
 # Running the Benchmark
 
-How to run `x-space` end to end: configure a model, run the five milestones,
+How to run `x-space` end to end: configure a model, run the eight milestones,
 grade the run, and publish it to the play gallery.
 
 - **Play gallery:** <https://xpid-dev.github.io/x-space/>
@@ -26,10 +26,12 @@ Inside the image:
   `@sveltejs/adapter-static` + Vitest + Playwright + Biome with **zero game
   code** (`src/lib/engine/` is empty).
 - **Isolated Pi configuration (`pi-config/`):** settings, Svelte MCP config,
-  vendored `engineering` + `impeccable` skills, `loop-guard.ts`, `AGENTS.md`,
-  and the five milestone prompts (`m1.md`..`m5.md`) — with zero leakage from
-  your host workstation (`~/.pi`, `~/.agents/skills`, or prior runs in
-  `runs/`).
+  vendored `engineering` + `impeccable` skills, harness extensions
+  (`loop-guard.ts`, `verification-loop.ts`, `boundary-guard.ts`,
+  `milestone-settle.ts`, `role-guard.ts`, `web-search.ts`), role prompts
+  (`roles/`), `AGENTS.md`, and the eight milestone prompts (`m1.md`..`m8.md`)
+  — with zero leakage from your host workstation (`~/.pi`, `~/.agents/skills`,
+  or prior runs in `runs/`).
 
 Works with **Podman**, **Docker**, and **Apple Containers** (`container` CLI
 on macOS Apple Silicon).
@@ -92,7 +94,7 @@ $EDITOR models.json
 >   bakes or commits it. Without the key the tools report "not configured" and
 >   the benchmark runs unchanged.
 
-### 2. Run the Benchmark (Milestones 1–5)
+### 2. Run the Benchmark (Milestones 1–8)
 
 **Copy/paste one-liner (no clone needed):**
 
@@ -145,19 +147,21 @@ Useful options:
 - `--thinking <level>`: Pi thinking level
   (`off|minimal|low|medium|high|xhigh|max`, default: `high`).
 - `--timeout <seconds>`: per-milestone hard timeout (default: `7200`s / 120 min).
-- `--from <N>` / `--to <N>` / `--only <N>`: resume or run a subset of milestones.
+- `--skip-roles`: run Builder sessions only (skip RFC, RFC review, blind code
+  review, exploratory QA, and remediation rounds).
+- `--from <N>` / `--to <N>` / `--only <N>`: resume or run a subset of milestones (`1..8`).
 - `--keep-work`: keep `app/.git` and `build/` instead of finalizing for git
   check-in.
 - `--eval-only`: re-run deterministic evidence collection on an existing run
   directory.
 
-Each milestone runs in a brand-new ephemeral container and fresh Pi session
-mounted onto the run's workspace. Just like a real developer receiving the
-next milestone from a PM, each session must inspect and cleanly extend the
-code written in earlier milestones. All raw Pi transcripts
-(`sessions/m1.jsonl`..`m5.jsonl`) are preserved and ready to check into git
-alongside the generated app so graders can inspect both the code and the
-model's reasoning.
+Each milestone runs in a brand-new ephemeral container with fresh Pi sessions
+(including RFC, skeptical review, Builder, blind code review, exploratory QA,
+and bounded remediation rounds when enabled by `harness-policy.json`). Just
+like a real team picking up the next ticket, each milestone inspects and
+cleanly extends earlier work while monotonic ratchets and `defects.json`
+prevent regressions. All raw Pi transcripts (`sessions/m1*.jsonl`..`m8*.jsonl`)
+are preserved alongside the generated app.
 
 ---
 
