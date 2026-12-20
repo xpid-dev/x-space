@@ -561,127 +561,14 @@ run_milestone() {
 		-e BENCH_MODEL_ID="${MODEL_ID}" \
 		-e BENCH_THINKING="${THINKING}" \
 		-e BENCH_TIMEOUT="${TIMEOUT_SECS}" \
+		-e BENCH_SKIP_ROLES="${SKIP_ROLES:-0}" \
 		-e BENCH_EXTRA_HOSTS="${EXTRA_HOSTS_LINES}" \
 		-v "${RUN_DIR}/app:/workspace:rw" \
 		-v "${MODELS_MOUNT_DIR}:/run/models:ro" \
 		-v "${RUN_DIR}/sessions:/sessions:rw" \
 		-v "${m_dir}:/milestone-out:rw" \
 		"${IMAGE}" \
-		bash -lc '
-			set -euo pipefail
-			export HOME=/tmp/bench-home
-			export XDG_CONFIG_HOME=/tmp/bench-home/.config
-			export XDG_CACHE_HOME=/tmp/bench-home/.cache
-			mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" /tmp/pi-agent
-
-			if [ -n "${BENCH_EXTRA_HOSTS:-}" ]; then
-				printf "%s\n" "$BENCH_EXTRA_HOSTS" >> /etc/hosts 2>/dev/null || true
-			fi
-
-			cp -a /opt/pi-config/. /tmp/pi-agent/
-			rm -f /tmp/pi-agent/AGENTS.md
-			cp /run/models/models.json /tmp/pi-agent/models.json
-
-			# Expose Playwright Chromium for impeccable shot without manual discovery
-			if [ -z "${IMPECCABLE_BROWSER:-}" ]; then
-				CHROME_BIN="$(ls /ms-playwright/chromium-*/chrome-linux*/chrome 2>/dev/null | head -n 1 || true)"
-				if [ -n "$CHROME_BIN" ]; then
-					export IMPECCABLE_BROWSER="$CHROME_BIN"
-				fi
-			fi
-
-			if [ ! -e /workspace/node_modules ]; then
-				ln -s /opt/starter-deps/node_modules /workspace/node_modules
-			fi
-
-			cd /workspace
-			BASE_COMMIT="$(git -C /workspace rev-parse HEAD 2>/dev/null || true)"
-
-			# Clear per-milestone .harness/ outputs before Pi runs while preserving
-			# handoff.md so prior milestone flags/logs never bleed into this one.
-			rm -f \
-				/workspace/.harness/settle-flagged.json \
-				/workspace/.harness/completion-flagged.json \
-				/workspace/.harness/handoff-flagged.json \
-				/workspace/.harness/garden-flagged.json \
-				/workspace/.harness/defects-flagged.json \
-				/workspace/.harness/boundary.log \
-				/workspace/.harness/garden.json \
-				/workspace/.harness/verification.log \
-				/workspace/.harness/completion-gates.log \
-				/workspace/.harness/test-determinism.log
-
-			PI_RC=0
-			timeout "${BENCH_TIMEOUT}s" pi \
-				--agent-dir /tmp/pi-agent \
-				--approve \
-				--no-skills --skill /tmp/pi-agent/skills \
-				--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
-				--no-prompt-templates --no-themes \
-				--session "/sessions/m${BENCH_MILESTONE}.jsonl" \
-				--provider "${BENCH_PROVIDER}" \
-				--model "${BENCH_MODEL_ID}" \
-				--thinking "${BENCH_THINKING}" \
-				-p "@/tmp/pi-agent/prompts/m${BENCH_MILESTONE}.md" \
-				"Execute Milestone ${BENCH_MILESTONE} now." \
-				> /milestone-out/pi-output.log 2>&1 || PI_RC=$?
-
-			echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
-
-			# Surface the milestone-settle flag (if the milestone stopped with
-			# unresolved violations) into the milestone bundle for the operator.
-			if [ -f /workspace/.harness/settle-flagged.json ]; then
-				cp /workspace/.harness/settle-flagged.json /milestone-out/settle-flagged.json || true
-			fi
-
-			# Surface boundary flags (shell actions that bypassed the configured
-			# project tooling) into the milestone bundle.
-			if [ -f /workspace/.harness/boundary.log ]; then
-				cp /workspace/.harness/boundary.log /milestone-out/boundary.log || true
-			fi
-
-			# Surface the milestone handoff artifact for auditability.
-			if [ -f /workspace/.harness/handoff.md ]; then
-				cp /workspace/.harness/handoff.md /milestone-out/handoff.md || true
-			fi
-
-			# Collect post-milestone rot telemetry (churn, marker delta, metrics)
-			# outside the agent settle loop.
-			if [ -f /opt/bench-scripts/collect-garden.mjs ]; then
-				if [ -n "${BASE_COMMIT}" ]; then
-					node /opt/bench-scripts/collect-garden.mjs /workspace /milestone-out/garden.json --base "${BASE_COMMIT}" || true
-				else
-					node /opt/bench-scripts/collect-garden.mjs /workspace /milestone-out/garden.json || true
-				fi
-			fi
-
-			# Objective per-milestone evidence: run the probes declared in the
-			# policy and bundle their output for the milestone.
-			if [ -f /opt/bench-scripts/run-probes.sh ]; then
-				bash /opt/bench-scripts/run-probes.sh /workspace /milestone-out/evidence || true
-			fi
-
-			# Non-destructive per-milestone verification snapshot. These are
-			# last-resort hang-killers, not time budgets: per-test timeouts in the
-			# runners provide diagnosis; 600s leaves room for legitimately slow
-			# suites on slow hosts. rc=124 in checks.json means hung, not slow.
-			CHECK_RC=0; timeout 600s npm run check > /milestone-out/check.log 2>&1 || CHECK_RC=$?
-			LINT_RC=0;  timeout 600s npm run lint  > /milestone-out/lint.log  2>&1 || LINT_RC=$?
-			TEST_RC=0;  timeout 600s npm test      > /milestone-out/test.log  2>&1 || TEST_RC=$?
-			BUILD_RC=0; timeout 600s npm run build > /milestone-out/build.log 2>&1 || BUILD_RC=$?
-
-			cat > /milestone-out/checks.json <<JSON
-{
-  "milestone": ${BENCH_MILESTONE},
-  "piExitCode": ${PI_RC},
-  "check": ${CHECK_RC},
-  "lint": ${LINT_RC},
-  "test": ${TEST_RC},
-  "build": ${BUILD_RC}
-}
-JSON
-			exit "${PI_RC}"
-		' </dev/null || pi_rc=$?
+		bash /opt/bench-scripts/run-milestone.sh </dev/null || pi_rc=$?
 
 	end_epoch="$(date +%s)"
 	duration="$((end_epoch - start_epoch))"
@@ -708,7 +595,7 @@ JSON
 	fi
 
 	# Record milestone outcome in meta.json
-	python3 - "$RUN_DIR/meta.json" "$m" "$pi_rc" "$duration" "$auto_committed" "${m_dir}/checks.json" <<'PYEOF'
+	python3 - "$RUN_DIR/meta.json" "$m" "$pi_rc" "$duration" "$auto_committed" "${m_dir}/checks.json" "${m_dir}/roles.json" <<'PYEOF'
 import json, sys
 from pathlib import Path
 
@@ -716,12 +603,19 @@ meta_path = Path(sys.argv[1])
 meta = json.loads(meta_path.read_text(encoding="utf-8"))
 m = f"m{sys.argv[2]}"
 checks = json.loads(Path(sys.argv[6]).read_text(encoding="utf-8")) if Path(sys.argv[6]).is_file() else {}
-meta.setdefault("milestones", {})[m] = {
+entry = {
     "piExitCode": int(sys.argv[3]),
     "durationSeconds": int(sys.argv[4]),
     "autoCommittedDirtyTree": sys.argv[5] == "true",
     "checks": checks,
 }
+roles_path = Path(sys.argv[7])
+if roles_path.is_file():
+    try:
+        entry["roles"] = json.loads(roles_path.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+meta.setdefault("milestones", {})[m] = entry
 meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 PYEOF
 

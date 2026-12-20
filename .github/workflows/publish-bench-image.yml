@@ -26,11 +26,14 @@ jobs:
       - name: Validate harness scripts
         run: |
           bash -n scripts/run-bench.sh
+          bash -n scripts/run-milestone.sh
           bash -n scripts/collect-evidence.sh
           bash -n scripts/run-probes.sh
           python3 -m py_compile scripts/analyze_evidence.py
           node scripts/test-harness-extensions.mjs
           PATH="$PWD/scripts:$PATH" check-test-determinism.mjs starter
+          PATH="$PWD/scripts:$PATH" check-arch-boundaries.mjs starter
+          PATH="$PWD/scripts:$PATH" check-ratchet.mjs check starter
       - name: Validate starter shell
         working-directory: starter
         run: |
@@ -187,14 +190,19 @@ jobs:
             test -x /opt/bench-scripts/run-probes.sh
             test -x /opt/bench-scripts/collect-garden.mjs
             command -v check-test-determinism.mjs
+            command -v check-arch-boundaries.mjs
+            command -v check-ratchet.mjs
+            command -v probe-runtime-ux.mjs
+            command -v run-milestone.sh
             node -e '
-              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts"];
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts"];
               for (const e of exts) {
                 const mod = await import("/opt/pi-config/extensions/" + e);
                 if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
               }
             '
             test -f /opt/pi-config/extensions/web-search.ts
+            test -f /opt/pi-config/roles/qa.md
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
 
@@ -231,13 +239,18 @@ jobs:
             test -x /opt/bench-scripts/run-probes.sh
             test -x /opt/bench-scripts/collect-garden.mjs
             command -v check-test-determinism.mjs
+            command -v check-arch-boundaries.mjs
+            command -v check-ratchet.mjs
+            command -v probe-runtime-ux.mjs
+            command -v run-milestone.sh
             node -e '
-              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts"];
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts"];
               for (const e of exts) {
                 const mod = await import("/opt/pi-config/extensions/" + e);
                 if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
               }
             '
             test -f /opt/pi-config/extensions/web-search.ts
+            test -f /opt/pi-config/roles/qa.md
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
