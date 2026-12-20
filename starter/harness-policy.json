@@ -20,7 +20,12 @@
 		"logPath": ".harness/boundary.log"
 	},
 	"completion": {
-		"gates": ["check-test-determinism.mjs .", "npm run verify"],
+		"gates": [
+			"check-test-determinism.mjs .",
+			"check-arch-boundaries.mjs .",
+			"check-ratchet.mjs check .",
+			"npm run verify"
+		],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
 		"reuseVerifiedTree": true,
@@ -69,6 +74,85 @@
 		"maxChars": 4000,
 		"maxContinuations": 2,
 		"flagPath": ".harness/settle-flagged.json"
+	},
+	"architecture": {
+		"command": "check-arch-boundaries.mjs .",
+		"watch": ["src/**"],
+		"timeoutSeconds": 60,
+		"maxViolations": 20,
+		"logPath": ".harness/arch-boundaries.log",
+		"rules": [
+			{
+				"id": "engine-purity",
+				"description": "Game engine must remain pure TypeScript with zero framework, UI, or browser globals",
+				"from": ["src/lib/engine/**"],
+				"exclude": ["**/*.test.*", "**/*.spec.*"],
+				"forbidImports": [
+					"svelte",
+					"svelte/**",
+					"$app",
+					"$app/**",
+					"src/lib/components/**",
+					"src/lib/stores/**"
+				],
+				"forbidGlobals": ["window", "document", "localStorage", "sessionStorage"]
+			},
+			{
+				"id": "no-svelte4-legacy",
+				"description": "Use Svelte 5 runes instead of legacy Svelte 4 syntax",
+				"from": ["src/**/*.svelte"],
+				"exclude": ["src/lib/components/ui/**"],
+				"forbidPatterns": [
+					{ "pattern": "\\bexport\\s+let\\b", "message": "use $props() instead of export let" },
+					{
+						"pattern": "^\\s*\\$:",
+						"message": "use $derived() / $effect() instead of reactive $:"
+					},
+					{ "pattern": "<slot\\b", "message": "use snippets ({@render ...}) instead of <slot>" },
+					{
+						"pattern": "\\bcreateEventDispatcher\\b",
+						"message": "use callback props instead of createEventDispatcher"
+					}
+				]
+			}
+		]
+	},
+	"ratchet": {
+		"baselinePath": ".harness/ratchet-baseline.json",
+		"metrics": [
+			{
+				"id": "ts-escapes",
+				"kind": "code-pattern-count",
+				"include": ["src/**/*.ts", "src/**/*.svelte"],
+				"exclude": ["src/lib/components/ui/**", "**/*.test.*", "**/*.spec.*"],
+				"codePatterns": [":\\s*any\\b", "\\bas\\s+any\\b"],
+				"rawPatterns": ["@ts-ignore\\b", "biome-ignore\\b"],
+				"initialMax": 0
+			},
+			{
+				"id": "rot-markers",
+				"kind": "code-pattern-count",
+				"include": ["src/**"],
+				"exclude": ["src/lib/components/ui/**"],
+				"rawPatterns": ["\\b(?:TODO|FIXME|HACK|XXX)\\b"],
+				"initialMax": 0
+			},
+			{
+				"id": "max-file-loc",
+				"kind": "max-file-lines",
+				"include": ["src/**"],
+				"exclude": ["src/lib/components/ui/**"],
+				"softFloor": 450
+			},
+			{
+				"id": "lint-warnings",
+				"kind": "command-number-match",
+				"command": "npm run lint",
+				"regex": "Found (\\d+) warnings?",
+				"missingValue": 0,
+				"initialMax": 0
+			}
+		]
 	},
 	"probes": [
 		{

@@ -30,6 +30,8 @@ import { join } from "node:path";
 const SCRIPTS_DIR = new URL(".", import.meta.url).pathname;
 const EXTENSIONS_DIR = new URL("../pi-config/extensions/", import.meta.url).pathname;
 const CHECKER_SCRIPT = join(SCRIPTS_DIR, "check-test-determinism.mjs");
+const ARCH_SCRIPT = join(SCRIPTS_DIR, "check-arch-boundaries.mjs");
+const RATCHET_SCRIPT = join(SCRIPTS_DIR, "check-ratchet.mjs");
 const GARDEN_SCRIPT = join(SCRIPTS_DIR, "collect-garden.mjs");
 const PROBES_SCRIPT = join(SCRIPTS_DIR, "run-probes.sh");
 
@@ -1231,6 +1233,312 @@ await test("portability: all harness extensions compose cleanly on a non-Svelte 
 			ctx,
 		);
 		assert.equal(s2Settle, undefined);
+	});
+});
+
+await test("check-arch-boundaries.mjs checks imports, relative paths, globals, SFC scripts, and arch-ignore", async () => {
+	await withWorkspace(async (dir) => {
+		// Disabled cleanly without policy
+		const noPolicy = spawnSync(process.execPath, [ARCH_SCRIPT, dir], { encoding: "utf8" });
+		assert.equal(noPolicy.status, 0);
+
+		mkdirSync(join(dir, "src/core"), { recursive: true });
+		mkdirSync(join(dir, "src/ui"), { recursive: true });
+		writeFileSync(join(dir, "src/ui/button.ts"), "export const btn = 1;\n");
+		writeFileSync(
+			join(dir, "src/core/engine.ts"),
+			[
+				"// import { bad } from 'react';",
+				"import { btn } from '../ui/button';",
+				"import 'svelte/store';",
+				"const safe = { window: 1 };",
+				"const alsoSafe = safe.window;",
+				"const badGlobal = window.location;",
+				"const ignored = document.body; // arch-ignore",
+				"export { btn, alsoSafe, badGlobal, ignored };",
+			].join("\n"),
+		);
+		writeFileSync(
+			join(dir, "src/core/engine.test.ts"),
+			"import { btn } from '../ui/button';\nexport const t = window;\n",
+		);
+		writeFileSync(
+			join(dir, "src/ui/View.svelte"),
+			[
+				"<script lang=\"ts\">",
+				"\timport { writable } from 'svelte/store';",
+				"\texport let count = 0;",
+				"\t// export let commented = 1;",
+				"\tconst ok = writable(count);",
+				"</script>",
+				"<!-- <slot /> -->",
+				"<div class=\"note\">window is mentioned in markup text only</div>",
+				"<slot />",
+			].join("\n"),
+		);
+
+		writePolicy(dir, {
+			architecture: {
+				rules: [
+					{
+						id: "core-purity",
+						from: ["src/core/**"],
+						exclude: ["**/*.test.*"],
+						forbidImports: ["svelte", "svelte/**", "src/ui/**"],
+						forbidGlobals: ["window", "document"],
+					},
+					{
+						id: "svelte-modern",
+						from: ["src/**/*.svelte"],
+						forbidGlobals: ["window"],
+						forbidPatterns: [
+							{ pattern: "\\bexport\\s+let\\b", message: "use $props" },
+							{ pattern: "<slot\\b", message: "use snippets" },
+						],
+					},
+				],
+			},
+		});
+
+		const res = spawnSync(process.execPath, [ARCH_SCRIPT, dir, "--json"], { encoding: "utf8" });
+		assert.equal(res.status, 1, `expected exit 1, got ${res.status}: ${res.stdout} ${res.stderr}`);
+		const parsed = JSON.parse(res.stdout);
+		const summary = parsed.violations.map((v) => `${v.file}:${v.line}:${v.rule}:${v.message}`);
+		assert.equal(
+			parsed.violations.some((v) => v.file === "src/core/engine.test.ts"),
+			false,
+			"excluded test files must not be flagged",
+		);
+		assert.ok(
+			summary.some((s) => s.includes("src/core/engine.ts:2:core-purity") && s.includes("../ui/button")),
+			`expected resolved relative import violation, got:\n${summary.join("\n")}`,
+		);
+		assert.ok(
+			summary.some((s) => s.includes("src/core/engine.ts:3:core-purity") && s.includes("svelte/store")),
+		);
+		assert.ok(
+			summary.some((s) => s.includes("src/core/engine.ts:6:core-purity") && s.includes("window")),
+		);
+		assert.equal(
+			summary.some((s) => s.includes("src/core/engine.ts:4:") || s.includes("src/core/engine.ts:5:")),
+			false,
+			"object keys and property accesses must not trigger forbidGlobals",
+		);
+		assert.equal(
+			summary.some((s) => s.includes("src/core/engine.ts:7:")),
+			false,
+			"arch-ignore must suppress the line",
+		);
+		assert.equal(
+			summary.some((s) => s.includes("src/core/engine.ts:1:")),
+			false,
+			"commented-out import must not be flagged",
+		);
+		assert.ok(summary.some((s) => s.includes("src/ui/View.svelte:3:svelte-modern:use $props")));
+		assert.ok(summary.some((s) => s.includes("src/ui/View.svelte:9:svelte-modern:use snippets")));
+		assert.equal(
+			summary.some((s) => s.includes("src/ui/View.svelte:4:") || s.includes("src/ui/View.svelte:7:")),
+			false,
+			"commented-out SFC patterns must not be flagged",
+		);
+		assert.equal(
+			summary.some((s) => s.includes("src/ui/View.svelte:8:")),
+			false,
+			"markup text outside <script> must not trigger forbidGlobals",
+		);
+	});
+});
+
+await test("check-ratchet.mjs enforces initialMax, softFloor, monotonic updates, and command-number-match", async () => {
+	await withWorkspace(async (dir) => {
+		// Disabled cleanly without policy
+		const noPolicy = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.equal(noPolicy.status, 0);
+
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(
+			join(dir, "src/app.ts"),
+			[
+				"// comment mentioning : any should not count for codePatterns",
+				"export const a: any = 1;",
+				"export const b: any = 2;",
+				"// @ts-ignore keep",
+				"// TODO: clean up",
+			].join("\n") + "\n",
+		);
+
+		writePolicy(dir, {
+			ratchet: {
+				baselinePath: ".harness/ratchet-baseline.json",
+				metrics: [
+					{
+						id: "ts-escapes",
+						kind: "code-pattern-count",
+						include: ["src/**/*.ts"],
+						codePatterns: [":\\s*any\\b"],
+						rawPatterns: ["@ts-ignore\\b"],
+						initialMax: 0,
+					},
+					{
+						id: "max-file-loc",
+						kind: "max-file-lines",
+						include: ["src/**/*.ts"],
+						softFloor: 4,
+					},
+					{
+						id: "lint-warnings",
+						kind: "command-number-match",
+						command: "printf 'Found 12 warnings.\\n'",
+						regex: "Found (\\d+) warnings?",
+						missingValue: 0,
+					},
+				],
+			},
+		});
+
+		// Initial check fails ts-escapes (3 > 0) and max-file-loc has no baseline yet (passes)
+		const initialFail = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir, "--json"], {
+			encoding: "utf8",
+		});
+		assert.equal(initialFail.status, 1);
+		const initialJson = JSON.parse(initialFail.stdout);
+		assert.equal(initialJson.violations.length, 1);
+		assert.equal(initialJson.violations[0].id, "ts-escapes");
+		assert.equal(initialJson.violations[0].current, 3);
+
+		// Relax initialMax to 5 for update test and verify monotonic tightening
+		writePolicy(dir, {
+			ratchet: {
+				baselinePath: ".harness/ratchet-baseline.json",
+				metrics: [
+					{
+						id: "ts-escapes",
+						kind: "code-pattern-count",
+						include: ["src/**/*.ts"],
+						codePatterns: [":\\s*any\\b"],
+						rawPatterns: ["@ts-ignore\\b"],
+						initialMax: 5,
+					},
+					{
+						id: "max-file-loc",
+						kind: "max-file-lines",
+						include: ["src/**/*.ts"],
+						softFloor: 6,
+					},
+					{
+						id: "lint-warnings",
+						kind: "command-number-match",
+						command: "printf 'Found 12 warnings.\\n'",
+						regex: "Found (\\d+) warnings?",
+						missingValue: 0,
+					},
+				],
+			},
+		});
+
+		const upd1 = spawnSync(process.execPath, [RATCHET_SCRIPT, "update", dir], { encoding: "utf8" });
+		assert.equal(upd1.status, 0);
+		const base1 = JSON.parse(readFileSync(join(dir, ".harness/ratchet-baseline.json"), "utf8"));
+		assert.equal(base1.metrics["ts-escapes"], 3);
+		assert.equal(base1.metrics["max-file-loc"], 5);
+		assert.equal(base1.metrics["lint-warnings"], 12);
+
+		// Regressing ts-escapes to 4 fails check against tightened ceiling 3
+		writeFileSync(
+			join(dir, "src/app.ts"),
+			"export const a: any = 1;\nexport const b: any = 2;\nexport const c: any = 3;\n// @ts-ignore\n",
+		);
+		const regressed = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.equal(regressed.status, 1);
+		assert.match(regressed.stdout, /ts-escapes: 4 exceeds ratchet ceiling 3/);
+
+		// softFloor allows max-file-loc=6 even though baseline was 5
+		writeFileSync(join(dir, "src/app.ts"), "1\n2\n3\n4\n5\n6\n");
+		const passWithSoftFloor = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], {
+			encoding: "utf8",
+		});
+		assert.equal(passWithSoftFloor.status, 0, passWithSoftFloor.stdout);
+
+		// Updating with worse lint-warnings (20) does NOT loosen baseline (stays 12)
+		const policyObj = JSON.parse(readFileSync(join(dir, "harness-policy.json"), "utf8"));
+		policyObj.ratchet.metrics[2].command = "printf 'Found 20 warnings.\\n'";
+		writePolicy(dir, policyObj);
+		const upd2 = spawnSync(process.execPath, [RATCHET_SCRIPT, "update", dir], { encoding: "utf8" });
+		assert.equal(upd2.status, 0);
+		const base2 = JSON.parse(readFileSync(join(dir, ".harness/ratchet-baseline.json"), "utf8"));
+		assert.equal(base2.metrics["ts-escapes"], 0, "improvement tightens ceiling to 0");
+		assert.equal(base2.metrics["lint-warnings"], 12, "regression must not loosen ceiling");
+	});
+});
+
+await test("verification-loop reports in-run architecture violations on watched edits and stays silent when clean", async () => {
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			architecture: {
+				command: "check-arch",
+				watch: ["src/**"],
+			},
+		});
+		let archOut = "";
+		let archCode = 0;
+		const { pi, handlers } = createMockPi((cmd, args) => {
+			if (cmd === "bash" && args[1] === "check-arch") {
+				return { stdout: archOut, stderr: "", code: archCode, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+
+		await fire(handlers, "session_start", {}, ctx);
+		const cleanEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
+		assert.equal(cleanEdit, undefined);
+
+		archOut = "src/core/a.ts:1: [core-purity] forbidden import 'svelte'\n";
+		archCode = 1;
+		const badEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
+		assert.ok(badEdit);
+		assert.match(badEdit.content[1].text, /\[harness architecture\] 1 new boundary violation/);
+		assert.match(badEdit.content[1].text, /core-purity/);
+
+		archOut = "";
+		archCode = 0;
+		const fixedEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
+		assert.ok(fixedEdit);
+		assert.match(fixedEdit.content[1].text, /1 boundary violation\(s\) resolved/);
+	});
+});
+
+await test("milestone-settle injects ratchet ceilings from baseline and initialMax on session entry", async () => {
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(
+			join(dir, ".harness/ratchet-baseline.json"),
+			JSON.stringify({ metrics: { "lint-warnings": 3, "max-file-loc": 400 } }),
+		);
+		writePolicy(dir, {
+			ratchet: {
+				baselinePath: ".harness/ratchet-baseline.json",
+				metrics: [
+					{ id: "ts-escapes", kind: "code-pattern-count", initialMax: 0 },
+					{ id: "lint-warnings", kind: "command-number-match" },
+					{ id: "max-file-loc", kind: "max-file-lines", softFloor: 450 },
+				],
+			},
+		});
+		const { pi, handlers } = createMockPi();
+		const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+
+		await fire(handlers, "session_start", {}, ctx);
+		const startRes = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.ok(startRes?.message?.content);
+		assert.match(startRes.message.content, /\[harness ratchet\]/);
+		assert.match(startRes.message.content, /ts-escapes <= 0/);
+		assert.match(startRes.message.content, /lint-warnings <= 3/);
+		assert.match(startRes.message.content, /max-file-loc <= 450/);
 	});
 });
 
