@@ -2,12 +2,16 @@
  * Verification loop — fast, harness-owned check feedback after edits.
  *
  * Generic mechanism for Node/Bun/TS/JS projects, configured by the
- * `verification` and `tests` policy sections (docs/HARNESS-POLICY.md).
+ * `verification`, `tests`, and `architecture` policy sections
+ * (docs/HARNESS-POLICY.md).
  * After each successful edit/write:
  * - If the file matches `verification.watch`, runs `verification.command`
  *   (debounced + serialized), strips ANSI and volatile summary noise, and
  *   appends ONLY newly introduced diagnostic lines (silent when clean when
  *   `quietWhenClean` is true).
+ * - If the file matches `architecture.watch` and `architecture.command` is
+ *   configured, runs that boundary check immediately (no extra debounce sleep)
+ *   and appends only newly introduced violations (silent when clean).
  * - If the file matches `tests.include` and `tests.command` is configured,
  *   runs `tests.command` immediately (no extra debounce sleep) and appends
  *   only newly introduced determinism violations (silent when clean).
@@ -44,6 +48,8 @@ const DEFAULT_MAX_NEW = 20;
 const DEFAULT_TESTS_TIMEOUT_SECONDS = 60;
 const DEFAULT_MAX_VIOLATIONS = 20;
 const DEFAULT_TEST_INCLUDE = ["**/*.test.*", "**/*.spec.*"];
+const DEFAULT_ARCH_TIMEOUT_SECONDS = 60;
+const DEFAULT_ARCH_WATCH = ["src/**"];
 const MAX_LINE_CHARS = 240;
 const MAX_RELATED_TAIL_LINES = 25;
 
@@ -66,9 +72,18 @@ interface TestsConfig {
 	logPath: string;
 }
 
+interface ArchitectureConfig {
+	command: string;
+	watch: string[];
+	timeoutSeconds: number;
+	maxViolations: number;
+	logPath: string;
+}
+
 interface LoadedConfig {
 	verification: VerificationConfig | undefined;
 	tests: TestsConfig | undefined;
+	architecture: ArchitectureConfig | undefined;
 }
 
 interface Verdict {
@@ -86,8 +101,10 @@ export default function (pi: ExtensionAPI) {
 	let disabledReason: string | undefined;
 	let baseline: string[] | undefined;
 	let testsBaseline: string[] | undefined;
+	let archBaseline: string[] | undefined;
 	let scheduler: CoalescedScheduler<Verdict> | undefined;
 	let testsScheduler: CoalescedScheduler<Verdict> | undefined;
+	let archScheduler: CoalescedScheduler<Verdict> | undefined;
 
 	function getConfig(cwd: string): LoadedConfig | undefined {
 		if (cached) return cached;
@@ -129,11 +146,27 @@ export default function (pi: ExtensionAPI) {
 				}
 			: undefined;
 
-		if (!verification && !tests) {
-			disabledReason = `no verification.command or tests.command in ${path}`;
+		const aSection = getSection(policy, "architecture");
+		const aCommand = getString(aSection, "command");
+		const architecture: ArchitectureConfig | undefined = aCommand
+			? {
+					command: aCommand,
+					watch: getStringArray(aSection, "watch") ?? DEFAULT_ARCH_WATCH,
+					timeoutSeconds: getNumber(
+						aSection,
+						"timeoutSeconds",
+						DEFAULT_ARCH_TIMEOUT_SECONDS,
+					),
+					maxViolations: getNumber(aSection, "maxViolations", DEFAULT_MAX_VIOLATIONS),
+					logPath: getString(aSection, "logPath") ?? ".harness/arch-boundaries.log",
+				}
+			: undefined;
+
+		if (!verification && !tests && !architecture) {
+			disabledReason = `no verification.command, tests.command, or architecture.command in ${path}`;
 			return undefined;
 		}
-		cached = { verification, tests };
+		cached = { verification, tests, architecture };
 		return cached;
 	}
 
@@ -276,6 +309,72 @@ export default function (pi: ExtensionAPI) {
 		};
 	}
 
+	async function runArchitectureAndDiff(
+		ctx: ExtensionContext,
+		config: ArchitectureConfig,
+	): Promise<Verdict> {
+		const run = await runCommand(
+			pi,
+			ctx.cwd,
+			config.command,
+			config.timeoutSeconds,
+			ctx.signal,
+		);
+		writeCheckLog(ctx.cwd, config.logPath, run);
+		if (run.error) {
+			return {
+				kind: "error",
+				text: `[harness architecture] check could not run: ${run.error}`,
+			};
+		}
+		if (run.timedOut) {
+			return {
+				kind: "timeout",
+				text: `[harness architecture] check timed out after ${config.timeoutSeconds}s; no verdict this round.`,
+			};
+		}
+		const current = normalizeOutputLines(run.output);
+		const seconds = (run.durationMs / 1000).toFixed(1);
+		if (archBaseline === undefined) {
+			archBaseline = current;
+			if (run.exitCode === 0 && current.length === 0) {
+				return { kind: "baseline", text: "" };
+			}
+			return {
+				kind: "baseline",
+				text:
+					`[harness architecture] baseline established (exit ${run.exitCode}, ` +
+					`${current.length} violation line(s), ${seconds}s). Later edits report ` +
+					`only newly introduced boundary violations. Full output: ${config.logPath}`,
+			};
+		}
+		const { added, removed } = diffOutputLines(archBaseline, current);
+		archBaseline = current;
+		if (added.length === 0) {
+			if (removed.length > 0) {
+				return {
+					kind: "diff",
+					text: `[harness architecture] ${removed.length} boundary violation(s) resolved (exit ${run.exitCode}, ${seconds}s).`,
+				};
+			}
+			return { kind: "diff", text: "" };
+		}
+		const shown = added.slice(0, config.maxViolations);
+		const lines = shown.map((line) => `  ${clipLine(line, MAX_LINE_CHARS)}`);
+		if (added.length > shown.length) {
+			lines.push(`  … ${added.length - shown.length} more line(s) in ${config.logPath}`);
+		}
+		return {
+			kind: "diff",
+			text: [
+				`[harness architecture] ${added.length} new boundary violation(s) (exit ${run.exitCode}, ` +
+					`${seconds}s)${removed.length > 0 ? `, ${removed.length} resolved` : ""}:`,
+				...lines,
+				`Fix these architectural boundary violations before continuing. Full output: ${config.logPath}`,
+			].join("\n"),
+		};
+	}
+
 	async function safeRun(fn: () => Promise<Verdict>, label: string): Promise<Verdict> {
 		try {
 			return await fn();
@@ -306,13 +405,27 @@ export default function (pi: ExtensionAPI) {
 		return testsScheduler;
 	}
 
+	function getArchScheduler(): CoalescedScheduler<Verdict> {
+		if (!archScheduler) {
+			archScheduler = createCoalescedScheduler<Verdict>(
+				0,
+				{ kind: "disabled", text: "" },
+				{ deduplicate: true },
+			);
+		}
+		return archScheduler;
+	}
+
 	pi.on("session_start", async (_event, ctx) => {
 		baseline = undefined;
 		testsBaseline = undefined;
+		archBaseline = undefined;
 		scheduler?.cancel();
 		scheduler = undefined;
 		testsScheduler?.cancel();
 		testsScheduler = undefined;
+		archScheduler?.cancel();
+		archScheduler = undefined;
 		const loaded = getConfig(ctx.cwd);
 		if (!loaded) return;
 		if (loaded.verification) {
@@ -327,6 +440,12 @@ export default function (pi: ExtensionAPI) {
 				safeRun(() => runTestsDeterminismAndDiff(ctx, tConfig), "harness determinism"),
 			);
 		}
+		if (loaded.architecture) {
+			const aConfig = loaded.architecture;
+			getArchScheduler().enqueue(() =>
+				safeRun(() => runArchitectureAndDiff(ctx, aConfig), "harness architecture"),
+			);
+		}
 	});
 
 	pi.on("session_shutdown", async () => {
@@ -334,6 +453,8 @@ export default function (pi: ExtensionAPI) {
 		scheduler = undefined;
 		testsScheduler?.cancel();
 		testsScheduler = undefined;
+		archScheduler?.cancel();
+		archScheduler = undefined;
 	});
 
 	pi.on("tool_result", async (event, ctx) => {
@@ -360,6 +481,16 @@ export default function (pi: ExtensionAPI) {
 				if (verdict.kind !== "disabled" && verdict.text !== "") {
 					notes.push(verdict.text);
 				}
+			}
+		}
+
+		if (loaded.architecture && matchesAnyGlob(relativePath, loaded.architecture.watch)) {
+			const aConfig = loaded.architecture;
+			const verdict = await getArchScheduler().schedule(() =>
+				safeRun(() => runArchitectureAndDiff(ctx, aConfig), "harness architecture"),
+			);
+			if (verdict.kind !== "disabled" && verdict.text !== "") {
+				notes.push(verdict.text);
 			}
 		}
 

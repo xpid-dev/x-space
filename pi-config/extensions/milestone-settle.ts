@@ -98,11 +98,24 @@ interface GardenBlockingConfig {
 	flagPath: string;
 }
 
+interface RatchetMetricSummary {
+	id: string;
+	direction: "lte" | "gte";
+	initialMax: number | undefined;
+	softFloor: number | undefined;
+}
+
+interface RatchetConfig {
+	baselinePath: string;
+	metrics: RatchetMetricSummary[];
+}
+
 interface SettleConfig {
 	completion: CompletionConfig | undefined;
 	handoff: HandoffConfig | undefined;
 	defects: DefectsConfig | undefined;
 	garden: GardenBlockingConfig | undefined;
+	ratchet: RatchetConfig | undefined;
 	maxContinuations: number;
 	flagPath: string;
 }
@@ -410,8 +423,39 @@ export default function (pi: ExtensionAPI) {
 					}
 				: undefined;
 
-		if (!completion && !handoff && !defects && !garden) {
-			disabledReason = `no completion, handoff, defects, or blocking garden rules in ${path}`;
+		const rSection = getSection(policy, "ratchet");
+		const ratchetMetrics: RatchetMetricSummary[] = [];
+		if (rSection && Array.isArray(rSection.metrics)) {
+			for (const raw of rSection.metrics) {
+				if (raw === null || typeof raw !== "object") continue;
+				const rec = raw as Record<string, unknown>;
+				const id = typeof rec.id === "string" ? rec.id.trim() : "";
+				if (!id) continue;
+				ratchetMetrics.push({
+					id,
+					direction: rec.direction === "gte" ? "gte" : "lte",
+					initialMax:
+						typeof rec.initialMax === "number" && Number.isFinite(rec.initialMax)
+							? rec.initialMax
+							: undefined,
+					softFloor:
+						typeof rec.softFloor === "number" && Number.isFinite(rec.softFloor)
+							? rec.softFloor
+							: undefined,
+				});
+			}
+		}
+		const ratchet: RatchetConfig | undefined =
+			ratchetMetrics.length > 0
+				? {
+						baselinePath:
+							getString(rSection, "baselinePath") ?? ".harness/ratchet-baseline.json",
+						metrics: ratchetMetrics,
+					}
+				: undefined;
+
+		if (!completion && !handoff && !defects && !garden && !ratchet) {
+			disabledReason = `no completion, handoff, defects, blocking garden, or ratchet rules in ${path}`;
 			return undefined;
 		}
 
@@ -420,6 +464,7 @@ export default function (pi: ExtensionAPI) {
 			handoff,
 			defects,
 			garden,
+			ratchet,
 			maxContinuations:
 				completion?.maxContinuations ??
 				handoff?.maxContinuations ??
@@ -543,6 +588,54 @@ export default function (pi: ExtensionAPI) {
 					`[harness defect registry] ${parsed.entries.length} permanent check(s) run at settle. ` +
 						`Do not reintroduce these defect classes:\n\n${lines.join("\n")}\n\n` +
 						`If you fix a defect class during this session, encode its permanent check in ${config.defects.registryPath}.`,
+				);
+			}
+		}
+
+		if (config.ratchet) {
+			let baselineMetrics: Record<string, number> = {};
+			const fullBaseline = join(ctx.cwd, config.ratchet.baselinePath);
+			if (existsSync(fullBaseline)) {
+				try {
+					const parsed = JSON.parse(readFileSync(fullBaseline, "utf8")) as {
+						metrics?: Record<string, unknown>;
+					};
+					if (parsed?.metrics && typeof parsed.metrics === "object") {
+						for (const [k, v] of Object.entries(parsed.metrics)) {
+							if (typeof v === "number" && Number.isFinite(v)) baselineMetrics[k] = v;
+						}
+					}
+				} catch {
+					baselineMetrics = {};
+				}
+			}
+			const ceilingLines: string[] = [];
+			for (const m of config.ratchet.metrics) {
+				const base = baselineMetrics[m.id];
+				let ceiling: number | undefined;
+				if (m.direction === "lte") {
+					if (base !== undefined) {
+						ceiling = m.softFloor !== undefined ? Math.max(base, m.softFloor) : base;
+					} else if (m.initialMax !== undefined) {
+						ceiling =
+							m.softFloor !== undefined ? Math.max(m.initialMax, m.softFloor) : m.initialMax;
+					}
+					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} <= ${ceiling}`);
+				} else {
+					if (base !== undefined) {
+						ceiling = m.softFloor !== undefined ? Math.min(base, m.softFloor) : base;
+					} else if (m.initialMax !== undefined) {
+						ceiling =
+							m.softFloor !== undefined ? Math.min(m.initialMax, m.softFloor) : m.initialMax;
+					}
+					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} >= ${ceiling}`);
+				}
+			}
+			if (ceilingLines.length > 0) {
+				parts.push(
+					`[harness ratchet] Active monotonic quality ceilings (${config.ratchet.baselinePath}):\n\n` +
+						`${ceilingLines.join("\n")}\n\n` +
+						`Keep metrics at or better than these ceilings; improvements tighten the baseline automatically.`,
 				);
 			}
 		}
