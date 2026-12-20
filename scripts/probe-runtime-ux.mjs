@@ -1,0 +1,897 @@
+#!/usr/bin/env node
+/**
+ * probe-runtime-ux.mjs — interactive & spatial runtime UX prober for JS/TS apps.
+ *
+ * Generic mechanism, project configuration (docs/HARNESS-POLICY.md,
+ * `runtimeProbe` section). Boots the built app on an ephemeral localhost port,
+ * runs spatial DOM + canvas health audits across configured viewports, drives
+ * exploratory multi-step interactions while capturing state-change filmstrips,
+ * checks reload resilience, and emits report.json + summary.md.
+ *
+ * Usage:
+ *   probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]
+ *
+ * Exit code: 0 when probe completed (or disabled), 1 on fatal probe error (or
+ * hard failures when --fail-on-hard is set), 2 on usage/policy error.
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_VIEWPORTS = [
+	{ name: "desktop", width: 1440, height: 900, touch: false },
+	{ name: "tablet", width: 768, height: 1024, touch: false },
+	{ name: "mobile", width: 390, height: 844, touch: true },
+];
+const DEFAULT_READY_PATH = "/";
+const DEFAULT_MIN_TOUCH_TARGET_PX = 44;
+const DEFAULT_MAX_ACTIONS = 6;
+const DEFAULT_OUT_DIR = ".harness/qa-probe";
+const DEFAULT_TIMEOUT_SECONDS = 180;
+const READY_TIMEOUT_MS = 20_000;
+
+function slugify(text) {
+	return (
+		String(text || "step")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-+|-+$/g, "")
+			.slice(0, 28) || "step"
+	);
+}
+
+function getFreePort() {
+	return new Promise((res, rej) => {
+		const srv = createServer();
+		srv.unref();
+		srv.on("error", rej);
+		srv.listen(0, "127.0.0.1", () => {
+			const addr = srv.address();
+			const port = typeof addr === "object" && addr ? addr.port : 0;
+			srv.close((err) => (err ? rej(err) : res(port)));
+		});
+	});
+}
+
+async function waitForServer(url, timeoutMs = READY_TIMEOUT_MS) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		try {
+			const res = await fetch(url);
+			if (res.ok) return true;
+		} catch {
+			// retry
+		}
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	return false;
+}
+
+function killProcessGroup(pid) {
+	if (!pid) return;
+	try {
+		process.kill(-pid, "SIGTERM");
+	} catch {
+		// already exited
+	}
+	try {
+		process.kill(-pid, "SIGKILL");
+	} catch {
+		// already exited
+	}
+}
+
+function loadChromium(workspace) {
+	const require = createRequire(import.meta.url);
+	const candidates = [
+		resolve(workspace, "node_modules/playwright"),
+		"/opt/starter-deps/node_modules/playwright",
+	];
+	let lastErr;
+	for (const modPath of candidates) {
+		try {
+			const pw = require(modPath);
+			if (pw?.chromium) return pw.chromium;
+		} catch (err) {
+			lastErr = err;
+		}
+	}
+	throw new Error(
+		`Playwright is unavailable in ${candidates.join(" or ")}: ${lastErr?.message ?? "not found"}`,
+	);
+}
+
+/**
+ * Pure summary aggregator over raw probe data. Separates hard runtime/layout
+ * failures from advisory UX warnings so callers and QA roles can triage cleanly.
+ */
+export function summarizeProbeReport(report) {
+	const pageErrors = Array.isArray(report.pageErrors) ? report.pageErrors.length : 0;
+	const consoleErrors = Array.isArray(report.consoleErrors) ? report.consoleErrors.length : 0;
+
+	let horizontalOverflowCount = 0;
+	let clickBlockedCount = 0;
+	let offscreenControlCount = 0;
+	let clippedCount = 0;
+	let overlapCount = 0;
+	let undersizedTouchCount = 0;
+	let deadControlCount = 0;
+	let blankCanvasCount = 0;
+
+	const perViewport = {};
+	const viewports = report.viewports && typeof report.viewports === "object" ? report.viewports : {};
+
+	for (const [name, vp] of Object.entries(viewports)) {
+		const audits = [];
+		if (vp.initialAudit) audits.push(vp.initialAudit);
+		for (const step of vp.steps ?? []) {
+			if (step.audit) audits.push(step.audit);
+			if (step.clickBlocked) clickBlockedCount += 1;
+			if (step.deadControl) deadControlCount += 1;
+		}
+		if (vp.reload?.audit) audits.push(vp.reload.audit);
+
+		let vpOverflow = 0;
+		let vpOffscreen = 0;
+		let vpClipped = 0;
+		let vpOverlap = 0;
+		let vpTouch = 0;
+		let vpBlankCanvas = 0;
+		const vpBlocked = (vp.steps ?? []).filter((s) => s.clickBlocked).length;
+		const vpDead = (vp.steps ?? []).filter((s) => s.deadControl).length;
+
+		for (const audit of audits) {
+			if (audit.horizontalOverflow) vpOverflow += 1;
+			vpOffscreen = Math.max(vpOffscreen, (audit.offscreenControls ?? []).length);
+			vpClipped = Math.max(vpClipped, (audit.clippedElements ?? []).length);
+			vpOverlap = Math.max(vpOverlap, (audit.overlappingControls ?? []).length);
+			vpTouch = Math.max(vpTouch, (audit.undersizedTouchTargets ?? []).length);
+			vpBlankCanvas = Math.max(
+				vpBlankCanvas,
+				(audit.canvasHealth ?? []).filter((c) => c.isBlank).length,
+			);
+		}
+
+		horizontalOverflowCount += vpOverflow;
+		offscreenControlCount += vpOffscreen;
+		clippedCount += vpClipped;
+		overlapCount += vpOverlap;
+		undersizedTouchCount += vpTouch;
+		blankCanvasCount += vpBlankCanvas;
+
+		perViewport[name] = {
+			horizontalOverflowChecks: vpOverflow,
+			clickBlocked: vpBlocked,
+			deadControls: vpDead,
+			maxOffscreenControls: vpOffscreen,
+			maxClippedElements: vpClipped,
+			maxOverlappingControls: vpOverlap,
+			maxUndersizedTouchTargets: vpTouch,
+			maxBlankCanvases: vpBlankCanvas,
+			filmstripCount: (vp.filmstrip ?? []).length,
+			reloadOk: vp.reload?.ok !== false,
+		};
+	}
+
+	const hardFailures = pageErrors + consoleErrors + horizontalOverflowCount + clickBlockedCount;
+	const advisories =
+		offscreenControlCount +
+		clippedCount +
+		overlapCount +
+		undersizedTouchCount +
+		deadControlCount +
+		blankCanvasCount;
+
+	return {
+		hardFailures,
+		advisories,
+		counts: {
+			pageErrors,
+			consoleErrors,
+			horizontalOverflowCount,
+			clickBlockedCount,
+			offscreenControlCount,
+			clippedCount,
+			overlapCount,
+			undersizedTouchCount,
+			deadControlCount,
+			blankCanvasCount,
+		},
+		perViewport,
+	};
+}
+
+/**
+ * Format a compact (<120 lines) Markdown report for QA agents and operators.
+ */
+export function formatProbeSummaryMd(report) {
+	const summary = report.summary ?? summarizeProbeReport(report);
+	const c = summary.counts;
+	const lines = [
+		"# Runtime UX Probe Summary",
+		"",
+		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount})`,
+		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount})`,
+		"",
+	];
+
+	if (report.pageErrors?.length) {
+		lines.push("## Page Errors");
+		for (const e of report.pageErrors.slice(0, 8)) {
+			lines.push(`- [${e.viewport}] ${e.message}`);
+		}
+		lines.push("");
+	}
+
+	if (report.consoleErrors?.length) {
+		lines.push("## Console Errors");
+		for (const e of report.consoleErrors.slice(0, 8)) {
+			lines.push(`- [${e.viewport}] ${e.text}`);
+		}
+		lines.push("");
+	}
+
+	lines.push("## Viewports");
+	for (const [name, vp] of Object.entries(report.viewports ?? {})) {
+		const stats = summary.perViewport?.[name] ?? {};
+		lines.push(
+			`### ${name} (${vp.width}x${vp.height}${vp.touch ? ", touch" : ""})`,
+			`- Overflow hits: ${stats.horizontalOverflowChecks ?? 0}, blocked clicks: ${stats.clickBlocked ?? 0}, dead controls: ${stats.deadControls ?? 0}, clipped: ${stats.maxClippedElements ?? 0}, overlaps: ${stats.maxOverlappingControls ?? 0}, undersized touch: ${stats.maxUndersizedTouchTargets ?? 0}, blank canvas: ${stats.maxBlankCanvases ?? 0}, reload OK: ${stats.reloadOk}`,
+		);
+
+		const notes = [];
+		for (const step of vp.steps ?? []) {
+			if (step.clickBlocked) notes.push(`  - clickBlocked on "${step.label}": ${step.clickBlocked}`);
+			if (step.deadControl) notes.push(`  - deadControl on "${step.label}" (no visible/DOM change)`);
+		}
+		const initial = vp.initialAudit;
+		if (initial?.clippedElements?.length) {
+			const sample = initial.clippedElements[0];
+			notes.push(`  - clipped: <${sample.tag}> "${sample.text}" (${sample.scrollW}x${sample.scrollH} in ${sample.clientW}x${sample.clientH})`);
+		}
+		if (initial?.overlappingControls?.length) {
+			const pair = initial.overlappingControls[0];
+			notes.push(`  - overlap: "${pair.a}" <-> "${pair.b}"`);
+		}
+		if (initial?.undersizedTouchTargets?.length) {
+			const t = initial.undersizedTouchTargets[0];
+			notes.push(`  - touch target: "${t.label}" (${t.width}x${t.height}px)`);
+		}
+		if (initial?.canvasHealth?.some((ch) => ch.isBlank)) {
+			notes.push("  - blank canvas detected on initial load");
+		}
+		if (notes.length > 0) lines.push(...notes.slice(0, 8));
+
+		if (vp.filmstrip?.length) {
+			lines.push(`- Filmstrip: ${vp.filmstrip.map((p) => `\`${p}\``).join(", ")}`);
+		}
+		lines.push("");
+	}
+
+	return `${lines.slice(0, 118).join("\n")}\n`;
+}
+
+async function runSpatialAudit(page, { isTouch, minTouchTargetPx }) {
+	return page.evaluate(
+		({ touch, minTouch }) => {
+			const vw = window.innerWidth;
+			const vh = window.innerHeight;
+			const horizontalOverflow = document.documentElement.scrollWidth > vw + 2;
+
+			const isVisible = (el) => {
+				const style = window.getComputedStyle(el);
+				if (
+					style.display === "none" ||
+					style.visibility === "hidden" ||
+					Number.parseFloat(style.opacity) === 0
+				) {
+					return false;
+				}
+				const rect = el.getBoundingClientRect();
+				return rect.width > 1 && rect.height > 1;
+			};
+
+			const labelOf = (el) => {
+				const aria = el.getAttribute("aria-label") || "";
+				const txt = (el.innerText || el.textContent || "").trim().replace(/\s+/g, " ");
+				return (aria || txt || el.tagName.toLowerCase()).slice(0, 48);
+			};
+
+			const clippedElements = [];
+			for (const el of document.querySelectorAll("*")) {
+				if (clippedElements.length >= 10) break;
+				if (!isVisible(el)) continue;
+				const style = window.getComputedStyle(el);
+				const clipX = style.overflowX === "hidden" || style.overflowX === "clip";
+				const clipY = style.overflowY === "hidden" || style.overflowY === "clip";
+				if (!clipX && !clipY) continue;
+				const rect = el.getBoundingClientRect();
+				if (rect.width <= 4 || rect.height <= 4) continue;
+				const text = (el.innerText || "").trim();
+				if (!text) continue;
+				const overX = clipX && el.scrollWidth > el.clientWidth + 3;
+				const overY = clipY && el.scrollHeight > el.clientHeight + 3;
+				if (!overX && !overY) continue;
+				clippedElements.push({
+					tag: el.tagName.toLowerCase(),
+					text: text.replace(/\s+/g, " ").slice(0, 48),
+					clientW: el.clientWidth,
+					clientH: el.clientHeight,
+					scrollW: el.scrollWidth,
+					scrollH: el.scrollHeight,
+				});
+			}
+
+			const interactiveSelector =
+				'button, a[href], input:not([type="hidden"]), select, [role="button"]';
+			const controls = [];
+			for (const el of document.querySelectorAll(interactiveSelector)) {
+				if (!isVisible(el)) continue;
+				const rect = el.getBoundingClientRect();
+				controls.push({ el, rect, label: labelOf(el) });
+			}
+
+			const offscreenControls = [];
+			for (const c of controls) {
+				if (offscreenControls.length >= 10) break;
+				if (c.rect.right > vw + 2 || c.rect.left < -2) {
+					offscreenControls.push({
+						label: c.label,
+						left: Math.round(c.rect.left),
+						right: Math.round(c.rect.right),
+						viewportWidth: vw,
+					});
+				}
+			}
+
+			const overlappingControls = [];
+			for (let i = 0; i < controls.length && overlappingControls.length < 10; i += 1) {
+				for (let j = i + 1; j < controls.length && overlappingControls.length < 10; j += 1) {
+					const a = controls[i];
+					const b = controls[j];
+					if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+					const xOverlap = Math.max(0, Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left));
+					const yOverlap = Math.max(0, Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top));
+					const interArea = xOverlap * yOverlap;
+					if (interArea <= 0) continue;
+					const minArea = Math.min(a.rect.width * a.rect.height, b.rect.width * b.rect.height);
+					if (minArea > 0 && interArea / minArea > 0.25) {
+						overlappingControls.push({
+							a: a.label,
+							b: b.label,
+							overlapRatio: Number((interArea / minArea).toFixed(2)),
+						});
+					}
+				}
+			}
+
+			const undersizedTouchTargets = [];
+			if (touch) {
+				for (const c of controls) {
+					if (undersizedTouchTargets.length >= 10) break;
+					if (c.el.disabled || c.el.getAttribute("aria-disabled") === "true") continue;
+					if (
+						c.el.tagName.toLowerCase() === "input" &&
+						(c.el.type === "checkbox" || c.el.type === "radio")
+					) {
+						const lbl = c.el.closest("label");
+						if (lbl) {
+							const lr = lbl.getBoundingClientRect();
+							if (lr.width >= minTouch && lr.height >= minTouch) continue;
+						}
+					}
+					if (c.rect.width < minTouch || c.rect.height < minTouch) {
+						undersizedTouchTargets.push({
+							label: c.label,
+							width: Math.round(c.rect.width),
+							height: Math.round(c.rect.height),
+						});
+					}
+				}
+			}
+
+			const canvasHealth = [];
+			for (const canvas of document.querySelectorAll("canvas")) {
+				const rect = canvas.getBoundingClientRect();
+				if (rect.width < 32 || rect.height < 32) continue;
+				const entry = {
+					width: canvas.width,
+					height: canvas.height,
+					rectW: Math.round(rect.width),
+					rectH: Math.round(rect.height),
+					isBlank: false,
+					readable: true,
+				};
+				if (canvas.width === 0 || canvas.height === 0) {
+					entry.isBlank = true;
+				} else {
+					try {
+						const probe = document.createElement("canvas");
+						probe.width = 24;
+						probe.height = 24;
+						const pctx = probe.getContext("2d");
+						if (pctx) {
+							pctx.drawImage(canvas, 0, 0, 24, 24);
+							const data = pctx.getImageData(0, 0, 24, 24).data;
+							let minLum = 255;
+							let maxLum = 0;
+							let maxAlpha = 0;
+							for (let k = 0; k < data.length; k += 4) {
+								const lum = data[k] + data[k + 1] + data[k + 2];
+								if (lum < minLum) minLum = lum;
+								if (lum > maxLum) maxLum = lum;
+								if (data[k + 3] > maxAlpha) maxAlpha = data[k + 3];
+							}
+							if (maxAlpha === 0 || maxLum === minLum) {
+								entry.isBlank = true;
+							}
+						} else {
+							entry.readable = false;
+						}
+					} catch {
+						entry.readable = false;
+					}
+				}
+				canvasHealth.push(entry);
+			}
+
+			return {
+				viewportWidth: vw,
+				viewportHeight: vh,
+				scrollWidth: document.documentElement.scrollWidth,
+				horizontalOverflow,
+				clippedElements,
+				offscreenControls,
+				overlappingControls,
+				undersizedTouchTargets,
+				canvasHealth,
+			};
+		},
+		{ touch: Boolean(isTouch), minTouch: minTouchTargetPx },
+	);
+}
+
+async function getDomFingerprint(page) {
+	return page.evaluate(() => {
+		const buttons = Array.from(
+			document.querySelectorAll('button, [role="button"]'),
+		)
+			.filter((el) => {
+				const st = window.getComputedStyle(el);
+				const r = el.getBoundingClientRect();
+				return st.display !== "none" && st.visibility !== "hidden" && r.width > 1 && r.height > 1;
+			})
+			.map((el) => {
+				const label = (
+					el.getAttribute("aria-label") ||
+					el.innerText ||
+					el.textContent ||
+					""
+				)
+					.trim()
+					.replace(/\s+/g, " ")
+					.slice(0, 40);
+				const state = `${el.getAttribute("aria-pressed") ?? ""}:${el.getAttribute("aria-checked") ?? ""}:${el.getAttribute("aria-expanded") ?? ""}:${el.disabled ? "1" : "0"}`;
+				return `${label}#${state}`;
+			});
+		return JSON.stringify({
+			url: location.href,
+			dialogs: document.querySelectorAll('[role="dialog"]').length,
+			canvases: document.querySelectorAll("canvas").length,
+			text: (document.body.innerText || "").slice(0, 4000),
+			buttons,
+		});
+	});
+}
+
+async function waitForDomSettle(page) {
+	await page.evaluate(
+		() =>
+			new Promise((resolveDone) => {
+				let settled = false;
+				let timer;
+				const finish = () => {
+					if (settled) return;
+					settled = true;
+					obs.disconnect();
+					clearTimeout(maxTimer);
+					clearTimeout(timer);
+					resolveDone();
+				};
+				const obs = new MutationObserver(() => {
+					clearTimeout(timer);
+					timer = setTimeout(finish, 200);
+				});
+				obs.observe(document.body, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					characterData: true,
+				});
+				requestAnimationFrame(() => {
+					requestAnimationFrame(() => {
+						timer = setTimeout(finish, 200);
+					});
+				});
+				const maxTimer = setTimeout(finish, 500);
+			}),
+	);
+}
+
+async function pickNextControl(page, clickedSignatures) {
+	return page.evaluate((seen) => {
+		const seenSet = new Set(seen);
+		const candidates = [];
+		const selector = 'button, [role="button"]';
+		let idx = 0;
+		for (const el of document.querySelectorAll(selector)) {
+			const myIdx = idx;
+			idx += 1;
+			if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+			const st = window.getComputedStyle(el);
+			if (st.display === "none" || st.visibility === "hidden" || Number.parseFloat(st.opacity) === 0) {
+				continue;
+			}
+			const r = el.getBoundingClientRect();
+			if (r.width <= 1 || r.height <= 1) continue;
+			const label = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
+				.trim()
+				.replace(/\s+/g, " ")
+				.slice(0, 60);
+			const inDialog = Boolean(el.closest('[role="dialog"]'));
+			const sig = `${inDialog ? "D" : "P"}:${label}`;
+			if (seenSet.has(sig)) continue;
+			candidates.push({ index: myIdx, label: label || "button", inDialog, sig });
+		}
+		candidates.sort((a, b) => Number(b.inDialog) - Number(a.inDialog));
+		return candidates[0] ?? null;
+	}, [...clickedSignatures]);
+}
+
+function parseArgs(argv) {
+	let workspaceArg;
+	let outDirArg;
+	let policyArg;
+	let skipBuild = false;
+	let failOnHard = false;
+
+	for (let i = 0; i < argv.length; i += 1) {
+		const arg = argv[i];
+		if (arg === "--policy") {
+			policyArg = argv[i + 1];
+			if (!policyArg) return { error: "missing value for --policy" };
+			i += 1;
+		} else if (arg === "--skip-build") {
+			skipBuild = true;
+		} else if (arg === "--fail-on-hard") {
+			failOnHard = true;
+		} else if (arg === "-h" || arg === "--help") {
+			return { help: true };
+		} else if (arg.startsWith("-")) {
+			return { error: `unknown option: ${arg}` };
+		} else if (!workspaceArg) {
+			workspaceArg = arg;
+		} else if (!outDirArg) {
+			outDirArg = arg;
+		} else {
+			return { error: `unexpected argument: ${arg}` };
+		}
+	}
+	if (!workspaceArg) {
+		return {
+			error:
+				"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]",
+		};
+	}
+	return { workspaceArg, outDirArg, policyArg, skipBuild, failOnHard };
+}
+
+async function main(argv) {
+	const parsedArgs = parseArgs(argv);
+	if (parsedArgs.help) {
+		console.log(
+			"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]",
+		);
+		return 0;
+	}
+	if (parsedArgs.error) {
+		console.error(parsedArgs.error);
+		return 2;
+	}
+
+	const workspace = resolve(parsedArgs.workspaceArg);
+	const policyPath = parsedArgs.policyArg
+		? resolve(parsedArgs.policyArg)
+		: join(workspace, "harness-policy.json");
+
+	let policyRaw;
+	try {
+		policyRaw = readFileSync(policyPath, "utf8");
+	} catch (err) {
+		if (err.code === "ENOENT" && !parsedArgs.policyArg) {
+			console.log(`probe-runtime-ux: no policy at ${policyPath} — disabled.`);
+			return 0;
+		}
+		console.error(`error: cannot read policy ${policyPath}: ${err.message}`);
+		return 2;
+	}
+
+	let policy;
+	try {
+		policy = JSON.parse(policyRaw);
+	} catch (err) {
+		console.error(`error: invalid policy ${policyPath}: ${err.message}`);
+		return 2;
+	}
+	if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
+		console.error(`error: policy ${policyPath} must be a JSON object`);
+		return 2;
+	}
+
+	const cfg = policy.runtimeProbe;
+	if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg)) {
+		console.log("probe-runtime-ux: no runtimeProbe section in policy — disabled.");
+		return 0;
+	}
+
+	const serveTemplate = typeof cfg.serveCommand === "string" ? cfg.serveCommand.trim() : "";
+	if (!serveTemplate) {
+		console.log("probe-runtime-ux: runtimeProbe.serveCommand missing — disabled.");
+		return 0;
+	}
+
+	const buildCommand = typeof cfg.buildCommand === "string" ? cfg.buildCommand.trim() : "";
+	const readyPath = typeof cfg.readyPath === "string" && cfg.readyPath.startsWith("/") ? cfg.readyPath : DEFAULT_READY_PATH;
+	const minTouchTargetPx =
+		typeof cfg.minTouchTargetPx === "number" && Number.isFinite(cfg.minTouchTargetPx)
+			? cfg.minTouchTargetPx
+			: DEFAULT_MIN_TOUCH_TARGET_PX;
+	const maxActions =
+		typeof cfg.maxActionsPerViewport === "number" && Number.isFinite(cfg.maxActionsPerViewport)
+			? Math.max(0, Math.floor(cfg.maxActionsPerViewport))
+			: DEFAULT_MAX_ACTIONS;
+	const timeoutSeconds =
+		typeof cfg.timeoutSeconds === "number" && Number.isFinite(cfg.timeoutSeconds)
+			? Math.max(10, Math.floor(cfg.timeoutSeconds))
+			: DEFAULT_TIMEOUT_SECONDS;
+	const outDir = resolve(
+		parsedArgs.outDirArg
+			? parsedArgs.outDirArg
+			: join(workspace, typeof cfg.outDir === "string" && cfg.outDir.trim() ? cfg.outDir.trim() : DEFAULT_OUT_DIR),
+	);
+	const filmstripDir = join(outDir, "filmstrip");
+	mkdirSync(filmstripDir, { recursive: true });
+
+	const viewports =
+		Array.isArray(cfg.viewports) && cfg.viewports.length > 0
+			? cfg.viewports
+					.filter((v) => v && typeof v === "object" && v.width > 0 && v.height > 0)
+					.map((v) => ({
+						name: String(v.name || `${v.width}x${v.height}`),
+						width: Math.floor(v.width),
+						height: Math.floor(v.height),
+						touch: Boolean(v.touch),
+					}))
+			: DEFAULT_VIEWPORTS;
+
+	const spawnEnv = {
+		...process.env,
+		PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+	};
+
+	if (buildCommand && !parsedArgs.skipBuild) {
+		const buildRes = spawnSync("bash", ["-c", buildCommand], {
+			cwd: workspace,
+			env: spawnEnv,
+			timeout: timeoutSeconds * 1000,
+			encoding: "utf8",
+		});
+		if (buildRes.status !== 0) {
+			const detail = `${buildRes.stdout ?? ""}\n${buildRes.stderr ?? ""}`.slice(-1000);
+			console.error(`probe-runtime-ux: build failed (exit ${buildRes.status}):\n${detail}`);
+			return 1;
+		}
+	}
+
+	let chromium;
+	try {
+		chromium = loadChromium(workspace);
+	} catch (err) {
+		console.error(`probe-runtime-ux: ${err.message}`);
+		return 1;
+	}
+
+	const port = await getFreePort();
+	const serveCmd = serveTemplate.replace(/\{port\}/g, String(port));
+	const baseUrl = `http://127.0.0.1:${port}${readyPath}`;
+
+	const server = spawn("bash", ["-c", serveCmd], {
+		cwd: workspace,
+		env: spawnEnv,
+		stdio: ["ignore", "ignore", "pipe"],
+		detached: true,
+	});
+	let serverStderr = "";
+	server.stderr.on("data", (chunk) => {
+		serverStderr += chunk.toString();
+	});
+
+	const report = {
+		generatedAt: new Date().toISOString(),
+		baseUrl,
+		minTouchTargetPx,
+		maxActionsPerViewport: maxActions,
+		serverReady: false,
+		pageErrors: [],
+		consoleErrors: [],
+		viewports: {},
+	};
+
+	try {
+		report.serverReady = await waitForServer(baseUrl, READY_TIMEOUT_MS);
+		if (!report.serverReady) {
+			report.error = `Preview server did not start at ${baseUrl}: ${serverStderr.slice(-500)}`;
+			report.summary = summarizeProbeReport(report);
+			writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+			writeFileSync(join(outDir, "summary.md"), formatProbeSummaryMd(report));
+			console.error(report.error);
+			return 1;
+		}
+
+		const browser = await chromium.launch({ headless: true });
+		try {
+			for (const vp of viewports) {
+				const context = await browser.newContext({
+					viewport: { width: vp.width, height: vp.height },
+					...(vp.touch ? { hasTouch: true, isMobile: true } : {}),
+				});
+				const page = await context.newPage();
+
+				page.on("pageerror", (err) => {
+					report.pageErrors.push({ viewport: vp.name, message: err.message });
+				});
+				page.on("console", (msg) => {
+					if (msg.type() === "error") {
+						report.consoleErrors.push({ viewport: vp.name, text: msg.text() });
+					}
+				});
+
+				const filmstrip = [];
+				const steps = [];
+				const clicked = new Set();
+
+				await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 20_000 });
+				await waitForDomSettle(page);
+
+				const initialName = `${slugify(vp.name)}-00-initial.png`;
+				await page.screenshot({ path: join(filmstripDir, initialName), fullPage: true });
+				filmstrip.push(`filmstrip/${initialName}`);
+
+				const initialAudit = await runSpatialAudit(page, {
+					isTouch: vp.touch,
+					minTouchTargetPx,
+				});
+
+				for (let stepNum = 1; stepNum <= maxActions; stepNum += 1) {
+					const target = await pickNextControl(page, clicked);
+					if (!target) break;
+					clicked.add(target.sig);
+
+					const beforeFp = await getDomFingerprint(page);
+					const locator = page.locator('button, [role="button"]').nth(target.index);
+					let clickBlocked = null;
+					try {
+						await locator.click({ timeout: 3000 });
+					} catch (err) {
+						clickBlocked = String(err?.message ?? err).split("\n")[0].slice(0, 160);
+					}
+
+					await waitForDomSettle(page);
+					const afterFp = await getDomFingerprint(page);
+					const audit = await runSpatialAudit(page, {
+						isTouch: vp.touch,
+						minTouchTargetPx,
+					});
+					const changed = beforeFp !== afterFp;
+					const deadControl = !clickBlocked && !changed;
+
+					let screenshot = null;
+					if (changed) {
+						const shotName = `${slugify(vp.name)}-${String(stepNum).padStart(2, "0")}-${slugify(target.label)}.png`;
+						await page.screenshot({ path: join(filmstripDir, shotName), fullPage: true });
+						screenshot = `filmstrip/${shotName}`;
+						filmstrip.push(screenshot);
+					}
+
+					steps.push({
+						step: stepNum,
+						label: target.label,
+						inDialog: target.inDialog,
+						changed,
+						deadControl,
+						clickBlocked,
+						screenshot,
+						audit,
+					});
+				}
+
+				let reload = { ok: true, error: null, bodyTextLength: 0, audit: null };
+				try {
+					await page.reload({ waitUntil: "networkidle", timeout: 15_000 });
+					await waitForDomSettle(page);
+					const bodyTextLength = await page.evaluate(
+						() => (document.body.innerText || "").trim().length,
+					);
+					const reloadAudit = await runSpatialAudit(page, {
+						isTouch: vp.touch,
+						minTouchTargetPx,
+					});
+					reload = {
+						ok: bodyTextLength > 0,
+						error: bodyTextLength > 0 ? null : "empty body after reload",
+						bodyTextLength,
+						audit: reloadAudit,
+					};
+				} catch (err) {
+					reload = {
+						ok: false,
+						error: String(err?.message ?? err).split("\n")[0].slice(0, 160),
+						bodyTextLength: 0,
+						audit: null,
+					};
+				}
+
+				report.viewports[vp.name] = {
+					width: vp.width,
+					height: vp.height,
+					touch: vp.touch,
+					initialAudit,
+					steps,
+					reload,
+					filmstrip,
+				};
+
+				await context.close();
+			}
+		} finally {
+			await browser.close();
+		}
+	} finally {
+		killProcessGroup(server.pid);
+	}
+
+	report.summary = summarizeProbeReport(report);
+	writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+	writeFileSync(join(outDir, "summary.md"), formatProbeSummaryMd(report));
+
+	console.log(
+		`probe-runtime-ux: complete (hardFailures=${report.summary.hardFailures}, advisories=${report.summary.advisories}) -> ${outDir}`,
+	);
+	if (parsedArgs.failOnHard && report.summary.hardFailures > 0) {
+		return 1;
+	}
+	return 0;
+}
+
+const isEntrypoint = (() => {
+	try {
+		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+	} catch {
+		return false;
+	}
+})();
+
+if (isEntrypoint) {
+	main(process.argv.slice(2)).then(
+		(code) => {
+			process.exitCode = code;
+		},
+		(err) => {
+			console.error(err);
+			process.exitCode = 1;
+		},
+	);
+}

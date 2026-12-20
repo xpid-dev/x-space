@@ -154,6 +154,20 @@
 			}
 		]
 	},
+	"runtimeProbe": {
+		"buildCommand": "npm run build",
+		"serveCommand": "npx vite preview --host 127.0.0.1 --port {port} --strictPort",
+		"readyPath": "/",
+		"viewports": [
+			{ "name": "desktop", "width": 1440, "height": 900, "touch": false },
+			{ "name": "tablet", "width": 768, "height": 1024, "touch": false },
+			{ "name": "mobile", "width": 390, "height": 844, "touch": true }
+		],
+		"minTouchTargetPx": 44,
+		"maxActionsPerViewport": 6,
+		"outDir": ".harness/qa-probe",
+		"timeoutSeconds": 180
+	},
 	"probes": [
 		{
 			"name": "runtime",
