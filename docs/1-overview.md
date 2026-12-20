@@ -51,7 +51,7 @@ Each side of the board follows a symmetrical 6-tile rhythm: **2-property pair â†
 
 ## 3. Key Gameplay Rules
 * **Players:** 2 to 4 players in Hotseat (pass-and-play) mode.
-* **No Trading:** To prevent 2-player stalemates and keep turns fast, player-to-player trading is omitted.
+* **Trading Evolution:** Milestones 1â€“6 intentionally omit player-to-player trading to keep the core loop fast and prevent early stalemates. **Milestone 7** performs a realistic mid-project requirement reversal by adding **Orbital Auctions** and **Direct Asset Trading** across Human and AI players.
 * **On-Landing Upgrades:** You may build an **Outpost** on any planet you own *when you land on it* (up to 3 Outposts, then 1 **Starbase**).
 * **System Bonus:** Owning both properties in a color pair automatically **doubles base rent** and unlocks the Starbase tier.
 * **Elimination:** Bankrupt players are eliminated and their properties return to unowned (or transfer to the creditor). Last player standing wins.
@@ -114,3 +114,6 @@ src/
 3. **Milestone 3:** Space Twists, Cards & Speed Modes (`4-milestone-twists.md`)
 4. **Milestone 4:** Persistence, Polish & Audio (`5-milestone-polish.md`)
 5. **Milestone 5:** Optional Enhanced Graphics (`6-milestone-graphics.md`)
+6. **Milestone 6:** Autonomous AI Opponents & Save Migration (`7-milestone-ai-opponents.md`)
+7. **Milestone 7:** Orbital Auctions, Asset Trading & Schema v3 (`8-milestone-trading-auctions.md`)
+8. **Milestone 8:** Architectural Hardening, Refactor & Polish Sprint (`9-milestone-hardening.md`)
