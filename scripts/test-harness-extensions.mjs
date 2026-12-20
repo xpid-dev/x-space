@@ -32,6 +32,7 @@ const EXTENSIONS_DIR = new URL("../pi-config/extensions/", import.meta.url).path
 const CHECKER_SCRIPT = join(SCRIPTS_DIR, "check-test-determinism.mjs");
 const ARCH_SCRIPT = join(SCRIPTS_DIR, "check-arch-boundaries.mjs");
 const RATCHET_SCRIPT = join(SCRIPTS_DIR, "check-ratchet.mjs");
+const RUNTIME_PROBE_SCRIPT = join(SCRIPTS_DIR, "probe-runtime-ux.mjs");
 const GARDEN_SCRIPT = join(SCRIPTS_DIR, "collect-garden.mjs");
 const PROBES_SCRIPT = join(SCRIPTS_DIR, "run-probes.sh");
 
@@ -1540,6 +1541,68 @@ await test("milestone-settle injects ratchet ceilings from baseline and initialM
 		assert.match(startRes.message.content, /lint-warnings <= 3/);
 		assert.match(startRes.message.content, /max-file-loc <= 450/);
 	});
+});
+
+await test("probe-runtime-ux.mjs disables cleanly without policy and classifies hard failures vs advisories", async () => {
+	await withWorkspace(async (dir) => {
+		const noPolicy = spawnSync(process.execPath, [RUNTIME_PROBE_SCRIPT, dir], { encoding: "utf8" });
+		assert.equal(noPolicy.status, 0);
+		assert.match(noPolicy.stdout, /disabled/);
+	});
+
+	const { summarizeProbeReport, formatProbeSummaryMd } = await import(RUNTIME_PROBE_SCRIPT);
+	const sampleReport = {
+		minTouchTargetPx: 44,
+		pageErrors: [{ viewport: "desktop", message: "boom" }],
+		consoleErrors: [],
+		viewports: {
+			desktop: {
+				width: 1440,
+				height: 900,
+				touch: false,
+				initialAudit: {
+					horizontalOverflow: false,
+					clippedElements: [{ tag: "div", text: "truncated", clientW: 40, clientH: 20, scrollW: 80, scrollH: 20 }],
+					offscreenControls: [],
+					overlappingControls: [],
+					undersizedTouchTargets: [],
+					canvasHealth: [{ isBlank: true }],
+				},
+				steps: [{ label: "Noop", clickBlocked: null, deadControl: true, audit: { horizontalOverflow: false } }],
+				reload: { ok: true, audit: { horizontalOverflow: false } },
+				filmstrip: ["filmstrip/desktop-00-initial.png"],
+			},
+			mobile: {
+				width: 390,
+				height: 844,
+				touch: true,
+				initialAudit: {
+					horizontalOverflow: true,
+					clippedElements: [],
+					offscreenControls: [],
+					overlappingControls: [{ a: "Roll", b: "Help" }],
+					undersizedTouchTargets: [{ label: "Mute", width: 24, height: 24 }],
+					canvasHealth: [],
+				},
+				steps: [{ label: "Blocked", clickBlocked: "intercepted", deadControl: false, audit: { horizontalOverflow: false } }],
+				reload: { ok: true, audit: { horizontalOverflow: false } },
+				filmstrip: ["filmstrip/mobile-00-initial.png"],
+			},
+		},
+	};
+	const summary = summarizeProbeReport(sampleReport);
+	assert.equal(summary.hardFailures, 3); // 1 pageError + 1 overflow + 1 clickBlocked
+	assert.equal(summary.counts.clippedCount, 1);
+	assert.equal(summary.counts.blankCanvasCount, 1);
+	assert.equal(summary.counts.deadControlCount, 1);
+	assert.equal(summary.counts.overlapCount, 1);
+	assert.equal(summary.counts.undersizedTouchCount, 1);
+
+	const md = formatProbeSummaryMd({ ...sampleReport, summary });
+	assert.match(md, /Hard failures: \*\*3\*\*/);
+	assert.match(md, /filmstrip\/desktop-00-initial\.png/);
+	assert.match(md, /filmstrip\/mobile-00-initial\.png/);
+	assert.ok(md.split("\n").length <= 120);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
