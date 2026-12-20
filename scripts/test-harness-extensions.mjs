@@ -1605,5 +1605,166 @@ await test("probe-runtime-ux.mjs disables cleanly without policy and classifies 
 	assert.ok(md.split("\n").length <= 120);
 });
 
+await test("role-guard stays inert without HARNESS_ROLE and enforces allowlist, bash protection, and JSON artifact contract", async () => {
+	const savedEnv = {
+		HARNESS_ROLE: process.env.HARNESS_ROLE,
+		HARNESS_ROLE_WRITE_ALLOWLIST: process.env.HARNESS_ROLE_WRITE_ALLOWLIST,
+		HARNESS_ROLE_PROTECTED_GLOBS: process.env.HARNESS_ROLE_PROTECTED_GLOBS,
+		HARNESS_ROLE_REQUIRED_ARTIFACT: process.env.HARNESS_ROLE_REQUIRED_ARTIFACT,
+		HARNESS_ROLE_JSON_KEYS: process.env.HARNESS_ROLE_JSON_KEYS,
+		HARNESS_ROLE_MAX_CONTINUATIONS: process.env.HARNESS_ROLE_MAX_CONTINUATIONS,
+	};
+	const restoreEnv = () => {
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	await withWorkspace(async (dir) => {
+		try {
+			delete process.env.HARNESS_ROLE;
+			const { default: roleGuard } = await import(`${EXTENSIONS_DIR}role-guard.ts`);
+
+			// Inert when HARNESS_ROLE unset
+			{
+				const { pi, handlers } = createMockPi();
+				roleGuard(pi);
+				const ctx = makeContext(dir);
+				await fire(handlers, "session_start", {}, ctx);
+				const block = await fire(handlers, "tool_call", { toolName: "write", input: { path: "src/app.ts" } }, ctx);
+				assert.equal(block, undefined);
+				const settle = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+				assert.equal(settle, undefined);
+			}
+
+			// Active code-review role
+			mkdirSync(join(dir, "src"), { recursive: true });
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 1;\n");
+			process.env.HARNESS_ROLE = "code-review";
+			process.env.HARNESS_ROLE_WRITE_ALLOWLIST = ".harness/review.json";
+			process.env.HARNESS_ROLE_PROTECTED_GLOBS = "src/**";
+			process.env.HARNESS_ROLE_REQUIRED_ARTIFACT = ".harness/review.json";
+			process.env.HARNESS_ROLE_JSON_KEYS = "verdict,summary,findings";
+			process.env.HARNESS_ROLE_MAX_CONTINUATIONS = "1";
+
+			const { pi, handlers } = createMockPi();
+			roleGuard(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			const blockedEdit = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "edit", input: { path: "src/app.ts" } },
+				ctx,
+			);
+			assert.equal(blockedEdit?.block, true);
+			assert.match(blockedEdit?.reason ?? "", /read-only session may only write to \.harness\/review\.json/);
+
+			const allowedWrite = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "write", input: { path: ".harness/review.json" } },
+				ctx,
+			);
+			assert.equal(allowedWrite, undefined);
+
+			// Missing required artifact triggers continuation once
+			const missingSettle = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(missingSettle?.continue, true);
+			assert.match(missingSettle?.entries[0].content ?? "", /missing: \.harness\/review\.json/);
+
+			// Valid JSON missing required keys is caught (budget now exhausted -> flagged)
+			mkdirSync(join(dir, ".harness"), { recursive: true });
+			writeFileSync(join(dir, ".harness/review.json"), JSON.stringify({ verdict: "approve" }));
+			const badKeysSettle = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(badKeysSettle?.continue, false);
+			assert.match(badKeysSettle?.entries[0].content ?? "", /missing JSON key\(s\): summary, findings/);
+
+			// Fresh session: bash mutation of protected file is caught and flagged
+			await fire(handlers, "session_start", {}, ctx);
+			writeFileSync(
+				join(dir, ".harness/review.json"),
+				JSON.stringify({ verdict: "approve", summary: "ok", findings: [] }),
+			);
+			await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "b1", input: { command: "echo" } }, ctx);
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 2;\n");
+			const bashRes = await fire(
+				handlers,
+				"tool_result",
+				{ toolName: "bash", toolCallId: "b1", input: { command: "echo" }, content: [{ type: "text", text: "" }], isError: false },
+				ctx,
+			);
+			assert.match(bashRes?.content[1].text ?? "", /modified protected file\(s\): src\/app\.ts/);
+			const mutatedSettle = await fire(
+				handlers,
+				"agent_before_settle",
+				{ outcome: "completed", entries: [] },
+				ctx,
+			);
+			assert.equal(mutatedSettle?.continue, true);
+			assert.match(mutatedSettle?.entries[0].content ?? "", /protected file\(s\) mutated via bash/);
+		} finally {
+			restoreEnv();
+		}
+	});
+});
+
+await test("milestone-settle injects RFC and skeptical review only for Builder sessions", async () => {
+	const savedRole = process.env.HARNESS_ROLE;
+	await withWorkspace(async (dir) => {
+		try {
+			mkdirSync(join(dir, ".harness"), { recursive: true });
+			writeFileSync(join(dir, ".harness/rfc.md"), "RFC: split engine and store.\n");
+			writeFileSync(join(dir, ".harness/rfc-review.md"), "Blocking: guard empty save payloads.\n");
+			writePolicy(dir, {
+				handoff: { path: ".harness/handoff.md" },
+			});
+			const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+
+			// Builder session (no HARNESS_ROLE)
+			delete process.env.HARNESS_ROLE;
+			{
+				const { pi, handlers } = createMockPi();
+				milestoneSettle(pi);
+				const ctx = makeContext(dir);
+				await fire(handlers, "session_start", {}, ctx);
+				const res = await fire(handlers, "before_agent_start", {}, ctx);
+				assert.match(res?.message?.content ?? "", /\[harness pre-code review\]/);
+				assert.match(res?.message?.content ?? "", /split engine and store/);
+				assert.match(res?.message?.content ?? "", /guard empty save payloads/);
+			}
+
+			// Role session skips pre-code review injection
+			process.env.HARNESS_ROLE = "qa";
+			{
+				const { pi, handlers } = createMockPi();
+				milestoneSettle(pi);
+				const ctx = makeContext(dir);
+				await fire(handlers, "session_start", {}, ctx);
+				const res = await fire(handlers, "before_agent_start", {}, ctx);
+				assert.equal(
+					(res?.message?.content ?? "").includes("[harness pre-code review]"),
+					false,
+				);
+			}
+		} finally {
+			if (savedRole === undefined) delete process.env.HARNESS_ROLE;
+			else process.env.HARNESS_ROLE = savedRole;
+		}
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -640,6 +640,40 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 
+		if (!process.env.HARNESS_ROLE) {
+			const MAX_PRECODE_CHARS = 3000;
+			const precodeFiles: { label: string; rel: string }[] = [
+				{ label: "Pre-code RFC (.harness/rfc.md)", rel: ".harness/rfc.md" },
+				{
+					label: "Skeptical RFC review (.harness/rfc-review.md)",
+					rel: ".harness/rfc-review.md",
+				},
+			];
+			const precodeSections: string[] = [];
+			for (const item of precodeFiles) {
+				const full = join(ctx.cwd, item.rel);
+				if (!existsSync(full)) continue;
+				try {
+					const raw = readFileSync(full, "utf8").trim();
+					if (!raw) continue;
+					const clipped =
+						raw.length > MAX_PRECODE_CHARS
+							? `${raw.slice(0, MAX_PRECODE_CHARS)}\n… [clipped at ${MAX_PRECODE_CHARS} characters]`
+							: raw;
+					precodeSections.push(`### ${item.label}\n\n${clipped}`);
+				} catch {
+					// ignore unreadable precode note
+				}
+			}
+			if (precodeSections.length > 0) {
+				parts.push(
+					`[harness pre-code review] Pre-code design plan and skeptical review from this milestone — ` +
+						`incorporate valid blocking critiques and note any intentional deviations:\n\n` +
+						precodeSections.join("\n\n"),
+				);
+			}
+		}
+
 		if (parts.length === 0) return undefined;
 		return {
 			message: {
