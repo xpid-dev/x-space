@@ -201,8 +201,13 @@ using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
    consolidated blocking findings via `.harness/remediation-brief.md` and
    re-verifies before finalizing the milestone.
 
-Each role section accepts `{ enabled: boolean, timeoutSeconds?: number }` (plus
-`maxRounds` on `remediation`).
+Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number }`
+(plus `maxRounds` on `remediation`). By default, role and Builder sessions run
+under `scripts/run-with-watchdog.mjs` with a large hard wall-clock ceiling
+(`timeoutSeconds`: `10800` / 3h) and an activity-based idle timeout
+(`idleTimeoutSeconds`: `1800` / 30m) watching the session transcript and output
+log so slow shared-hardware runs and compactions continue uninterrupted while
+truly stuck runs terminate cleanly.
 
 ### `probes` — objective post-milestone evidence
 

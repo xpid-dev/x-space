@@ -169,10 +169,15 @@
 		"timeoutSeconds": 180
 	},
 	"workflow": {
-		"rfcReview": { "enabled": true, "timeoutSeconds": 900 },
-		"codeReview": { "enabled": true, "timeoutSeconds": 1200 },
-		"qa": { "enabled": true, "timeoutSeconds": 1800 },
-		"remediation": { "enabled": true, "maxRounds": 2, "timeoutSeconds": 2400 }
+		"rfcReview": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"codeReview": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"qa": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"remediation": {
+			"enabled": true,
+			"maxRounds": 2,
+			"timeoutSeconds": 10800,
+			"idleTimeoutSeconds": 1800
+		}
 	},
 	"probes": [
 		{

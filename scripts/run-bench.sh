@@ -44,10 +44,10 @@ FROM_M=1
 TO_M="$MAX_MILESTONE"
 ONLY_M=0
 SKIP_ROLES=0
-# Milestone hang-killer, not a budget: 7200s covers the slowest observed
-# milestone (qwen3.8 m5 ~7.2k s incl. gate snapshots); per-test diagnosis
-# comes from the test runners themselves. Override per model with --timeout.
-TIMEOUT_SECS=7200
+# Hard wall-clock hang-killer (not a budget) paired with an activity-based
+# idle watchdog so slow shared-hardware runs and compactions continue cleanly.
+TIMEOUT_SECS=10800
+IDLE_TIMEOUT_SECS=1800
 FORCE=0
 KEEP_WORK=0
 EVAL_ONLY=0
@@ -78,7 +78,8 @@ Options:
   --from <1..8>         Start at milestone N (default: 1)
   --to <1..8>           Stop after milestone N (default: 8)
   --only <1..8>         Run only milestone N
-  --timeout <seconds>   Per-milestone timeout in seconds (default: 7200)
+  --timeout <seconds>      Per-session hard wall-clock ceiling (default: 10800 / 3h)
+  --idle-timeout <seconds> Per-session idle timeout with no log/transcript activity (default: 1800 / 30m)
   --skip-roles          Skip RFC/review/QA/remediation roles (Builder only)
   --strict              Fail unless the image revision is pinned, clean, and equal to local HEAD
   --force               Overwrite an existing run directory
@@ -104,6 +105,7 @@ while [ $# -gt 0 ]; do
 		--to) TO_M="$2"; shift 2 ;;
 		--only) ONLY_M="$2"; shift 2 ;;
 		--timeout) TIMEOUT_SECS="$2"; shift 2 ;;
+		--idle-timeout) IDLE_TIMEOUT_SECS="$2"; shift 2 ;;
 		--skip-roles) SKIP_ROLES=1; shift ;;
 		--strict) STRICT=1; shift ;;
 		--force) FORCE=1; shift ;;
@@ -573,6 +575,7 @@ run_milestone() {
 		-e BENCH_MODEL_ID="${MODEL_ID}" \
 		-e BENCH_THINKING="${THINKING}" \
 		-e BENCH_TIMEOUT="${TIMEOUT_SECS}" \
+		-e BENCH_IDLE_TIMEOUT="${IDLE_TIMEOUT_SECS}" \
 		-e BENCH_SKIP_ROLES="${SKIP_ROLES:-0}" \
 		-e BENCH_EXTRA_HOSTS="${EXTRA_HOSTS_LINES}" \
 		-v "${RUN_DIR}/app:/workspace:rw" \
