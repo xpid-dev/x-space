@@ -39,7 +39,8 @@ export HARNESS_BASE_COMMIT="$BASE_COMMIT"
 
 SKIP_ROLES="${BENCH_SKIP_ROLES:-0}"
 MILESTONE_PROMPT="/tmp/pi-agent/prompts/m${BENCH_MILESTONE}.md"
-DEFAULT_ROLE_TIMEOUT="${BENCH_ROLE_TIMEOUT:-1800}"
+DEFAULT_ROLE_TIMEOUT="${BENCH_ROLE_TIMEOUT:-10800}"
+DEFAULT_IDLE_TIMEOUT="${BENCH_IDLE_TIMEOUT:-1800}"
 
 # Clear per-milestone .harness/ outputs while preserving handoff.md and
 # ratchet-baseline.json so cross-milestone memory stays intact.
@@ -78,18 +79,30 @@ const timeoutOf = (sec, fallback) =>
   sec && typeof sec === "object" && Number.isFinite(sec.timeoutSeconds) && sec.timeoutSeconds > 0
     ? Math.floor(sec.timeoutSeconds)
     : fallback;
+const idleOf = (sec, fallback) =>
+  sec && typeof sec === "object" && Number.isFinite(sec.idleTimeoutSeconds) && sec.idleTimeoutSeconds >= 0
+    ? Math.floor(sec.idleTimeoutSeconds)
+    : fallback;
+const orphanPatterns = Array.isArray(p?.completion?.orphanProcessPatterns)
+  ? p.completion.orphanProcessPatterns.filter((x) => typeof x === "string" && x.trim() !== "")
+  : ["vite preview"];
 const hasProbe = Boolean(p && typeof p.runtimeProbe === "object" && p.runtimeProbe && p.runtimeProbe.serveCommand);
 console.log(JSON.stringify({
   rfcReview: enabled(wf && wf.rfcReview),
-  rfcTimeout: timeoutOf(wf && wf.rfcReview, 900),
+  rfcTimeout: timeoutOf(wf && wf.rfcReview, 10800),
+  rfcIdleTimeout: idleOf(wf && wf.rfcReview, 1800),
   codeReview: enabled(wf && wf.codeReview),
-  codeReviewTimeout: timeoutOf(wf && wf.codeReview, 1200),
+  codeReviewTimeout: timeoutOf(wf && wf.codeReview, 10800),
+  codeReviewIdleTimeout: idleOf(wf && wf.codeReview, 1800),
   qa: enabled(wf && wf.qa),
-  qaTimeout: timeoutOf(wf && wf.qa, 1800),
+  qaTimeout: timeoutOf(wf && wf.qa, 10800),
+  qaIdleTimeout: idleOf(wf && wf.qa, 1800),
   remediation: remEnabled && remMax > 0,
-  remediationTimeout: timeoutOf(rem, 2400),
+  remediationTimeout: timeoutOf(rem, 10800),
+  remediationIdleTimeout: idleOf(rem, 1800),
   maxRounds: remMax,
-  hasProbe
+  hasProbe,
+  orphanPatterns
 }));
 ')"
 
@@ -99,12 +112,16 @@ get_wf() {
 
 WF_RFC="$(get_wf rfcReview)"
 WF_RFC_TIMEOUT="$(get_wf rfcTimeout)"
+WF_RFC_IDLE="$(get_wf rfcIdleTimeout)"
 WF_REVIEW="$(get_wf codeReview)"
 WF_REVIEW_TIMEOUT="$(get_wf codeReviewTimeout)"
+WF_REVIEW_IDLE="$(get_wf codeReviewIdleTimeout)"
 WF_QA="$(get_wf qa)"
 WF_QA_TIMEOUT="$(get_wf qaTimeout)"
+WF_QA_IDLE="$(get_wf qaIdleTimeout)"
 WF_REM="$(get_wf remediation)"
 WF_REM_TIMEOUT="$(get_wf remediationTimeout)"
+WF_REM_IDLE="$(get_wf remediationIdleTimeout)"
 WF_MAX_ROUNDS="$(get_wf maxRounds)"
 WF_PROBE="$(get_wf hasProbe)"
 
@@ -132,10 +149,44 @@ fs.appendFileSync(process.argv[1], JSON.stringify({
 ' "$ROLES_LOG_FILE" "$role" "$rc" "$session"
 }
 
+cleanup_orphans() {
+	local patterns
+	patterns="$(node -e '
+const o = JSON.parse(process.argv[1]);
+const banned = new Set(["", ".", "node", "pi", "svelte-mcp", "bash", "sh"]);
+for (const pat of o.orphanPatterns || []) {
+  const t = String(pat).trim();
+  if (!banned.has(t) && !/\b(?:pi|svelte-mcp)\b/.test(t)) console.log(t);
+}
+' "$WF_JSON" 2>/dev/null || true)"
+	while IFS= read -r pat; do
+		[ -n "$pat" ] || continue
+		pkill -f "$pat" 2>/dev/null || true
+	done <<< "$patterns"
+}
+
+run_guarded() {
+	local hard_s="$1"
+	local idle_s="$2"
+	local session_file="$3"
+	local log_file="$4"
+	shift 4
+	if [ -f /opt/bench-scripts/run-with-watchdog.mjs ]; then
+		node /opt/bench-scripts/run-with-watchdog.mjs \
+			--hard "$hard_s" \
+			--idle "$idle_s" \
+			--watch "$session_file" \
+			--watch "$log_file" \
+			-- "$@"
+	else
+		timeout "${hard_s}s" "$@"
+	fi
+}
+
 guard_clean_tree() {
 	local role="$1"
 	local dirty
-	dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' 2>/dev/null || true)"
+	dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
 	if [ -n "$dirty" ]; then
 		{
 			echo "=== Role boundary violation after '${role}' ==="
@@ -154,10 +205,15 @@ run_readonly_role() {
 	local required="$5"
 	local json_keys="$6"
 	local role_timeout="$7"
-	local task_msg="$8"
+	local role_idle="$8"
+	local task_msg="$9"
+	local session_file="/sessions/${session_name}.jsonl"
+	local log_file="/milestone-out/${session_name}.log"
 	local rc=0
 
-	timeout "${role_timeout:-$DEFAULT_ROLE_TIMEOUT}s" env \
+	: > "$log_file"
+	run_guarded "${role_timeout:-$DEFAULT_ROLE_TIMEOUT}" "${role_idle:-$DEFAULT_IDLE_TIMEOUT}" "$session_file" "$log_file" \
+		env \
 		HARNESS_ROLE="$role" \
 		HARNESS_ROLE_WRITE_ALLOWLIST="$allowlist" \
 		HARNESS_ROLE_REQUIRED_ARTIFACT="$required" \
@@ -169,14 +225,15 @@ run_readonly_role() {
 		--no-skills --skill /tmp/pi-agent/skills \
 		--no-extensions -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/role-guard.ts \
 		--no-prompt-templates --no-themes \
-		--session "/sessions/${session_name}.jsonl" \
+		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \
 		--model "${BENCH_MODEL_ID}" \
 		--thinking "${BENCH_THINKING}" \
 		-p "@${role_prompt}" \
 		"$task_msg" \
-		> "/milestone-out/${session_name}.log" 2>&1 || rc=$?
+		>> "$log_file" 2>&1 || rc=$?
 
+	cleanup_orphans
 	guard_clean_tree "$role"
 	record_role "$role" "$rc" "${session_name}.jsonl"
 	return 0
@@ -188,22 +245,27 @@ run_builder_session() {
 	local task_msg="$3"
 	local log_file="$4"
 	local session_timeout="${5:-$BENCH_TIMEOUT}"
+	local session_idle="${6:-$DEFAULT_IDLE_TIMEOUT}"
+	local session_file="/sessions/${session_name}.jsonl"
 	local rc=0
 
-	timeout "${session_timeout}s" pi \
+	: > "$log_file"
+	run_guarded "$session_timeout" "$session_idle" "$session_file" "$log_file" \
+		pi \
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
 		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 		--no-prompt-templates --no-themes \
-		--session "/sessions/${session_name}.jsonl" \
+		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \
 		--model "${BENCH_MODEL_ID}" \
 		--thinking "${BENCH_THINKING}" \
 		-p "@${prompt_file}" \
 		"$task_msg" \
-		> "$log_file" 2>&1 || rc=$?
+		>> "$log_file" 2>&1 || rc=$?
 
+	cleanup_orphans
 	return "$rc"
 }
 
@@ -299,7 +361,7 @@ console.log(JSON.stringify(out));
 if [ "$WF_RFC" = "true" ]; then
 	MILESTONE_SPEC="$(cat "$MILESTONE_PROMPT" 2>/dev/null || true)"
 	run_readonly_role "rfc" "m${BENCH_MILESTONE}-rfc" "/tmp/pi-agent/roles/rfc.md" \
-		".harness/rfc.md" ".harness/rfc.md" "" "$WF_RFC_TIMEOUT" \
+		".harness/rfc.md" ".harness/rfc.md" "" "$WF_RFC_TIMEOUT" "$WF_RFC_IDLE" \
 		"Milestone ${BENCH_MILESTONE} specification:
 
 ${MILESTONE_SPEC}
@@ -308,7 +370,7 @@ Write .harness/rfc.md now."
 
 	if [ -s /workspace/.harness/rfc.md ]; then
 		run_readonly_role "rfc-review" "m${BENCH_MILESTONE}-rfc-review" "/tmp/pi-agent/roles/rfc-review.md" \
-			".harness/rfc-review.md" ".harness/rfc-review.md" "" "$WF_RFC_TIMEOUT" \
+			".harness/rfc-review.md" ".harness/rfc-review.md" "" "$WF_RFC_TIMEOUT" "$WF_RFC_IDLE" \
 			"Milestone ${BENCH_MILESTONE} specification:
 
 ${MILESTONE_SPEC}
@@ -319,7 +381,7 @@ fi
 
 # 2. Primary Builder session
 PI_RC=0
-run_builder_session "m${BENCH_MILESTONE}" "$MILESTONE_PROMPT" "Execute Milestone ${BENCH_MILESTONE} now." "/milestone-out/pi-output.log" "$BENCH_TIMEOUT" || PI_RC=$?
+run_builder_session "m${BENCH_MILESTONE}" "$MILESTONE_PROMPT" "Execute Milestone ${BENCH_MILESTONE} now." "/milestone-out/pi-output.log" "$BENCH_TIMEOUT" "$DEFAULT_IDLE_TIMEOUT" || PI_RC=$?
 echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
 record_role "build" "$PI_RC" "m${BENCH_MILESTONE}.jsonl"
 
@@ -337,7 +399,7 @@ if [ "$PI_RC" -eq 0 ] && { [ "$WF_REVIEW" = "true" ] || [ "$WF_QA" = "true" ] ||
 
 	if [ "$WF_REVIEW" = "true" ]; then
 		run_readonly_role "code-review" "m${BENCH_MILESTONE}-review" "/tmp/pi-agent/roles/code-review.md" \
-			".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" \
+			".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
 			"Audit Milestone ${BENCH_MILESTONE} changes (diff base: ${BASE_COMMIT:-HEAD~1}). Milestone spec:
 
 ${MILESTONE_SPEC}
@@ -347,7 +409,7 @@ Write .harness/review.json now."
 
 	if [ "$WF_QA" = "true" ]; then
 		run_readonly_role "qa" "m${BENCH_MILESTONE}-qa" "/tmp/pi-agent/roles/qa.md" \
-			".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" \
+			".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
 			"Perform exploratory QA for Milestone ${BENCH_MILESTONE}. Milestone spec:
 
 ${MILESTONE_SPEC}
@@ -366,7 +428,7 @@ Write .harness/qa-report.json now."
 				REM_RC=0
 				run_builder_session "m${BENCH_MILESTONE}-fix-${ROUND}" "/tmp/pi-agent/roles/remediate.md" \
 					"Fix all blocking items in .harness/remediation-brief.md for Milestone ${BENCH_MILESTONE} (round ${ROUND}/${WF_MAX_ROUNDS})." \
-					"/milestone-out/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" || REM_RC=$?
+					"/milestone-out/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" "$WF_REM_IDLE" || REM_RC=$?
 				record_role "remediate" "$REM_RC" "m${BENCH_MILESTONE}-fix-${ROUND}.jsonl"
 
 				if [ "$WF_PROBE" = "true" ] && [ -f /opt/bench-scripts/probe-runtime-ux.mjs ]; then
@@ -376,12 +438,12 @@ Write .harness/qa-report.json now."
 				if [ "$ROUND" -lt "$WF_MAX_ROUNDS" ]; then
 					if [ "$WF_REVIEW" = "true" ]; then
 						run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "/tmp/pi-agent/roles/code-review.md" \
-							".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" \
+							".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
 							"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
 					fi
 					if [ "$WF_QA" = "true" ]; then
 						run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "/tmp/pi-agent/roles/qa.md" \
-							".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" \
+							".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
 							"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
 					fi
 					BLOCKING_AFTER="$(consolidate_blocking)"

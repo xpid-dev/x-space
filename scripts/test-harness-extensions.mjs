@@ -33,6 +33,7 @@ const CHECKER_SCRIPT = join(SCRIPTS_DIR, "check-test-determinism.mjs");
 const ARCH_SCRIPT = join(SCRIPTS_DIR, "check-arch-boundaries.mjs");
 const RATCHET_SCRIPT = join(SCRIPTS_DIR, "check-ratchet.mjs");
 const RUNTIME_PROBE_SCRIPT = join(SCRIPTS_DIR, "probe-runtime-ux.mjs");
+const WATCHDOG_SCRIPT = join(SCRIPTS_DIR, "run-with-watchdog.mjs");
 const GARDEN_SCRIPT = join(SCRIPTS_DIR, "collect-garden.mjs");
 const PROBES_SCRIPT = join(SCRIPTS_DIR, "run-probes.sh");
 
@@ -1763,6 +1764,102 @@ await test("milestone-settle injects RFC and skeptical review only for Builder s
 			if (savedRole === undefined) delete process.env.HARNESS_ROLE;
 			else process.env.HARNESS_ROLE = savedRole;
 		}
+	});
+});
+
+await test("run-with-watchdog.mjs allows active sessions past idle timeout, kills idle process groups, and enforces hard ceiling", async () => {
+	await withWorkspace(async (dir) => {
+		const activity = join(dir, "activity.log");
+		writeFileSync(activity, "start\n");
+
+		// 1. Active process writing periodically survives past idle=0.5s and exits 0.
+		const activeRes = spawnSync(
+			process.execPath,
+			[
+				WATCHDOG_SCRIPT,
+				"--hard",
+				"5",
+				"--idle",
+				"0.5",
+				"--poll-ms",
+				"60",
+				"--watch",
+				activity,
+				"--",
+				process.execPath,
+				"-e",
+				`const fs = require("node:fs"); let n = 0; const t = setInterval(() => { fs.appendFileSync(${JSON.stringify(activity)}, String(++n) + "\\n"); if (n >= 5) { clearInterval(t); } }, 200);`,
+			],
+			{ encoding: "utf8" },
+		);
+		assert.equal(activeRes.status, 0, activeRes.stderr);
+
+		// 2. Idle process with no activity is killed at idle=0.4s with exit 124 (including subprocess).
+		const childPidFile = join(dir, "child.pid");
+		const idleRes = spawnSync(
+			process.execPath,
+			[
+				WATCHDOG_SCRIPT,
+				"--hard",
+				"10",
+				"--idle",
+				"0.4",
+				"--poll-ms",
+				"60",
+				"--watch",
+				activity,
+				"--",
+				"bash",
+				"-c",
+				`sleep 30 & echo $! > ${JSON.stringify(childPidFile)}; wait`,
+			],
+			{ encoding: "utf8" },
+		);
+		assert.equal(idleRes.status, 124, idleRes.stderr);
+		assert.match(idleRes.stderr, /idle timeout/);
+		const subPid = Number(readFileSync(childPidFile, "utf8").trim());
+		assert.ok(subPid > 0);
+		// Treat missing process or Linux zombie ('Z') state as terminated.
+		let alive = true;
+		for (let attempt = 0; attempt < 15 && alive; attempt += 1) {
+			try {
+				process.kill(subPid, 0);
+				if (existsSync(`/proc/${subPid}/stat`)) {
+					const statText = readFileSync(`/proc/${subPid}/stat`, "utf8");
+					if (/\)\s+Z\b/.test(statText)) {
+						alive = false;
+						break;
+					}
+				}
+				await new Promise((r) => setTimeout(r, 30));
+			} catch {
+				alive = false;
+			}
+		}
+		assert.equal(alive, false, "subprocess in killed group must be terminated");
+
+		// 3. Hard ceiling kills even an actively writing process with exit 124.
+		const hardRes = spawnSync(
+			process.execPath,
+			[
+				WATCHDOG_SCRIPT,
+				"--hard",
+				"0.6",
+				"--idle",
+				"10",
+				"--poll-ms",
+				"60",
+				"--watch",
+				activity,
+				"--",
+				process.execPath,
+				"-e",
+				`const fs = require("node:fs"); setInterval(() => fs.appendFileSync(${JSON.stringify(activity)}, "tick\\n"), 100);`,
+			],
+			{ encoding: "utf8" },
+		);
+		assert.equal(hardRes.status, 124, hardRes.stderr);
+		assert.match(hardRes.stderr, /hard wall-clock ceiling/);
 	});
 });
 
