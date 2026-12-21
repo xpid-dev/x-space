@@ -424,8 +424,14 @@ PYEOF
 	while IFS= read -r varname; do
 		[ -z "$varname" ] && continue
 		if [ -n "${!varname+x}" ]; then
-			ENV_PASS_ARGS+=(-e "${varname}=${!varname}")
+			# Forward by reference (valueless -e NAME) so the secret never enters this
+			# command's argv, where any local user could read it from `ps` or
+			# /proc/<pid>/cmdline for the whole life of the container. Podman and
+			# Docker both resolve a valueless -e from the caller's environment, the
+			# same contract already used for DEEPSEEK_API_KEY below.
+			ENV_PASS_ARGS+=(-e "${varname}")
 		elif [ "$varname" = "MODEL_API_KEY" ]; then
+			# Non-secret literal placeholder for unauthenticated local servers.
 			echo "Note: MODEL_API_KEY is unset; passing placeholder 'local' for unauthenticated local servers."
 			ENV_PASS_ARGS+=(-e "MODEL_API_KEY=local")
 		else
