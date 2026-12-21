@@ -2109,6 +2109,140 @@ if (args.some((a) => a.includes("SLEEP_FOR_TIMEOUT"))) {
 	}
 });
 
+await test("subagent.ts caps images per call, refuses oversized batches before spawning a worker, and injects the per-flow review contract", async () => {
+	const { default: subagentExtension } = await import(`${EXTENSIONS_DIR}subagent.ts`);
+	const savedEnv = {
+		HARNESS_PI_BIN: process.env.HARNESS_PI_BIN,
+		HARNESS_SUBAGENT_DEPTH: process.env.HARNESS_SUBAGENT_DEPTH,
+		HARNESS_SUBAGENT_MAX_MODE: process.env.HARNESS_SUBAGENT_MAX_MODE,
+		HARNESS_SUBAGENT_MAX_IMAGES: process.env.HARNESS_SUBAGENT_MAX_IMAGES,
+		BENCH_PROVIDER: process.env.BENCH_PROVIDER,
+		BENCH_MODEL_ID: process.env.BENCH_MODEL_ID,
+	};
+	const restoreEnv = () => {
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	try {
+		await withWorkspace(async (dir) => {
+			const stubPath = join(dir, "stub-pi.mjs");
+			writeFileSync(
+				stubPath,
+				`#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+writeFileSync(${JSON.stringify(join(dir, "stub-call.json"))}, JSON.stringify({ args }, null, 2));
+console.log("subagent-ok: batch reviewed");
+`,
+			);
+			chmodSync(stubPath, 0o755);
+
+			process.env.HARNESS_PI_BIN = stubPath;
+			delete process.env.HARNESS_SUBAGENT_DEPTH;
+			delete process.env.HARNESS_SUBAGENT_MAX_MODE;
+			delete process.env.HARNESS_SUBAGENT_MAX_IMAGES;
+
+			const { pi, tools } = createMockPi();
+			subagentExtension(pi);
+			const tool = tools.get("run_subagent");
+			assert.ok(tool, "run_subagent tool must be registered");
+			const ctx = makeContext(dir);
+			const stubCallPath = join(dir, "stub-call.json");
+			const promptOf = () => {
+				const args = JSON.parse(readFileSync(stubCallPath, "utf8")).args;
+				return args[args.indexOf("-p") + 1];
+			};
+			const shots = (n, ext = "png") =>
+				Array.from(
+					{ length: n },
+					(_, i) => `.harness/qa-probe/filmstrip/flow-${String(i).padStart(2, "0")}.${ext}`,
+				);
+
+			// 1. A batch exactly at the cap is allowed and carries the review contract
+			const atCap = await tool.execute(
+				"tc-cap",
+				{ task: "Review the landing flow", mode: "readonly", files: shots(10) },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.match(atCap.content[0].text, /subagent-ok: batch reviewed/);
+			assert.equal(atCap.details?.refused, undefined, "a batch at the cap must not be refused");
+			const prompt = promptOf();
+			assert.match(prompt, /## Image review contract/);
+			assert.match(prompt, /This batch carries 10 image\(s\) and covers one flow, screen, or viewport/);
+			assert.match(prompt, /The cap is 10 per worker/);
+			assert.match(prompt, /Do not open, glob, capture, or re-read any other screenshot/);
+
+			// 2. One image over the cap is refused before any worker starts
+			rmSync(stubCallPath, { force: true });
+			const over = await tool.execute(
+				"tc-over",
+				{ task: "Review everything at once", mode: "readonly", files: shots(11) },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.equal(over.details.refused, "imageBatch");
+			assert.equal(over.details.imageCount, 11);
+			assert.equal(over.details.imageCap, 10);
+			assert.match(over.content[0].text, /11 images, above the per-subagent cap of 10/);
+			assert.match(over.content[0].text, /Split the review into independent batches of at most 10 images/);
+			assert.match(over.content[0].text, /Group each batch around a single flow, screen, or viewport/);
+			assert.equal(existsSync(stubCallPath), false, "a refused batch must not spawn a worker");
+			const indexLines = readFileSync(join(dir, ".harness/subagents/index.jsonl"), "utf8")
+				.trim()
+				.split("\n");
+			assert.equal(indexLines.length, 1, "only the accepted batch may be logged");
+
+			// 3. Non-image files do not consume the image cap
+			rmSync(stubCallPath, { force: true });
+			const mixed = await tool.execute(
+				"tc-mixed",
+				{
+					task: "Review with sources",
+					mode: "readonly",
+					files: [...shots(10), "src/lib/engine/board.ts", "docs/DESIGN-BRIEF.md", "tests/e2e/a.spec.ts"],
+				},
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.equal(mixed.details?.refused, undefined, "non-image files must not consume the image cap");
+			assert.match(mixed.content[0].text, /subagent-ok: batch reviewed/);
+
+			// 4. HARNESS_SUBAGENT_MAX_IMAGES lowers the cap
+			process.env.HARNESS_SUBAGENT_MAX_IMAGES = "3";
+			const lowered = await tool.execute(
+				"tc-lowered",
+				{ task: "Review a short flow", mode: "readonly", files: shots(4) },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.equal(lowered.details.refused, "imageBatch");
+			assert.equal(lowered.details.imageCap, 3);
+			delete process.env.HARNESS_SUBAGENT_MAX_IMAGES;
+
+			// 5. Upper-case extensions still count as images
+			const upper = await tool.execute(
+				"tc-upper",
+				{ task: "Review upper-case captures", mode: "readonly", files: shots(11, "PNG") },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.equal(upper.details.refused, "imageBatch");
+			assert.equal(upper.details.imageCount, 11);
+		});
+	} finally {
+		restoreEnv();
+	}
+});
+
 await test("analyze_evidence.py records timeBreakdown and testRuns without double-counting parallel tool calls", async () => {
 	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
 	await withWorkspace(async (dir) => {
