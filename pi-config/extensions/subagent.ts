@@ -10,6 +10,7 @@
  * Env contract:
  *   HARNESS_SUBAGENT_DEPTH     current nesting depth (refuses spawn when >= 1)
  *   HARNESS_SUBAGENT_MAX_MODE  optional ceiling ("readonly" rejects "readwrite")
+ *   HARNESS_SUBAGENT_MAX_IMAGES  optional per-subagent image cap (default 10)
  *   HARNESS_PI_BIN             optional Pi executable override (default "pi")
  *   HARNESS_AGENT_DIR          optional Pi agent dir (defaults to /tmp/pi-agent if present)
  *   BENCH_PROVIDER             optional provider passed to child --provider
@@ -33,6 +34,12 @@ const MAX_TIMEOUT_SECONDS = 1800;
 const MAX_OUTPUT_CHARS = 16_000;
 const SIGKILL_GRACE_MS = 5_000;
 const SUBAGENTS_DIR = ".harness/subagents";
+// Model gateways cap how many images one request may carry (Corona6 rejects a
+// request above 16). A worker that opens more images than the cap allows dies
+// mid-flight on an HTTP 400 after minutes of wasted work, so the tool refuses
+// the oversized batch up front and the caller fans it out instead.
+const DEFAULT_MAX_IMAGES_PER_SUBAGENT = 10;
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"]);
 
 type SubagentMode = "readonly" | "readwrite";
 type SubagentThinking = "low" | "medium" | "high";
@@ -63,7 +70,9 @@ const SUBAGENT_PARAMETERS = {
 		},
 		files: {
 			type: "array",
-			description: "Optional workspace-relative file paths (including PNG screenshots) to inspect.",
+			description:
+				"Optional workspace-relative file paths (including PNG screenshots) to inspect. At most " +
+				`${DEFAULT_MAX_IMAGES_PER_SUBAGENT} images per call; split larger reviews into per-flow batches and call once per batch.`,
 			items: { type: "string" },
 		},
 		thinking: {
@@ -120,7 +129,23 @@ function truncateOutput(text: string, sessionRelPath: string): string {
 	);
 }
 
-function buildWorkerPrompt(task: string, files: string[] | undefined, mode: SubagentMode): string {
+function isImagePath(path: string): boolean {
+	const dot = path.lastIndexOf(".");
+	if (dot < 0) return false;
+	return IMAGE_EXTENSIONS.has(path.slice(dot).toLowerCase());
+}
+
+function resolveImageCap(): number {
+	const raw = Number.parseInt(process.env.HARNESS_SUBAGENT_MAX_IMAGES ?? "", 10);
+	return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_IMAGES_PER_SUBAGENT;
+}
+
+function buildWorkerPrompt(
+	task: string,
+	files: string[] | undefined,
+	mode: SubagentMode,
+	imageCap: number,
+): string {
 	const parts = [
 		"You are an isolated subagent with zero access to the parent conversation history.",
 		mode === "readonly"
@@ -134,6 +159,18 @@ function buildWorkerPrompt(task: string, files: string[] | undefined, mode: Suba
 	if (cleanFiles.length > 0) {
 		parts.push("", "## Files to inspect");
 		for (const f of cleanFiles) parts.push(`- ${f}`);
+	}
+	const imageCount = cleanFiles.filter(isImagePath).length;
+	if (imageCount > 0) {
+		parts.push(
+			"",
+			"## Image review contract",
+			`This batch carries ${imageCount} image(s) and covers one flow, screen, or viewport. The cap is ${imageCap} per worker.`,
+			"Inspect exactly the listed images. Do not open, glob, capture, or re-read any other screenshot:",
+			"opening more images than the cap allows fails the whole request and loses this batch's findings.",
+			"Report findings per image, and state explicitly which flows or viewports this batch does NOT",
+			"cover, so the caller can dispatch a separate worker for each one.",
+		);
 	}
 	parts.push(
 		"",
@@ -251,6 +288,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 		promptGuidelines: [
 			"Use run_subagent (mode='readonly') for isolated, context-heavy tasks that do not need full conversation history: (1) inspecting screenshots/PNGs against design docs so image bytes stay out of main context, (2) running noisy test/E2E commands and triaging failures or traces, and (3) reading multiple files or running web research to answer one focused question.",
 			"Prefer mode='readonly' unless file edits are explicitly required, and always make `task` self-contained with exact paths and acceptance criteria because the subagent cannot see your conversation history.",
+			`A worker carries at most ${DEFAULT_MAX_IMAGES_PER_SUBAGENT} images (override: HARNESS_SUBAGENT_MAX_IMAGES). Partition screenshots into batches of no more than that many, each batch covering one flow, screen, or viewport, and dispatch one run_subagent per batch; combine the per-batch findings yourself. Oversized batches are refused before any worker starts.`,
 		],
 		parameters: SUBAGENT_PARAMETERS,
 		async execute(_toolCallId, rawParams, signal, _onUpdate, ctx) {
@@ -287,6 +325,29 @@ export default function subagentExtension(pi: ExtensionAPI) {
 				return {
 					content: [{ type: "text", text: "run_subagent: `task` must be a non-empty string." }],
 					details: { refused: "emptyTask" },
+				};
+			}
+
+			const imageCap = resolveImageCap();
+			const imageFiles = (params.files ?? [])
+				.map((f) => f.trim())
+				.filter((f) => f !== "" && isImagePath(f));
+			if (imageFiles.length > imageCap) {
+				return {
+					content: [
+						{
+							type: "text",
+							text:
+								`run_subagent refused: this batch lists ${imageFiles.length} images, above the ` +
+								`per-subagent cap of ${imageCap}. One worker cannot review more than ${imageCap} ` +
+								"images in a single request.\n\n" +
+								`Split the review into independent batches of at most ${imageCap} images and call ` +
+								"run_subagent once per batch. Group each batch around a single flow, screen, or " +
+								"viewport so every worker reviews one coherent thing, then combine the per-batch " +
+								"findings yourself.",
+						},
+					],
+					details: { refused: "imageBatch", imageCount: imageFiles.length, imageCap },
 				};
 			}
 
@@ -355,7 +416,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 				"--session",
 				sessionPath,
 				"-p",
-				buildWorkerPrompt(task, params.files, mode),
+				buildWorkerPrompt(task, params.files, mode, imageCap),
 			);
 
 			const startedAt = Date.now();

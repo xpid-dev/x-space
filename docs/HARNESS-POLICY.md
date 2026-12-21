@@ -35,7 +35,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
-| `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, logs to `.harness/subagents/`) | — |
+| `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, logs to `.harness/subagents/`) | — |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
 | `scripts/check-arch-boundaries.mjs` | Import, relative-path, global, and SFC-aware pattern boundary checker (`arch-ignore` supported) | `architecture` |
 | `scripts/check-ratchet.mjs` | Monotonic quality ratchet (`check`/`update` with `initialMax` and `softFloor`) | `ratchet` |
