@@ -2514,5 +2514,27 @@ await test("analyze_evidence.py ignores quoted regex pipes in grep/inspect comma
 	});
 });
 
+await test("run-bench.sh forwards models.json secrets by reference, never in container argv", async () => {
+	const script = readFileSync(join(SCRIPTS_DIR, "run-bench.sh"), "utf8");
+	// The models.json ${VAR} forwarder must pass a valueless `-e NAME` so the runtime
+	// resolves the value from the caller's environment. Embedding the value puts the
+	// secret in argv, where any local user can read it from `ps` or /proc/<pid>/cmdline
+	// for the whole life of every milestone container.
+	assert.match(
+		script,
+		/ENV_PASS_ARGS\+=\(-e "\$\{varname\}"\)/,
+		"run-bench.sh must forward models.json env vars by reference (-e NAME)",
+	);
+	assert.doesNotMatch(
+		script,
+		/-e "\$\{[A-Za-z_][A-Za-z0-9_]*\}=\$\{![A-Za-z_][A-Za-z0-9_]*\}"/,
+		"run-bench.sh must not embed a secret value in the container argv",
+	);
+	// The unauthenticated-local-server placeholder is a literal, not a secret, so it
+	// may keep an explicit value; DEEPSEEK_API_KEY already uses the same contract.
+	assert.match(script, /ENV_PASS_ARGS\+=\(-e "MODEL_API_KEY=local"\)/);
+	assert.match(script, /WEB_SEARCH_ENV_ARGS\+=\(-e DEEPSEEK_API_KEY\)/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
