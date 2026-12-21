@@ -1,11 +1,14 @@
 {
 	"verification": {
-		"command": "npm run check",
+		"command": "npm run lint",
+		"trigger": "turn_end",
 		"timeoutSeconds": 300,
 		"watch": ["src/**"],
 		"maxNewErrors": 20,
 		"debounceMs": 150,
 		"quietWhenClean": true,
+		"relatedTestCommand": "npx vitest run {file}",
+		"relatedTestInclude": ["src/**/*.test.ts"],
 		"logPath": ".harness/verification.log"
 	},
 	"boundary": {

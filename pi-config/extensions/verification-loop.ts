@@ -6,20 +6,24 @@
  * (docs/HARNESS-POLICY.md).
  * After each successful edit/write:
  * - If the file matches `verification.watch`, runs `verification.command`
- *   (debounced + serialized), strips ANSI and volatile summary noise, and
+ *   (debounced + serialized on `trigger: "edit"`, or once at `turn_end` on
+ *   `trigger: "turn_end"`), strips ANSI and volatile summary noise, and
  *   appends ONLY newly introduced diagnostic lines (silent when clean when
- *   `quietWhenClean` is true).
+ *   `quietWhenClean` is true). When `verification.command` contains `{file}`,
+ *   runs it per edited file with `{file}` substituted and reports only on
+ *   non-zero exit.
  * - If the file matches `architecture.watch` and `architecture.command` is
  *   configured, runs that boundary check immediately (no extra debounce sleep)
  *   and appends only newly introduced violations (silent when clean).
  * - If the file matches `tests.include` and `tests.command` is configured,
  *   runs `tests.command` immediately (no extra debounce sleep) and appends
  *   only newly introduced determinism violations (silent when clean).
- * - If the file matches `tests.include` and `verification.relatedTestCommand`
- *   is configured, runs that targeted test command with `{file}` substituted
- *   and reports only on failure.
+ * - If the file matches `verification.relatedTestInclude` (defaulting to
+ *   `tests.include`) and `verification.relatedTestCommand` is configured, runs
+ *   that targeted test command with `{file}` substituted and reports only on
+ *   failure.
  */
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, TurnEndEvent } from "@earendil-works/pi-coding-agent";
 import {
 	getBoolean,
 	getNumber,
@@ -53,14 +57,18 @@ const DEFAULT_ARCH_WATCH = ["src/**"];
 const MAX_LINE_CHARS = 240;
 const MAX_RELATED_TAIL_LINES = 25;
 
+type VerificationTrigger = "edit" | "turn_end";
+
 interface VerificationConfig {
 	command: string;
 	timeoutSeconds: number;
 	watch: string[] | undefined;
+	trigger: VerificationTrigger;
 	maxNew: number;
 	debounceMs: number;
 	quietWhenClean: boolean;
 	relatedTestCommand: string | undefined;
+	relatedTestInclude: string[] | undefined;
 	logPath: string;
 }
 
@@ -102,6 +110,7 @@ export default function (pi: ExtensionAPI) {
 	let baseline: string[] | undefined;
 	let testsBaseline: string[] | undefined;
 	let archBaseline: string[] | undefined;
+	let pendingVerification = false;
 	let scheduler: CoalescedScheduler<Verdict> | undefined;
 	let testsScheduler: CoalescedScheduler<Verdict> | undefined;
 	let archScheduler: CoalescedScheduler<Verdict> | undefined;
@@ -117,15 +126,19 @@ export default function (pi: ExtensionAPI) {
 
 		const vSection = getSection(policy, "verification");
 		const vCommand = getString(vSection, "command");
+		const rawTrigger = getString(vSection, "trigger");
+		const trigger: VerificationTrigger = rawTrigger === "turn_end" ? "turn_end" : "edit";
 		const verification: VerificationConfig | undefined = vCommand
 			? {
 					command: vCommand,
 					timeoutSeconds: getNumber(vSection, "timeoutSeconds", DEFAULT_TIMEOUT_SECONDS),
 					watch: getStringArray(vSection, "watch"),
+					trigger,
 					maxNew: getNumber(vSection, "maxNewErrors", DEFAULT_MAX_NEW),
 					debounceMs: getNumber(vSection, "debounceMs", DEFAULT_DEBOUNCE_MS),
 					quietWhenClean: getBoolean(vSection, "quietWhenClean", true),
 					relatedTestCommand: getString(vSection, "relatedTestCommand"),
+					relatedTestInclude: getStringArray(vSection, "relatedTestInclude"),
 					logPath: getString(vSection, "logPath") ?? ".harness/verification.log",
 				}
 			: undefined;
@@ -420,6 +433,7 @@ export default function (pi: ExtensionAPI) {
 		baseline = undefined;
 		testsBaseline = undefined;
 		archBaseline = undefined;
+		pendingVerification = false;
 		scheduler?.cancel();
 		scheduler = undefined;
 		testsScheduler?.cancel();
@@ -428,7 +442,7 @@ export default function (pi: ExtensionAPI) {
 		archScheduler = undefined;
 		const loaded = getConfig(ctx.cwd);
 		if (!loaded) return;
-		if (loaded.verification) {
+		if (loaded.verification && !loaded.verification.command.includes("{file}")) {
 			const vConfig = loaded.verification;
 			getScheduler(vConfig.debounceMs).enqueue(() =>
 				safeRun(() => runVerificationAndDiff(ctx, vConfig), "harness verification"),
@@ -449,12 +463,37 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_shutdown", async () => {
+		pendingVerification = false;
 		scheduler?.cancel();
 		scheduler = undefined;
 		testsScheduler?.cancel();
 		testsScheduler = undefined;
 		archScheduler?.cancel();
 		archScheduler = undefined;
+	});
+
+	pi.on("turn_end", async (event: TurnEndEvent, ctx) => {
+		if (!pendingVerification) return undefined;
+		pendingVerification = false;
+		const loaded = getConfig(ctx.cwd);
+		if (!loaded?.verification) return undefined;
+		const vConfig = loaded.verification;
+		if (vConfig.trigger !== "turn_end" || vConfig.command.includes("{file}")) return undefined;
+		const verdict = await getScheduler(vConfig.debounceMs).schedule(() =>
+			safeRun(() => runVerificationAndDiff(ctx, vConfig), "harness verification"),
+		);
+		if (verdict.kind === "disabled" || verdict.text === "") return undefined;
+		return {
+			entries: [
+				...(event.entries ?? []),
+				{
+					type: "custom_message",
+					customType: "verification-loop",
+					content: verdict.text,
+					display: false,
+				},
+			],
+		};
 	});
 
 	pi.on("tool_result", async (event, ctx) => {
@@ -475,11 +514,31 @@ export default function (pi: ExtensionAPI) {
 				vConfig.watch.length === 0 ||
 				matchesAnyGlob(relativePath, vConfig.watch);
 			if (watched) {
-				const verdict = await getScheduler(vConfig.debounceMs).schedule(() =>
-					safeRun(() => runVerificationAndDiff(ctx, vConfig), "harness verification"),
-				);
-				if (verdict.kind !== "disabled" && verdict.text !== "") {
-					notes.push(verdict.text);
+				if (vConfig.command.includes("{file}")) {
+					const cmd = vConfig.command.replace(/\{file\}/g, shellQuote(relativePath));
+					const run = await runCommand(pi, ctx.cwd, cmd, vConfig.timeoutSeconds, ctx.signal);
+					writeCheckLog(ctx.cwd, vConfig.logPath, run);
+					if (run.error) {
+						notes.push(`[harness verification] \`${cmd}\` could not run: ${run.error}`);
+					} else if (run.timedOut) {
+						notes.push(
+							`[harness verification] \`${cmd}\` timed out after ${vConfig.timeoutSeconds}s.`,
+						);
+					} else if (run.exitCode !== 0) {
+						notes.push(
+							`[harness verification] \`${cmd}\` failed (exit ${run.exitCode}):\n` +
+								clipTail(run.output, MAX_RELATED_TAIL_LINES, MAX_LINE_CHARS),
+						);
+					}
+				} else if (vConfig.trigger === "turn_end") {
+					pendingVerification = true;
+				} else {
+					const verdict = await getScheduler(vConfig.debounceMs).schedule(() =>
+						safeRun(() => runVerificationAndDiff(ctx, vConfig), "harness verification"),
+					);
+					if (verdict.kind !== "disabled" && verdict.text !== "") {
+						notes.push(verdict.text);
+					}
 				}
 			}
 		}
@@ -507,7 +566,11 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 
-		if (loaded.verification?.relatedTestCommand && isTestFile) {
+		const relatedInclude = loaded.verification?.relatedTestInclude ?? testInclude;
+		if (
+			loaded.verification?.relatedTestCommand &&
+			matchesAnyGlob(relativePath, relatedInclude)
+		) {
 			const template = loaded.verification.relatedTestCommand;
 			const cmd = template.replace(/\{file\}/g, shellQuote(relativePath));
 			const run = await runCommand(
