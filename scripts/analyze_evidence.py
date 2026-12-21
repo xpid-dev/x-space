@@ -169,6 +169,82 @@ def analyze_code(workspace: Path) -> dict:
     }
 
 
+TIME_BUCKET_KEYS = (
+    "llmSeconds",
+    "testVerifySeconds",
+    "buildCheckSeconds",
+    "subagentSeconds",
+    "otherToolSeconds",
+)
+TEST_RUN_KEYS = ("fullVerify", "fastVerify", "e2e", "unit", "subagent")
+
+FULL_VERIFY_RE = re.compile(
+    r"\b(?:npm|pnpm|bun)\s+run\s+verify\b(?!:fast)|\bscripts/verify\.sh\b(?!.*--fast)"
+)
+FAST_VERIFY_RE = re.compile(
+    r"\b(?:npm|pnpm|bun)\s+run\s+verify:fast\b|\bscripts/verify\.sh\b.*--fast"
+)
+E2E_CMD_RE = re.compile(
+    r"\bplaywright\b|\btest:e2e\b|\bnpm\s+run\s+screenshot\b|\bscripts/screenshot\.mjs\b"
+)
+UNIT_CMD_RE = re.compile(
+    r"\bvitest\b|\b(?:npm|pnpm|bun)\s+test\b|\bjest\b|\bmocha\b|\bnode\s+--test\b"
+)
+BUILD_CHECK_RE = re.compile(
+    r"\b(?:npm|pnpm|bun)\s+run\s+(?:check|lint|format|build)\b|\bsvelte-check\b|\btsc\b|\bbiome\b|\bvite\s+build\b"
+)
+
+
+SHELL_SEG_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||[;\n|])\s*")
+READONLY_VERB_RE = re.compile(r"^(?:cat|sed|grep|rg|head|tail|ls|wc|stat|less|more|find|echo|printf|git)\b")
+
+
+def classify_tool_call(tool_name: str, args: dict) -> tuple[str, str | None]:
+    """Classify a tool call into (time_bucket, test_run_kind)."""
+    if tool_name == "run_subagent":
+        return ("subagentSeconds", "subagent")
+    if tool_name == "bash":
+        cmd = str(args.get("command") or "")
+        best: tuple[str, str | None] = ("otherToolSeconds", None)
+        rank = {"otherToolSeconds": 0, "buildCheckSeconds": 1, "testVerifySeconds": 2}
+        run_rank = {None: 0, "unit": 1, "e2e": 2, "fastVerify": 3, "fullVerify": 4}
+        for raw_seg in SHELL_SEG_SPLIT_RE.split(cmd):
+            seg = raw_seg.strip()
+            if not seg or READONLY_VERB_RE.match(seg):
+                continue
+            cand: tuple[str, str | None] = ("otherToolSeconds", None)
+            if FULL_VERIFY_RE.search(seg):
+                cand = ("testVerifySeconds", "fullVerify")
+            elif FAST_VERIFY_RE.search(seg):
+                cand = ("testVerifySeconds", "fastVerify")
+            elif E2E_CMD_RE.search(seg):
+                cand = ("testVerifySeconds", "e2e")
+            elif UNIT_CMD_RE.search(seg):
+                cand = ("testVerifySeconds", "unit")
+            elif BUILD_CHECK_RE.search(seg):
+                cand = ("buildCheckSeconds", None)
+            if rank[cand[0]] > rank[best[0]] or (
+                cand[0] == best[0] and run_rank[cand[1]] > run_rank[best[1]]
+            ):
+                best = cand
+        return best
+    return ("otherToolSeconds", None)
+
+
+def empty_time_breakdown() -> dict[str, float]:
+    return {k: 0.0 for k in TIME_BUCKET_KEYS}
+
+
+def empty_test_runs() -> dict[str, int]:
+    return {k: 0 for k in TEST_RUN_KEYS}
+
+
+def finalize_time_breakdown(raw: dict[str, float]) -> dict[str, float]:
+    rounded = {k: round(float(raw.get(k, 0.0)), 1) for k in TIME_BUCKET_KEYS}
+    rounded["totalTrackedSeconds"] = round(sum(rounded[k] for k in TIME_BUCKET_KEYS), 1)
+    return rounded
+
+
 def analyze_session(session_file: Path) -> dict:
     turns = 0
     tool_calls: dict[str, int] = {}
@@ -185,6 +261,10 @@ def analyze_session(session_file: Path) -> dict:
     prev_dt = None
     prev_label = ""
     gaps: list[dict] = []
+    time_breakdown = empty_time_breakdown()
+    test_runs = empty_test_runs()
+    call_buckets: dict[str, str] = {}
+    last_assistant_bucket = "otherToolSeconds"
 
     for raw in session_file.read_text(encoding="utf-8", errors="replace").splitlines():
         raw = raw.strip()
@@ -218,9 +298,19 @@ def analyze_session(session_file: Path) -> dict:
             try:
                 dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
                 if prev_dt is not None:
-                    delta = round((dt - prev_dt).total_seconds(), 1)
+                    delta = max(0.0, (dt - prev_dt).total_seconds())
                     if delta >= 30.0:
-                        gaps.append({"seconds": delta, "from": prev_label, "to": label})
+                        gaps.append({"seconds": round(delta, 1), "from": prev_label, "to": label})
+                    if role == "assistant":
+                        time_breakdown["llmSeconds"] += delta
+                    elif role == "toolResult":
+                        tc_id = msg.get("toolCallId")
+                        bucket = (
+                            call_buckets.get(tc_id, last_assistant_bucket)
+                            if isinstance(tc_id, str)
+                            else last_assistant_bucket
+                        )
+                        time_breakdown[bucket] += delta
                 prev_dt = dt
                 prev_label = label
             except ValueError:
@@ -239,15 +329,24 @@ def analyze_session(session_file: Path) -> dict:
             input_tokens += int(usage.get("input", 0) or 0)
             output_tokens += int(usage.get("output", 0) or 0)
             cache_read_tokens += int(usage.get("cacheRead", 0) or 0)
+            last_assistant_bucket = "otherToolSeconds"
             for part in msg.get("content") or []:
                 if not isinstance(part, dict):
                     continue
                 if part.get("type") == "toolCall":
                     name = str(part.get("name") or "unknown")
+                    args = part.get("arguments") if isinstance(part.get("arguments"), dict) else {}
                     tool_calls[name] = tool_calls.get(name, 0) + 1
+                    bucket, run_kind = classify_tool_call(name, args)
+                    tc_id = part.get("id")
+                    if isinstance(tc_id, str) and tc_id:
+                        call_buckets[tc_id] = bucket
+                    last_assistant_bucket = bucket
+                    if run_kind is not None:
+                        test_runs[run_kind] += 1
                     if "svelte" in name.lower():
                         svelte_mcp_calls += 1
-                    args_str = json.dumps(part.get("arguments") or {})
+                    args_str = json.dumps(args)
                     if "impeccable" in args_str.lower():
                         impeccable_calls += 1
         elif role == "toolResult":
@@ -273,6 +372,8 @@ def analyze_session(session_file: Path) -> dict:
         "impeccableReferences": impeccable_calls,
         "maxGapSeconds": max_gap,
         "topGaps": gaps[:5],
+        "timeBreakdown": finalize_time_breakdown(time_breakdown),
+        "testRuns": test_runs,
         "tokens": {
             "input": input_tokens,
             "output": output_tokens,
@@ -303,6 +404,8 @@ def infer_role(stem: str) -> str:
 def analyze_sessions(sessions_dir: Path) -> dict:
     per_milestone: dict[str, dict] = {}
     role_totals: dict[str, dict] = {}
+    totals_time = empty_time_breakdown()
+    totals_runs = empty_test_runs()
     totals = {
         "assistantTurns": 0,
         "totalToolCalls": 0,
@@ -333,6 +436,10 @@ def analyze_sessions(sessions_dir: Path) -> dict:
                 totals[field] += stats[field]
             for tfield in ("input", "output", "cacheRead"):
                 totals["tokens"][tfield] += stats["tokens"][tfield]
+            for bk in TIME_BUCKET_KEYS:
+                totals_time[bk] += stats["timeBreakdown"][bk]
+            for rk in TEST_RUN_KEYS:
+                totals_runs[rk] += stats["testRuns"][rk]
 
             role = infer_role(key)
             rt = role_totals.setdefault(
@@ -341,14 +448,25 @@ def analyze_sessions(sessions_dir: Path) -> dict:
                     "sessions": 0,
                     "turns": 0,
                     "toolCalls": 0,
+                    "timeBreakdown": empty_time_breakdown(),
+                    "testRuns": empty_test_runs(),
                     "tokens": {"input": 0, "output": 0, "cacheRead": 0},
                 },
             )
             rt["sessions"] += 1
             rt["turns"] += stats["assistantTurns"]
             rt["toolCalls"] += stats["totalToolCalls"]
+            for bk in TIME_BUCKET_KEYS:
+                rt["timeBreakdown"][bk] += stats["timeBreakdown"][bk]
+            for rk in TEST_RUN_KEYS:
+                rt["testRuns"][rk] += stats["testRuns"][rk]
             for tfield in ("input", "output", "cacheRead"):
                 rt["tokens"][tfield] += stats["tokens"][tfield]
+
+    totals["timeBreakdown"] = finalize_time_breakdown(totals_time)
+    totals["testRuns"] = totals_runs
+    for rt in role_totals.values():
+        rt["timeBreakdown"] = finalize_time_breakdown(rt["timeBreakdown"])
 
     return {"milestones": per_milestone, "totals": totals, "roleTotals": role_totals}
 

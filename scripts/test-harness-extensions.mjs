@@ -2109,5 +2109,161 @@ if (args.some((a) => a.includes("SLEEP_FOR_TIMEOUT"))) {
 	}
 });
 
+await test("analyze_evidence.py records timeBreakdown and testRuns without double-counting parallel tool calls", async () => {
+	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
+	await withWorkspace(async (dir) => {
+		const workspace = join(dir, "app");
+		const sessions = join(dir, "sessions");
+		const evalOut = join(dir, "eval");
+		mkdirSync(join(workspace, "src"), { recursive: true });
+		mkdirSync(sessions, { recursive: true });
+
+		const evs = [
+			{
+				type: "message",
+				timestamp: "2026-12-21T00:00:00.000Z",
+				message: { role: "user", content: "go" },
+			},
+			{
+				// +10s LLM -> parallel read + full verify
+				type: "message",
+				timestamp: "2026-12-21T00:00:10.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-read", name: "read", arguments: { path: "a.ts" } },
+						{ type: "toolCall", id: "c-verify", name: "bash", arguments: { command: "npm run verify" } },
+					],
+				},
+			},
+			{
+				// +1s read
+				type: "message",
+				timestamp: "2026-12-21T00:00:11.000Z",
+				message: { role: "toolResult", toolCallId: "c-read", toolName: "read", content: [] },
+			},
+			{
+				// +40s full verify
+				type: "message",
+				timestamp: "2026-12-21T00:00:51.000Z",
+				message: { role: "toolResult", toolCallId: "c-verify", toolName: "bash", content: [] },
+			},
+			{
+				// +5s LLM -> verify:fast
+				type: "message",
+				timestamp: "2026-12-21T00:00:56.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-fast", name: "bash", arguments: { command: "npm run verify:fast" } },
+					],
+				},
+			},
+			{
+				// +12s fast verify
+				type: "message",
+				timestamp: "2026-12-21T00:01:08.000Z",
+				message: { role: "toolResult", toolCallId: "c-fast", toolName: "bash", content: [] },
+			},
+			{
+				// +4s LLM -> playwright
+				type: "message",
+				timestamp: "2026-12-21T00:01:12.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-e2e", name: "bash", arguments: { command: "npx playwright test foo.spec.ts" } },
+					],
+				},
+			},
+			{
+				// +20s e2e
+				type: "message",
+				timestamp: "2026-12-21T00:01:32.000Z",
+				message: { role: "toolResult", toolCallId: "c-e2e", toolName: "bash", content: [] },
+			},
+			{
+				// +3s LLM -> vitest
+				type: "message",
+				timestamp: "2026-12-21T00:01:35.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-unit", name: "bash", arguments: { command: "npx vitest run a.test.ts" } },
+					],
+				},
+			},
+			{
+				// +2s unit
+				type: "message",
+				timestamp: "2026-12-21T00:01:37.000Z",
+				message: { role: "toolResult", toolCallId: "c-unit", toolName: "bash", content: [] },
+			},
+			{
+				// +3s LLM -> check
+				type: "message",
+				timestamp: "2026-12-21T00:01:40.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-chk", name: "bash", arguments: { command: "npm run check" } },
+					],
+				},
+			},
+			{
+				// +8s check
+				type: "message",
+				timestamp: "2026-12-21T00:01:48.000Z",
+				message: { role: "toolResult", toolCallId: "c-chk", toolName: "bash", content: [] },
+			},
+			{
+				// +5s LLM -> subagent
+				type: "message",
+				timestamp: "2026-12-21T00:01:53.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{ type: "toolCall", id: "c-sub", name: "run_subagent", arguments: { task: "check png" } },
+					],
+				},
+			},
+			{
+				// +30s subagent
+				type: "message",
+				timestamp: "2026-12-21T00:02:23.000Z",
+				message: { role: "toolResult", toolCallId: "c-sub", toolName: "run_subagent", content: [] },
+			},
+		];
+		writeFileSync(join(sessions, "m1.jsonl"), `${evs.map((e) => JSON.stringify(e)).join("\n")}\n`);
+
+		const res = spawnSync("python3", [analyzerScript, workspace, sessions, evalOut], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+
+		const tel = JSON.parse(readFileSync(join(evalOut, "telemetry.json"), "utf8"));
+		const m1 = tel.milestones.m1;
+		assert.deepEqual(m1.timeBreakdown, {
+			llmSeconds: 30,
+			testVerifySeconds: 74,
+			buildCheckSeconds: 8,
+			subagentSeconds: 30,
+			otherToolSeconds: 1,
+			totalTrackedSeconds: 143,
+		});
+		assert.deepEqual(m1.testRuns, {
+			fullVerify: 1,
+			fastVerify: 1,
+			e2e: 1,
+			unit: 1,
+			subagent: 1,
+		});
+		assert.deepEqual(tel.totals.timeBreakdown, m1.timeBreakdown);
+		assert.deepEqual(tel.totals.testRuns, m1.testRuns);
+		assert.deepEqual(tel.roleTotals.build.timeBreakdown, m1.timeBreakdown);
+		assert.deepEqual(tel.roleTotals.build.testRuns, m1.testRuns);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

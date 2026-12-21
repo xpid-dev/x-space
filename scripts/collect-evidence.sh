@@ -28,13 +28,14 @@ run_check() {
 	echo "${rc}"
 }
 
-CHECK_RC="$(run_check check "npm run check")"
-LINT_RC="$(run_check lint "npm run lint")"
-TEST_RC="$(run_check test "npm test")"
-BUILD_RC="$(run_check build "npm run build")"
+_t=$SECONDS; CHECK_RC="$(run_check check "npm run check")"; CHECK_SECS=$((SECONDS - _t))
+_t=$SECONDS; LINT_RC="$(run_check lint "npm run lint")"; LINT_SECS=$((SECONDS - _t))
+_t=$SECONDS; TEST_RC="$(run_check test "npm test")"; TEST_SECS=$((SECONDS - _t))
+_t=$SECONDS; BUILD_RC="$(run_check build "npm run build")"; BUILD_SECS=$((SECONDS - _t))
 E2E_RC=99
+E2E_SECS=0
 if [ "${BUILD_RC}" -eq 0 ]; then
-	E2E_RC="$(run_check e2e "npm run test:e2e")"
+	_t=$SECONDS; E2E_RC="$(run_check e2e "npm run test:e2e")"; E2E_SECS=$((SECONDS - _t))
 else
 	echo "Skipped E2E: build failed (exit ${BUILD_RC})" > "${EVAL_OUT}/logs/e2e.log"
 fi
@@ -44,16 +45,19 @@ python3 "${SCRIPTS_DIR}/analyze_evidence.py" "${WORKSPACE}" "${SESSIONS_DIR}" "$
 
 # Headless Playwright visual + runtime probe against built preview
 PROBE_RC=99
+PROBE_SECS=0
 if [ "${BUILD_RC}" -eq 0 ] && [ -f "${WORKSPACE}/build/index.html" ]; then
 	PROBE_RC=0
+	_t=$SECONDS
 	timeout 120s node "${SCRIPTS_DIR}/capture_screenshots.mjs" "${WORKSPACE}" "${EVAL_OUT}" \
 		>"${EVAL_OUT}/logs/playwright-probe.log" 2>&1 || PROBE_RC=$?
+	PROBE_SECS=$((SECONDS - _t))
 else
 	echo '{"serverReady": false, "error": "build/index.html missing"}' > "${EVAL_OUT}/playwright-probe.json"
 fi
 
 # Assemble top-level summary.json
-python3 - "${EVAL_OUT}" "${CHECK_RC}" "${LINT_RC}" "${TEST_RC}" "${BUILD_RC}" "${E2E_RC}" "${PROBE_RC}" <<'PYEOF'
+python3 - "${EVAL_OUT}" "${CHECK_RC}" "${LINT_RC}" "${TEST_RC}" "${BUILD_RC}" "${E2E_RC}" "${PROBE_RC}" "${CHECK_SECS}" "${LINT_SECS}" "${TEST_SECS}" "${BUILD_SECS}" "${E2E_SECS}" "${PROBE_SECS}" <<'PYEOF'
 import json
 import sys
 from pathlib import Path
@@ -66,6 +70,14 @@ rcs = {
     "build": int(sys.argv[5]),
     "e2e": int(sys.argv[6]),
     "playwrightProbe": int(sys.argv[7]),
+}
+gate_durations = {
+    "check": int(sys.argv[8]),
+    "lint": int(sys.argv[9]),
+    "test": int(sys.argv[10]),
+    "build": int(sys.argv[11]),
+    "e2e": int(sys.argv[12]),
+    "playwrightProbe": int(sys.argv[13]),
 }
 
 def load_json(name: str):
@@ -83,6 +95,7 @@ probe = load_json("playwright-probe.json") or {}
 
 summary = {
     "exitCodes": rcs,
+    "gateDurationsSeconds": gate_durations,
     "allGatesPassed": all(rcs[k] == 0 for k in ("check", "lint", "test", "build", "e2e")),
     "buildArtifacts": code_metrics.get("buildArtifacts", {}),
     "hasDeployWorkflow": code_metrics.get("hasDeployWorkflow", False),

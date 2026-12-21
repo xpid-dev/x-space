@@ -427,14 +427,34 @@ function telemetry(summary) {
 	const t = summary.telemetryTotals ?? {};
 	const c = summary.codeSignals ?? {};
 	const cells = [
-		["Turns", fmtInt(t.assistantTurns)],
-		["Tool calls", fmtInt(t.totalToolCalls)],
-		["Source LOC", fmtInt(c.sourceLoc)],
-		["Tests", fmtInt((c.unitTestCases ?? 0) + (c.e2eTestCases ?? 0))],
+		["Turns", fmtInt(t.assistantTurns), ""],
+		["Tool calls", fmtInt(t.totalToolCalls), ""],
+		["Source LOC", fmtInt(c.sourceLoc), ""],
+		["Tests", fmtInt((c.unitTestCases ?? 0) + (c.e2eTestCases ?? 0)), ""],
 	];
+	const tb = t.timeBreakdown;
+	if (tb && Number.isFinite(tb.llmSeconds)) {
+		const runs = t.testRuns ?? {};
+		const parts = [
+			runs.fullVerify ? `${runs.fullVerify} full verify` : "",
+			runs.fastVerify ? `${runs.fastVerify} fast verify` : "",
+			runs.e2e ? `${runs.e2e} e2e` : "",
+			runs.unit ? `${runs.unit} unit` : "",
+		].filter(Boolean);
+		const gateE2e = summary.gateDurationsSeconds?.e2e;
+		if (Number.isFinite(gateE2e) && gateE2e > 0) {
+			parts.push(`final e2e gate: ${fmtDur(Math.round(gateE2e))}`);
+		}
+		cells.push(["LLM time", fmtDur(Math.round(tb.llmSeconds)), ""]);
+		cells.push([
+			"Test/verify",
+			fmtDur(Math.round(tb.testVerifySeconds ?? 0)),
+			parts.join(" · "),
+		]);
+	}
 	if (!cells.some(([, v]) => v !== "—")) return "";
 	return `<dl class="tele">${cells
-		.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
+		.map(([k, v, title]) => `<div${title ? ` title="${esc(title)}"` : ""}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
 		.join("")}</dl>`;
 }
 
