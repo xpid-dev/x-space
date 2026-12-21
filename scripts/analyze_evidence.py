@@ -195,8 +195,72 @@ BUILD_CHECK_RE = re.compile(
 )
 
 
-SHELL_SEG_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||[;\n|])\s*")
 READONLY_VERB_RE = re.compile(r"^(?:cat|sed|grep|rg|head|tail|ls|wc|stat|less|more|find|echo|printf|git)\b")
+
+
+def split_shell_segments(cmd: str) -> list[str]:
+    """Split a shell command on unquoted &&, ||, ;, newline, or |."""
+    segments: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    i = 0
+    n = len(cmd)
+
+    while i < n:
+        ch = cmd[i]
+        if quote == "'":
+            # In bash single quotes, backslash is literal; only "'" closes.
+            buf.append(ch)
+            if ch == "'":
+                quote = None
+            i += 1
+            continue
+
+        if quote == '"':
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(cmd[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                quote = None
+            i += 1
+            continue
+
+        # Unquoted context
+        if ch == "\\" and i + 1 < n:
+            buf.append(ch)
+            buf.append(cmd[i + 1])
+            i += 2
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch in (";", "\n"):
+            segments.append("".join(buf))
+            buf.clear()
+            i += 1
+            continue
+        if ch in ("&", "|"):
+            if i + 1 < n and cmd[i + 1] == ch:
+                segments.append("".join(buf))
+                buf.clear()
+                i += 2
+                continue
+            if ch == "|":
+                segments.append("".join(buf))
+                buf.clear()
+                i += 1
+                continue
+
+        buf.append(ch)
+        i += 1
+
+    if buf:
+        segments.append("".join(buf))
+    return segments
 
 
 def classify_tool_call(tool_name: str, args: dict) -> tuple[str, str | None]:
@@ -208,7 +272,7 @@ def classify_tool_call(tool_name: str, args: dict) -> tuple[str, str | None]:
         best: tuple[str, str | None] = ("otherToolSeconds", None)
         rank = {"otherToolSeconds": 0, "buildCheckSeconds": 1, "testVerifySeconds": 2}
         run_rank = {None: 0, "unit": 1, "e2e": 2, "fastVerify": 3, "fullVerify": 4}
-        for raw_seg in SHELL_SEG_SPLIT_RE.split(cmd):
+        for raw_seg in split_shell_segments(cmd):
             seg = raw_seg.strip()
             if not seg or READONLY_VERB_RE.match(seg):
                 continue

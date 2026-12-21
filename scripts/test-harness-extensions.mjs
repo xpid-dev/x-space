@@ -2265,5 +2265,120 @@ await test("analyze_evidence.py records timeBreakdown and testRuns without doubl
 	});
 });
 
+await test("analyze_evidence.py ignores quoted regex pipes in grep/inspect commands while counting real verify calls", async () => {
+	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
+	await withWorkspace(async (dir) => {
+		const workspace = join(dir, "app");
+		const sessions = join(dir, "sessions");
+		const evalOut = join(dir, "eval");
+		mkdirSync(join(workspace, "src"), { recursive: true });
+		mkdirSync(sessions, { recursive: true });
+
+		const evs = [
+			{
+				type: "message",
+				timestamp: "2026-12-21T00:00:00.000Z",
+				message: { role: "user", content: "go" },
+			},
+			{
+				// +2s LLM -> grep with quoted \| inside verify.sh inspection
+				type: "message",
+				timestamp: "2026-12-21T00:00:02.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							id: "c-grep-1",
+							name: "bash",
+							arguments: {
+								command: 'cd /workspace && grep -rn "max-file-loc\\|ratchet" scripts/verify.sh | head',
+							},
+						},
+					],
+				},
+			},
+			{
+				// +1s other
+				type: "message",
+				timestamp: "2026-12-21T00:00:03.000Z",
+				message: { role: "toolResult", toolCallId: "c-grep-1", toolName: "bash", content: [] },
+			},
+			{
+				// +2s LLM -> grep with quoted \| matching playwright/vitest
+				type: "message",
+				timestamp: "2026-12-21T00:00:05.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							id: "c-grep-2",
+							name: "bash",
+							arguments: {
+								command: 'grep -n "testing-library\\|jsdom\\|playwright\\|vitest" package.json; echo ===',
+							},
+						},
+					],
+				},
+			},
+			{
+				// +3s other
+				type: "message",
+				timestamp: "2026-12-21T00:00:08.000Z",
+				message: { role: "toolResult", toolCallId: "c-grep-2", toolName: "bash", content: [] },
+			},
+			{
+				// +2s LLM -> compound command with real verify after ;
+				type: "message",
+				timestamp: "2026-12-21T00:00:10.000Z",
+				message: {
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							id: "c-real",
+							name: "bash",
+							arguments: {
+								command: 'echo "starting|check"; npm run verify',
+							},
+						},
+					],
+				},
+			},
+			{
+				// +15s full verify
+				type: "message",
+				timestamp: "2026-12-21T00:00:25.000Z",
+				message: { role: "toolResult", toolCallId: "c-real", toolName: "bash", content: [] },
+			},
+		];
+		writeFileSync(join(sessions, "m1-rfc.jsonl"), `${evs.map((e) => JSON.stringify(e)).join("\n")}\n`);
+
+		const res = spawnSync("python3", [analyzerScript, workspace, sessions, evalOut], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+
+		const tel = JSON.parse(readFileSync(join(evalOut, "telemetry.json"), "utf8"));
+		const rfc = tel.milestones["m1-rfc"];
+		assert.deepEqual(rfc.timeBreakdown, {
+			llmSeconds: 6,
+			testVerifySeconds: 15,
+			buildCheckSeconds: 0,
+			subagentSeconds: 0,
+			otherToolSeconds: 4,
+			totalTrackedSeconds: 25,
+		});
+		assert.deepEqual(rfc.testRuns, {
+			fullVerify: 1,
+			fastVerify: 0,
+			e2e: 0,
+			unit: 0,
+			subagent: 0,
+		});
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -17,6 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 \
       jq \
       procps \
+      ripgrep \
       fonts-liberation \
       fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*

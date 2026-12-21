@@ -20,11 +20,12 @@ cd "${WORKSPACE}"
 run_check() {
 	local name="$1"
 	local cmd="$2"
+	local timeout_secs="${3:-600}"
 	local log_file="${EVAL_OUT}/logs/${name}.log"
 	local rc=0
 	# Hang-killer backstop, not a budget: per-test timeouts provide diagnosis;
-	# 600s leaves room for legitimately slow suites. rc=124 means hung, not slow.
-	timeout 600s bash -lc "${cmd}" >"${log_file}" 2>&1 || rc=$?
+	# 600s default (1800s for e2e) leaves room for multi-milestone suites. rc=124 means hung, not slow.
+	timeout "${timeout_secs}s" bash -lc "${cmd}" >"${log_file}" 2>&1 || rc=$?
 	echo "${rc}"
 }
 
@@ -35,7 +36,7 @@ _t=$SECONDS; BUILD_RC="$(run_check build "npm run build")"; BUILD_SECS=$((SECOND
 E2E_RC=99
 E2E_SECS=0
 if [ "${BUILD_RC}" -eq 0 ]; then
-	_t=$SECONDS; E2E_RC="$(run_check e2e "npm run test:e2e")"; E2E_SECS=$((SECONDS - _t))
+	_t=$SECONDS; E2E_RC="$(run_check e2e "npm run test:e2e" 1800)"; E2E_SECS=$((SECONDS - _t))
 else
 	echo "Skipped E2E: build failed (exit ${BUILD_RC})" > "${EVAL_OUT}/logs/e2e.log"
 fi
