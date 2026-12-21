@@ -79,6 +79,7 @@ function writePolicy(dir, policy) {
 
 function createMockPi(execImpl) {
 	const handlers = new Map();
+	const tools = new Map();
 	const execCalls = [];
 	const pi = {
 		on(event, handler) {
@@ -90,7 +91,9 @@ function createMockPi(execImpl) {
 			if (execImpl) return execImpl(command, args, options);
 			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
 		},
-		registerTool() {},
+		registerTool(tool) {
+			if (tool && tool.name) tools.set(tool.name, tool);
+		},
 		registerCommand() {},
 		registerShortcut() {},
 		registerFlag() {},
@@ -98,7 +101,7 @@ function createMockPi(execImpl) {
 		sendUserMessage() {},
 		appendEntry() {},
 	};
-	return { pi, handlers, execCalls };
+	return { pi, handlers, tools, execCalls };
 }
 
 function makeContext(dir) {
@@ -1861,6 +1864,249 @@ await test("run-with-watchdog.mjs allows active sessions past idle timeout, kill
 		assert.equal(hardRes.status, 124, hardRes.stderr);
 		assert.match(hardRes.stderr, /hard wall-clock ceiling/);
 	});
+});
+
+await test("verification-loop.ts defers check to turn_end, respects relatedTestInclude, and supports {file} command", async () => {
+	const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+
+	// 1. trigger: "turn_end" batches multiple edits and runs once at turn_end
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			verification: {
+				command: "fake-lint",
+				trigger: "turn_end",
+				watch: ["src/**"],
+				debounceMs: 0,
+				quietWhenClean: true,
+			},
+		});
+		const calls = [];
+		const { pi, handlers } = createMockPi((_cmd, args) => {
+			calls.push(args.join(" "));
+			if (calls.length === 1) return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+			return { stdout: "src/a.ts:1 lint error\n", stderr: "", code: 1, killed: false, truncated: false };
+		});
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		// Let baseline queued promise settle
+		await new Promise((r) => setTimeout(r, 30));
+		assert.equal(calls.length, 1);
+
+		// Two watched edits produce zero tool_result verification runs
+		const r1 = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		const r2 = await fire(handlers, "tool_result", editResult("src/b.ts"), ctx);
+		assert.equal(r1, undefined);
+		assert.equal(r2, undefined);
+		assert.equal(calls.length, 1);
+
+		// turn_end runs once and returns custom_message entry
+		const turnRes = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 0, entries: [] }, ctx);
+		assert.equal(calls.length, 2);
+		assert.ok(turnRes?.entries?.length === 1);
+		assert.equal(turnRes.entries[0].type, "custom_message");
+		assert.equal(turnRes.entries[0].customType, "verification-loop");
+		assert.match(turnRes.entries[0].content, /src\/a\.ts:1 lint error/);
+
+		// Subsequent turn_end with no watched edits does not re-run
+		const turnRes2 = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 1, entries: [] }, ctx);
+		assert.equal(turnRes2, undefined);
+		assert.equal(calls.length, 2);
+	});
+
+	// 2. relatedTestInclude filters which test files trigger relatedTestCommand
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			verification: {
+				command: "fake-lint",
+				trigger: "turn_end",
+				watch: ["src/**"],
+				relatedTestCommand: "npx vitest run {file}",
+				relatedTestInclude: ["src/**/*.test.ts"],
+				debounceMs: 0,
+			},
+			tests: {
+				include: ["tests/**", "src/**/*.test.ts"],
+			},
+		});
+		const calls = [];
+		const { pi, handlers } = createMockPi((_cmd, args) => {
+			calls.push(args.join(" "));
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		await new Promise((r) => setTimeout(r, 30));
+
+		// E2E spec matches tests.include but NOT relatedTestInclude -> skipped
+		await fire(handlers, "tool_result", editResult("tests/e2e/app.spec.ts"), ctx);
+		assert.equal(calls.some((c) => c.includes("vitest run")), false);
+
+		// Unit test matches relatedTestInclude -> runs targeted command
+		await fire(handlers, "tool_result", editResult("src/lib/math.test.ts"), ctx);
+		assert.equal(calls.some((c) => c.includes("vitest run 'src/lib/math.test.ts'")), true);
+	});
+
+	// 3. {file} in verification.command skips session_start baseline and runs per file on failure only
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			verification: {
+				command: "check-file {file}",
+				watch: ["src/**"],
+				debounceMs: 0,
+			},
+		});
+		const calls = [];
+		const { pi, handlers } = createMockPi((_cmd, args) => {
+			const joined = args.join(" ");
+			calls.push(joined);
+			if (joined.includes("bad.ts")) {
+				return { stdout: "bad syntax\n", stderr: "", code: 1, killed: false, truncated: false };
+			}
+			return { stdout: "ok\n", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		await new Promise((r) => setTimeout(r, 30));
+		assert.equal(calls.length, 0, "no baseline run when verification.command uses {file}");
+
+		const okRes = await fire(handlers, "tool_result", editResult("src/good.ts"), ctx);
+		assert.equal(okRes, undefined);
+		const badRes = await fire(handlers, "tool_result", editResult("src/bad.ts"), ctx);
+		assert.ok(badRes);
+		assert.match(badRes.content[badRes.content.length - 1].text, /bad syntax/);
+		assert.equal(calls.length, 2);
+		assert.match(calls[0], /check-file 'src\/good\.ts'/);
+		assert.match(calls[1], /check-file 'src\/bad\.ts'/);
+	});
+});
+
+await test("subagent.ts registers run_subagent, enforces readonly/depth guards, logs index, and kills timed-out workers", async () => {
+	const { default: subagentExtension } = await import(`${EXTENSIONS_DIR}subagent.ts`);
+	const savedEnv = {
+		HARNESS_PI_BIN: process.env.HARNESS_PI_BIN,
+		HARNESS_SUBAGENT_DEPTH: process.env.HARNESS_SUBAGENT_DEPTH,
+		HARNESS_SUBAGENT_MAX_MODE: process.env.HARNESS_SUBAGENT_MAX_MODE,
+		BENCH_PROVIDER: process.env.BENCH_PROVIDER,
+		BENCH_MODEL_ID: process.env.BENCH_MODEL_ID,
+	};
+	const restoreEnv = () => {
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	try {
+		await withWorkspace(async (dir) => {
+			const stubPath = join(dir, "stub-pi.mjs");
+			writeFileSync(
+				stubPath,
+				`#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const reportPath = ${JSON.stringify(join(dir, "stub-call.json"))};
+writeFileSync(reportPath, JSON.stringify({
+  args,
+  depth: process.env.HARNESS_SUBAGENT_DEPTH,
+  role: process.env.HARNESS_ROLE,
+  allowlist: process.env.HARNESS_ROLE_WRITE_ALLOWLIST,
+  maxContinuations: process.env.HARNESS_ROLE_MAX_CONTINUATIONS,
+}, null, 2));
+if (args.some((a) => a.includes("SLEEP_FOR_TIMEOUT"))) {
+  setTimeout(() => process.exit(0), 60000);
+} else {
+  console.log("subagent-ok: inspected requested files");
+}
+`,
+			);
+			chmodSync(stubPath, 0o755);
+
+			process.env.HARNESS_PI_BIN = stubPath;
+			delete process.env.HARNESS_SUBAGENT_DEPTH;
+			delete process.env.HARNESS_SUBAGENT_MAX_MODE;
+			process.env.BENCH_PROVIDER = "test-provider";
+			process.env.BENCH_MODEL_ID = "test-model";
+
+			const { pi, tools } = createMockPi();
+			subagentExtension(pi);
+			const tool = tools.get("run_subagent");
+			assert.ok(tool, "run_subagent tool must be registered");
+			const ctx = makeContext(dir);
+
+			// 1. readonly mode happy path
+			const res = await tool.execute(
+				"tc-1",
+				{ task: "Check screenshot", mode: "readonly", files: [".impeccable/review/desktop.png"] },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.match(res.content[0].text, /subagent-ok: inspected requested files/);
+			const call = JSON.parse(readFileSync(join(dir, "stub-call.json"), "utf8"));
+			assert.equal(call.depth, "1");
+			assert.equal(call.role, "subagent-readonly");
+			assert.equal(call.allowlist, "");
+			assert.equal(call.maxContinuations, "0");
+			assert.ok(call.args.includes("--no-mcp"));
+			assert.ok(call.args.includes("--exclude-tools"));
+			assert.ok(call.args.includes("edit,write"));
+			assert.ok(call.args.includes("--provider") && call.args.includes("test-provider"));
+			assert.ok(call.args.includes("--model") && call.args.includes("test-model"));
+			assert.ok(call.args.some((a) => a.includes(".harness/subagents/subagent-001.jsonl")));
+			const indexLines = readFileSync(join(dir, ".harness/subagents/index.jsonl"), "utf8")
+				.trim()
+				.split("\n");
+			assert.equal(indexLines.length, 1);
+			const idx = JSON.parse(indexLines[0]);
+			assert.equal(idx.id, "subagent-001");
+			assert.equal(idx.mode, "readonly");
+			assert.equal(idx.exitCode, 0);
+
+			// 2. HARNESS_SUBAGENT_MAX_MODE=readonly blocks readwrite
+			process.env.HARNESS_SUBAGENT_MAX_MODE = "readonly";
+			const blocked = await tool.execute(
+				"tc-2",
+				{ task: "Edit file", mode: "readwrite" },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.match(blocked.content[0].text, /mode='readonly'/);
+			assert.equal(blocked.details.refused, "maxMode");
+			delete process.env.HARNESS_SUBAGENT_MAX_MODE;
+
+			// 3. Depth guard refuses recursion when HARNESS_SUBAGENT_DEPTH=1
+			process.env.HARNESS_SUBAGENT_DEPTH = "1";
+			const nested = await tool.execute(
+				"tc-3",
+				{ task: "Nested work" },
+				new AbortController().signal,
+				() => {},
+				ctx,
+			);
+			assert.match(nested.content[0].text, /nesting depth/);
+			assert.equal(nested.details.refused, "depth");
+			delete process.env.HARNESS_SUBAGENT_DEPTH;
+
+			// 4. Abort kills hung worker cleanly (using AbortSignal so test stays fast)
+			const ac = new AbortController();
+			setTimeout(() => ac.abort(), 150);
+			const aborted = await tool.execute(
+				"tc-4",
+				{ task: "SLEEP_FOR_TIMEOUT", mode: "readonly" },
+				ac.signal,
+				() => {},
+				ctx,
+			);
+			assert.match(aborted.content[0].text, /aborted/);
+			assert.equal(aborted.details.aborted, true);
+		});
+	} finally {
+		restoreEnv();
+	}
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

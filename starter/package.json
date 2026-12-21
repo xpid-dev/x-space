@@ -14,7 +14,8 @@
 		"test": "vitest run",
 		"test:e2e": "playwright test",
 		"screenshot": "node scripts/screenshot.mjs",
-		"verify": "bash scripts/verify.sh"
+		"verify": "bash scripts/verify.sh",
+		"verify:fast": "bash scripts/verify.sh --fast"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

@@ -36,6 +36,8 @@ fi
 cd /workspace
 BASE_COMMIT="$(git -C /workspace rev-parse HEAD 2>/dev/null || true)"
 export HARNESS_BASE_COMMIT="$BASE_COMMIT"
+export HARNESS_AGENT_DIR=/tmp/pi-agent
+export BENCH_PROVIDER BENCH_MODEL_ID BENCH_THINKING
 
 SKIP_ROLES="${BENCH_SKIP_ROLES:-0}"
 MILESTONE_PROMPT="/tmp/pi-agent/prompts/m${BENCH_MILESTONE}.md"
@@ -185,15 +187,42 @@ run_guarded() {
 
 guard_clean_tree() {
 	local role="$1"
-	local dirty
-	dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
-	if [ -n "$dirty" ]; then
+	local pre_dirty="${2:-}"
+	local post_dirty
+	post_dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
+	[ -n "$post_dirty" ] || return 0
+
+	local diff_json
+	diff_json="$(node -e '
+const preLines = new Set(String(process.argv[1] || "").split("\n").filter(Boolean));
+const postLines = String(process.argv[2] || "").split("\n").filter(Boolean);
+const added = postLines.filter((line) => !preLines.has(line));
+const trackedPaths = [];
+for (const line of added) {
+  const status = line.slice(0, 2);
+  if (status === "??" || status === "!!") continue;
+  let path = line.slice(3).trim();
+  if (path.includes(" -> ")) path = path.split(" -> ").pop().trim();
+  if (path.startsWith("\"") && path.endsWith("\"")) {
+    try { path = JSON.parse(path); } catch {}
+  }
+  if (path) trackedPaths.push(path);
+}
+console.log(JSON.stringify({ added, trackedPaths }));
+' "$pre_dirty" "$post_dirty")"
+
+	local new_dirty
+	new_dirty="$(node -e 'console.log(JSON.parse(process.argv[1]).added.join("\n"));' "$diff_json")"
+	if [ -n "$new_dirty" ]; then
 		{
 			echo "=== Role boundary violation after '${role}' ==="
-			echo "$dirty"
+			echo "$new_dirty"
 			echo ""
 		} >> /milestone-out/role-boundary-violation.txt
-		git -C /workspace checkout -- . 2>/dev/null || true
+		while IFS= read -r rel_path; do
+			[ -n "$rel_path" ] || continue
+			git -C /workspace checkout -- "$rel_path" 2>/dev/null || true
+		done < <(node -e 'for (const p of JSON.parse(process.argv[1]).trackedPaths) console.log(p);' "$diff_json")
 	fi
 }
 
@@ -209,8 +238,14 @@ run_readonly_role() {
 	local task_msg="$9"
 	local session_file="/sessions/${session_name}.jsonl"
 	local log_file="/milestone-out/${session_name}.log"
+	local pre_dirty
 	local rc=0
+	local extra_exts=()
+	if [ "$role" = "code-review" ] || [ "$role" = "qa" ]; then
+		extra_exts+=(-e /tmp/pi-agent/extensions/subagent.ts)
+	fi
 
+	pre_dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
 	: > "$log_file"
 	run_guarded "${role_timeout:-$DEFAULT_ROLE_TIMEOUT}" "${role_idle:-$DEFAULT_IDLE_TIMEOUT}" "$session_file" "$log_file" \
 		env \
@@ -218,12 +253,13 @@ run_readonly_role() {
 		HARNESS_ROLE_WRITE_ALLOWLIST="$allowlist" \
 		HARNESS_ROLE_REQUIRED_ARTIFACT="$required" \
 		HARNESS_ROLE_JSON_KEYS="$json_keys" \
+		HARNESS_SUBAGENT_MAX_MODE="readonly" \
 		HARNESS_BASE_COMMIT="$BASE_COMMIT" \
 		pi \
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
-		--no-extensions -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/role-guard.ts \
+		--no-extensions -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/role-guard.ts "${extra_exts[@]}" \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \
@@ -234,7 +270,7 @@ run_readonly_role() {
 		>> "$log_file" 2>&1 || rc=$?
 
 	cleanup_orphans
-	guard_clean_tree "$role"
+	guard_clean_tree "$role" "$pre_dirty"
 	record_role "$role" "$rc" "${session_name}.jsonl"
 	return 0
 }
@@ -255,7 +291,7 @@ run_builder_session() {
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
-		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
+		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \
@@ -435,24 +471,20 @@ Write .harness/qa-report.json now."
 					node /opt/bench-scripts/probe-runtime-ux.mjs /workspace /workspace/.harness/qa-probe > "/milestone-out/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
 				fi
 
-				if [ "$ROUND" -lt "$WF_MAX_ROUNDS" ]; then
-					if [ "$WF_REVIEW" = "true" ]; then
-						run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "/tmp/pi-agent/roles/code-review.md" \
-							".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
-							"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
-					fi
-					if [ "$WF_QA" = "true" ]; then
-						run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "/tmp/pi-agent/roles/qa.md" \
-							".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
-							"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
-					fi
-					BLOCKING_AFTER="$(consolidate_blocking)"
-					TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_AFTER")"
-					if [ "$TOTAL_BLOCKING" -eq 0 ]; then
-						break
-					fi
-				else
-					BLOCKING_AFTER="$(consolidate_blocking)"
+				if [ "$WF_REVIEW" = "true" ]; then
+					run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "/tmp/pi-agent/roles/code-review.md" \
+						".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
+						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
+				fi
+				if [ "$WF_QA" = "true" ]; then
+					run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "/tmp/pi-agent/roles/qa.md" \
+						".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
+						"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
+				fi
+				BLOCKING_AFTER="$(consolidate_blocking)"
+				TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_AFTER")"
+				if [ "$TOTAL_BLOCKING" -eq 0 ]; then
+					break
 				fi
 			done
 		fi
