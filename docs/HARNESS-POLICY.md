@@ -28,6 +28,15 @@ rules live in the declared policy.*
 
 ## Extensions & Scripts Overview
 
+> **Paths below are relative to the harness repository.** Inside the benchmark
+> container they are baked at `/opt/pi-config/` and `/opt/bench-scripts/`, and the
+> harness CLIs (`check-test-determinism.mjs`, `check-arch-boundaries.mjs`,
+> `check-ratchet.mjs`, `probe-runtime-ux.mjs`, `collect-garden.mjs`,
+> `run-probes.sh`, `run-milestone.sh`, `run-with-watchdog.mjs`) are exposed on
+> `PATH` via `/usr/local/bin`. The workspace `scripts/` directory contains only
+> app-local helpers (`verify.sh`, `screenshot.mjs`, `write-version.mjs`); do not
+> run `node scripts/check-ratchet.mjs` there — invoke `check-ratchet.mjs` directly.
+
 | Component | Role | Policy Sections |
 | --- | --- | --- |
 | `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing (deduplicated on burst edits), in-run test-determinism, optional targeted test runs | `verification`, `tests` |
