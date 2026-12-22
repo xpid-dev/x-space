@@ -2109,6 +2109,94 @@ if (args.some((a) => a.includes("SLEEP_FOR_TIMEOUT"))) {
 	}
 });
 
+await test("subagent.ts reserves unique session ids for parallel run_subagent calls", async () => {
+	const { default: subagentExtension } = await import(`${EXTENSIONS_DIR}subagent.ts`);
+	const savedEnv = {
+		HARNESS_PI_BIN: process.env.HARNESS_PI_BIN,
+		HARNESS_SUBAGENT_DEPTH: process.env.HARNESS_SUBAGENT_DEPTH,
+		BENCH_PROVIDER: process.env.BENCH_PROVIDER,
+		BENCH_MODEL_ID: process.env.BENCH_MODEL_ID,
+	};
+	const restoreEnv = () => {
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	try {
+		await withWorkspace(async (dir) => {
+			const stubPath = join(dir, "stub-pi-parallel.mjs");
+			writeFileSync(
+				stubPath,
+				`#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const sessionIndex = args.indexOf("--session");
+const sessionPath = sessionIndex >= 0 ? args[sessionIndex + 1] : null;
+if (sessionPath) writeFileSync(sessionPath, "", { flag: "wx" });
+await new Promise((resolve) => setTimeout(resolve, 150));
+const promptIndex = args.indexOf("-p");
+const prompt = promptIndex >= 0 ? args[promptIndex + 1] : "";
+const tag = prompt.includes("PARALLEL_BATCH_ONE")
+  ? "PARALLEL_BATCH_ONE"
+  : prompt.includes("PARALLEL_BATCH_TWO")
+    ? "PARALLEL_BATCH_TWO"
+    : "UNKNOWN";
+console.log("parallel-ok: " + tag);
+`,
+			);
+			chmodSync(stubPath, 0o755);
+
+			process.env.HARNESS_PI_BIN = stubPath;
+			delete process.env.HARNESS_SUBAGENT_DEPTH;
+
+			const { pi, tools } = createMockPi();
+			subagentExtension(pi);
+			const tool = tools.get("run_subagent");
+			assert.ok(tool, "run_subagent tool must be registered");
+			const ctx = makeContext(dir);
+
+			const [first, second] = await Promise.all([
+				tool.execute(
+					"tc-par-1",
+					{ task: "PARALLEL_BATCH_ONE", mode: "readonly" },
+					new AbortController().signal,
+					() => {},
+					ctx,
+				),
+				tool.execute(
+					"tc-par-2",
+					{ task: "PARALLEL_BATCH_TWO", mode: "readonly" },
+					new AbortController().signal,
+					() => {},
+					ctx,
+				),
+			]);
+
+			assert.match(first.content[0].text, /parallel-ok: PARALLEL_BATCH_ONE/);
+			assert.match(second.content[0].text, /parallel-ok: PARALLEL_BATCH_TWO/);
+			assert.equal(first.details.exitCode, 0);
+			assert.equal(second.details.exitCode, 0);
+			assert.notEqual(first.details.id, second.details.id);
+			assert.deepEqual([first.details.id, second.details.id].sort(), ["subagent-001", "subagent-002"]);
+			for (const res of [first, second]) {
+				assert.equal(res.isError, undefined, "successful parallel workers must not be flagged as errors");
+				assert.ok(existsSync(join(dir, res.details.session)));
+			}
+			const indexLines = readFileSync(join(dir, ".harness/subagents/index.jsonl"), "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => JSON.parse(l));
+			assert.equal(indexLines.length, 2);
+			assert.deepEqual(indexLines.map((e) => e.id).sort(), ["subagent-001", "subagent-002"]);
+			assert.ok(indexLines.every((e) => e.exitCode === 0));
+		});
+	} finally {
+		restoreEnv();
+	}
+});
+
 await test("subagent.ts caps images per call, refuses oversized batches before spawning a worker, and injects the per-flow review contract", async () => {
 	const { default: subagentExtension } = await import(`${EXTENSIONS_DIR}subagent.ts`);
 	const savedEnv = {
