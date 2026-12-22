@@ -238,19 +238,27 @@ if isinstance(entry, dict):
     revision = labels.get("org.opencontainers.image.revision") or ""
     version = labels.get("org.opencontainers.image.version") or ""
 
-    # Apple container schema (variants list with config.config.Labels)
+    # Apple container schema (lowercase id + configuration.descriptor.digest,
+    # variants list with config.config.Labels)
+    if not digest:
+        desc = (entry.get("configuration") or {}).get("descriptor") or {}
+        if isinstance(desc, dict):
+            digest = desc.get("digest") or ""
+    if not digest and isinstance(entry.get("id"), str) and entry["id"]:
+        raw_id = entry["id"]
+        digest = raw_id if raw_id.startswith("sha256:") else f"sha256:{raw_id}"
     if not digest and isinstance(entry.get("index"), dict):
         digest = entry["index"].get("digest") or ""
-    if (not revision or not version) and isinstance(entry.get("variants"), list):
+    if (not revision or not version or not digest) and isinstance(entry.get("variants"), list):
         for v in entry["variants"]:
             v_labels = (((v or {}).get("config") or {}).get("config") or {}).get("Labels") or {}
+            if not digest:
+                digest = (v or {}).get("digest") or ((v or {}).get("platform") or {}).get("digest") or ""
             if not revision and v_labels.get("org.opencontainers.image.revision"):
                 revision = v_labels["org.opencontainers.image.revision"]
-                if not digest:
-                    digest = (v.get("platform") or {}).get("digest") or ""
             if not version and v_labels.get("org.opencontainers.image.version"):
                 version = v_labels["org.opencontainers.image.version"]
-            if revision and version:
+            if revision and version and digest:
                 break
 
 print(json.dumps({
