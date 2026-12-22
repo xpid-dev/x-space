@@ -23,7 +23,7 @@ import {
 	mkdirSync,
 	readdirSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
@@ -92,21 +92,40 @@ const SUBAGENT_PARAMETERS = {
 	},
 } as unknown as TSchema;
 
+// Session ids must be reserved in-process before spawning a worker: child pi
+// processes create their session file asynchronously, so scanning the directory
+// alone lets concurrent run_subagent calls pick the same id and collide (EEXIST).
+const reservedSessionFiles = new Map<string, Set<string>>();
+
 function allocateSessionId(dir: string): string {
 	mkdirSync(dir, { recursive: true });
+	const dirKey = resolve(dir);
+	let reserved = reservedSessionFiles.get(dirKey);
+	if (!reserved) {
+		reserved = new Set<string>();
+		reservedSessionFiles.set(dirKey, reserved);
+	}
 	let maxNum = 0;
+	const note = (entry: string) => {
+		const match = /^subagent-(\d+)\.jsonl$/.exec(entry);
+		if (!match) return;
+		const num = Number.parseInt(match[1], 10);
+		if (Number.isFinite(num) && num > maxNum) maxNum = num;
+	};
 	try {
-		for (const entry of readdirSync(dir)) {
-			const match = /^subagent-(\d+)\.jsonl$/.exec(entry);
-			if (match) {
-				const num = Number.parseInt(match[1], 10);
-				if (Number.isFinite(num) && num > maxNum) maxNum = num;
-			}
-		}
+		for (const entry of readdirSync(dir)) note(entry);
 	} catch {
 		// Directory just created or unreadable; start at 001.
 	}
-	return `subagent-${String(maxNum + 1).padStart(3, "0")}`;
+	for (const entry of reserved) note(entry);
+	let next = maxNum + 1;
+	let sessionFile: string;
+	do {
+		sessionFile = `subagent-${String(next).padStart(3, "0")}.jsonl`;
+		next += 1;
+	} while (reserved.has(sessionFile) || existsSync(join(dir, sessionFile)));
+	reserved.add(sessionFile);
+	return sessionFile.slice(0, -".jsonl".length);
 }
 
 function appendIndexEntry(
@@ -451,6 +470,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 							text: `run_subagent (${sessionId}) failed to launch: ${run.error}`,
 						},
 					],
+					isError: true,
 					details: { id: sessionId, mode, error: run.error, durationMs, session: sessionRelPath },
 				};
 			}
@@ -465,6 +485,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 							text: `run_subagent (${sessionId}) timed out after ${timeoutSeconds}s and was terminated.${body}`,
 						},
 					],
+					isError: true,
 					details: { id: sessionId, mode, timedOut: true, durationMs, session: sessionRelPath },
 				};
 			}
@@ -477,6 +498,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 							text: `run_subagent (${sessionId}) was aborted (session: ${sessionRelPath}).`,
 						},
 					],
+					isError: true,
 					details: { id: sessionId, mode, aborted: true, durationMs, session: sessionRelPath },
 				};
 			}
@@ -494,6 +516,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 						text: `${statusPrefix}\n${truncateOutput(combined, sessionRelPath)}`,
 					},
 				],
+				...(run.exitCode !== 0 ? { isError: true } : {}),
 				details: {
 					id: sessionId,
 					mode,
