@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 8 is a clean, additive hardening sprint: the 815-line app.css split is provably byte-identical, dialog copy now sources engine constants (dedup verified value-by-value), and the new stress/persistence/teardown/overflow tests are deterministic and strict — all ratchet, boundary, determinism, lint, and unit gates re-verified at 0 violations and 511/511 tests passing.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/stress.test.ts:76",
+      "description": "The aggregate describe block reads a module-level `collected` array populated by the per-seed tests, so it depends on within-file declaration order. This holds under vitest's default sequential execution (and all 511 tests pass), but the aggregate would fail spuriously under sequence shuffling, `it.only` runs, or retry isolation.",
+      "evidence": "`const collected: MatchResult[] = []` filled inside the per-seed `it(...)` callbacks and asserted in a later `describe(\"stress sweep aggregate\")`; a `git diff`-verified green run of `npx vitest run` (511/511) confirms current behavior."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/responsive-layout.spec.ts:368",
+      "description": "The new horizontal-overflow sweep covers only Setup, Board, and Help at the three mandated viewports; the milestone's screen/dialog audit list (Buy, Upgrade, Card, Auction, Trade, Liquidation, Victory, Inspector) relies on prior-milestone geometry/touch-floor checks rather than a permanent overflow assertion for those dialogs. Adequate given the builder's full verify pass and screenshot review, but a future dialog could regress overflow undetected.",
+      "evidence": "New describe block iterates VIEWPORTS x {Setup, Board, Help} only; the pre-existing responsive-layout describes cover banner/inspector/header/touch-floor cases, and defects.json's 9 `-g` checks are all untouched (additive-only diff confirmed)."
+    }
+  ]
+}

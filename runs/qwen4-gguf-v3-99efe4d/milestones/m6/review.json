@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 6 delivers per-seat Human/AI setup, a pure deterministic AI engine, a single-timer view-layer turn controller with persisted speed and clean teardown, a validated lossless v1→v2 save migration with concrete fixtures in both Vitest and Playwright, and Help/E2E coverage — all fast gates and 315 unit tests pass with no blocking defects found.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/ai.ts:196",
+      "description": "chooseTakeover reuses the fuel-related spec knob `paysFuelFreely` as the proxy for 'aggressive seizes any affordable planet', conflating two distinct strategy dimensions in one boolean. A dedicated `seizesFreely` (or similar) knob in AiProfileSpec would make the table self-documenting and let the two profiles diverge independently on takeover risk in future milestones.",
+      "evidence": "const affordable = player.credits >= decision.price + spec.takeoverReserve; ... if (affordable && (spec.paysFuelFreely || pairWorthy)) { return { kind: \"acceptTakeover\", index: decision.index }; }"
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/ai.ts:301",
+      "description": "The `dismissCard` branch of applyAiAction is a no-op (`return state`) that is unreachable in headless simulations because chooseAiAction is only ever called there with pendingCard: null (playAiTurn in simulation.ts). It exists purely for union exhaustiveness; a one-line comment or a unit assertion pinning the no-op contract would prevent a future maintainer from mistaking it for a missing card-settlement bug.",
+      "evidence": "case \"dismissCard\": return state; // presentation is a view concern; headless settles immediately — and simulation.ts playAiTurn never passes a pendingCard."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/routes/+page.svelte:43",
+      "description": "The AI sync $effect has no cleanup path; timer teardown relies entirely on gameStore.startMatch/resumeGame/resetToSetup calling aiController.stop(). This is correct for the static SPA (the page is never unmounted mid-match), but if the app ever gains client-side routing or a teardown path outside those three entry points, a stale beat could fire. Consider an onDestroy/onCleanup guard in +page.svelte for defense in depth.",
+      "evidence": "$effect(() => { aiController.sync({...}, aiActions); }); — no accompanying return/cleanup; stop() is only invoked from the three store entry points per game.svelte.ts diff."
+    }
+  ]
+}

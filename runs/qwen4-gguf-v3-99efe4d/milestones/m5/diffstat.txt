@@ -1,0 +1,18 @@
+ defects.json                                  |   6 +
+ src/lib/components/board/Board.svelte         |  95 +++++++++-
+ src/lib/components/board/EffectsLayer.svelte  | 237 +++++++++++++++++++++++++
+ src/lib/components/board/SpaceBackdrop.svelte | 219 +++++++++++++++++++++++
+ src/lib/components/board/animation-stats.ts   |  59 +++++++
+ src/lib/components/board/movement.ts          |  28 +++
+ src/lib/components/hud/HudPanel.svelte        |  38 +++-
+ src/lib/stores/graphics.svelte.ts             | 154 +++++++++++++++++
+ src/lib/stores/graphics.test.ts               | 240 ++++++++++++++++++++++++++
+ src/lib/stores/graphics.ts                    |  50 ++++++
+ src/lib/stores/persistence.ts                 |  34 ++++
+ src/lib/stores/test-seam.ts                   |  32 ++++
+ src/m5.css                                    | 235 +++++++++++++++++++++++++
+ src/routes/+layout.svelte                     |   1 +
+ tests/e2e/graphics.spec.ts                    | 219 +++++++++++++++++++++++
+ tests/e2e/responsive-layout.spec.ts           |  27 +++
+ tests/e2e/support.ts                          |  36 +++-
+ 17 files changed, 1704 insertions(+), 6 deletions(-)

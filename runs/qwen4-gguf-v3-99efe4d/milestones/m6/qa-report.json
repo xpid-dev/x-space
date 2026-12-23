@@ -1,0 +1,46 @@
+{
+	"verdict": "pass",
+	"summary": "Milestone 6 passes QA: Setup screen, per-seat Human/AI configuration with two strategy profiles, lossless live v1→v2 save migration, autonomous AI turns (Turn 1→9 in 8s at fast speed), persisted AI Speed toggle, and clean mid-turn reset all verified across desktop/tablet/mobile with zero console or page errors; the 9 probe 'deadControl' advisories are false positives (clicking already-selected options) and only three minor polish notes remain.",
+	"defects": [
+		{
+			"id": "QA-1",
+			"severity": "minor",
+			"viewport": "mobile",
+			"symptom": "The 'How to play' button on the Setup screen renders 40px tall on the 390x844 touch viewport, below the DESIGN-BRIEF §2 44px coarse-pointer touch floor (the launch button already has a min-height bump; the help button does not).",
+			"stepsToReproduce": [
+				"Open the app at 390x844 with touch emulation",
+				"Measure the 'How to play' button on the Setup screen"
+			],
+			"expected": "All tappable controls meet the >=44px touch target floor under pointer:coarse",
+			"observed": "Button measures 324x40px; still tappable, but below the stated floor",
+			"evidence": ".harness/qa-probe/report.json mobile.initialAudit.undersizedTouchTargets ('How to play' 324x40); filmstrip/mobile-00-initial.png"
+		},
+		{
+			"id": "QA-2",
+			"severity": "minor",
+			"viewport": "mobile",
+			"symptom": "Dimmed, already-taken ship-color swatches (opacity 0.22) can read as an available darker shade rather than an obviously disabled option; a user might tap one expecting the color to change.",
+			"stepsToReproduce": [
+				"Open the app at 390x844",
+				"Select 3 or 4 players",
+				"Look at the color swatch rows of seats whose default color is locked out by another seat"
+			],
+			"expected": "Disabled swatches are visually distinguishable from selectable colors (e.g. strikethrough or clearer disabled affordance)",
+			"observed": "Locked swatches dim to 0.22 opacity and can be misread as a selectable dark color; tapping them correctly does nothing (no functional bug)",
+			"evidence": "filmstrip/mobile-02-3-trio.png, filmstrip/mobile-03-4-crew.png"
+		},
+		{
+			"id": "QA-3",
+			"severity": "minor",
+			"viewport": "desktop",
+			"symptom": "With 3 players selected, the third pilot card wraps to a second row of the 2-column grid leaving an empty half-column, which looks slightly unfinished.",
+			"stepsToReproduce": [
+				"Open the app at 1440x900",
+				"Select '3 TRIO' on the Setup screen"
+			],
+			"expected": "Pilot cards lay out intentionally (e.g. third card centered or spanning) for odd player counts",
+			"observed": "Third card sits alone in the left column with an empty right half-column; fully usable, purely cosmetic",
+			"evidence": "filmstrip/desktop-02-3-trio.png"
+		}
+	]
+}

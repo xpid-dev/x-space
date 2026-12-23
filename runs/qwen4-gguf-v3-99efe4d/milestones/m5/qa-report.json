@@ -1,0 +1,33 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 5 Enhanced Graphics verified across setup, board, and all three viewports: mid-game graphics toggling preserves state, reduced-motion correctly forces and locks Classic HUD, the canvas backdrop mounts/unmounts cleanly with zero console or page errors; only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "The setup-screen Speed Modifier switch (Quick Start / Turn Limit / Hostile Takeover) has a visible track of only 36x20px on mobile — below the 44px touch-target floor, though an invisible ::after pseudo-element expands the effective hit area to ~60x44px.",
+      "stepsToReproduce": [
+        "Open the app on a 390x844 touch viewport",
+        "On the Setup screen, inspect the Quick Start toggle next to the modifier label",
+        "Measure the switch's bounding rect (probe reports 36x20px)"
+      ],
+      "expected": "All interactive controls on touch viewports present a visible affordance of at least 44x44px per the DESIGN-BRIEF touch floor.",
+      "observed": "The visible switch track is 36x20px; taps still land thanks to the enlarged pseudo-element hit area, so it is usability-affecting polish, not a functional failure.",
+      "evidence": ".harness/qa-probe/summary.md (mobile 'touch target: button (36x20px)') and .harness/qa-probe/filmstrip/mobile-00-initial.png"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "The tablet filmstrip captures the setup screen with fine-pointer emulation (no touch), so the compact 24-30px swatch/icon targets are what get verified visually; the ≥44px coarse-pointer layout exists in CSS but was not exercised by the probe. Probe-harness limitation rather than an app defect, but it leaves the tablet touch layout visually unverified.",
+      "stepsToReproduce": [
+        "Review scripts/screenshot.mjs tablet capture config (hasTouch only set for mobile)",
+        "Inspect .harness/qa-probe/filmstrip/tablet-00-initial.png: color swatches ~24px, icon buttons ~30px"
+      ],
+      "expected": "Tablet captures emulate a coarse pointer so the 44px touch layout can be visually verified, matching real tablet hardware.",
+      "observed": "Tablet frames show fine-pointer-sized controls; the coarse-pointer 44px overrides were confirmed present in source but not visually exercised.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-00-initial.png; subagent pixel measurements of the tablet filmstrip"
+    }
+  ]
+}

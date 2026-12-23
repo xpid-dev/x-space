@@ -1,0 +1,690 @@
+commit 9378e4e81197403c0cd2a5a121cc1b80770209bc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 23:32:12 2026 +0000
+
+    refactor: Milestone 8 — architectural hardening & v1.0 prep
+    
+    Stabilize, decompose, and harden the 7-milestone codebase for a public
+    v1.0 launch. No feature regressions; every gate green.
+    
+    - styles: split the 815-line app.css into app.css (tokens/base) +
+      src/styles/{shell,tiles,hud,setup,reduced-motion}.css (byte-identical
+      concatenation); ratchet max-file-loc 815 -> 769.
+    - dedup: HelpDialog + BuyDialog now interpolate canonical engine constants
+      (EARTH_GRANT, GALAXY_RENT, TURN_LIMIT_ROUNDS, LIQUIDATION_RATE,
+      BLACK_HOLE_FUEL_COST, AUCTION_MIN_INCREMENT, PRESSURE_STEP) instead of
+      hardcoded numerics — render-identical copy, single source of truth.
+    - test: add 108-match deterministic stress sweep (engine/stress.test.ts) —
+      mixed Human/AI rosters x all Speed-Modifier combos with auctions &
+      trading; asserts zero crashes / negative-credits / NaN / deadlocks and a
+      determinism replay.
+    - test: extend persistence tests with the M8 save-recovery matrix
+      (v3 / v1 / v2 / future-version / truncated / corrupt — migrate-or-recover,
+      never throw, never clobber a future save).
+    - test: add e2e/hardening.spec.ts teardown proofs — the AudioContext is
+      reused across reset + toggles, and rapid Enhanced/Classic toggling plus a
+      mid-flow reset leave zero orphaned rAF/WAAPI loops and zero errors.
+    - test: add a responsive horizontal-overflow sweep (Setup/Board/Help x
+      1440/768/390) guarding against layout overflow.
+    
+    Verify (bare): check 0/0, lint 0, 511 unit tests, build, 152 E2E
+    (148 pass / 4 touch-floor skips), screenshots clean at all 3 viewports.
+    ratchet / test-determinism / arch-boundaries gates exit 0; all 9
+    defects.json permanent checks green.
+
+ src/app.css                                      | 743 -----------------------
+ src/lib/components/hud/dialogs/BuyDialog.svelte  |   4 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte |  30 +-
+ src/lib/engine/stress.test.ts                    | 177 ++++++
+ src/lib/stores/persistence.test.ts               | 130 ++++
+ src/routes/+layout.svelte                        |   5 +
+ src/styles/hud.css                               | 166 +++++
+ src/styles/reduced-motion.css                    |  12 +
+ src/styles/setup.css                             | 180 ++++++
+ src/styles/shell.css                             | 113 ++++
+ src/styles/tiles.css                             | 272 +++++++++
+ tests/e2e/hardening.spec.ts                      | 130 ++++
+ tests/e2e/responsive-layout.spec.ts              |  54 ++
+ 13 files changed, 1260 insertions(+), 756 deletions(-)
+
+commit e443d4ed85493ff34293f857b8f00b225efa30ab
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 22:35:23 2026 +0000
+
+    fix(m7): trade target chips meet the 44px touch floor (QA-1 round 1)
+    
+    The Trade composer's rival selector chips measured 74.9x32px at
+    390x844 touch — below the DESIGN-BRIEF 2 coarse-pointer floor —
+    because the m7.css coarse rule targeted '.m7-trade-targets .sm-action'
+    while TradeDialog.svelte applied only 'm7-trade-target': a dead
+    selector, so the shadcn Button kept its h-8 height while every other
+    dialog control (bid chips, Submit, Accept/Decline) measured 44px via
+    the project-wide '.sm-action' class (m2.css min-height:44px).
+    
+    Root-cause fix: the chips now carry 'sm-action', restoring the
+    codebase convention and reviving the m7.css coarse rule.
+    
+    - Regression: responsive-layout.spec.ts measures the chips at
+      390x844 under touch emulation, after waiting for the sm-panel-in
+      entrance scale (0.94→1) to settle — mid-entrance reads under-report
+      (44px→42.3px). Proven: fails at exactly 32px without the fix.
+    - defects.json: permanent check qa-m7-trade-target-chip-touch-floor
+      (registry now 9 entries).
+    
+    Full verify green: 392 unit / 138 E2E (+4 coarse-pointer desktop
+    skips), check/lint/build/screenshots clean.
+
+ defects.json                                      |  6 +++
+ src/lib/components/hud/dialogs/TradeDialog.svelte |  2 +-
+ tests/e2e/responsive-layout.spec.ts               | 51 +++++++++++++++++++++++
+ 3 files changed, 58 insertions(+), 1 deletion(-)
+
+commit 68d75f17679b326c06bb6723d5a4a2c7ae2faf0b
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 22:11:00 2026 +0000
+
+    feat: Milestone 7 — orbital auctions & direct asset trading
+    
+    Add pure-engine Orbital Auctions and player/AI Direct Asset Trading, and
+    evolve the persisted save schema to v3 with lossless migration.
+    
+    Engine (pure, arch-rule enforced):
+    - src/lib/engine/auction.ts: passToAuction/openAuction/auctionBid/auctionDrop/
+      settleAuction/settleUnclaimed with minNextBid + AUCTION_MIN_INCREMENT=10 and
+      opening bid = max(minBid, round(list x AUCTION_START_FRACTION)). A funded
+      roster (the passer included) rotates turnPlayerId; one bidder left triggers
+      the final call; everyone dropping leaves the planet unclaimed. Cash-gated,
+      zero RNG; the gavel lives on GameState.auction.
+    - src/lib/engine/trade.ts: proposeTrade/executeTrade for two-sided offers
+      (credits + un-upgraded planets/galaxies + Escape Thrusters), tradeRejectionText,
+      tradeableHoldings (mortgaged/upgraded locked out — closes the debt-dodge hole),
+      and a shared assetValueFor/evaluateTradeFor valuation.
+    - ai.ts: chooseAuctionAction (ceiling = min(valuation, credits - buyReserve)),
+      chooseTradeResponse (accept iff evaluateTradeFor >= AI_TRADE_THRESHOLDS), and
+      findPairBuyout (AI proposer, <=1.5x list, once per recipient). An open auction's
+      actor decides before landing decisions; the AI answers a pending offer on its
+      own turn.
+    
+    Stores / negotiation:
+    - negotiation.svelte.ts: a createNegotiation factory owns bid/drop/propose/
+      respond/withdraw/void and fires the bid/gavel/trade/decline SFX; game.svelte.ts
+      delegates to it (never imports the game store, so no cycle). tradeDialog
+      (null|compose|review) is view state reset at all three lifecycle sites.
+    - save-keys.ts (zero imports) + persistence.ts v3: lossless v1/v2 -> v3 migration
+      (isValidAuction/isValidTradeOffer), v3 preferred then legacy with both legacy
+      keys pruned at boot. pendingTrade rides the save ENVELOPE (a non-blocking
+      offer), not GameState.
+    
+    View:
+    - AuctionDialog + TradeDialog (compose/review) in GameDialogs; a HUD header
+      trade-button (arrows icon, gold data-inbox badge) placed in the FIXED-height
+      header — not the dock — so it never bloats the phone-portrait board.
+    - sfx.ts adds bid/gavel/trade/decline voices; HelpDialog gains "Orbital
+      Auctions" + "Direct Asset Trading" sections. m7.css truncates .hud-title-text
+      and keeps "Turn N" single-line under pointer:coarse so the fourth toggle never
+      overflows the 390px panel, plus the trade composer/target/touch-floor styles.
+    
+    Verification:
+    - +77 unit tests (392 total): new auction (24) + trade (31) suites, extended
+      AI/auction-sim/persistence coverage, headless Human-vs-AI balance sims.
+    - New auctions.spec.ts + trades.spec.ts E2E (desktop + mobile): gavel raise,
+      final-call win, unclaimed, mid-auction reload; Human<->Human accept/decline,
+      mid-trade reload, and a Human->AI offer answered on the AI's turn.
+    - defects.json: +qa-m7-trade-touch-floor, +qa-m7-header-overflow-390, and
+      +qa-m7-setup-help-touch-floor, each locked by a permanent Playwright check.
+    
+    All gates green: check 0/0, lint clean, 392 unit tests, build, 137 E2E passed
+    (3 desktop coarse-pointer skips), screenshots clean at three viewports;
+    arch-boundaries / test-determinism / ratchet completion gates pass.
+
+ .gitignore                                         |   2 +-
+ defects.json                                       |  18 +
+ scripts/gen-legacy-fixture.ts                      |  71 +++-
+ src/lib/audio/sfx.ts                               |  63 +++-
+ src/lib/components/hud/HudPanel.svelte             |  36 +-
+ .../components/hud/dialogs/AuctionDialog.svelte    | 124 +++++++
+ src/lib/components/hud/dialogs/GameDialogs.svelte  |   6 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte   |  64 +++-
+ src/lib/components/hud/dialogs/TradeDialog.svelte  | 257 +++++++++++++
+ src/lib/engine/ai-simulation.test.ts               |  43 +++
+ src/lib/engine/ai.test.ts                          | 156 +++++++-
+ src/lib/engine/ai.ts                               | 234 +++++++++++-
+ src/lib/engine/auction.test.ts                     | 284 +++++++++++++++
+ src/lib/engine/auction.ts                          | 230 ++++++++++++
+ src/lib/engine/economy.ts                          |  10 +-
+ src/lib/engine/game.ts                             |   8 +
+ src/lib/engine/simulation.ts                       | 162 ++++++++-
+ src/lib/engine/trade.test.ts                       | 387 ++++++++++++++++++++
+ src/lib/engine/trade.ts                            | 373 +++++++++++++++++++
+ src/lib/engine/types.ts                            |  63 ++++
+ src/lib/stores/ai-controller.svelte.ts             |  56 ++-
+ src/lib/stores/ai-controller.test.ts               |   6 +
+ src/lib/stores/debug-state.ts                      | 114 ++++++
+ src/lib/stores/game.svelte.ts                      | 235 ++++++------
+ src/lib/stores/negotiation.svelte.ts               | 207 +++++++++++
+ src/lib/stores/persistence.test.ts                 | 252 ++++++++++---
+ src/lib/stores/persistence.ts                      | 365 ++++++++++++-------
+ src/lib/stores/save-keys.ts                        |  37 ++
+ src/lib/stores/test-seam.ts                        |  16 +-
+ src/lib/stores/turn-sfx.ts                         |  43 +++
+ src/m3.css                                         |   6 +
+ src/m7.css                                         | 403 +++++++++++++++++++++
+ src/routes/+layout.svelte                          |   1 +
+ src/routes/+page.svelte                            |   7 +
+ tests/e2e/ai-opponents.spec.ts                     |  41 ++-
+ tests/e2e/auctions.spec.ts                         | 131 +++++++
+ tests/e2e/cards.spec.ts                            |   5 +
+ tests/e2e/economy.spec.ts                          |  15 +-
+ tests/e2e/persistence.spec.ts                      |  28 +-
+ tests/e2e/responsive-layout.spec.ts                |  60 ++-
+ tests/e2e/support.ts                               |  73 +++-
+ tests/e2e/trades.spec.ts                           | 140 +++++++
+ tests/fixtures/legacy-v1-save.json                 |  20 +-
+ tests/fixtures/legacy-v2-save.json                 | 117 ++++++
+ 44 files changed, 4566 insertions(+), 403 deletions(-)
+
+commit 8c1c2bffcd958b6cc9fd2788dbbf7c5707e29c17
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 19:57:37 2026 +0000
+
+    feat: Milestone 6 — autonomous AI opponents & save migration
+    
+    Add deterministic AI Pilots and evolve the persisted save schema to v2.
+    
+    Engine (pure, arch-rule enforced):
+    - src/lib/engine/ai.ts: chooseAiAction/chooseLiquidationAction/applyAiAction
+      over an AiAction union + AiTurnContext; Conservative vs Aggressive profiles
+      (AI_PROFILE_SPECS) covering buy/pass, upgrades, Black Hole escape, Hostile
+      Takeover, and liquidation. Zero Svelte/DOM/storage imports.
+    - types.ts: AiController + AiProfile on seats; game.ts defaults to Human.
+    
+    View-layer turn controller:
+    - ai-controller.svelte.ts: single owned timer (action-key re-arm), speed
+      Normal/Fast, prefers-reduced-motion instant beats, idempotent stop() so a
+      New Game / reset mid-AI-turn leaves zero orphaned timers. aiActive drives
+      the UI lock (store actions stay unguarded — a guard would deadlock the AI).
+    
+    Setup + HUD:
+    - Per-seat Human/AI toggles, strategy-profile select + tips, all-AI spectator
+      note; config-aware kicker/footer copy. HUD AI Speed toggle (persisted under
+      its own key), AI seat badges, "AI is flying" hint, AI-aware turn banner;
+      action dialogs inert during AI turns. HelpDialog gains an "AI Pilots" section.
+    
+    Persistence v1 -> v2 (lossless):
+    - SAVE_VERSION=2 under x-space.save.v2; legacy v1 saves migrate with seats
+      defaulting to Human, re-validated, savedAt preserved; clearSave removes both
+      keys; corrupt/future saves still decay silently. Committed legacy fixture
+      (tests/fixtures/legacy-v1-save.json) drives unit + E2E migration tests.
+    
+    Verification:
+    - +84 unit tests (315 total): AI branches, profile divergence, migration,
+      controller (fake scheduler), Human-vs-AI & All-AI balance sims.
+    - New ai-opponents E2E suite (desktop + mobile): seat config, all-AI
+      spectator, a real AI turn with control locking, speed persistence, mid-turn
+      reset, 44px touch floor, and legacy-save migration.
+    - defects.json: permanent check qa-m6-ai-touch-floor.
+    
+    All gates green: check, lint, 315 unit tests, build, 116 E2E, screenshots;
+    arch-boundaries / test-determinism / ratchet completion gates pass.
+
+ .gitignore                                         |   1 +
+ defects.json                                       |   6 +
+ scripts/gen-legacy-fixture.ts                      |  69 ++++
+ src/lib/components/hud/HudPanel.svelte             |  62 ++-
+ src/lib/components/hud/TurnBanner.svelte           |  11 +-
+ src/lib/components/hud/dialogs/BuyDialog.svelte    |   9 +-
+ src/lib/components/hud/dialogs/CardDialog.svelte   |   7 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte   |  30 ++
+ .../hud/dialogs/LiquidationDialog.svelte           |   6 +
+ .../components/hud/dialogs/TakeoverDialog.svelte   |   9 +-
+ .../components/hud/dialogs/UpgradeDialog.svelte    |  11 +-
+ src/lib/components/setup/SetupScreen.svelte        | 109 +++++-
+ src/lib/components/setup/aiProfiles.ts             |  20 +
+ src/lib/engine/ai-simulation.test.ts               | 149 ++++++++
+ src/lib/engine/ai.test.ts                          | 425 +++++++++++++++++++++
+ src/lib/engine/ai.ts                               | 340 +++++++++++++++++
+ src/lib/engine/game.ts                             |   4 +
+ src/lib/engine/simulation.ts                       | 107 +++++-
+ src/lib/engine/types.ts                            |  22 ++
+ src/lib/stores/ai-controller.svelte.ts             | 266 +++++++++++++
+ src/lib/stores/ai-controller.test.ts               | 348 +++++++++++++++++
+ src/lib/stores/game.svelte.ts                      |  17 +
+ src/lib/stores/graphics.test.ts                    |   5 +-
+ src/lib/stores/persistence.test.ts                 | 179 +++++++++
+ src/lib/stores/persistence.ts                      | 191 ++++++++-
+ src/lib/stores/test-seam.ts                        |  17 +
+ src/m6.css                                         | 221 +++++++++++
+ src/routes/+layout.svelte                          |   1 +
+ src/routes/+page.svelte                            |  36 ++
+ tests/e2e/ai-opponents.spec.ts                     | 226 +++++++++++
+ tests/e2e/persistence.spec.ts                      |  60 ++-
+ tests/e2e/support.ts                               |  20 +-
+ tests/fixtures/legacy-v1-save.json                 | 113 ++++++
+ 33 files changed, 3055 insertions(+), 42 deletions(-)
+
+commit d4161bb44a70d59583240c835b99e5fd55b295c6
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 19:10:35 2026 +0000
+
+    fix(m5): correct touch-floor defect check grep to match the test title
+    
+    The defects.json check used -g "header toggles meet the 44px touch floor",
+    a phrase that spans the describe + test name and matches nothing (Playwright
+    exits 1 with 'No tests found'). Use -g "meet the 44px touch floor", which
+    matches the test in both projects (mobile enforces the floor; desktop skips
+    on fine pointers).
+
+ defects.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 3928eb84f9b7b05c5a914a4fa2e841d419960fcc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 19:09:07 2026 +0000
+
+    feat: Milestone 5 — optional Enhanced Visuals
+    
+    Add the opt-in graphics layer with a persisted Classic HUD ⇄ Enhanced
+    Visuals toggle that switches mid-game with zero state loss.
+    
+    - Capability detection (prefers-reduced-motion, hardwareConcurrency,
+      WebGL/2D-canvas probes) picks the boot default; the preference persists
+      under x-space.graphics.v1 (corrupt ⇒ capability default, save v:1
+      untouched). Reduced motion is authoritative: effective mode forces
+      classic, preference is retained, toggle disables with an annotation.
+    - SpaceBackdrop: one <canvas> parallax starfield + pre-rendered nebula
+      behind the board (negative-z in an isolated stacking context), paused on
+      visibilitychange, fully torn down on unmount/mode toggle.
+    - EffectsLayer: WAAPI wormhole-warp streak+flash, Black Hole vortex rings,
+      and the floating +200 CR Earth-flyby badge (z-60, above dialogs), keyed
+      off the settled movement event and timed by the shared walkEndMs formula.
+    - Enhanced movement adds comet-tail trail ghosts + engine glow; mode flips
+      cancel all flights/trails and re-snap tokens.
+    - animation-stats + test-seam getGraphicsMode()/getAnimationStats() make
+      the leak DoD provable (rafLive baseline, starts===cancels, waapiLive 0).
+    - 17 unit tests (detection truth table, store RM model, persistence decay)
+      + 16 E2E (default/RM/state-loss/persistence/teardown/effects).
+    - QA fix: header toggles meet the 44px coarse-pointer touch floor
+      (flex:none + 2.75rem), locked by a permanent defects.json check.
+    
+    verify: check/lint/test(231)/build/e2e(104)/screenshot all green.
+
+ defects.json                                  |   6 +
+ src/lib/components/board/Board.svelte         |  95 +++++++++-
+ src/lib/components/board/EffectsLayer.svelte  | 237 +++++++++++++++++++++++++
+ src/lib/components/board/SpaceBackdrop.svelte | 219 +++++++++++++++++++++++
+ src/lib/components/board/animation-stats.ts   |  59 +++++++
+ src/lib/components/board/movement.ts          |  28 +++
+ src/lib/components/hud/HudPanel.svelte        |  38 +++-
+ src/lib/stores/graphics.svelte.ts             | 154 +++++++++++++++++
+ src/lib/stores/graphics.test.ts               | 240 ++++++++++++++++++++++++++
+ src/lib/stores/graphics.ts                    |  50 ++++++
+ src/lib/stores/persistence.ts                 |  34 ++++
+ src/lib/stores/test-seam.ts                   |  32 ++++
+ src/m5.css                                    | 235 +++++++++++++++++++++++++
+ src/routes/+layout.svelte                     |   1 +
+ tests/e2e/graphics.spec.ts                    | 219 +++++++++++++++++++++++
+ tests/e2e/responsive-layout.spec.ts           |  27 +++
+ tests/e2e/support.ts                          |  36 +++-
+ 17 files changed, 1704 insertions(+), 6 deletions(-)
+
+commit 8097ae580eb374fd0cad083939cd38259fc3078a
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 18:35:05 2026 +0000
+
+    fix(m4): remediate QA round 2 — inspector no longer compresses board at 390x844
+    
+    QA-8: at the mandated 390x844 mobile viewport the Property Inspector was
+    still a flow child (the QA-1 float was scoped to max-height:800px), so
+    opening it flexed the board frame down to its 220px floor and clipped ten
+    tile names mid-glyph, with the panel touching the HUD dock.
+    
+    Phone-portrait (<=480px) boards are now a two-row grid (board 1fr / dock
+    auto) with the inspector as a scan card centered in the board's empty
+    center void — the same tile-free region QA-2 uses for the handoff banner.
+    The board keeps its exact closed-state geometry, the panel covers no tile
+    (re-click-to-close and scan-switching keep working) and can never reach
+    the dock. Tablet portrait keeps the validated flow layout; landscape keeps
+    the fixed side panel.
+    
+    - src/m4.css: QA-8 grid block; QA-1 block keeps dock compaction +
+      compact-tile name legibility (its <=800px inspector overlay is superseded)
+    - tests/e2e/responsive-layout.spec.ts: regression test — board geometry and
+      label legibility survive the panel opening; panel never covers a tile or
+      the dock at 390x844 (runs on both viewport projects)
+    - defects.json: permanent check qa-8-inspector-compresses-board-844
+    
+    Verified: npm run verify bare — check/lint/214 unit/86 E2E/build/screenshots
+    all pass; visual review confirms all 28 tile names legible with the panel
+    open and the dock fully unobstructed.
+
+ defects.json                          |  6 +++
+ src/lib/components/board/Board.svelte |  9 ++--
+ src/m4.css                            | 79 +++++++++++++++++++++-----------
+ tests/e2e/responsive-layout.spec.ts   | 85 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 150 insertions(+), 29 deletions(-)
+
+commit 1cb51548adc8a6dd4097e625909d996e51a50bc6
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 18:08:11 2026 +0000
+
+    fix(m4): remediate QA round 1 — banner tile overlap & short-viewport inspector collapse
+    
+    QA-2: the turn-handoff banner was position:fixed top-center and covered the top perimeter tile row (tiles 16-19 mobile, 17-18 desktop) at every viewport. Moved <TurnBanner> into .board-grid as a grid item so it lands in the provably tile-free center void (rows/cols 2-7) and re-keyed its enter/leave animations for the new placement. Component, data-testid, and sr-only live region unchanged.
+    
+    QA-1: on short phone viewports (390x664) the Property Inspector collapsed to a ~38px sliver while the board squeezed to ~27px rows (tile labels clipped mid-glyph). Added a (max-height:800px)+(orientation:portrait) block that compacts the HUD dock and floats the inspector as an overlay over the board (z-index:40, max-height:calc(100dvh - 18rem)) so it never covers the dock. Board rows 29px->41px, dock 375px->260px, zero clipping, inspector fully usable.
+    
+    Regression lock-in: tests/e2e/responsive-layout.spec.ts asserts the banner never intersects a tile/primary button and the inspector stays complete, clear of the dock, with legible labels at 390x664. defects.json gains 2 permanent defect-registry checks (qa-1-inspector-short-viewport, qa-2-banner-covers-tiles) so later milestones cannot reintroduce either bug class.
+    
+    Verified: npm run verify bare — check/lint/214 unit/84 E2E/build/screenshots all green; .impeccable/review/ inspected (no Setup-screen regressions).
+
+ defects.json                          |  15 +++-
+ src/lib/components/board/Board.svelte |   8 +-
+ src/m4.css                            | 131 +++++++++++++++++++++++++++++++
+ tests/e2e/responsive-layout.spec.ts   | 140 ++++++++++++++++++++++++++++++++++
+ 4 files changed, 292 insertions(+), 2 deletions(-)
+
+commit 5a96a46da3dd66642a51b088175881ae658b927d
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 17:05:21 2026 +0000
+
+    feat: Milestone 4 — persistence, polish & audio
+    
+    - Autosave every transition to localStorage (schema-versioned envelope,
+      deep structural validation, silent decay on corrupt/incompatible saves)
+      with an explicit Resume / Start New Game prompt — never auto-restores.
+    - Property Inspector: read-only sector scan on tile click (rent table with
+      live Sector Pressure scaling, upgrade ladder, owner/mortgage state,
+      per-space-kind briefings). Portrait: flow child between board and dock
+      (never covers the HUD); landscape: fixed side panel. Escape/re-click to
+      close; never disrupts the active turn.
+    - Synthesized Web Audio SFX (zero assets): dice, ship steps, warp, black
+      hole rumble, credits, outpost, UI tick — lazy AudioContext, master gain,
+      persistent mute toggle (independent key, HUD button, aria-pressed).
+    - Sector Pressure escalation rule (documented in Help): from round 6 every
+      rent climbs +75%/round, breaking the mortgage-freeze stalemate.
+    - Headless balance sim: 50 seeded matches (25x 2P, 25x 4P) via a pure
+      engine driver sharing settleTurn with the store; determinism replay test
+      + aggregate economy-curve assertions.
+    - Engine: injectable rng threaded through roll/resolve/card-draw; shared
+      settleTurn settlement; debugSetOwner extended for upgrade/mortgage E2E.
+    - M4 stylesheet (app.css frozen), resume card, mute button, inspector and
+      tile-interaction polish; 9 new E2E specs (persistence, inspector, audio)
+      at desktop + mobile viewports.
+    
+    verify: all gates pass (check, lint, 214 unit tests, build, 80 E2E,
+    screenshots). Harness: determinism, arch boundaries, ratchet clean.
+
+ src/lib/audio/mute.svelte.ts                     |  31 ++
+ src/lib/audio/sfx.test.ts                        |  25 ++
+ src/lib/audio/sfx.ts                             | 230 ++++++++++++
+ src/lib/components/board/Board.svelte            |   9 +
+ src/lib/components/board/Tile.svelte             |  22 ++
+ src/lib/components/board/TileInspector.svelte    | 267 +++++++++++++
+ src/lib/components/hud/HudPanel.svelte           |  25 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte |  17 +
+ src/lib/components/setup/SetupScreen.svelte      |  55 +++
+ src/lib/engine/economy.ts                        |  34 +-
+ src/lib/engine/game.test.ts                      |  86 +++++
+ src/lib/engine/game.ts                           |  69 +++-
+ src/lib/engine/simulation.test.ts                |  83 ++++
+ src/lib/engine/simulation.ts                     | 226 +++++++++++
+ src/lib/stores/game.svelte.ts                    | 155 +++++++-
+ src/lib/stores/persistence.test.ts               | 173 +++++++++
+ src/lib/stores/persistence.ts                    | 308 +++++++++++++++
+ src/lib/stores/test-seam.ts                      |   5 +-
+ src/m4.css                                       | 457 +++++++++++++++++++++++
+ src/routes/+layout.svelte                        |   1 +
+ src/routes/+page.svelte                          |   7 +
+ tests/e2e/audio.spec.ts                          |  93 +++++
+ tests/e2e/inspector.spec.ts                      |  94 +++++
+ tests/e2e/persistence.spec.ts                    | 102 +++++
+ tests/e2e/support.ts                             |  33 +-
+ 25 files changed, 2580 insertions(+), 27 deletions(-)
+
+commit a1677145a44a93541e6a2b0f8c82d04995759b5b
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 16:15:54 2026 +0000
+
+    feat: Milestone 3 — space twists, cards & speed modes
+    
+    - Interstellar card decks: 14 Cosmic Anomaly + 14 Subspace Transmission
+      cards with shuffle/reshuffle, keepable Escape Thrusters, and a styled
+      CardDialog (bits-ui primitives) sharing the M2 motion language
+    - RollOutcome on GameState.lastRoll: settled dice/warp/grant/trap/card
+      facts so the view never re-derives dice math (no copy pollution)
+    - Extended Setup: 2-4 pilots with custom names, exclusive ship colors,
+      6 ship icons, and three Fast-Pace Modifiers (Quick Start, Turn Limit,
+      Hostile Takeover) — all default off
+    - Hostile Takeover: 2x buyout of an enemy's un-upgraded planet with
+      accept/decline (decline falls back to paying rent)
+    - Help screen from Setup and HUD, non-disruptive, copy matches rules
+    - Turn-handoff banner keyed per handoff; card-jump board animation
+    - Tests: 142 unit (cards cycling, modifiers, takeover, net worth) +
+      62 E2E across desktop/mobile; new seams setDeck/setHeldCards/
+      setTrapped/setOwner; startMatch stages benign decks for M1/M2 specs
+    - m3.css holds all M3 styles (app.css frozen at 815-line ceiling);
+      coarse-pointer >=44px touch targets; full verify green
+
+ src/lib/components/board/Board.svelte              |  39 +-
+ src/lib/components/board/Tile.svelte               |   9 +-
+ src/lib/components/board/visuals.ts                |  37 +-
+ src/lib/components/hud/HudPanel.svelte             |  30 +-
+ src/lib/components/hud/TurnBanner.svelte           |  45 ++
+ src/lib/components/hud/dialogs/CardDialog.svelte   |  75 +++
+ src/lib/components/hud/dialogs/GameDialogs.svelte  |  14 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte   | 192 +++++++
+ .../components/hud/dialogs/TakeoverDialog.svelte   |  68 +++
+ src/lib/components/hud/dialogs/cardIcons.ts        |  73 +++
+ src/lib/components/setup/SetupScreen.svelte        | 164 +++++-
+ src/lib/engine/cards.test.ts                       | 299 +++++++++++
+ src/lib/engine/cards.ts                            | 551 +++++++++++++++++++++
+ src/lib/engine/economy.test.ts                     | 107 ++++
+ src/lib/engine/economy.ts                          |  86 +++-
+ src/lib/engine/game.test.ts                        |  34 +-
+ src/lib/engine/game.ts                             | 266 ++++++++--
+ src/lib/engine/modifiers.test.ts                   | 239 +++++++++
+ src/lib/engine/types.ts                            | 116 ++++-
+ src/lib/stores/game.svelte.ts                      | 320 ++++++++++--
+ src/lib/stores/test-seam.ts                        |  17 +-
+ src/m3.css                                         | 503 +++++++++++++++++++
+ src/routes/+layout.svelte                          |   1 +
+ src/routes/+page.svelte                            |   9 +-
+ tests/e2e/cards.spec.ts                            | 117 +++++
+ tests/e2e/modifiers.spec.ts                        |  95 ++++
+ tests/e2e/setup.spec.ts                            | 120 +++++
+ tests/e2e/support.ts                               |  82 ++-
+ 28 files changed, 3557 insertions(+), 151 deletions(-)
+
+commit 93487b3b57d16e6f1fc40641412eb6dfb186e1d1
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 15:20:56 2026 +0000
+
+    feat: Milestone 2 — core economy & upgrades
+    
+    Property economy on top of the M1 playable board:
+    
+    Engine (pure TS):
+    - economy.ts: resolveLanding, computeRent (full-pair 2x System Bonus,
+      Outpost tiers, Galaxy 25/50/100/200), buy/pass, Outpost (<=3) &
+      Starbase (level 4, full pair) upgrades with per-tier sell refunds,
+      mortgage at 50%, liquidation demands for rent AND fuel debt,
+      bankruptcy (creditor transfer, property release), victory detection.
+    - GALAXY_PRICE=200 lives in economy.ts — board.ts data stays frozen.
+    - game.ts: log entries, liquidation routing, turn-order skipping,
+      endTurn guard after victory; payFuel semantics preserved.
+    - 53 new engine tests (95 total, all green).
+    
+    View layer:
+    - ActionDialog: shared enter/exit motion language built directly on
+      bits-ui primitives (wrapper would double the overlay); delta-only
+      keyframes compose correctly with Tailwind v4's translate property;
+      reduced-motion collapses to instant via the global app.css rule.
+    - Buy/Pass, Upgrade (Outpost/Starbase/Decline), Liquidation (asset
+      sell/mortgage rows + Declare Bankruptcy), and Victory dialogs.
+    - ActivityLog (ScrollArea, auto-scroll, ship-colored entries) in the
+      center HUD and mobile dock.
+    - Tile ownership ring/dot, Outpost pips / Starbase star, mortgage
+      dashed styling; HUD eliminated-pilot states (OUT badge, hidden
+      credits, token removed from board).
+    
+    Tests & gates:
+    - Test seam: setCredits/setPosition/getDialog for deterministic E2E
+      staging; endTurn helper resolves landing dialogs via the seam.
+    - economy.spec.ts: 6 flows x 2 viewports (buy/pass, rent, upgrades,
+      liquidation -> bankruptcy -> victory, fuel debt).
+    - npm run verify: check/lint/95 tests/build/30 E2E/screenshots all
+      pass; m2.css keeps app.css under the 815-line ratchet.
+
+ src/app.css                                        |   2 +-
+ src/lib/components/board/Board.svelte              |  10 +-
+ src/lib/components/board/Tile.svelte               |  51 +-
+ src/lib/components/board/visuals.ts                |  12 +
+ src/lib/components/hud/ActivityLog.svelte          |  50 ++
+ src/lib/components/hud/HudPanel.svelte             |  33 +-
+ src/lib/components/hud/dialogs/ActionDialog.svelte |  86 +++
+ src/lib/components/hud/dialogs/BuyDialog.svelte    |  67 +++
+ src/lib/components/hud/dialogs/GameDialogs.svelte  |  17 +
+ .../hud/dialogs/LiquidationDialog.svelte           | 163 +++++
+ .../components/hud/dialogs/UpgradeDialog.svelte    |  89 +++
+ .../components/hud/dialogs/VictoryDialog.svelte    |  48 ++
+ src/lib/engine/economy.test.ts                     | 662 +++++++++++++++++++++
+ src/lib/engine/economy.ts                          | 469 +++++++++++++++
+ src/lib/engine/game.ts                             | 125 +++-
+ src/lib/engine/types.ts                            |  37 ++
+ src/lib/stores/game.svelte.ts                      | 278 ++++++++-
+ src/lib/stores/test-seam.ts                        |  14 +-
+ src/m2.css                                         | 446 ++++++++++++++
+ src/routes/+layout.svelte                          |   1 +
+ tests/e2e/economy.spec.ts                          | 187 ++++++
+ tests/e2e/support.ts                               |  39 +-
+ 22 files changed, 2815 insertions(+), 71 deletions(-)
+
+commit 5845d36d0931f38c323e4dee9598b9c9488f83bb
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 14:20:54 2026 +0000
+
+    feat: Milestone 1 — playable proof-of-concept
+    
+    Engine (pure TS, zero Svelte/DOM imports):
+    - 28-space data-driven board (board.ts): planets, galaxies, card spaces,
+      wormholes, black hole; corner identity derived from ring position
+    - Deterministic movement engine (game.ts): rollDiceAndMove with injectable
+      dice, wrap-around Earth grant, wormhole warps (one grant max per move),
+      black-hole trapping with fuel pay/auto-pay, doubles escape
+    - 42 Vitest tests covering board invariants and every movement rule
+    
+    View layer (Svelte 5 runes):
+    - Runes store + localStorage-free game store (game.svelte.ts) with phases
+    - Typed test seam (window.__spaceMonopoly) installed in the view layer only,
+      ships in the production bundle for deterministic E2E
+    - Adaptive perimeter board: 8x8 ring geometry, full-bleed center-HUD layout
+      when wider-than-tall, docked HUD + wordmark watermark in portrait
+    - Tile system: container-query-driven sizing, 2x2 token sub-grids whose
+      centers are measured from live DOM rects (single source of truth),
+      soft-hyphen break hints for narrow tiles, .tile-inner wrapper so cqw
+      units resolve against the tile container (not the viewport)
+    - WAAPI ship movement (tile hops / warp collapse) honoring
+      prefers-reduced-motion; opacity-only screen transitions
+    - Setup screen first (2-4 pilots, ship colors, names), Help stub deferred
+    - Dark sci-fi design system in app.css: starfield, nebula + grain, tokens,
+      dice with idle '?' face, HUD panels
+    
+    Infra:
+    - GitHub Pages deploy workflow (subpath BASE_PATH build)
+    - 18 Playwright E2E specs (chromium + mobile-chromium) against the built
+      preview: zero console/page errors, settled-position assertions only
+    - npm run verify: all gates pass (check/lint/test/build/e2e/screenshot)
+
+ .github/workflows/deploy.yml                |  55 ++
+ src/app.css                                 | 757 +++++++++++++++++++++++++++-
+ src/app.html                                |   6 +
+ src/lib/components/board/Board.svelte       | 253 ++++++++++
+ src/lib/components/board/Tile.svelte        |  59 +++
+ src/lib/components/board/layout.ts          |  32 ++
+ src/lib/components/board/visuals.ts         |  25 +
+ src/lib/components/hud/Die.svelte           |  35 ++
+ src/lib/components/hud/HudPanel.svelte      | 129 +++++
+ src/lib/components/setup/SetupScreen.svelte |  85 ++++
+ src/lib/engine/board.test.ts                | 121 +++++
+ src/lib/engine/board.ts                     | 115 +++++
+ src/lib/engine/game.test.ts                 | 304 +++++++++++
+ src/lib/engine/game.ts                      | 191 +++++++
+ src/lib/engine/types.ts                     | 108 ++++
+ src/lib/stores/game.svelte.ts               | 181 +++++++
+ src/lib/stores/test-seam.ts                 |  31 ++
+ src/routes/+page.svelte                     |  25 +-
+ static/favicon.svg                          |  21 +
+ tests/e2e/movement.spec.ts                  | 185 +++++++
+ tests/e2e/smoke.spec.ts                     |  24 +-
+ tests/e2e/support.ts                        |  63 +++
+ 22 files changed, 2793 insertions(+), 12 deletions(-)
+
+commit 90ee7be61dc595d971a4970c182bd6767841170b
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Wed Dec 23 20:34:40 2026 +0700
+
+    chore: benchmark starter seed
+
+ .gitignore                                         |   11 +
+ AGENTS.md                                          |   29 +
+ biome.json                                         |   34 +
+ components.json                                    |   16 +
+ defects.json                                       |    1 +
+ docs/1-overview.md                                 |  119 +
+ docs/2-milestone-poc.md                            |   64 +
+ docs/3-milestone-economy.md                        |   40 +
+ docs/4-milestone-twists.md                         |   37 +
+ docs/5-milestone-polish.md                         |   39 +
+ docs/6-milestone-graphics.md                       |   31 +
+ docs/7-milestone-ai-opponents.md                   |   48 +
+ docs/8-milestone-trading-auctions.md               |   52 +
+ docs/9-milestone-hardening.md                      |   40 +
+ docs/DESIGN-BRIEF.md                               |   32 +
+ docs/ENGINEERING.md                                |   57 +
+ docs/HARNESS-POLICY.md                             |  245 ++
+ docs/RUN-ANATOMY.md                                |   43 +
+ docs/RUNNING.md                                    |  233 ++
+ docs/VERSIONING.md                                 |   92 +
+ harness-policy.json                                |  192 ++
+ package-lock.json                                  | 3107 ++++++++++++++++++++
+ package.json                                       |   41 +
+ playwright.config.ts                               |   39 +
+ scripts/screenshot.mjs                             |  204 ++
+ scripts/verify.sh                                  |   82 +
+ scripts/write-version.mjs                          |   32 +
+ src/app.css                                        |   60 +
+ src/app.html                                       |   12 +
+ src/lib/components/ui/badge/badge.svelte           |   36 +
+ src/lib/components/ui/badge/index.ts               |    3 +
+ src/lib/components/ui/button/button.svelte         |   60 +
+ src/lib/components/ui/button/index.ts              |   15 +
+ src/lib/components/ui/card/card-content.svelte     |   10 +
+ src/lib/components/ui/card/card-description.svelte |   10 +
+ src/lib/components/ui/card/card-footer.svelte      |   10 +
+ src/lib/components/ui/card/card-header.svelte      |   10 +
+ src/lib/components/ui/card/card-title.svelte       |   10 +
+ src/lib/components/ui/card/card.svelte             |   13 +
+ src/lib/components/ui/card/index.ts                |   21 +
+ src/lib/components/ui/dialog/dialog-content.svelte |   37 +
+ .../components/ui/dialog/dialog-description.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-footer.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-header.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-title.svelte   |   16 +
+ src/lib/components/ui/dialog/index.ts              |   35 +
+ src/lib/components/ui/popover/index.ts             |   17 +
+ .../components/ui/popover/popover-content.svelte   |   23 +
+ src/lib/components/ui/scroll-area/index.ts         |    3 +
+ .../components/ui/scroll-area/scroll-area.svelte   |   25 +
+ src/lib/components/ui/switch/index.ts              |    3 +
+ src/lib/components/ui/switch/switch.svelte         |   25 +
+ src/lib/engine/.gitkeep                            |    0
+ src/lib/utils.ts                                   |    6 +
+ src/routes/+layout.svelte                          |    8 +
+ src/routes/+layout.ts                              |    2 +
+ src/routes/+page.svelte                            |    6 +
+ svelte.config.js                                   |   21 +
+ tests/e2e/smoke.spec.ts                            |   13 +
+ tsconfig.json                                      |   14 +
+ vite.config.ts                                     |   17 +
+ 62 files changed, 5553 insertions(+)

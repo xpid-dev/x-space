@@ -1,0 +1,221 @@
+/* ==========================================================================
+   M6 — AI Opponents stylesheet.
+   Everything Milestone 6 adds lives here (app.css stays frozen): the Setup
+   screen per-seat Human/AI controls with strategy profiles, the spectator
+   note, the HUD AI Speed toggle (with the coarse-pointer touch floor), the
+   AI seat badges, the "AI is flying" hint, and the AI handoff banner accent.
+   ========================================================================== */
+
+/* ---------- Setup: per-seat controller controls ---------- */
+
+.setup-seat-control {
+	display: grid;
+	gap: 0.4rem;
+}
+
+.setup-controller-toggle {
+	display: inline-flex;
+	gap: 0.35rem;
+	width: fit-content;
+	padding: 0.2rem;
+	border-radius: 0.6rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.11 0.03 262);
+}
+
+.setup-controller-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.3rem 0.7rem;
+	border-radius: 0.45rem;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-dim);
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease,
+		background 120ms ease;
+}
+
+.setup-controller-btn:hover {
+	color: var(--text);
+}
+
+.setup-controller-btn:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+/* The engaged seat takes the ship hue — Human reads warm-neutral, AI Pilot
+   reads as the machine at the helm. */
+.setup-controller-btn--on {
+	color: var(--ship);
+	border-color: color-mix(in oklch, var(--ship) 55%, transparent);
+	background: color-mix(in oklch, var(--ship) 14%, oklch(0.13 0.03 262));
+}
+
+.setup-controller-icon {
+	width: 0.95rem;
+	height: 0.95rem;
+}
+
+.setup-profile-field {
+	display: grid;
+	gap: 0.25rem;
+	justify-items: start;
+}
+
+.setup-profile-select {
+	appearance: none;
+	padding: 0.3rem 1.6rem 0.3rem 0.6rem;
+	border-radius: 0.45rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background:
+		linear-gradient(45deg, transparent 50%, var(--text-dim) 50%) right 0.65rem center / 0.3rem 0.3rem no-repeat,
+		linear-gradient(135deg, var(--text-dim) 50%, transparent 50%) right 0.5rem center / 0.3rem 0.3rem no-repeat,
+		oklch(0.13 0.03 262);
+	color: var(--text);
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.setup-profile-select:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 1px;
+}
+
+.setup-profile-tip {
+	color: var(--text-dim);
+	font-size: 0.72rem;
+	line-height: 1.35;
+	max-width: 26rem;
+}
+
+.setup-spectator-note {
+	margin: 0 0 0.6rem;
+	padding: 0.5rem 0.75rem;
+	border-radius: 0.6rem;
+	border: 1px dashed color-mix(in oklch, var(--ship, oklch(0.7 0.14 210)) 45%, transparent);
+	background: oklch(0.13 0.03 262 / 0.6);
+	color: var(--text-dim);
+	font-size: 0.78rem;
+	line-height: 1.4;
+}
+
+/* ---------- HUD: AI Speed toggle ---------- */
+
+/* The AI Speed button takes the auto-margin slot whenever it renders (the
+   graphics button steps aside beside it); with no AI seat in the match the
+   button never mounts and m5.css's layout applies untouched. */
+.hud-ai-speed {
+	display: grid;
+	place-items: center;
+	margin-left: auto;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease,
+		box-shadow 160ms ease;
+}
+
+.hud-ai-speed:hover {
+	color: var(--text);
+	border-color: oklch(0.55 0.08 265);
+}
+
+.hud-ai-speed:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+/* Fast pace engaged — an amber spark signature (vs. the graphics toggle's
+   cyan), so the two header toggles never read as the same state. */
+.hud-ai-speed[data-speed="fast"] {
+	color: oklch(0.85 0.15 85);
+	border-color: oklch(0.7 0.16 85 / 0.65);
+	box-shadow: 0 0 10px oklch(0.75 0.16 85 / 0.3);
+}
+
+/* With the AI Speed button present, the graphics button loses its
+   auto-margin (the M6 button owns the right edge). */
+.hud-header:has(.hud-ai-speed) .hud-graphics {
+	margin-left: 0.4rem;
+}
+
+/* The 390px header row is tight: with a fourth toggle present the title
+   truncates instead of wrapping or squeezing the 44px touch targets. */
+@media (pointer: coarse) {
+	.hud-header:has(.hud-ai-speed) .hud-title {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+
+/* ---------- HUD: AI seat badges + piloting hint ---------- */
+
+.hud-ai-tag {
+	gap: 0.25rem;
+	font-size: 0.66rem;
+	letter-spacing: 0.08em;
+}
+
+.hud-ai-tag-icon {
+	width: 0.8rem;
+	height: 0.8rem;
+}
+
+.hud-hint--ai {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	color: oklch(0.82 0.13 210);
+}
+
+.hud-hint-icon {
+	width: 0.9rem;
+	height: 0.9rem;
+	flex: none;
+}
+
+/* AI handoff banner: a cooler, machine-flavoured border tint. */
+.turn-banner--ai {
+	border-style: dashed;
+}
+
+/* ---------- Touch floor (DESIGN-BRIEF §2) ---------- */
+
+/* The M6 AI Speed toggle joins the M4/M5 header toggles on the 2.75rem
+   coarse-pointer bump; `flex: none` is load-bearing (see m5.css). */
+@media (pointer: coarse) {
+	.hud-ai-speed {
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	.setup-controller-btn {
+		min-height: 2.75rem;
+		padding-inline: 0.9rem;
+	}
+
+	/* The AI strategy dropdown is a touch target too (same floor as the
+	   controller buttons above it); <select> centres its label, so min-height
+	   alone is enough. */
+	.setup-profile-select {
+		min-height: 2.75rem;
+	}
+}

@@ -1,0 +1,23 @@
+ .github/workflows/deploy.yml                |  55 ++
+ src/app.css                                 | 757 +++++++++++++++++++++++++++-
+ src/app.html                                |   6 +
+ src/lib/components/board/Board.svelte       | 253 ++++++++++
+ src/lib/components/board/Tile.svelte        |  59 +++
+ src/lib/components/board/layout.ts          |  32 ++
+ src/lib/components/board/visuals.ts         |  25 +
+ src/lib/components/hud/Die.svelte           |  35 ++
+ src/lib/components/hud/HudPanel.svelte      | 129 +++++
+ src/lib/components/setup/SetupScreen.svelte |  85 ++++
+ src/lib/engine/board.test.ts                | 121 +++++
+ src/lib/engine/board.ts                     | 115 +++++
+ src/lib/engine/game.test.ts                 | 304 +++++++++++
+ src/lib/engine/game.ts                      | 191 +++++++
+ src/lib/engine/types.ts                     | 108 ++++
+ src/lib/stores/game.svelte.ts               | 181 +++++++
+ src/lib/stores/test-seam.ts                 |  31 ++
+ src/routes/+page.svelte                     |  25 +-
+ static/favicon.svg                          |  21 +
+ tests/e2e/movement.spec.ts                  | 185 +++++++
+ tests/e2e/smoke.spec.ts                     |  24 +-
+ tests/e2e/support.ts                        |  63 +++
+ 22 files changed, 2793 insertions(+), 12 deletions(-)

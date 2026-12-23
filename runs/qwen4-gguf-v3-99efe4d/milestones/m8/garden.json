@@ -1,0 +1,105 @@
+{
+  "generatedAt": "2026-12-23T23:44:06.371Z",
+  "churn": {
+    "base": "e443d4ed85493ff34293f857b8f00b225efa30ab",
+    "head": "9378e4e81197403c0cd2a5a121cc1b80770209bc",
+    "filesChanged": 13,
+    "linesAdded": 1260,
+    "linesRemoved": 756,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/app.css",
+        "added": 0,
+        "removed": 743
+      },
+      {
+        "path": "src/styles/tiles.css",
+        "added": 272,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup.css",
+        "added": 180,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/stress.test.ts",
+        "added": 177,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/hud.css",
+        "added": 166,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 130,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/hardening.spec.ts",
+        "added": 130,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/shell.css",
+        "added": 113,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/responsive-layout.spec.ts",
+        "added": 54,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/HelpDialog.svelte",
+        "added": 19,
+        "removed": 11
+      },
+      {
+        "path": "src/styles/reduced-motion.css",
+        "added": 12,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+layout.svelte",
+        "added": 5,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/BuyDialog.svelte",
+        "added": 2,
+        "removed": 2
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 105,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

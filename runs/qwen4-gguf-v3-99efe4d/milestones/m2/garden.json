@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-23T15:37:49.201Z",
+  "churn": {
+    "base": "5845d36d0931f38c323e4dee9598b9c9488f83bb",
+    "head": "93487b3b57d16e6f1fc40641412eb6dfb186e1d1",
+    "filesChanged": 22,
+    "linesAdded": 2815,
+    "linesRemoved": 71,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 662,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 469,
+        "removed": 0
+      },
+      {
+        "path": "src/m2.css",
+        "added": 446,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 245,
+        "removed": 33
+      },
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 187,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/LiquidationDialog.svelte",
+        "added": 163,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 105,
+        "removed": 20
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/UpgradeDialog.svelte",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/ActionDialog.svelte",
+        "added": 86,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/BuyDialog.svelte",
+        "added": 67,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Tile.svelte",
+        "added": 47,
+        "removed": 4
+      },
+      {
+        "path": "src/lib/components/hud/ActivityLog.svelte",
+        "added": 50,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/VictoryDialog.svelte",
+        "added": 48,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/support.ts",
+        "added": 38,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 37,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HudPanel.svelte",
+        "added": 24,
+        "removed": 9
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/GameDialogs.svelte",
+        "added": 17,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/test-seam.ts",
+        "added": 13,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/board/visuals.ts",
+        "added": 12,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 8,
+        "removed": 2
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 55,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

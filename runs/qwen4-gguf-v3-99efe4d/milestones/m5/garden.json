@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-12-23T19:22:42.818Z",
+  "churn": {
+    "base": "8097ae580eb374fd0cad083939cd38259fc3078a",
+    "head": "d4161bb44a70d59583240c835b99e5fd55b295c6",
+    "filesChanged": 17,
+    "linesAdded": 1704,
+    "linesRemoved": 6,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/stores/graphics.test.ts",
+        "added": 240,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/EffectsLayer.svelte",
+        "added": 237,
+        "removed": 0
+      },
+      {
+        "path": "src/m5.css",
+        "added": 235,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceBackdrop.svelte",
+        "added": 219,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/graphics.spec.ts",
+        "added": 219,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphics.svelte.ts",
+        "added": 154,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 91,
+        "removed": 4
+      },
+      {
+        "path": "src/lib/components/board/animation-stats.ts",
+        "added": 59,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphics.ts",
+        "added": 50,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HudPanel.svelte",
+        "added": 37,
+        "removed": 1
+      },
+      {
+        "path": "tests/e2e/support.ts",
+        "added": 35,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 34,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/test-seam.ts",
+        "added": 32,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/movement.ts",
+        "added": 28,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/responsive-layout.spec.ts",
+        "added": 27,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 6,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+layout.svelte",
+        "added": 1,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 81,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

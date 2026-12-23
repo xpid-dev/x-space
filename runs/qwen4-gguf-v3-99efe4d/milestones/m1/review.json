@@ -1,0 +1,46 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 1 is a clean, well-tested implementation: the pure engine is boundary-compliant with 42 passing deterministic unit tests, E2E covers movement/wrap/wormholes/Black Hole via a typed test seam with zero blind sleeps, and independent runtime checks confirmed zero horizontal overflow and zero console errors at mobile and desktop; remaining findings are minor copy/evidence polish items.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:105",
+      "description": "On the 3rd trapped turn (auto-pay), the store reports 'Dragged by the Event Horizon… (0/3)' because the `after.position === from` branch fires before checking `after.inBlackHole`; the player was actually just freed and charged 100₡ fuel, so the status copy contradicts the settled state shown immediately beside it.",
+      "evidence": "roll(): `if (after.position === from) { message = `${rollText} Dragged by the Event Horizon… (${after.blackHoleTurns}/${BLACK_HOLE_MAX_TURNS})`; }` — resolveTrappedTurn's auto-pay keeps position 14 with inBlackHole=false and blackHoleTurns=0, matching this branch."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:112",
+      "description": "The Earth-grant addendum on the warp branch is dead code: a Beta warp always yields a grant of exactly EARTH_GRANT (passing Earth and landing on 21 are mutually exclusive per the engine comment), so `> EARTH_GRANT` is never true and the '+200₡' hint never appears after a Beta warp even though credits changed.",
+      "evidence": "`if (after.credits - player.credits > EARTH_GRANT) { message += ` Earth grant +${EARTH_GRANT}₡.`; }` — gain is exactly 200 on a Beta warp (asserted in tests/e2e/movement.spec.ts: credits 1500 → 1700)."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/engine/game.ts:113",
+      "description": "payFuelAndRelease does not validate that the player can afford the 100₡ fuel cost, so credits can go negative (auto-pay path likewise). Milestone 1 has no bankruptcy mechanic, so this is acceptable as-is, but a documented floor or guard would harden later milestones.",
+      "evidence": "`credits: player.credits - BLACK_HOLE_FUEL_COST` with no minimum-credit check; no unit test covers a low-credit trapped player."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": ".impeccable/review/mobile.png",
+      "description": "The committed review screenshots capture only the Setup screen at all three viewports — the board/HUD view has no visual record against docs/DESIGN-BRIEF.md. This is an evidence gap rather than a product defect: an independent runtime check (headless Chromium against vite preview) confirmed the board renders with 2 tokens, zero horizontal overflow (scrollWidth 390 == innerWidth 390 on mobile; 1440 == 1440 on desktop), and zero console/page errors, and the mobile E2E project already exercises the full board flow at 390×844 with touch emulation.",
+      "evidence": "Subagent image audit of desktop.png/tablet.png/mobile.png reports 'all three screenshots show the New Game Setup screen, not the board'; scripts/screenshot.mjs captures the initial route unless --click/--wait-for is passed."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/HudPanel.svelte",
+      "description": "The spec (§5) says the center HUD is 'built with shadcn-svelte Card and Button components'; HudPanel uses Button and Badge but renders inside a custom-styled .hud div rather than the shadcn Card primitive (Setup does use Card). Functionally complete (active player, dice, Roll/End-Turn, fuel) and visually consistent; a wording-level spec deviation only.",
+      "evidence": "HudPanel imports { Badge } and { Button } from $lib/components/ui but no Card; docs/2-milestone-poc.md §5: 'Center HUD built with shadcn-svelte Card and Button components'."
+    }
+  ]
+}

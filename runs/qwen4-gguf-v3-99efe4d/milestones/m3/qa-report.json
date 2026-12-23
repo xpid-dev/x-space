@@ -1,0 +1,98 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 3 passes exploratory QA: the probe found zero hard failures, setup-screen filmstrips across all three viewports show no breakage, and targeted runtime exploration confirmed the Help screen (from setup and HUD, non-disruptive), card-draw dialog with correct Gravity Surge presentation, turn-handoff banner, Quick Start modifier dealing 4 owned properties, and mobile layout with no overflow — remaining findings are polish notes only.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Turn-handoff banner overlaps the board's top-row tiles, occluding tile names (e.g. \"Sombrero\", \"Cosmic Anomaly\") for its ~2.1s display, on desktop and mobile.",
+      "stepsToReproduce": [
+        "Start a 2-player match and click Launch Mission",
+        "Roll and end a turn to trigger the handoff banner",
+        "Observe the fixed-position banner pill at top-center during its hold"
+      ],
+      "expected": "Per docs/DESIGN-BRIEF.md, banners should not cover board tiles; tile names remain visible during handoff.",
+      "observed": "The banner is position:fixed at top ~0.9rem and sits directly over the top perimeter row, hiding ~3 of 8 mobile top-row tiles and multiple desktop tile labels until it fades.",
+      "evidence": ".harness/qa-scratch/04-board-turn2.png and 08-mobile-board.png (visual reviewer pixel/zoom verification); pointer-events:none and self-fade keep this non-blocking."
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Mobile board tile names render at the 7.5px clamp minimum and top-row tiles are ~half the depth of bottom-row tiles, making the top row only marginally legible.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 (touch)",
+        "Launch a match and inspect the board's top perimeter row"
+      ],
+      "expected": "Tile names clearly readable per the DESIGN-BRIEF legibility floor; empty 2x2 token slots distinguishable if ships park there.",
+      "observed": "Names sit at the clamp(7.5px,...) floor with 2-3 line wraps; prices/icons hidden on compact tiles; token slots reduce to ~3px dots on the top row.",
+      "evidence": ".harness/qa-scratch/08-mobile-board.png (4x zoom pixel analysis); src/app.css clamp rules cited by reviewer."
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Setup screen's Launch Mission / How-to-play CTAs are fully below the fold at 390x844 with no visible scroll affordance, risking a dead-end first impression.",
+      "stepsToReproduce": [
+        "Open the app at 390x844",
+        "Observe the initial viewport without scrolling"
+      ],
+      "expected": "Primary CTA reachable or a scroll hint/sticky footer signalling more content below.",
+      "observed": "All four mobile filmstrip frames end mid-'Fast-Pace Modifiers'; the page does scroll (overflow-y:auto) and CTA is reachable, but nothing signals it.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-00-initial.png through mobile-06-pilot-1-icon-satellite.png; .harness/qa-probe/summary.md (offscreen=0, clipped=0 confirms scrollability)."
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Taken ship-color swatches are dimmed only to opacity 0.22, so disabled options read as legitimate dark-navy/purple color choices rather than locked-out ones.",
+      "stepsToReproduce": [
+        "Select 3-4 players on the Setup screen (mobile viewport)",
+        "Look at a pilot card's color row where another pilot has claimed a color"
+      ],
+      "expected": "Disabled state visually distinct from available dark colors (e.g. lock glyph, dashed border, or stronger dim).",
+      "observed": "Fourth-column swatches look like valid dark options; no hover cue and cursor:not-allowed is inert on touch.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-03-4-crew.png; reviewer-measured opacity 0.22 in src/m3.css."
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Help dialog body hides 4 of 9 sections below the fold with no scroll affordance (no fade mask, hint, or styled scrollbar).",
+      "stepsToReproduce": [
+        "Open Help from the Setup screen (desktop 1440x900)",
+        "Scroll the help body"
+      ],
+      "expected": "An affordance (fade, scrollbar styling, or hint) indicating that 'When credits run short', 'The card decks', 'Fast-Pace Modifiers', and 'Controls' exist below.",
+      "observed": "Content cuts at the panel bottom edge; discoverability relies on the OS scrollbar (suppressed in captures).",
+      "evidence": ".harness/qa-scratch/10-help-setup-settled.png and 12-help-hud-settled.png; .help-scroll is plain overflow-y:auto."
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Tablet Setup screen touch targets are cramped: color swatches ~24x24px, icon buttons ~32x32px, toggles ~32x24px, on a 768px touch-capable viewport.",
+      "stepsToReproduce": [
+        "Open the app at 768x1024",
+        "Attempt to tap color swatches / icon buttons on a pilot card"
+      ],
+      "expected": "Comfortably tappable targets; the DESIGN-BRIEF 44px floor is scoped to mobile but tablet is touch-capable.",
+      "observed": "Swatches measured ~24px (WCAG 2.2 minimum); the pointer:coarse 2.75rem overrides apply only at the mobile breakpoint per reviewer measurement.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-00-initial.png (pixel-measured by reviewer)."
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Ship icons have no taken-by-other lockout feedback while colors do, allowing duplicate glyphs across pilots (tokens then differ by color alone).",
+      "stepsToReproduce": [
+        "Select 3+ players on the Setup screen",
+        "Give two pilots the same icon (e.g. satellite)"
+      ],
+      "expected": "Consistent state feedback between the color and icon picker rows (either both lock taken options or neither).",
+      "observed": "Duplicate icon selection is permitted with no dimming or indicator; colors disable taken swatches.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-06-pilot-1-icon-satellite.png; SetupScreen.svelte takenByOther applied to colors only (reviewer source check)."
+    }
+  ]
+}

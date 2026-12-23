@@ -1,0 +1,180 @@
+/* ---------- Setup screen ---------- */
+
+.setup-screen {
+	position: relative;
+	height: 100%;
+	display: grid;
+	place-items: center;
+	padding: 1rem;
+	overflow-y: auto;
+}
+
+/* Film-grain dither: breaks up 8-bit banding in the deep-space gradients. */
+.setup-screen::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0.045;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.setup-wrap {
+	width: 100%;
+	max-width: 26.5rem;
+}
+
+.setup-card {
+	border-color: oklch(0.42 0.07 265 / 0.6);
+	background: oklch(0.16 0.03 262 / 0.92);
+	box-shadow:
+		0 26px 90px oklch(0 0 0 / 0.55),
+		0 0 44px oklch(0.55 0.16 265 / 0.14);
+}
+
+.setup-header {
+	gap: 0.4rem;
+}
+
+.setup-kicker {
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: oklch(0.78 0.12 200);
+}
+
+.setup-title {
+	font-size: clamp(1.45rem, 8vw, 2.5rem);
+	font-weight: 800;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	text-wrap: balance;
+	background: linear-gradient(
+		100deg,
+		oklch(0.9 0.09 200),
+		oklch(0.85 0.15 295) 55%,
+		oklch(0.82 0.17 350)
+	);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+.setup-desc {
+	font-size: 0.86rem;
+	line-height: 1.5;
+}
+
+.setup-label {
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	margin-bottom: 0.5rem;
+}
+
+.setup-crew {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.5rem;
+}
+
+.setup-crew-option {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.15rem;
+	min-height: 4.5rem;
+	padding: 0.5rem;
+	border: 1px solid oklch(0.36 0.05 262);
+	border-radius: var(--radius-lg);
+	background: oklch(0.2 0.03 262 / 0.7);
+	color: oklch(0.88 0.01 240);
+	cursor: pointer;
+	transition:
+		border-color 150ms,
+		background 150ms,
+		box-shadow 150ms,
+		transform 150ms;
+}
+
+.setup-crew-option:hover {
+	border-color: oklch(0.58 0.11 265);
+	transform: translateY(-1px);
+}
+
+.setup-crew-option:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.setup-crew-option--on {
+	border-color: oklch(0.72 0.16 220);
+	background: oklch(0.72 0.16 220 / 0.13);
+	box-shadow: 0 0 20px oklch(0.72 0.16 220 / 0.28);
+}
+
+.setup-crew-count {
+	font-size: 1.55rem;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+.setup-crew-word {
+	font-size: 0.72rem;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+}
+
+.setup-ships {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.45rem 0.6rem;
+}
+
+.setup-pilot-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.28rem 0.6rem;
+	border: 1px solid color-mix(in oklch, var(--ship) 45%, transparent);
+	border-radius: 999px;
+	background: color-mix(in oklch, var(--ship) 9%, transparent);
+	font-size: 0.78rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: oklch(0.9 0.01 240);
+}
+
+.setup-ship-icon {
+	width: 1rem;
+	height: 1rem;
+	color: var(--ship);
+}
+
+.setup-footer {
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.setup-launch {
+	width: 100%;
+	min-height: 3rem;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	font-weight: 700;
+}
+
+.setup-note {
+	margin: 0;
+	font-size: 0.75rem;
+	color: var(--text-dim);
+	text-align: center;
+}
+

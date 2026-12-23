@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-23T16:36:02.480Z",
+  "churn": {
+    "base": "93487b3b57d16e6f1fc40641412eb6dfb186e1d1",
+    "head": "a1677145a44a93541e6a2b0f8c82d04995759b5b",
+    "filesChanged": 28,
+    "linesAdded": 3557,
+    "linesRemoved": 151,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 551,
+        "removed": 0
+      },
+      {
+        "path": "src/m3.css",
+        "added": 503,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 265,
+        "removed": 55
+      },
+      {
+        "path": "src/lib/engine/cards.test.ts",
+        "added": 299,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 231,
+        "removed": 35
+      },
+      {
+        "path": "src/lib/engine/modifiers.test.ts",
+        "added": 239,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/HelpDialog.svelte",
+        "added": 192,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 150,
+        "removed": 14
+      },
+      {
+        "path": "tests/e2e/setup.spec.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/cards.spec.ts",
+        "added": 117,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 114,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 107,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/modifiers.spec.ts",
+        "added": 95,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 83,
+        "removed": 3
+      },
+      {
+        "path": "tests/e2e/support.ts",
+        "added": 73,
+        "removed": 9
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/CardDialog.svelte",
+        "added": 75,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/cardIcons.ts",
+        "added": 73,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/TakeoverDialog.svelte",
+        "added": 68,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TurnBanner.svelte",
+        "added": 45,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 34,
+        "removed": 5
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 64,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 3 delivers both shuffled/reshuffling decks with full engine effects and keepable Escape Thrusters, the expanded Setup screen, an accurate Help overlay reachable from Setup and HUD, a hotseat handoff banner, and strong deterministic unit/E2E coverage — all gates pass on the committed tree with no blocking defects found.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/components/hud/dialogs/HelpDialog.svelte:16",
+      "description": "The Help overlay preventDefaults the Escape key (blockDismissal on onEscapeKeydown), so keyboard users cannot dismiss it with Esc even though a close button exists. Consider allowing Escape to close, matching normal dialog behavior and the app's other dismissible dialogs.",
+      "evidence": "function blockDismissal(event: Event): void { event.preventDefault(); } wired to onEscapeKeydown on DialogPrimitive.Content."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/game.ts:212",
+      "description": "payFuelAndRelease always burns a held Escape Thrusters card when trapped, even if the player could afford the 100₡ fuel and would prefer to keep the card. The HUD label makes the burn explicit ('Burn Thrusters — Free'), so this is a deliberate, documented rule decision rather than a defect, but a keep/fuel choice would give players more agency.",
+      "evidence": "if (hasEscapeThrusters(player)) { ... consumeEscapeThruster(freed); ... } runs before the credits >= BLACK_HOLE_FUEL_COST branch."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/support.ts:22",
+      "description": "startMatch stages benign single-card decks for every match, which keeps M1/M2 specs deterministic but means no E2E ever exercises the real shuffled 14-card decks end-to-end (reshuffle happens only in unit tests). Acceptable given the unit coverage of cycling/reshuffle, but a long-run E2E over multiple laps would harden the integration path.",
+      "evidence": "await page.evaluate(() => { window.__spaceMonopoly?.setDeck('cosmicAnomaly', ['eclipse']); window.__spaceMonopoly?.setDeck('subspaceTransmission', ['relayBonus']); });"
+    }
+  ]
+}

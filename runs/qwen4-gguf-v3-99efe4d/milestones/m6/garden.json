@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-23T20:06:46.552Z",
+  "churn": {
+    "base": "d4161bb44a70d59583240c835b99e5fd55b295c6",
+    "head": "8c1c2bffcd958b6cc9fd2788dbbf7c5707e29c17",
+    "filesChanged": 33,
+    "linesAdded": 3055,
+    "linesRemoved": 42,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 425,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/ai-controller.test.ts",
+        "added": 348,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 340,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/ai-controller.svelte.ts",
+        "added": 266,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/ai-opponents.spec.ts",
+        "added": 226,
+        "removed": 0
+      },
+      {
+        "path": "src/m6.css",
+        "added": 221,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 180,
+        "removed": 11
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 179,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai-simulation.test.ts",
+        "added": 149,
+        "removed": 0
+      },
+      {
+        "path": "tests/fixtures/legacy-v1-save.json",
+        "added": 113,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 105,
+        "removed": 4
+      },
+      {
+        "path": "src/lib/engine/simulation.ts",
+        "added": 106,
+        "removed": 1
+      },
+      {
+        "path": "scripts/gen-legacy-fixture.ts",
+        "added": 69,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HudPanel.svelte",
+        "added": 60,
+        "removed": 2
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 54,
+        "removed": 6
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 36,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/dialogs/HelpDialog.svelte",
+        "added": 30,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 22,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/aiProfiles.ts",
+        "added": 20,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/support.ts",
+        "added": 18,
+        "removed": 2
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 88,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

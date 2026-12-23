@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 5 delivers all four deliverables with strong architecture (pure capability detector, injected-deps store factory, shared walkEndMs timing, instrumented rAF/WAAPI teardown) and honest mid-game/RM/teardown E2E coverage; only minor non-blocking nits remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/Board.svelte:302",
+      "description": "A mid-flight graphics-mode flip cancels the in-flight token animation but never removes the 'token--moving'/'token--warping' classes, because class cleanup only runs in the animation.finished.then() success path (the cancel path hits .catch and running has already been cleared). The token keeps z-index:9, will-change:transform (exactly what the app.css comment warns against for settled tokens), and the .board--enhanced glow/filter until the next roll completes. Self-heals on the next move, so non-blocking, but the cleanup could classList.remove both classes for every player.",
+      "evidence": "Board.svelte mode-flip cleanup does `for (const animation of running.values()) animation.cancel(); running.clear(); ... layoutAll();` while animateMove removes the classes only inside `animation.finished.then(() => { if (running.get(ev.playerId) === animation) { ... el.classList.remove(\"token--moving\", \"token--warping\") } }).catch(() => undefined)`."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/components/board/movement.ts:29",
+      "description": "walkEndMs() is the new shared source of truth for effect timing but has no direct unit test; only moveDurationMs's formula is implicitly covered. A boundary test (pathLength 0/1, warp+cardJump combos, the 1400ms cap) would lock the interval-proportional math against refactors.",
+      "evidence": "No test file imports walkEndMs; graphics.test.ts covers only graphics.ts/graphics.svelte.ts/persistence.ts. The E2E effect tests assert visibility of fx elements but not their timing derivation."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/board/EffectsLayer.svelte:66",
+      "description": "EffectsLayer's spawn() removes elements via animation.finished promise settlement plus an explicit unmount sweep; the double-remove path is safe today, but noteWaapiEnd() clamps with Math.max(0, ...) which could mask a future double-settle accounting bug rather than surfacing it. Consider asserting stats in a unit test if the seam ever goes negative.",
+      "evidence": "animation-stats.ts: `noteWaapiEnd() { waapiLive = Math.max(0, waapiLive - 1); }` silently absorbs over-decrements."
+    }
+  ]
+}

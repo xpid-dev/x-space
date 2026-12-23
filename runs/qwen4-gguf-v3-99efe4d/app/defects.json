@@ -1,0 +1,56 @@
+[
+	{
+		"id": "qa-1-inspector-short-viewport",
+		"summary": "Property Inspector collapsed to a ~38px sliver and board rows squeezed to ~27px (tile labels clipped mid-glyph) on short phone viewports (390x664). The inspector now floats over the board and the HUD dock compacts so the panel stays complete and clear of primary actions.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"inspector stays fully usable\"",
+		"found": "Milestone 4 QA round 1"
+	},
+	{
+		"id": "qa-2-banner-covers-tiles",
+		"summary": "Turn-handoff banner was position:fixed top-center and covered the top perimeter tile row (tiles 16-19 mobile, 17-18 desktop) at every viewport. It now lives as a grid item in the board's empty center void and never intersects a tile or primary button.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"handoff banner never covers\"",
+		"found": "Milestone 4 QA round 1"
+	},
+	{
+		"id": "qa-8-inspector-compresses-board-844",
+		"summary": "At the mandated 390x844 phone viewport the Property Inspector was a flow child (the QA-1 float was scoped to max-height:800px), so opening it flexed the board frame to its 220px floor and clipped ten tile names mid-glyph, with the panel touching the HUD dock. Phone-portrait boards are now a two-row grid with the inspector as a scan card centered in the board's empty center void: the board keeps its exact closed-state geometry, the panel covers no tile (re-click-to-close and scan-switching keep working) and can never reach the dock.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"never compresses the board\"",
+		"found": "Milestone 4 QA round 2"
+	},
+	{
+		"id": "qa-m5-header-toggle-touch-floor",
+		"summary": "The M5 graphics toggle (and the pre-existing M4 mute toggle) measured ~30px on phone touch viewports — below the DESIGN-BRIEF §2 44px coarse-pointer floor. m3.css bumped .hud-help to 2.75rem but never the header toggles; both now join the pointer:coarse bump in m5.css, and a permanent check measures all three header toggles at 390x844 under touch emulation.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"meet the 44px touch floor\"",
+		"found": "Milestone 5 screenshot review"
+	},
+	{
+		"id": "qa-m6-ai-touch-floor",
+		"summary": "The M6 AI controls risked the same flex-shrink / undersized-target compression that squeezed the M5 header toggles below the DESIGN-BRIEF §2 44px coarse-pointer floor: the HUD AI Speed toggle (a fourth header button on the tight 390px row) and the Setup-screen AI strategy dropdown (a ~26px <select>). m6.css gives the toggle flex:none + 2.75rem under pointer:coarse (truncating the Mission Control title so the row never wraps) and lifts the profile select to 2.75rem; a permanent check measures both at 390x844 under touch emulation.",
+		"check": "npm run build && npx playwright test tests/e2e/ai-opponents.spec.ts -g \"touch controls meet the 44px touch floor\"",
+		"found": "Milestone 6 screenshot review"
+	},
+	{
+		"id": "qa-m7-trade-touch-floor",
+		"summary": "M7 added a fourth HUD header toggle — the Direct Asset Trading control (arrows icon with an inbox badge) — which risked the same flex-shrink / undersized-target compression that squeezed the M5/M6 header toggles below the DESIGN-BRIEF §2 coarse-pointer 44px floor. m7.css gives .hud-trade flex:none + 2.75rem under pointer:coarse, and the permanent header-toggle touch-floor check now measures it alongside graphics, mute, and help at 390x844 under touch emulation.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"meet the 44px touch floor\"",
+		"found": "Milestone 7"
+	},
+	{
+		"id": "qa-m7-header-overflow-390",
+		"summary": "M7's Direct Asset Trading control made the Mission Control header a fourth icon toggle (graphics · mute · trade · help), over-subscribing the 390px phone row: the title and \"Turn N\" wrapped to two lines and the rightmost help toggle was shoved flush against (past) the panel's right border. m7.css now truncates the title to one line (.hud-title-text with an ellipsis) and keeps \"Turn N\" on a single line under pointer:coarse — generalising the trade M6 made for the AI Speed button — and a permanent check asserts the rightmost toggle never crosses the panel's right edge at 390x844.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"never overflows the panel\"",
+		"found": "Milestone 7 screenshot review"
+	},
+	{
+		"id": "qa-m7-setup-help-touch-floor",
+		"summary": "Pre-existing gap surfaced by the M7 screenshot review: the Setup screen's \"How to play\" CTA is a size=\"lg\" button (h-10 = 40px) that never joined the DESIGN-BRIEF §2 coarse-pointer 44px floor the other setup controls got in m3.css. It now takes min-height:2.75rem under pointer:coarse, and a permanent check measures it at 390x844 under touch emulation.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"How to play\"",
+		"found": "Milestone 7 screenshot review (pre-existing since M3)"
+	},
+	{
+		"id": "qa-m7-trade-target-chip-touch-floor",
+		"summary": "In the Trade composer at 390x844 (touch) the rival target chips measured 74.9x32px, below the DESIGN-BRIEF §2 44px coarse-pointer floor: the coarse rule at m7.css targeted '.m7-trade-targets .sm-action', but TradeDialog.svelte applied only 'm7-trade-target' — a dead selector — so the shadcn Button kept its h-8 height while every other dialog control (bid chips, Submit, Accept/Decline) measured 44px via the project-wide '.sm-action' class (m2.css min-height:44px). The chips now carry 'sm-action' and the m7.css coarse rule is live again; a permanent check measures the chips at 390x844 under touch emulation.",
+		"check": "npm run build && npx playwright test tests/e2e/responsive-layout.spec.ts -g \"trade target chips meet the 44px touch floor\"",
+		"found": "Milestone 7 QA round 1"
+	}
+]

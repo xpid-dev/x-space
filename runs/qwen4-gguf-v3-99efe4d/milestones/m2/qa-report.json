@@ -1,0 +1,71 @@
+{
+	"verdict": "pass",
+	"summary": "Milestone 2 is functionally complete and user-visible correct: 69/69 exploratory checks passed against the production build with zero console/page errors — Buy/Pass and Upgrade dialogs (desktop/tablet/mobile), automatic rent with System Bonus 2× pair doubling, outpost tier scaling (80/200/400₡), Starbase unlock at level 3 + full color pair, Galaxy flat 200₡ price and 25/50 rent scaling, liquidation with asset-less-debtor handling, bankruptcy elimination with credits transferring to the creditor, turn-order skipping of eliminated players in both directions, Victory detection + non-dismissible modal, scrollable follow-tail activity log, instant reduced-motion dialogs (0.01ms) vs animated normal dialogs (260ms enter / sm-panel-out exit), and 44px mobile touch targets; the probe's '2 DUO dead control' and 'touch<44px' advisories were verified as false positives, and remaining findings are minor visual-polish notes.",
+	"defects": [
+		{
+			"id": "QA-1",
+			"severity": "minor",
+			"viewport": "all",
+			"symptom": "Stale dice remain visible in the HUD after ending a turn — the next player sees the previous player's roll pips instead of the idle '?' placeholder used at game start.",
+			"stepsToReproduce": [
+				"Start a 2-player match and roll the dice (pips appear in the center HUD).",
+				"Click End Turn without rolling again."
+			],
+			"expected": "The dice reset to the styled '?' idle placeholder on turn handoff, matching the state shown at game start.",
+			"observed": "P2's turn displays P1's last roll (e.g. 2+1 pips); the idle placeholder only appears before the first roll of the game.",
+			"evidence": ".harness/qa-probe/filmstrip/desktop-05-roll-dice.png vs desktop-06-end-turn.png (desktop filmstrip review); endTurn() in src/lib/engine/game.ts does not clear state.dice and HudPanel renders game.dice as-is."
+		},
+		{
+			"id": "QA-2",
+			"severity": "minor",
+			"viewport": "desktop",
+			"symptom": "Two planet color-group accent bars are nearly indistinguishable: innerRock (Mercury/Venus) vs jovian (Jupiter/Europa) read as the same warm tone, weakening the brief's 'distinct neon/accent color bars per planet color group' and M2's ownership color-coding.",
+			"stepsToReproduce": [
+				"Launch a match and view the board at 1440×900.",
+				"Compare the accent bar on Mercury/Venus tiles against Jupiter/Europa tiles (and their ownership border colors once bought)."
+			],
+			"expected": "Each of the 8 color groups has a clearly distinct accent bar (DESIGN-BRIEF §1), so ownership borders are tellable apart at a glance.",
+			"observed": "Sampled rendered bars ≈ rgb(200,147,65) vs rgb(220,138,78) — ΔRGB ≈ (20,9,13); the other six groups are clearly distinct.",
+			"evidence": "Desktop filmstrip review pixel sampling; palette defined in src/lib/components/board/visuals.ts (four warm-hue groups at oklch hue 55/75/95/105 with similar lightness)."
+		},
+		{
+			"id": "QA-3",
+			"severity": "minor",
+			"viewport": "tablet",
+			"symptom": "Ownership indicators are subtle at tablet size: the owner dot on a bought tile is only ~6px and tile price lines render dim, so ownership readability leans almost entirely on the border color shift.",
+			"stepsToReproduce": [
+				"Play at 768×1024 and buy a property (e.g. land on Ceres and click Buy).",
+				"Inspect the tile's ownership indicator and price line."
+			],
+			"expected": "Ownership and upgrade markers are 'unmistakable without obscuring the space name or tokens' (DESIGN-BRIEF §2), with price text at comfortable contrast.",
+			"observed": "Owner dot ≈ 6px; price line peak luminance ~130–146 vs tile name ~212–221 — noticeably weaker than names.",
+			"evidence": ".harness/qa-probe/filmstrip/tablet-06-buy-220.png (post-purchase board) with luminance sampling from the tablet filmstrip review."
+		},
+		{
+			"id": "QA-4",
+			"severity": "minor",
+			"viewport": "tablet",
+			"symptom": "On tablet portrait the MISSION CONTROL HUD docks full-width below the board, leaving the board's large center void empty — the dock-below reflow is explicitly sanctioned for mobile, not tablet.",
+			"stepsToReproduce": [
+				"Open the game at 768×1024 (portrait) and launch a match.",
+				"Observe where the center HUD renders relative to the board's center region."
+			],
+			"expected": "DESIGN-BRIEF §3: the HUD belongs cleanly inside the board's center void — or the reserved center region the adaptive geometry provides — at tablet as well as desktop.",
+			"observed": "HUD sits below the board; the center void shows only the watermark. Nothing overlaps or spills, so this is a layout-judgment polish item, not breakage.",
+			"evidence": ".harness/qa-probe/filmstrip/tablet-04-launch-mission.png and tablet-06-buy-220.png (tablet filmstrip review)."
+		},
+		{
+			"id": "QA-5",
+			"severity": "minor",
+			"viewport": "desktop",
+			"symptom": "HUD player rows have uneven heights when the active player's current-space name wraps to two lines (e.g. 'Cosmic Anomaly'), making the active row visibly taller than the others.",
+			"stepsToReproduce": [
+				"Launch a 4-player match at 1440×900.",
+				"Roll until the active player's position label wraps to two lines."
+			],
+			"expected": "Consistent row rhythm in the player list (readable either way — polish only).",
+			"observed": "Active player's row grows taller than the other three rows; no clipping or overlap.",
+			"evidence": ".harness/qa-probe/filmstrip/desktop-05-roll-dice.png (desktop filmstrip review)."
+		}
+	]
+}

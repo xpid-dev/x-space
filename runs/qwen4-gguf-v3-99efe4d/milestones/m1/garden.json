@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-23T14:31:54.347Z",
+  "churn": {
+    "base": "90ee7be61dc595d971a4970c182bd6767841170b",
+    "head": "5845d36d0931f38c323e4dee9598b9c9488f83bb",
+    "filesChanged": 22,
+    "linesAdded": 2793,
+    "linesRemoved": 12,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/app.css",
+        "added": 756,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 304,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 253,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 191,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 185,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 181,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HudPanel.svelte",
+        "added": 129,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.test.ts",
+        "added": 121,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 115,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 108,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 85,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/support.ts",
+        "added": 63,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Tile.svelte",
+        "added": 59,
+        "removed": 0
+      },
+      {
+        "path": ".github/workflows/deploy.yml",
+        "added": 55,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/Die.svelte",
+        "added": 35,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/layout.ts",
+        "added": 32,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/test-seam.ts",
+        "added": 31,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/visuals.ts",
+        "added": 25,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 20,
+        "removed": 5
+      },
+      {
+        "path": "tests/e2e/smoke.spec.ts",
+        "added": 18,
+        "removed": 6
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 45,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

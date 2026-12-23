@@ -1,0 +1,113 @@
+/* ---------- Deep-space backdrop ---------- */
+
+.starfield {
+	background:
+		radial-gradient(1.5px 1.5px at 12% 18%, oklch(0.95 0.02 220 / 0.9), transparent 100%),
+		radial-gradient(1px 1px at 28% 64%, oklch(0.9 0.02 240 / 0.7), transparent 100%),
+		radial-gradient(1.5px 1.5px at 41% 32%, oklch(0.92 0.03 200 / 0.8), transparent 100%),
+		radial-gradient(1px 1px at 55% 81%, oklch(0.9 0.02 260 / 0.6), transparent 100%),
+		radial-gradient(2px 2px at 63% 12%, oklch(0.95 0.04 190 / 0.9), transparent 100%),
+		radial-gradient(1px 1px at 72% 47%, oklch(0.9 0.02 240 / 0.7), transparent 100%),
+		radial-gradient(1.5px 1.5px at 81% 72%, oklch(0.92 0.03 280 / 0.8), transparent 100%),
+		radial-gradient(1px 1px at 90% 26%, oklch(0.9 0.02 220 / 0.7), transparent 100%),
+		radial-gradient(1.5px 1.5px at 8% 86%, oklch(0.92 0.03 250 / 0.75), transparent 100%),
+		radial-gradient(1px 1px at 35% 92%, oklch(0.9 0.02 200 / 0.6), transparent 100%),
+		radial-gradient(1px 1px at 94% 55%, oklch(0.9 0.03 260 / 0.7), transparent 100%),
+		radial-gradient(1.5px 1.5px at 49% 55%, oklch(0.9 0.02 240 / 0.45), transparent 100%),
+		radial-gradient(90rem 55rem at 82% -12%, oklch(0.3 0.09 265 / 0.46), oklch(0.25 0.08 265 / 0.26) 42%, oklch(0.2 0.06 265 / 0.1) 62%, transparent 75%),
+		radial-gradient(70rem 48rem at -12% 112%, oklch(0.28 0.1 200 / 0.36), oklch(0.23 0.08 200 / 0.2) 45%, oklch(0.19 0.06 200 / 0.08) 64%, transparent 78%),
+		radial-gradient(55rem 42rem at 112% 104%, oklch(0.26 0.12 320 / 0.26), oklch(0.22 0.1 320 / 0.14) 45%, oklch(0.18 0.07 320 / 0.06) 65%, transparent 80%),
+		var(--background);
+}
+
+/* ---------- Screens ---------- */
+
+.screen {
+	height: 100dvh;
+	width: 100%;
+	overflow: hidden;
+	/* Opacity-only entrance: a transform here would composite-split the
+	   token layer mid-animation and desync it from the tile geometry. */
+	animation: screen-in 320ms ease-out;
+}
+
+@keyframes screen-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* ---------- Adaptive board ----------
+ * Portrait (and square-ish) viewports: square perimeter board up top with the
+ * HUD docked below in a full-width console. Landscape: the perimeter stretches
+ * into a full-bleed, wider-than-tall board and the HUD lives in the center
+ * void (grid rows/cols 2–7), so it can never overlap tiles or drop below.
+ */
+
+.board {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	height: 100%;
+	padding: 0.4rem;
+}
+
+.board-frame {
+	flex: 1 1 auto;
+	min-height: 220px;
+	width: 100%;
+	margin-inline: auto;
+}
+
+.board-grid {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+	grid-template-rows: repeat(8, minmax(0, 1fr));
+	gap: 0.35rem;
+	height: 100%;
+}
+
+.board-dock {
+	flex: none;
+}
+
+/* Wordmark watermark for the empty center void in docked-HUD (portrait)
+ * layouts. Purely decorative; tokens stay on the perimeter. */
+.board-void-mark {
+	display: grid;
+	place-items: center;
+	grid-area: 2 / 2 / 8 / 8;
+	pointer-events: none;
+	text-align: center;
+	font-weight: 800;
+	letter-spacing: 0.4em;
+	text-indent: 0.4em;
+	text-transform: uppercase;
+	font-size: clamp(1rem, 4.5vmin, 1.9rem);
+	line-height: 1.9;
+	color: oklch(0.75 0.06 250 / 0.13);
+	user-select: none;
+}
+
+.board-hud-center {
+	display: grid;
+	place-items: center;
+	grid-area: 2 / 2 / 8 / 8;
+	padding: clamp(0.5rem, 2.5vmin, 2rem);
+	min-width: 0;
+	min-height: 0;
+}
+
+@media (min-aspect-ratio: 1/1) {
+	.board-frame {
+		width: 100%;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+}
+

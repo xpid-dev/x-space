@@ -1,0 +1,272 @@
+/* ---------- Tiles ---------- */
+
+.tile {
+	position: relative;
+	/* The tile is its own size container: DESCENDANTS query it with cqw.
+	   The tile's own padding/gap must NOT use cqw — an element can't query
+	   itself, so self-referential cqw resolves against the viewport (43px of
+	   "3cqw" padding on a 105px desktop tile). Layout lives on .tile-inner,
+	   which queries this container correctly. */
+	container-type: size;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	border: 1px solid var(--tile-edge);
+	border-radius: var(--radius-md);
+	background: var(--tile-face);
+	text-align: center;
+}
+
+.tile-inner {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 0.4cqw;
+	min-height: 0;
+	padding: 3cqw 2cqw 0;
+}
+
+.tile-name {
+	font-size: clamp(7.5px, 11cqw, 13px);
+	font-weight: 600;
+	line-height: 1.12;
+	letter-spacing: 0.01em;
+	/* Flex items refuse to shrink below min-content by default, and Chromium
+	   excludes hyphenation points from min-content — so cap the width at the
+	   tile's content box; "Transmission" then exceeds the line and hyphenates
+	   instead of overflowing into the tile's clip. */
+	min-width: 0;
+	max-width: 100%;
+	min-height: 0;
+	overflow: hidden;
+	hyphens: auto;
+	overflow-wrap: break-word;
+	text-wrap: balance;
+	color: oklch(0.93 0.01 240);
+}
+
+.tile-price {
+	font-size: clamp(6.5px, 8.5cqw, 11px);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-dim);
+}
+
+.tile-bar {
+	width: 88%;
+	height: clamp(3px, 5cqw, 7px);
+	border-radius: 999px;
+	margin-bottom: 0.5cqw;
+	flex: none;
+}
+
+.tile-icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+}
+
+.tile-glyph {
+	width: clamp(10px, 13cqw, 18px);
+	height: clamp(10px, 13cqw, 18px);
+	color: oklch(0.8 0.06 250);
+	opacity: 0.92;
+}
+
+.tile--earth {
+	border-color: oklch(0.62 0.13 200 / 0.75);
+	background: linear-gradient(165deg, oklch(0.2 0.05 210), oklch(0.15 0.035 230));
+	box-shadow: inset 0 0 26px oklch(0.6 0.14 200 / 0.14);
+}
+.tile--earth .tile-glyph {
+	color: oklch(0.85 0.13 200);
+}
+
+.tile--wormhole {
+	border-color: oklch(0.6 0.16 300 / 0.6);
+	background: linear-gradient(165deg, oklch(0.2 0.06 300), oklch(0.15 0.04 280));
+}
+.tile--wormhole .tile-glyph {
+	color: oklch(0.78 0.15 300);
+}
+
+.tile--blackhole {
+	border-color: oklch(0.5 0.18 25 / 0.7);
+	background: radial-gradient(
+		120% 120% at 50% 42%,
+		oklch(0.04 0.015 280) 0%,
+		oklch(0.11 0.05 285) 55%,
+		oklch(0.18 0.07 275) 100%
+	);
+	animation: blackhole-breathe 5.5s ease-in-out infinite;
+}
+.tile--blackhole .tile-glyph {
+	color: oklch(0.72 0.19 25);
+}
+
+@keyframes blackhole-breathe {
+	50% {
+		box-shadow: inset 0 0 30px oklch(0.45 0.2 300 / 0.4);
+	}
+}
+
+.tile--galaxy {
+	border-color: oklch(0.55 0.1 250 / 0.5);
+}
+.tile--galaxy .tile-glyph {
+	color: oklch(0.84 0.1 250);
+}
+
+.tile--card {
+	border-color: oklch(0.6 0.12 90 / 0.45);
+}
+.tile--card .tile-glyph {
+	color: oklch(0.85 0.13 90);
+}
+
+.tile--corner {
+	border-width: 1.5px;
+}
+
+/* 2×2 token sub-grid: slot markers the ship tokens snap onto. Board.svelte
+ * derives token centers from these elements' live rects — no mirrored
+ * constants to drift. In-flow (margin-top: auto pins it to the tile bottom)
+ * so wrapped tile names can never overlap the markers. */
+.tile-slots {
+	margin-top: auto;
+	margin-inline: 8%;
+	/* Flex items don't stretch under align-items:center — without this the
+	   grid shrinks to the markers' content width (~8px) and the 2×2 cells
+	   collapse. */
+	align-self: stretch;
+	flex: 0 0 38%;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	place-items: center;
+	pointer-events: none;
+}
+
+.tile-slots i {
+	width: clamp(4px, 5cqw, 7px);
+	height: clamp(4px, 5cqw, 7px);
+	border-radius: 999px;
+	border: 1px solid oklch(0.62 0.05 260 / 0.75);
+	background: oklch(0.36 0.04 262 / 0.55);
+}
+
+/* Compact tiles (phone-width): tighter slot ring, hide price/glyph so names
+ * stay legible. Keyed on width — compact tiles are always the narrow ones. */
+@container (max-width: 60px) {
+	.tile-slots {
+		margin-inline: 2%;
+		flex-basis: 44%;
+	}
+	.tile-price {
+		display: none;
+	}
+	.tile-icon {
+		display: none;
+	}
+	.tile-name {
+		font-size: 7.5px;
+	}
+	.tile-bar {
+		width: 96%;
+	}
+}
+
+/* ---------- Ship tokens ---------- */
+
+.token-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 5;
+}
+
+.token {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: grid;
+	place-items: center;
+	color: var(--ship);
+	filter: drop-shadow(0 1px 2px oklch(0 0 0 / 0.65))
+		drop-shadow(0 0 6px color-mix(in oklch, var(--ship) 55%, transparent));
+}
+
+.token-icon {
+	width: 100%;
+	height: 100%;
+}
+
+.token--moving,
+.token--warping {
+	z-index: 9;
+	/* Promote only while animating: a permanently composited token layer can
+	   desync from tile geometry during ancestor transitions. */
+	will-change: transform;
+}
+
+.token--warping {
+	filter: drop-shadow(0 0 16px color-mix(in oklch, var(--ship) 95%, transparent));
+}
+
+.token--trapped {
+	animation: token-trapped 1.8s ease-in-out infinite;
+}
+
+@keyframes token-trapped {
+	50% {
+		opacity: 0.5;
+	}
+}
+
+/* ---------- Dice ---------- */
+
+.die {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: repeat(3, 1fr);
+	place-items: center;
+	gap: 8%;
+	width: 2.9rem;
+	height: 2.9rem;
+	padding: 13%;
+	border-radius: 0.65rem;
+	background: linear-gradient(150deg, oklch(0.97 0.005 240), oklch(0.84 0.015 240));
+	box-shadow:
+		0 3px 10px oklch(0 0 0 / 0.5),
+		inset 0 0 0 1px oklch(0.75 0.01 240);
+}
+
+.die-pip {
+	width: 100%;
+	height: 100%;
+	border-radius: 999px;
+	background: transparent;
+}
+
+.die-pip--on {
+	background: oklch(0.28 0.07 265);
+	box-shadow: inset 0 1.5px 2.5px oklch(0 0 0 / 0.7);
+}
+
+.die--idle {
+	opacity: 0.75;
+}
+
+.die-q {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font-size: 1.15rem;
+	font-weight: 800;
+	color: oklch(0.5 0.05 260);
+}
+

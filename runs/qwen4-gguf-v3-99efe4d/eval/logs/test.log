@@ -1,0 +1,94 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+[90mstdout[2m | src/lib/engine/simulation.test.ts[2m > [22m[2msimulation integrity[2m > [22m[2maggregate economy curve: healthy median and max across all seeds
+[22m[39m[balance] 50 standard matches
+  2p seed 100003: winner=0 turns=41 rounds=20
+  2p seed 107922: winner=1 turns=34 rounds=17
+  2p seed 115841: winner=0 turns=53 rounds=26
+  2p seed 123760: winner=0 turns=31 rounds=15
+  2p seed 131679: winner=0 turns=49 rounds=24
+  2p seed 139598: winner=1 turns=44 rounds=22
+  2p seed 147517: winner=1 turns=38 rounds=19
+  2p seed 155436: winner=1 turns=34 rounds=17
+  2p seed 163355: winner=1 turns=48 rounds=24
+  2p seed 171274: winner=0 turns=41 rounds=20
+  2p seed 179193: winner=0 turns=43 rounds=21
+  2p seed 187112: winner=0 turns=29 rounds=14
+  2p seed 195031: winner=0 turns=37 rounds=18
+  2p seed 202950: winner=0 turns=31 rounds=15
+  2p seed 210869: winner=1 turns=56 rounds=28
+  2p seed 218788: winner=0 turns=45 rounds=22
+  2p seed 226707: winner=0 turns=25 rounds=12
+  2p seed 234626: winner=0 turns=39 rounds=19
+  2p seed 242545: winner=0 turns=55 rounds=27
+  2p seed 250464: winner=0 turns=39 rounds=19
+  2p seed 258383: winner=1 turns=52 rounds=26
+  2p seed 266302: winner=1 turns=62 rounds=31
+  2p seed 274221: winner=1 turns=28 rounds=14
+  2p seed 282140: winner=1 turns=22 rounds=11
+  2p seed 290059: winner=0 turns=61 rounds=30
+  4p seed 200003: winner=0 turns=105 rounds=32
+  4p seed 304732: winner=1 turns=98 rounds=27
+  4p seed 409461: winner=2 turns=67 rounds=18
+  4p seed 514190: winner=3 turns=85 rounds=25
+  4p seed 618919: winner=1 turns=73 rounds=23
+  4p seed 723648: winner=3 turns=120 rounds=40
+  4p seed 828377: winner=0 turns=72 rounds=20
+  4p seed 933106: winner=2 turns=93 rounds=25
+  4p seed 1037835: winner=0 turns=72 rounds=18
+  4p seed 1142564: winner=0 turns=69 rounds=19
+  4p seed 1247293: winner=2 turns=113 rounds=33
+  4p seed 1352022: winner=3 turns=95 rounds=29
+  4p seed 1456751: winner=0 turns=78 rounds=21
+  4p seed 1561480: winner=2 turns=82 rounds=26
+  4p seed 1666209: winner=3 turns=118 rounds=36
+  4p seed 1770938: winner=2 turns=100 rounds=28
+  4p seed 1875667: winner=0 turns=74 rounds=21
+  4p seed 1980396: winner=1 turns=108 rounds=29
+  4p seed 2085125: winner=1 turns=95 rounds=26
+  4p seed 2189854: winner=1 turns=87 rounds=23
+  4p seed 2294583: winner=0 turns=111 rounds=29
+  4p seed 2399312: winner=3 turns=95 rounds=30
+  4p seed 2504041: winner=1 turns=86 rounds=23
+  4p seed 2608770: winner=3 turns=57 rounds=15
+  4p seed 2713499: winner=2 turns=115 rounds=33
+[balance] turns — min=22 median=62 max=120 (budget 150)
+
+ [32m✓[39m src/lib/engine/simulation.test.ts [2m([22m[2m52 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+[90mstdout[2m | src/lib/engine/ai-simulation.test.ts[2m > [22m[2mAI simulation integrity[2m > [22m[2maggregate curve: AI matches finish within a healthy band
+[22m[39m[ai-balance] turns — min=18 median=39 max=88 (budget 150)
+
+[90mstdout[2m | src/lib/engine/stress.test.ts[2m > [22m[2mstress sweep aggregate[2m > [22m[2mran 100+ matches with a healthy, bounded economy curve
+[22m[39m[stress] 108 matches — turns min=26 median=60 max=121 (budget 150)
+
+[90mstdout[2m | src/lib/engine/stress.test.ts[2m > [22m[2mstress sweep aggregate[2m > [22m[2mexercised Orbital Auctions across a meaningful share of the population
+[22m[39m[stress] matches raising the gavel: 93/108
+
+[90mstdout[2m | src/lib/engine/stress.test.ts[2m > [22m[2mstress sweep aggregate[2m > [22m[2msettled Direct Asset Trades (AI pair-buyouts never dead-weight)
+[22m[39m[stress] matches completing a trade: 63/108
+
+ [32m✓[39m src/lib/engine/ai-simulation.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 124[2mms[22m[39m
+ [32m✓[39m src/lib/engine/stress.test.ts [2m([22m[2m112 tests[22m[2m)[22m[32m 139[2mms[22m[39m
+ [32m✓[39m src/lib/engine/trade.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m src/lib/engine/modifiers.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/lib/engine/game.test.ts [2m([22m[2m41 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m62 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persistence.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/engine/ai.test.ts [2m([22m[2m54 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/engine/board.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/auction.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/audio/sfx.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/stores/graphics.test.ts [2m([22m[2m17 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/stores/ai-controller.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m      Tests [22m [1m[32m511 passed[39m[22m[90m (511)[39m
+[2m   Start at [22m 23:44:53
+[2m   Duration [22m 936ms[2m (transform 683ms, setup 0ms, import 1.02s, tests 391ms, environment 3ms)[22m
+

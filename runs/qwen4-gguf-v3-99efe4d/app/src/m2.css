@@ -1,0 +1,446 @@
+/* ==========================================================================
+   Milestone 2 — economy UI: action dialogs, activity log, tile ownership,
+   upgrade pips, HUD elimination states.
+   Kept in its own file so app.css stays under the file-size ratchet; it is
+   imported in +layout.svelte right after app.css. Tile ownership overrides
+   use double-class specificity (.tile.tile--owned) so they win over the
+   tile-kind rules in app.css regardless of cascade order.
+   ========================================================================== */
+
+/* ---------- Action dialog motion language ----------
+ * bits-ui keeps dialog content mounted while CSS animations run (it sets
+ * data-ending-style on close and unmounts once getAnimations() settles), so
+ * enter/exit animations play in full. The global reduced-motion rule in
+ * app.css collapses every duration — the instant equivalent is free.
+ *
+ * Centering hazard: Tailwind v4 compiles the -translate-x/y-1/2 utilities to
+ * the native CSS `translate` property, which COMPOSES with `transform`
+ * (it does not override it like v3's transform-based utilities did). The
+ * panel keyframes therefore animate only scale/translate DELTAS; centering
+ * comes from the utility classes, exactly once.
+ */
+
+.sm-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	background: oklch(0.07 0.02 262 / 0.78);
+	backdrop-filter: blur(3px);
+	animation: sm-fade-in 190ms ease-out both;
+}
+
+.sm-overlay[data-ending-style] {
+	animation: sm-fade-out 140ms ease-in both;
+}
+
+@keyframes sm-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes sm-fade-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+.sm-panel {
+	--sm-accent: oklch(0.78 0.12 200);
+	border-color: color-mix(in oklch, var(--sm-accent) 38%, var(--border));
+	background: linear-gradient(170deg, oklch(0.195 0.032 262), oklch(0.15 0.028 262));
+	box-shadow:
+		0 30px 90px oklch(0 0 0 / 0.62),
+		0 0 44px color-mix(in oklch, var(--sm-accent) 13%, transparent);
+	animation: sm-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sm-panel[data-ending-style] {
+	animation: sm-panel-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.sm-panel--danger {
+	--sm-accent: oklch(0.68 0.2 25);
+}
+
+.sm-panel--victory {
+	--sm-accent: oklch(0.85 0.15 95);
+}
+
+@keyframes sm-panel-in {
+	from {
+		opacity: 0;
+		transform: translateY(16px) scale(0.94);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes sm-panel-out {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(10px) scale(0.96);
+	}
+}
+
+/* ---------- Action dialog content ---------- */
+
+.sm-kicker {
+	margin: 0;
+	font-size: 0.64rem;
+	font-weight: 700;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: var(--sm-accent);
+}
+
+.sm-title {
+	margin: 0;
+	font-size: 1.35rem;
+	font-weight: 800;
+	letter-spacing: 0.02em;
+	text-wrap: balance;
+}
+
+.sm-desc {
+	margin: 0;
+	font-size: 0.84rem;
+	line-height: 1.5;
+	color: var(--text-dim);
+}
+
+.sm-body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.sm-footer {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}
+
+/* Touch floor: every dialog action is a ≥44px target on phones. */
+.sm-action {
+	min-height: 44px;
+	letter-spacing: 0.05em;
+}
+
+.sm-price-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+
+.sm-price {
+	font-size: 1.3rem;
+	font-weight: 800;
+	color: oklch(0.9 0.06 145);
+	font-variant-numeric: tabular-nums;
+}
+
+.sm-price--star {
+	color: oklch(0.87 0.15 95);
+}
+
+.sm-price-note,
+.sm-hint {
+	font-size: 0.66rem;
+	letter-spacing: 0.14em;
+	color: var(--text-dim);
+}
+
+.sm-hint {
+	margin: 0;
+}
+
+/* ---------- Liquidation dialog ---------- */
+
+.liq-assets {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	max-height: 32dvh;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	overflow-y: auto;
+}
+
+.liq-asset {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	padding: 0.4rem 0.55rem;
+	border: 1px solid oklch(0.32 0.04 262 / 0.8);
+	border-radius: var(--radius-md);
+	background: oklch(0.18 0.03 262 / 0.6);
+}
+
+.liq-asset-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+.liq-mortgaged-tag {
+	padding: 0 0.4rem;
+	border: 1px solid oklch(0.4 0.04 262);
+	border-radius: 999px;
+	font-size: 0.58rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+}
+
+.liq-action {
+	min-height: 44px;
+	font-size: 0.75rem;
+	letter-spacing: 0.03em;
+}
+
+.liq-empty {
+	padding: 0.4rem 0.1rem;
+	font-size: 0.78rem;
+	color: var(--text-dim);
+}
+
+.liq-owed {
+	margin: 0;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.2em;
+	color: oklch(0.72 0.2 25);
+	font-variant-numeric: tabular-nums;
+}
+
+.liq-hint {
+	margin: 0;
+	font-size: 0.7rem;
+	line-height: 1.45;
+	color: var(--text-dim);
+}
+
+/* ---------- Victory dialog ---------- */
+
+.victory-crest {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 4.75rem;
+	height: 4.75rem;
+	margin-inline: auto;
+	border-radius: 50%;
+	background: radial-gradient(circle, color-mix(in oklch, var(--ship) 26%, transparent), transparent 72%);
+}
+
+.victory-trophy {
+	width: 2.7rem;
+	height: 2.7rem;
+	color: oklch(0.87 0.15 95);
+	filter: drop-shadow(0 0 14px oklch(0.87 0.15 95 / 0.55));
+}
+
+.victory-crown {
+	position: absolute;
+	top: -0.35rem;
+	width: 1.15rem;
+	height: 1.15rem;
+	color: var(--ship);
+}
+
+.victory-name {
+	margin: 0;
+	text-align: center;
+	font-size: 1.15rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	color: var(--ship);
+}
+
+.victory-stats {
+	margin: 0;
+	text-align: center;
+	font-size: 0.74rem;
+	color: var(--text-dim);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Activity log ---------- */
+
+.activity-log {
+	position: relative;
+	border: 1px solid oklch(0.32 0.04 262 / 0.7);
+	border-radius: var(--radius-md);
+	background: oklch(0.15 0.03 262 / 0.65);
+	overflow: hidden;
+}
+
+.activity-log--center {
+	height: 8.75rem;
+}
+
+.activity-log--dock {
+	height: 5.9rem;
+}
+
+.activity-scroll {
+	position: relative;
+	height: 100%;
+	overflow: hidden;
+}
+
+.activity-viewport {
+	height: 100%;
+}
+
+.activity-entries {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0.5rem 1.1rem 0.5rem 0.6rem;
+	list-style: none;
+}
+
+.activity-entry {
+	display: flex;
+	gap: 0.45rem;
+	padding-left: 0.45rem;
+	border-left: 2px solid color-mix(in oklch, var(--ship, oklch(0.42 0.04 262)) 75%, transparent);
+	font-size: 0.72rem;
+	line-height: 1.35;
+	color: oklch(0.86 0.02 240);
+}
+
+.activity-entry--system {
+	border-left-color: oklch(0.45 0.05 262 / 0.65);
+	color: var(--text-dim);
+}
+
+.activity-turn {
+	flex: none;
+	padding-top: 1px;
+	font-size: 0.58rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--text-dim);
+	font-variant-numeric: tabular-nums;
+}
+
+.activity-text {
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+.activity-empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	margin: 0;
+	font-size: 0.72rem;
+	color: var(--text-dim);
+}
+
+.activity-scrollbar {
+	padding: 2px;
+}
+
+.activity-thumb {
+	border-radius: 999px;
+	background: oklch(0.45 0.05 262);
+}
+
+/* ---------- Tile ownership & upgrades ----------
+ * Double-class selectors: app.css's tile-kind rules (.tile--earth, …) share
+ * this file's cascade position, so owned/mortgaged states need the extra
+ * specificity to win the border/shadow ties.
+ */
+
+.tile.tile--owned {
+	border-color: color-mix(in oklch, var(--owner) 62%, var(--tile-edge));
+	box-shadow:
+		inset 0 0 0 1px color-mix(in oklch, var(--owner) 42%, transparent),
+		inset 0 0 18px color-mix(in oklch, var(--owner) 12%, transparent);
+}
+
+.tile-owner-dot {
+	position: absolute;
+	top: 2.5px;
+	right: 3px;
+	width: 7px;
+	height: 7px;
+	border: 1px solid oklch(0.12 0.02 262);
+	border-radius: 50%;
+	background: var(--owner);
+	box-shadow: 0 0 6px color-mix(in oklch, var(--owner) 70%, transparent);
+	pointer-events: none;
+}
+
+.tile-upgrades {
+	flex: none;
+	font-size: clamp(6px, 8cqw, 10px);
+	line-height: 1;
+	letter-spacing: 0.14em;
+	color: var(--owner);
+	text-shadow: 0 0 5px color-mix(in oklch, var(--owner) 55%, transparent);
+}
+
+.tile.tile--mortgaged {
+	border-style: dashed;
+	filter: saturate(0.35) brightness(0.88);
+}
+
+.tile.tile--mortgaged .tile-owner-dot {
+	border: 1.5px solid var(--owner);
+	background: transparent;
+	box-shadow: none;
+}
+
+@container (max-width: 60px) {
+	.tile-owner-dot {
+		top: 2px;
+		right: 2px;
+		width: 5px;
+		height: 5px;
+	}
+	.tile-upgrades {
+		font-size: 6px;
+		letter-spacing: 0.08em;
+	}
+}
+
+/* ---------- HUD: eliminated pilots ---------- */
+
+.hud-player--out {
+	opacity: 0.55;
+	filter: saturate(0.35);
+}
+
+.hud-out {
+	margin-left: auto;
+	font-size: 0.58rem;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}

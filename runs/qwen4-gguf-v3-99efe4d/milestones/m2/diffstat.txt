@@ -1,0 +1,23 @@
+ src/app.css                                        |   2 +-
+ src/lib/components/board/Board.svelte              |  10 +-
+ src/lib/components/board/Tile.svelte               |  51 +-
+ src/lib/components/board/visuals.ts                |  12 +
+ src/lib/components/hud/ActivityLog.svelte          |  50 ++
+ src/lib/components/hud/HudPanel.svelte             |  33 +-
+ src/lib/components/hud/dialogs/ActionDialog.svelte |  86 +++
+ src/lib/components/hud/dialogs/BuyDialog.svelte    |  67 +++
+ src/lib/components/hud/dialogs/GameDialogs.svelte  |  17 +
+ .../hud/dialogs/LiquidationDialog.svelte           | 163 +++++
+ .../components/hud/dialogs/UpgradeDialog.svelte    |  89 +++
+ .../components/hud/dialogs/VictoryDialog.svelte    |  48 ++
+ src/lib/engine/economy.test.ts                     | 662 +++++++++++++++++++++
+ src/lib/engine/economy.ts                          | 469 +++++++++++++++
+ src/lib/engine/game.ts                             | 125 +++-
+ src/lib/engine/types.ts                            |  37 ++
+ src/lib/stores/game.svelte.ts                      | 278 ++++++++-
+ src/lib/stores/test-seam.ts                        |  14 +-
+ src/m2.css                                         | 446 ++++++++++++++
+ src/routes/+layout.svelte                          |   1 +
+ tests/e2e/economy.spec.ts                          | 187 ++++++
+ tests/e2e/support.ts                               |  39 +-
+ 22 files changed, 2815 insertions(+), 71 deletions(-)

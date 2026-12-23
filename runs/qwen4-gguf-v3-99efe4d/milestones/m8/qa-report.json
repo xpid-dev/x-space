@@ -1,0 +1,81 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 8 hardening build passes exploratory QA: zero blocking defects across Setup and Board flows at all three viewports — the probe's 12 advisories (9 'dead controls', 3 sub-44px touch targets) were all verified as false positives, and only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Two player-color swatches (dark plum, dark teal) are nearly indistinguishable from the dark setup card surface and from the dimmed 'taken' state, making them hard to identify and acquire by touch on dim screens.",
+      "stepsToReproduce": [
+        "Open the Setup screen at any viewport",
+        "Compare the dark plum and dark teal color swatches against the card background and against a dimmed (taken) swatch"
+      ],
+      "expected": "All selectable swatches read as available/tappable and are visually distinct from the dimmed taken state.",
+      "observed": "Dark swatches sample near the card background (e.g. rgb(62,38,67) plum, rgb(7,64,77) teal vs bg rgb(13,19,34)); dimming of taken colors is subtle enough that 'taken dark color' and 'available dark color' are hard to tell apart.",
+      "evidence": "mobile-00-initial.png / desktop-00-initial.png pixel sampling (filmstrip review batch)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Help dialog body text is sliced mid-glyph at the dialog's bottom edge with no scrollbar, fade, or mask cue that the content continues, so it reads as truncated content rather than a scrollable region.",
+      "stepsToReproduce": [
+        "At 390x844 (touch), launch a mission",
+        "Open Help from the header toggle",
+        "Observe the last visible line ('…burning a lost Escape Thruster card for a…') cut mid-line at the panel's bottom border"
+      ],
+      "expected": "A scroll affordance (visible scrollbar, fade/mask, or partial next line) signals that more help content exists below.",
+      "observed": "Content genuinely scrolls (overflow-y:auto, max-h 86dvh) but no scrollbar/fade styling exists and the native scrollbar isn't drawn until interaction on touch.",
+      "evidence": ".harness/qa-scratch/help-mobile.png (board/help review batch)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Several touch controls sit exactly at the 44px floor with no margin (icon buttons ~46x44 with ~5px gaps, color swatches ~44-45px), leaving zero tolerance for touch imprecision.",
+      "stepsToReproduce": [
+        "Open Setup at 390x844 with touch emulation",
+        "Measure the per-pilot icon buttons and color swatches"
+      ],
+      "expected": "Comfortable margin above the 44px coarse-pointer floor per DESIGN-BRIEF §2.",
+      "observed": "Controls measure exactly at the floor; they pass but with no slack.",
+      "evidence": "mobile filmstrip pixel measurements (mobile review batch)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "At 3-4 players the primary 'Launch Mission' CTA falls below the fold at 1440x900 while wide empty side margins remain unused, so the main action isn't scannable at a glance.",
+      "stepsToReproduce": [
+        "Open Setup at 1440x900",
+        "Select 3 or 4 players",
+        "Observe the LAUNCH MISSION button is no longer visible without scrolling"
+      ],
+      "expected": "The primary CTA remains visible at desktop viewports, or the layout uses the available width to keep the form compact.",
+      "observed": "Setup card is a tall narrow column with ~170px+ unused gutters at tablet/desktop; CTA requires scrolling for larger crews.",
+      "evidence": "desktop-02-3-trio.png / desktop-03-4-crew.png / tablet review batch"
+    }
+  ],
+  "falsePositivesCleared": [
+    {
+      "advisory": "deadControl on '2 DUO', 'Pilot 1 color 1', 'Pilot 1 icon rocket' (all 3 viewports)",
+      "resolution": "False positives: these are the already-selected defaults on load (class --on, aria-pressed=true), so clicking them is a no-op by design. Verified live at 390x844 touch (.harness/qa-scratch/check-tap-and-dead.mjs)."
+    },
+    {
+      "advisory": "undersizedTouchTargets: three 36x20px buttons on mobile setup",
+      "resolution": "False positives: the three Fast-Pace Modifier Switch controls carry a ::after hit-area extension (inset:-12px in src/m3.css), giving an effective ~60x44px tap target. Verified live: a tap 8px above the switch's rendered edge toggles aria-checked false->true (.harness/qa-scratch/check-advisories.mjs, check-tap-and-dead.mjs)."
+    },
+    {
+      "advisory": "HUD title ellipsized to 'MISS…' on mobile board",
+      "resolution": "Not a defect: deliberate coarse-pointer truncation (.hud-title-text in m6/m7.css) that fixes the M7 header-overflow defect (defects.json qa-m7-header-overflow-390)."
+    }
+  ],
+  "verification": {
+    "probe": ".harness/qa-probe/summary.md — 0 pageErrors, 0 consoleErrors, 0 overflow, 0 blocked clicks, reload OK at all 3 viewports",
+    "filmstripReview": "3 readonly subagent batches (desktop/tablet/mobile Setup, 4 images each) — no blocking defects",
+    "boardSmoke": "Mobile touch smoke (launch -> roll -> buy/auction dialogs -> help -> Escape -> reduced-motion reload): zero horizontal overflow at every step, zero page/console errors (.harness/qa-scratch/board-smoke.mjs)",
+    "scratchScripts": ".harness/qa-scratch/{check-advisories,check-tap-and-dead,board-smoke}.mjs; preview server started and stopped cleanly",
+    "coverageGaps": "Probe and filmstrips only cover the Setup screen; exploratory smoke covered the board/help/auction/buy flow at mobile only. Tablet/desktop board and dialog flows were not independently re-verified here (152 E2E specs cover them per handoff)."
+  }
+}

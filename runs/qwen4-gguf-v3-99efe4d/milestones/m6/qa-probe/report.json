@@ -1,0 +1,713 @@
+{
+  "generatedAt": "2026-12-23T20:00:43.861Z",
+  "baseUrl": "http://127.0.0.1:42425/",
+  "minTouchTargetPx": 44,
+  "maxActionsPerViewport": 6,
+  "serverReady": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "scrollWidth": 1440,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 DUO",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 TRIO",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-02-3-trio.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 CREW",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-03-4-crew.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Pilot 1 color 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Pilot 1 icon rocket",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Pilot 1 icon satellite",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-06-pilot-1-icon-satellite.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 555,
+        "audit": {
+          "viewportWidth": 1440,
+          "viewportHeight": 900,
+          "scrollWidth": 1440,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/desktop-00-initial.png",
+        "filmstrip/desktop-02-3-trio.png",
+        "filmstrip/desktop-03-4-crew.png",
+        "filmstrip/desktop-06-pilot-1-icon-satellite.png"
+      ]
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 768,
+        "viewportHeight": 1024,
+        "scrollWidth": 768,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 DUO",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 TRIO",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-02-3-trio.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 CREW",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-03-4-crew.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Pilot 1 color 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Pilot 1 icon rocket",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Pilot 1 icon satellite",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-06-pilot-1-icon-satellite.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 555,
+        "audit": {
+          "viewportWidth": 768,
+          "viewportHeight": 1024,
+          "scrollWidth": 768,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/tablet-00-initial.png",
+        "filmstrip/tablet-02-3-trio.png",
+        "filmstrip/tablet-03-4-crew.png",
+        "filmstrip/tablet-06-pilot-1-icon-satellite.png"
+      ]
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "initialAudit": {
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "scrollWidth": 390,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [
+          {
+            "label": "button",
+            "width": 36,
+            "height": 20
+          },
+          {
+            "label": "button",
+            "width": 36,
+            "height": 20
+          },
+          {
+            "label": "button",
+            "width": 36,
+            "height": 20
+          },
+          {
+            "label": "How to play",
+            "width": 324,
+            "height": 40
+          }
+        ],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 DUO",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 TRIO",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-02-3-trio.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 CREW",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-03-4-crew.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Pilot 1 color 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Pilot 1 icon rocket",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Pilot 1 icon satellite",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-06-pilot-1-icon-satellite.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "button",
+                "width": 36,
+                "height": 20
+              },
+              {
+                "label": "How to play",
+                "width": 324,
+                "height": 40
+              }
+            ],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 555,
+        "audit": {
+          "viewportWidth": 390,
+          "viewportHeight": 844,
+          "scrollWidth": 390,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [
+            {
+              "label": "button",
+              "width": 36,
+              "height": 20
+            },
+            {
+              "label": "button",
+              "width": 36,
+              "height": 20
+            },
+            {
+              "label": "button",
+              "width": 36,
+              "height": 20
+            },
+            {
+              "label": "How to play",
+              "width": 324,
+              "height": 40
+            }
+          ],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/mobile-00-initial.png",
+        "filmstrip/mobile-02-3-trio.png",
+        "filmstrip/mobile-03-4-crew.png",
+        "filmstrip/mobile-06-pilot-1-icon-satellite.png"
+      ]
+    }
+  },
+  "summary": {
+    "hardFailures": 0,
+    "advisories": 13,
+    "counts": {
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "horizontalOverflowCount": 0,
+      "clickBlockedCount": 0,
+      "offscreenControlCount": 0,
+      "clippedCount": 0,
+      "overlapCount": 0,
+      "undersizedTouchCount": 4,
+      "deadControlCount": 9,
+      "blankCanvasCount": 0
+    },
+    "perViewport": {
+      "desktop": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 3,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 4,
+        "reloadOk": true
+      },
+      "tablet": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 3,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 4,
+        "reloadOk": true
+      },
+      "mobile": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 3,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 4,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 4,
+        "reloadOk": true
+      }
+    }
+  }
+}

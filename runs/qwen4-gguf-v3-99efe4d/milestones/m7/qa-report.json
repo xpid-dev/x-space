@@ -1,0 +1,135 @@
+{
+  "verdict": "pass",
+  "summary": "Round-2 re-verification after remediation: the round-1 blocking defect QA-1 (trade target chip below the 44px touch floor) is fixed and confirmed live at 390x844 touch (chip now measures 77.9x44px, was 74.9x32), the M7 trade composer opens/closes cleanly with zero console or page errors and no overflow on any viewport, and fresh filmstrip reviews of the Setup screen pass on desktop, tablet, and mobile — only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Trade composer credits/thrusters number inputs still measure 104x33px on touch — primary inputs remain below the 44px coarse-pointer floor (carried from round 1; not in scope of the QA-1 remediation).",
+      "stepsToReproduce": [
+        "Open the Trade composer at 390x844 with touch emulation",
+        "Measure the 'You give'/'They give' credits and thrusters input boxes"
+      ],
+      "expected": "Number inputs meet the 44px coarse-pointer touch floor like the rest of the M7 dialogs (target chip, Submit, Accept/Decline now all measure 44px).",
+      "observed": "All four composer inputs measure 104x33px (re-measured live this round: 4x {w:104, h:33}); no pointer:coarse bump applies to them.",
+      "evidence": ".harness/qa-scratch/round2-mobile-trade-compose.png; live measurement via .harness/qa-scratch/qa-round2-verify.mjs at 390x844 hasTouch"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Latent: trade holdings chips are still capped at 2rem (32px) inside the pointer:coarse block of m7.css, so any trade with tradable Planets/Galaxies will render sub-floor chips (not reachable in the captured 2-player flows because the staged seats had no holdings).",
+      "stepsToReproduce": [
+        "Stage a player with an un-upgraded planet (setOwner seam)",
+        "Open the Trade composer at 390x844 with touch emulation and observe the holdings chips"
+      ],
+      "expected": "Holdings chips meet the 44px touch floor on touch devices, consistent with the now-fixed target chips.",
+      "observed": "src/m7.css pointer:coarse block still sets '.m7-trade-chip { min-height: 2rem }' (verified in source this round, lines ~399-402).",
+      "evidence": "src/m7.css:399-402 (source re-check this round); carried from round 1"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The currency glyph renders with ink colliding into the preceding digit everywhere ('1,500' + symbol reads as merged), across auctions, trades, and board tiles (carried from round 1).",
+      "stepsToReproduce": [
+        "Open the auction dialog or trade review at any viewport",
+        "Observe any credit amount followed by the currency glyph"
+      ],
+      "expected": "Credit amounts render with clear separation between digits and the currency symbol.",
+      "observed": "Glyph overlaps its advance width (no webfont/font-family declared in src/, so it falls back to a fontconfig face with tight ink). Pre-existing since M2 — not an M7 regression.",
+      "evidence": ".harness/qa-scratch/desktop-auction-bid.png, desktop-trade-review.png, desktop-board-inbox.png (round-1 subagent report); unchanged this round"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Trade Review dialog never states the offer from the recipient's perspective — the note is proposer-perspective and does not say what the recipient gives/gets (carried from round 1).",
+      "stepsToReproduce": [
+        "Seat 0 offers 200 credits to seat 1 and submits",
+        "Seat 1 opens the Trade control to review the offer"
+      ],
+      "expected": "The review dialog states the recipient's perspective (e.g. 'You receive 200 / You give nothing') or reuses the compose give/get columns, so direction is unambiguous.",
+      "observed": "Title and note are proposer-perspective; only the Nova -> Orion chips imply direction, which a recipient could misread.",
+      "evidence": ".harness/qa-scratch/desktop-trade-review.png (round-1 subagent report); unchanged this round"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "During a human-vs-human auction, the acting bidder is signalled only by a colored border/glow on their roster row; nothing near the bid/drop buttons says whose bid is being placed (carried from round 1).",
+      "stepsToReproduce": [
+        "Pass on an unclaimed planet to open the auction in a 2-human match",
+        "Look for an explicit indicator of whose turn it is at the gavel near the bid controls"
+      ],
+      "expected": "An explicit 'your bid' / named indicator near the bid controls or on the highlighted roster row, per the mission-control clarity bar.",
+      "observed": "The 'X is at the gavel...' copy only renders in the non-actor branch, so hotseat players never see it.",
+      "evidence": ".harness/qa-scratch/desktop-auction-open.png (round-1 subagent report); unchanged this round"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Stale auction copy: the 'opens at 14' start-bid line renders unconditionally, so once bidding has started the dialog reads 'STANDING BID 14 / opens at 14' — past-tense phrasing mid-auction (carried from round 1).",
+      "stepsToReproduce": [
+        "Open an auction and place the opening bid",
+        "Read the start-bid line under the standing bid"
+      ],
+      "expected": "The 'opens at' line should disappear (or reword) once the gavel is live.",
+      "observed": "Line persists unconditionally at AuctionDialog.svelte:69.",
+      "evidence": ".harness/qa-scratch/desktop-auction-bid.png (round-1 subagent report); unchanged this round"
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "On desktop 1440x900 with 3 or 4 pilots, the 'Launch Mission' and 'How to play' CTAs fall below the fold — starting a game requires scrolling (carried from round 1; re-confirmed on the fresh filmstrip, page scrolls fine, nothing broken).",
+      "stepsToReproduce": [
+        "At 1440x900 select '3 TRIO' or '4 CREW' on the Setup screen",
+        "Look for the Launch Mission button without scrolling"
+      ],
+      "expected": "Primary CTA visible or reachable without a scroll on a standard desktop viewport.",
+      "observed": "Screen ends mid-'Hostile Takeover' row; page scrolls (nothing broken). Pre-existing setup-screen layout, not M7-specific.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-3-trio.png, desktop-03-4-crew.png (round-2 subagent review)"
+    },
+    {
+      "id": "QA-9",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Runtime probe flags 3 undersized 36x20px touch targets on the Setup screen (the Fast-Pace Modifier switches). The element box is 36x20 but a pointer:coarse ::after (inset:-12px) extends the effective hit area to ~60x44 — effectively a false positive, though the mitigation is invisible to box measurement and would silently regress.",
+      "stepsToReproduce": [
+        "Run the runtime probe at 390x844 touch and inspect undersizedTouchTargets on the Setup screen"
+      ],
+      "expected": "Either the switch element box itself meets 44px, or the probe accounts for the expanded hit area.",
+      "observed": "Element box 36x20 (h-5 w-9 bits-ui switch); effective hit area 60x44 via src/m3.css:471-479.",
+      "evidence": ".harness/qa-probe/summary.md mobile audits (3 touch<44px advisories); src/m3.css:471-479"
+    },
+    {
+      "id": "QA-10",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup screen: dimmed 'taken' color swatches are hard to identify — at 0.22 opacity a dimmed cyan reads as near-black teal and dimmed magenta as maroon, so users cannot tell which color is claimed, and there is no tooltip or lock affordance explaining why the control is disabled (only aria-label).",
+      "stepsToReproduce": [
+        "On the Setup screen select 3 or 4 players",
+        "Try to identify which ship color belongs to which pilot from the dimmed swatches on other pilots' rows"
+      ],
+      "expected": "A dimmed/locked swatch is identifiable as a specific color, or a title tooltip / lock indicator explains the disabled state.",
+      "observed": "takenByOther() disables swatches with opacity 0.22 (src/m3.css:115-118); hue is barely perceptible when dimmed.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-03-4-crew.png (round-2 desktop subagent review)"
+    },
+    {
+      "id": "QA-11",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup screen: ship icon selection is not deduplicated across pilots — two pilots can pick the same icon (e.g. Nova and Orion both showing satellite), while ship colors do lock out when claimed. Confirm whether this is intended; if icons should be unique, the parity is missing.",
+      "stepsToReproduce": [
+        "On the Setup screen with 2+ pilots, select the same icon for two different pilots",
+        "Compare with the color swatch behavior, which locks claimed colors"
+      ],
+      "expected": "Either icons lock out like colors, or duplicate-icon selection is an intentional design choice (worth a note in Help).",
+      "observed": "Both pilots rendered the satellite icon simultaneously with no lock-out or warning.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-06-pilot-1-icon-satellite.png / desktop-06-pilot-1-icon-satellite.png (round-2 subagent reviews)"
+    }
+  ]
+}

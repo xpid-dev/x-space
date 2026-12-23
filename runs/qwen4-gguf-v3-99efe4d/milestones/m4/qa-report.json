@@ -1,0 +1,101 @@
+{
+  "verdict": "fail",
+  "summary": "The round-2 blocking defect QA-8 is verified fixed at the mandated 390x844 mobile viewport (0 clipped tile names with the inspector open, board geometry identical closed/open, zero inspector-dock and inspector-tile overlap, re-click-to-close intact), but the same defect class is confirmed live at the DESIGN-BRIEF-mandated tablet 768x1024 viewport — opening the Property Inspector collapses the board frame from 641px to 345px and chops roughly 14 tile names to illegible slivers (a pre-existing issue prior rounds missed because the probe never opens the inspector there) — so QA cannot pass; the five prior minor findings all persist unchanged.",
+  "defects": [
+    {
+      "id": "QA-10",
+      "severity": "blocking",
+      "viewport": "tablet",
+      "symptom": "At the DESIGN-BRIEF-mandated tablet viewport 768x1024, opening the Property Inspector collapses the board frame from 641px to 345px, clipping ~14 of 28 perimeter tile names to illegible 3-9px slivers (visually confirmed on Mercury, Venus, Phobos, Mars and the 300-700CR property tiles) — the same defect class as fixed QA-8 at mobile, unremediated at tablet because the QA-8 float is scoped to phone-portrait (<=480px wide) and the QA-1 legibility patch to max-height:800px, leaving 768x1024 on the base flow layout.",
+      "stepsToReproduce": [
+        "Open the app at 768x1024 and start a 2-player match",
+        "Confirm all 28 tile labels are legible with the inspector closed (they are — 0 clipped, frame 641.5px)",
+        "Tap any board tile (e.g. data-tile-index=27, The Moon) to open the Property Inspector",
+        "Observe the perimeter tile rows while the inspector is open"
+      ],
+      "expected": "Per DESIGN-BRIEF §2 'Perimeter Legibility at Every Viewport': all 28 perimeter tiles remain clearly readable at tablet 768x1024, including while the inspector is open.",
+      "observed": "With the inspector open at 768x1024 the board frame measures 345.5px (down from 641.5px) and DOM measurement shows all 28 .tile-name elements with scrollHeight > clientHeight (worst: Mercury/Venus at clientHeight 3.9px vs 11px needed); independent visual review of a zoomed screenshot confirms ~14 names chopped to smears while prices stay readable. The inspector itself is coherent (flow child below the board, no overlap with tiles or HUD, dock unobstructed) — only the squeezed board is defective. This is pre-existing, not a regression from the QA-8 fix: the base .inspector flow layout for tablet is unchanged by commit 8097ae5, and earlier rounds missed it because the runtime probe audits the closed board only and prior clipping checks targeted 390x844.",
+      "evidence": ".harness/qa-scratch/qa-r3-tablet-1024-inspector-open.png (readonly subagent visual review: ~14 names illegible); DOM output of .harness/qa-scratch/qa-tablet-clip.mjs (CLOSED frameH=641.5 clipped=0; OPEN frameH=345.5 clipped=28, worst delta 7px on 11px labels); src/m4.css QA-8 block scoped to <=480px, QA-1 block scoped to max-height:800px"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Carryover (round-1/2 minor, improved but present): at 390x844 the Property Inspector still hides content below an unmarked scroll fold — now ~58px (scrollHeight 369 vs clientHeight 311) instead of the previous ~151px, with no scrollbar, fade, or mask cue; latent for denser tiles though current captures render complete.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 and start a match",
+        "Tap a property tile to open the Property Inspector",
+        "Inspect the panel bottom edge without scrolling"
+      ],
+      "expected": "Full rent table and status lines visible, or a clear scroll affordance.",
+      "observed": ".inspector measures scrollHeight 369 vs clientHeight 311 with overflow-y:auto and mask-image:none; for The Moon the visible content happens to be complete, so this is now a latent affordance gap rather than hidden content on the tested tile.",
+      "evidence": ".harness/qa-scratch/qa-round3.mjs output (folds: [{cls:'inspector', scrollH:369, clientH:311, mask:'none'}]); .harness/qa-scratch/qa-r3-mobile-844-inspector-open.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Carryover (unchanged): four interactive controls remain below the 44px touch-target floor at 390-wide mobile — the three Setup modifier toggle buttons at 36x20px and 'How to play' at 324x40px.",
+      "stepsToReproduce": [
+        "Open the app at a 390x844 touch viewport",
+        "Measure tappable controls on Setup (getBoundingClientRect on all buttons)"
+      ],
+      "expected": "Touch targets >= 44px per DESIGN-BRIEF §2/§3 and the runtime probe's own floor.",
+      "observed": "Scratch measurement confirms exactly four sub-44px controls: three unlabeled 36x20 buttons (modifier switches) and 'How to play' at 324x40. Pilot swatch/icon buttons now meet 44px under pointer:coarse (round-2 fix holds).",
+      "evidence": ".harness/qa-scratch/qa-round3b.mjs output (sub-44 controls: 3x 36x20, 'How to play' 324x40); .harness/qa-probe/summary.md (undersizedTouchCount=4 on mobile, post-fix 18:37 run)"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Carryover (unchanged): on an unclaimed property the inspector still shows 'No rent due at this tier.' under the rent table, which reads as if rent is waived rather than that nobody owns the tile.",
+      "stepsToReproduce": [
+        "Start a match and tap any unclaimed planet tile (e.g. data-tile-index=2, Venus)",
+        "Read the line under the rent table"
+      ],
+      "expected": "Copy should convey the tile is unclaimed (no owner), not that rent is zero at this tier.",
+      "observed": "Live inspector text at 1440x900: '...Tier Rent Base 10₡ ... No rent due at this tier. Next: Outpost 1/3 for 50₡.' The owner line correctly says 'Unclaimed — open to any pilot', which partially mitigates but the misleading rent line persists (TileInspector.svelte line 167 unchanged).",
+      "evidence": ".harness/qa-scratch/qa-round3b.mjs output (desktop unclaimed inspector copy); src/lib/components/board/TileInspector.svelte:167"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Carryover (unchanged): the Help dialog body shows only ~40% of its 1528px content in the 616px viewport with no visible scrollbar, fade, or mask cue.",
+      "stepsToReproduce": [
+        "Start a match and open Help from the HUD at 1440x900",
+        "Look for any indication that the help body scrolls"
+      ],
+      "expected": "A visible scroll affordance in the scrollable help body.",
+      "observed": ".help-scroll measures scrollHeight 1528 vs clientHeight 616 with overflow-y:auto and mask-image:none — no cue that content continues below the fold.",
+      "evidence": ".harness/qa-scratch/qa-round3.mjs output ({scrollH:1528, clientH:616, mask:'none', overflowY:'auto'})"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Carryover (unchanged): Setup footer affordances sit at or past the fold — desktop 1440x900 with 3-4 players cuts 'How to play' 14px below the viewport bottom (page is scrollable, so content is reachable) with no scroll cue; tablet 768x1024 clips 'Launch Mission' to a sliver at 3 players and puts the whole footer off-screen at 4; mobile 390x844 leaves the primary 'Launch Mission' CTA below the fold (bottom 1049 vs viewport 844) at every crew size.",
+      "stepsToReproduce": [
+        "Open Setup at 1440x900, select 3 or 4 players, observe the bottom edge without scrolling",
+        "Repeat at 768x1024 and 390x844"
+      ],
+      "expected": "Primary CTA visible or a clear scroll affordance for below-fold actions.",
+      "observed": "Desktop 3-4p: content 974px vs 900px viewport; 'How to play' bottom=914 (14px cut), note fully below fold, container scrolls. Tablet 3p: CTA clipped to a sliver; 4p: footer off-screen. Mobile: CTA bottom=1049 vs 844. All content is scroll-reachable; the defect is discoverability/presentation, not reachability.",
+      "evidence": ".harness/qa-scratch/qa-round3b.mjs output (mobile CTA {bottom:1049, vh:844, belowFold:true}; desktop 4p 'How to play' bottom=914 vs 900); readonly subagent reviews of filmstrip tablet-02/03, desktop-02/03, mobile-00..06"
+    },
+    {
+      "id": "QA-9",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Carryover (unchanged): Setup allows two pilots to select the same ship icon (colors are deduplicated via taken-color lock-out; icons have no lock-out), producing visually identical tokens on the board distinguishable only by color.",
+      "stepsToReproduce": [
+        "Start Setup with 2 pilots (pilot 2 defaults to satellite)",
+        "Select satellite for pilot 1",
+        "Observe both pilots' satellite buttons remain enabled and selected, and both seat avatars render the same glyph"
+      ],
+      "expected": "Either enforce icon uniqueness like colors, or treat duplicates as an intentional product decision with clearer feedback.",
+      "observed": "Icon buttons have no takenByOther/disabled logic; readonly tablet subagent confirmed in filmstrip that pilot 1 (Nova) and pilot 2 (Orion) both end on satellite with both buttons highlighted and no lock-out feedback.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-06-pilot-1-icon-satellite.png (readonly subagent review); .harness/qa-scratch/qa-round3b.mjs icon button state dump (no disabled on any icon button)"
+    }
+  ]
+}

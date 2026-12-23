@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 2 correctly resolves the sole blocking QA-8 defect: the phone-portrait (<=480px) board becomes a two-row grid and the Property Inspector floats as a scan card centered in the board's tile-free center void, so opening it can no longer compress the board or clip tile labels at the mandated 390x844 viewport — verified by the registered regression E2E passing on both chromium and mobile-chromium projects, 214/214 unit tests, and a clean static audit of the CSS scope (QA-1's now-superseded inspector overlay was removed, tablet flow and landscape dock layouts untouched); remaining findings are all non-blocking carryovers.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/m4.css:575",
+      "description": "Carried over from QA round 2 (minor, non-blocking): at 390x844 the inspector still hides a large fraction of its rent table below an unmarked scroll fold with no fade/scrollbar cue (QA-3), and the new phone-portrait float (max-height: 70% of a short board cell) makes the fold more likely on shorter phones. A bottom fade or scroll hint would close the gap.",
+      "evidence": ".harness/qa-report.json QA-3 (scrollHeight 369 vs clientHeight 218); QA-8 CSS caps the card at 70% of row 1."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/economy.ts:60",
+      "description": "Carried over from round 1 (unchanged, non-blocking): the Sector Pressure escalation rule (PRESSURE_START_ROUND=6, PRESSURE_STEP=0.75) still has no direct unit test pinning boundary behavior, so an off-by-one in the start round would pass aggregate simulation assertions.",
+      "evidence": "grep for 'pressureMultiplier|PRESSURE' across src/lib/**/*.test.ts returns no matches."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/persistence.ts:101",
+      "description": "Carried over from round 1 (unchanged, non-blocking): validateSave accepts any strings in player.heldCards (Array.isArray + every(isString)) without validating against the known HeldCardId set, unlike draw piles/decks which route ids through isCardId.",
+      "evidence": "persistence.ts:101-102 — `Array.isArray(value.heldCards) && value.heldCards.every(isString)` — no id whitelist."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/TileInspector.svelte",
+      "description": "Carried over from QA round 2 (minor, non-blocking): minor UX/copy and setup issues remain — 'No rent due at this tier.' on unclaimed properties (QA-5), Help dialog scroll fold (QA-6), cut-off 'How to play' button at 1440x900 with 3-4 players (QA-7), duplicate ship icons allowed on Setup (QA-9), undersized touch targets on Setup (QA-4), and the low-contrast switch off-state track. None violate the DESIGN-BRIEF blocking floor.",
+      "evidence": ".harness/qa-report.json defects QA-3..QA-7, QA-9 all severity 'minor'."
+    }
+  ]
+}

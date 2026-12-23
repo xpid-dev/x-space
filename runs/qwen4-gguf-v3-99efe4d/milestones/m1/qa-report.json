@@ -1,0 +1,70 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 1 POC is fully playable and visually polished across desktop/tablet/mobile with zero blocking defects: Setup entry, animated movement, wormhole/Black Hole engine behavior, and static build all verified; only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Probe filmstrip captures show the moving token on a different tile than the HUD message (e.g. token over Venus while HUD says 'Landed on Whirlpool'), which could be mistaken for misplaced tokens.",
+      "stepsToReproduce": [
+        "Start a 4-player match and click Roll Dice",
+        "Capture a screenshot less than ~1.5s after the roll (the hop animation runs up to 1400ms)"
+      ],
+      "expected": "Token position either matches the settled HUD message in captures, or the capture tooling waits for animation settle.",
+      "observed": "Frames desktop-05/06, tablet-05/06, mobile-05/06 catch the token mid-flight; QA workers re-ran the flow and confirmed the token settles exactly on the HUD-reported tile after the animation, and data-position matches. This is a screenshot-timing artifact, not an app bug.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-roll-dice.png; worker verification of build/ at all 3 viewports (post-settle token position correct)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Tile names wrap with hard mid-word hyphens ('Worm-hole Beta', 'Trian-gulum', 'Subspace Trans-mission', 'Andro-meda'), reading like misspellings at 390x844.",
+      "stepsToReproduce": [
+        "Open the app at 390x844",
+        "Launch a match and inspect the board tile labels"
+      ],
+      "expected": "Tile names wrap at word boundaries or scale down; names remain legible without looking misspelled.",
+      "observed": "Soft-hyphen breaks land mid-word; nothing is clipped or truncated and core names remain legible.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-04-launch-mission.png, mobile-05-roll-dice.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Before the first roll, the two dice display a literal '?' glyph in gray squares that reads like unknown/help controls rather than dice; after rolling, proper pips render.",
+      "stepsToReproduce": [
+        "Launch a mission and look at the HUD dice before clicking Roll Dice"
+      ],
+      "expected": "Pre-roll dice placeholder reads clearly as dice (pip-less dice outline or dimmed pips).",
+      "observed": "'?' placeholder is ambiguous at a glance; pips render correctly after rolling.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-04-launch-mission.png, tablet-04-launch-mission.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Previous player's dice result stays displayed on the dice during the next player's turn before they roll (e.g. Orion's turn shows Nova's 3+5 next to 'Roll Dice').",
+      "stepsToReproduce": [
+        "Roll dice as player 1 and end the turn",
+        "Observe the dice during player 2's turn before rolling"
+      ],
+      "expected": "Dice reset or dim on turn handoff so the current player's roll is unambiguous.",
+      "observed": "Stale pips from the prior turn remain visible.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-06-end-turn.png"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Tile price text sits just below WCAG AA contrast (~4.4:1, e.g. '380₡' on Saturn at ~10px on a dark tile).",
+      "stepsToReproduce": [
+        "Measure brightest price pixels vs tile background on any priced tile",
+        "Compare against 4.5:1 AA threshold for small text"
+      ],
+      "expected": "Secondary price text meets at least 4.5:1 contrast.",
+      "observed": "Measured ~4.4:1 (rgb(112,125,141) on rgb(12,19,33)) — borderline; tile names (~11:1) and setup copy (~7:1) are fine.",
+      "evidence": "Worker pixel-scan of .harness/qa-probe/filmstrip/tablet-04-launch-mission.png"
+    }
+  ]
+}

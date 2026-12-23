@@ -1,0 +1,14 @@
+ src/app.css                                      | 743 -----------------------
+ src/lib/components/hud/dialogs/BuyDialog.svelte  |   4 +-
+ src/lib/components/hud/dialogs/HelpDialog.svelte |  30 +-
+ src/lib/engine/stress.test.ts                    | 177 ++++++
+ src/lib/stores/persistence.test.ts               | 130 ++++
+ src/routes/+layout.svelte                        |   5 +
+ src/styles/hud.css                               | 166 +++++
+ src/styles/reduced-motion.css                    |  12 +
+ src/styles/setup.css                             | 180 ++++++
+ src/styles/shell.css                             | 113 ++++
+ src/styles/tiles.css                             | 272 +++++++++
+ tests/e2e/hardening.spec.ts                      | 130 ++++
+ tests/e2e/responsive-layout.spec.ts              |  54 ++
+ 13 files changed, 1260 insertions(+), 756 deletions(-)

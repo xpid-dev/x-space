@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 2 delivers the full economy loop (buy/pass, rent with pair/galaxy scaling, outposts/starbase, liquidation, bankruptcy, victory, activity log) with a pure, well-tested engine and deterministic E2E staging; only minor view-copy and documentation nits remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:205",
+      "description": "Black Hole hold-progress copy regressed versus Milestone 1: rollCopy's `held` branch requires `!warped`, but on a genuinely held turn the position stays at 14 while `landed` is 16-26, so `warped` is always true and the 'Dragged by the Event Horizon… (n/3)' counter message can never render; held turns instead show the first-capture 'Caught in the Black Hole!' copy, and the capture turn itself now shows '(0/3)'. No spec requirement is violated and no test asserts this copy, but the trapped-turn progress feedback is lost.",
+      "evidence": "rollCopy: `const held = after.inBlackHole && !warped && after.position === landed;` — for a held (non-doubles) turn from position 14, `after.position (14) !== landed (16–26)` sets warped=true, skipping the held branch. M1 used `if (after.position === from)` which fired exactly on held turns."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:170",
+      "description": "The full-color-pair 2× bonus multiplies the current rent tier (improved rents included), whereas the spec sentence reads 'Base rent → 2× if owner holds both properties → scaled by Outpost/Starbase count' and classic Monopoly applies the doubling only to unimproved rent. The interpretation is deliberate and documented in the economy.ts header, and unit tests pin it, but surfacing the rule in the Buy dialog copy ('doubled when one pilot holds both … properties') may mislead players about improved-property rents.",
+      "evidence": "computeRent: `return ownsFullPair(...) ? base * 2 : base;` where `base = property.rentTiers[min(level, 3)]` — the doubling applies to tier rent, e.g. 1 outpost + full pair yields 56×2=112 on Mars."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/dialogs/ActionDialog.svelte:60",
+      "description": "ActionDialog and ActivityLog build directly on bits-ui primitives instead of the pre-installed shadcn-svelte `dialog`/`scroll-area` wrappers (which exist under src/lib/components/ui/). The deviation is justified in comments (the dialog wrapper hard-codes a static overlay that would double the backdrop; the scroll-area wrapper does not expose the viewport ref needed for tail-follow auto-scroll), and the behavior matches the spec's intent, but reusing the project's own wrappers would keep the motion/styling language in one place.",
+      "evidence": "ActionDialog imports `Dialog as DialogPrimitive from 'bits-ui'` and styles `.sm-overlay`/`.sm-panel` itself; src/lib/components/ui/dialog/dialog-overlay.svelte and ui/scroll-area/scroll-area.svelte exist but are unused by the M2 dialogs/log."
+    }
+  ]
+}

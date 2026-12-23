@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Re-audit of Milestone 7 after remediation round 1: the sole blocking QA defect (QA-1 trade-target chip touch floor) is correctly root-cause fixed in e443d4e with a passing coarse-pointer regression test; unit suite is green (392/392) and build is clean; only three non-blocking suggestions from round 0 remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/dialogs/TradeDialog.svelte:139",
+      "description": "QA-1 round-1 remediation verified correct and complete: the rival target chip now carries 'm7-trade-target sm-action', reviving the previously dead coarse-pointer rule at src/m7.css:389 (min-height: 2.75rem) on top of the project-wide .sm-action 44px floor at src/m2.css:138. The regression test in tests/e2e/responsive-layout.spec.ts uses web-first waits (waitForFunction on animation playState === 'finished', no forbidden timing patterns), correctly skips fine pointers, and passes on mobile-chromium while the build succeeds. No defect; recorded for traceability.",
+      "evidence": "git show e443d4e: class=\"m7-trade-target sm-action\" at TradeDialog.svelte:139; m7.css:389 '.m7-trade-targets .sm-action { min-height: 2.75rem }' now live; targeted verification: npm run build exit 0, Playwright 'trade target chips meet the 44px touch floor' 1 passed / 1 skipped (intentional desktop coarse-pointer skip); npm test 392 passed / 0 failed."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/persistence.ts:499",
+      "description": "Unresolved from round 0 (non-blocking): normalizeLegacy() removes both legacy keys after persistSave(migrated) regardless of persistSave's boolean return. If the v3 write fails (quota-exceeded / private mode), the legacy copies are deleted with no v3 key written; leaving the legacy key would let the next boot retry migration. A try/catch around removeItem was added, which is an improvement, but the false-return is still ignored.",
+      "evidence": "persistence.ts:499-505: persistSave(migrated, storage); then unconditional for (const key of [LEGACY_SAVE_KEY_V2, LEGACY_SAVE_KEY_V1]) { storage.removeItem(key); } — the persistSave result is not checked before deletion."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/trade.ts:162",
+      "description": "Unresolved from round 0 (non-blocking): validateTradeOffer/proposeTradeOffer never enforce that offer.fromId is the active player, so the 'active solvent player' scoping is enforced only in the view layer (HudPanel canTrade). Engine-internal callers could still stage an off-turn proposal.",
+      "evidence": "validateTradeOffer checks selfTrade (trade.ts:162), assets, and match state, but no comparison of state.players[state.currentPlayerIndex].id against offer.fromId exists in trade.ts."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "docs/1-overview.md:9",
+      "description": "Unresolved from round 0 (non-blocking): the product overview still describes the game as having 'no trading phase', contradicting the shipped M7 rules. The in-app Help screen copy was already updated correctly; only the doc line is stale.",
+      "evidence": "docs/1-overview.md line 9: '...Shorter 28-space board, no trading phase, and instant on-landing upgrades...' while M7 ships direct asset trading."
+    }
+  ]
+}
