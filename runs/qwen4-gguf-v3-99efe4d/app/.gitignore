@@ -1,0 +1,12 @@
+node_modules
+.harness/
+.svelte-kit/
+build/
+test-results/
+playwright-report/
+.impeccable/
+static/version.json
+scripts/.gen-legacy-fixture.mjs
+.env
+.env.*
+!.env.example

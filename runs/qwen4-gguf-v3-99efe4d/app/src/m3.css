@@ -1,0 +1,509 @@
+/* ==========================================================================
+   Milestone 3 — cards, setup expansion, help, turn handoff.
+   Imported in +layout.svelte after m2.css. Reuses the M2 dialog motion
+   language (.sm-panel / .sm-overlay); everything here is new surface.
+   ========================================================================== */
+
+/* ---------- Setup screen: pilots & modifiers ---------- */
+
+.setup-card--m3 {
+	max-width: 30rem;
+	margin-inline: auto;
+}
+
+.setup-body {
+	display: grid;
+	gap: 1.25rem;
+}
+
+.setup-pilots {
+	display: grid;
+	gap: 0.6rem;
+}
+
+.setup-pilot {
+	display: grid;
+	grid-template-columns: 2.4rem 1fr;
+	gap: 0.7rem;
+	align-items: start;
+	padding: 0.6rem;
+	border-radius: 0.7rem;
+	border: 1px solid oklch(0.35 0.05 265 / 0.5);
+	background: oklch(0.14 0.03 262 / 0.6);
+}
+
+.setup-pilot-seat {
+	display: grid;
+	place-items: center;
+	width: 2.4rem;
+	height: 2.4rem;
+	border-radius: 0.6rem;
+	color: var(--ship);
+	background: color-mix(in oklch, var(--ship) 14%, transparent);
+	border: 1px solid color-mix(in oklch, var(--ship) 45%, transparent);
+}
+
+.setup-pilot-ship {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.setup-pilot-fields {
+	display: grid;
+	gap: 0.45rem;
+	min-width: 0;
+}
+
+.setup-name-field {
+	display: block;
+}
+
+.setup-name-input {
+	width: 100%;
+	padding: 0.4rem 0.6rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.12 0.03 262);
+	color: var(--text);
+	font-size: 0.9rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.setup-name-input::placeholder {
+	color: oklch(0.55 0.04 265);
+}
+
+.setup-name-input:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 1px;
+}
+
+.setup-pick-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.setup-swatch {
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 999px;
+	border: 2px solid transparent;
+	background: var(--swatch);
+	cursor: pointer;
+	transition:
+		transform 120ms ease,
+		border-color 120ms ease,
+		opacity 120ms ease;
+}
+
+.setup-swatch:hover:not(:disabled) {
+	transform: scale(1.12);
+}
+
+.setup-swatch:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+.setup-swatch--on {
+	border-color: oklch(0.95 0.02 265);
+	box-shadow: 0 0 10px color-mix(in oklch, var(--swatch) 65%, transparent);
+}
+
+.setup-swatch:disabled {
+	opacity: 0.22;
+	cursor: not-allowed;
+}
+
+.setup-icon-btn {
+	display: grid;
+	place-items: center;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease,
+		background 120ms ease;
+}
+
+.setup-icon-btn:hover {
+	color: var(--text);
+}
+
+.setup-icon-btn:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+.setup-icon-btn--on {
+	color: var(--ship);
+	border-color: color-mix(in oklch, var(--ship) 60%, transparent);
+	background: color-mix(in oklch, var(--ship) 14%, oklch(0.13 0.03 262));
+}
+
+.setup-icon-glyph {
+	width: 1.05rem;
+	height: 1.05rem;
+}
+
+.setup-modifiers {
+	display: grid;
+}
+
+.setup-modifier {
+	display: grid;
+	gap: 0.5rem;
+}
+
+.setup-modifier-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.9rem;
+	padding: 0.55rem 0.7rem;
+	border-radius: 0.6rem;
+	border: 1px solid oklch(0.35 0.05 265 / 0.5);
+	background: oklch(0.14 0.03 262 / 0.6);
+}
+
+.setup-modifier-copy {
+	display: grid;
+	gap: 0.1rem;
+	min-width: 0;
+}
+
+.setup-modifier-name {
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.setup-modifier-desc {
+	font-size: 0.74rem;
+	line-height: 1.35;
+	color: var(--text-dim);
+}
+
+.setup-footer {
+	flex-wrap: wrap;
+}
+
+/* Column footer + CardFooter's items-center would otherwise collapse this
+   button to its text height (flex-basis:0% on the vertical main axis). */
+.setup-help {
+	align-self: stretch;
+	width: 100%;
+}
+
+/* ---------- Help overlay ---------- */
+
+.sm-panel--help {
+	--sm-accent: oklch(0.8 0.13 295);
+}
+
+.help-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.help-title-icon {
+	display: inline-block;
+	width: 1.1em;
+	height: 1.1em;
+	vertical-align: -0.18em;
+	margin-right: 0.35rem;
+	color: oklch(0.8 0.13 295);
+}
+
+.help-close {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 2.4rem;
+	height: 2.4rem;
+	border-radius: 0.6rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.help-close:hover {
+	color: var(--text);
+	border-color: oklch(0.55 0.08 265);
+}
+
+.help-close:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+.help-scroll {
+	overflow-y: auto;
+	display: grid;
+	gap: 1rem;
+	padding-right: 0.35rem;
+	min-height: 0;
+}
+
+.help-section h3 {
+	font-size: 0.78rem;
+	font-weight: 800;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: oklch(0.8 0.12 200);
+	margin-bottom: 0.35rem;
+}
+
+.help-section p,
+.help-section li {
+	font-size: 0.86rem;
+	line-height: 1.55;
+	color: var(--text);
+}
+
+.help-section ul {
+	display: grid;
+	gap: 0.4rem;
+	padding-left: 1.1rem;
+	list-style: disc;
+}
+
+.help-section strong {
+	color: oklch(0.92 0.05 200);
+}
+
+/* ---------- Card draw dialog ---------- */
+
+.sm-card-body {
+	display: grid;
+	grid-template-columns: 3.4rem 1fr;
+	gap: 0.9rem;
+	align-items: center;
+}
+
+.sm-card-icon {
+	display: grid;
+	place-items: center;
+	width: 3.4rem;
+	height: 3.4rem;
+	border-radius: 0.8rem;
+	color: var(--sm-accent);
+	background: color-mix(in oklch, var(--sm-accent) 12%, transparent);
+	border: 1px solid color-mix(in oklch, var(--sm-accent) 40%, transparent);
+}
+
+.sm-card-glyph {
+	width: 1.9rem;
+	height: 1.9rem;
+}
+
+.sm-card-effect {
+	font-size: 0.9rem;
+	line-height: 1.5;
+}
+
+.sm-card-keep {
+	display: block;
+	margin-top: 0.35rem;
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: oklch(0.85 0.15 130);
+}
+
+/* ---------- Turn-handoff banner ---------- */
+
+.turn-banner {
+	position: fixed;
+	top: 0.9rem;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 40;
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	padding: 0.5rem 1.1rem;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklch, var(--ship) 55%, transparent);
+	background: oklch(0.13 0.03 262 / 0.92);
+	backdrop-filter: blur(6px);
+	box-shadow:
+		0 12px 40px oklch(0 0 0 / 0.5),
+		0 0 24px color-mix(in oklch, var(--ship) 22%, transparent);
+	color: var(--text);
+	pointer-events: none;
+	animation: turn-banner-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.turn-banner--leaving {
+	animation: turn-banner-out 260ms ease-in both;
+}
+
+.turn-banner-icon {
+	width: 1.1rem;
+	height: 1.1rem;
+	color: var(--ship);
+}
+
+.turn-banner-text {
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+}
+
+@keyframes turn-banner-in {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) translateY(-14px) scale(0.92);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(-50%) translateY(0) scale(1);
+	}
+}
+
+@keyframes turn-banner-out {
+	from {
+		opacity: 1;
+		transform: translateX(-50%) translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(-50%) translateY(-10px) scale(0.94);
+	}
+}
+
+/* ---------- HUD additions ---------- */
+
+.hud-help {
+	display: grid;
+	place-items: center;
+	margin-left: auto;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.hud-help:hover {
+	color: var(--text);
+	border-color: oklch(0.55 0.08 265);
+}
+
+.hud-help:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+.hud-thrusters {
+	font-size: 0.62rem;
+	letter-spacing: 0.05em;
+	color: oklch(0.85 0.15 130);
+	border-color: oklch(0.85 0.15 130 / 0.4);
+	background: oklch(0.85 0.15 130 / 0.08);
+}
+
+/* ---------- Touch targets (DESIGN-BRIEF floor: ≥44px on coarse pointers) --- */
+
+@media (pointer: coarse) {
+	.setup-swatch {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	.setup-icon-btn {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	.setup-icon-glyph {
+		width: 1.4rem;
+		height: 1.4rem;
+	}
+
+	/* Six 44px icon buttons need the full pilot-card width: drop the seat
+	   badge (the highlighted button already shows the pick) and lay the row
+	   out as an even 6-column grid instead of wrapping 5+1. */
+	.setup-pilot {
+		grid-template-columns: 1fr;
+	}
+
+	.setup-pilot-seat {
+		display: none;
+	}
+
+	.setup-pick-row--icons {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 0.3rem;
+	}
+
+	.setup-pick-row--icons .setup-icon-btn {
+		width: 100%;
+	}
+
+	/* Text inputs clear the 44px floor too. */
+	.setup-name-input {
+		padding: 0.8rem;
+	}
+
+	/* Extend the switch's hit area without resizing its track/thumb. */
+	.setup-modifier-row [role="switch"] {
+		position: relative;
+	}
+
+	.setup-modifier-row [role="switch"]::after {
+		content: "";
+		position: absolute;
+		inset: -12px;
+	}
+
+	.help-close,
+	.hud-help {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+
+	/* The "How to play" CTA is a size="lg" button (h-10 = 40px); lift it onto
+	   the 44px coarse floor like every other setup touch target. */
+	.setup-help {
+		min-height: 2.75rem;
+	}
+}
+
+/* ---------- Wide screens: two pilot columns so the CTA clears the fold --- */
+
+@media (min-width: 1024px) {
+	.setup-wrap,
+	.setup-card--m3 {
+		max-width: 52rem;
+	}
+
+	.setup-pilots {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.setup-pilots > .setup-label {
+		grid-column: 1 / -1;
+	}
+}

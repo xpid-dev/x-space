@@ -1,0 +1,117 @@
+{
+	"v": 2,
+	"savedAt": 1699000000000,
+	"phase": "resolving",
+	"resumePhase": "awaitingEndTurn",
+	"pendingDecision": {
+		"kind": "buy",
+		"index": 6,
+		"price": 180
+	},
+	"pendingCard": null,
+	"message": "Phobos is unclaimed — claim it for 180₡?",
+	"game": {
+		"players": [
+			{
+				"id": 0,
+				"name": "Nova",
+				"credits": 1240,
+				"position": 6,
+				"inBlackHole": false,
+				"blackHoleTurns": 0,
+				"isEliminated": false,
+				"color": "",
+				"icon": "",
+				"heldCards": [],
+				"controller": "ai",
+				"aiProfile": "aggressive"
+			},
+			{
+				"id": 1,
+				"name": "Orion",
+				"credits": 1500,
+				"position": 0,
+				"inBlackHole": false,
+				"blackHoleTurns": 0,
+				"isEliminated": false,
+				"color": "",
+				"icon": "",
+				"heldCards": [],
+				"controller": "human",
+				"aiProfile": "conservative"
+			}
+		],
+		"currentPlayerIndex": 0,
+		"dice": null,
+		"turnCount": 0,
+		"owners": {
+			"1": 0,
+			"2": 1
+		},
+		"upgrades": {},
+		"mortgaged": {},
+		"log": [
+			{
+				"id": 0,
+				"turn": 1,
+				"playerId": 0,
+				"text": "Nova bought Mercury for 60₡."
+			},
+			{
+				"id": 1,
+				"turn": 1,
+				"playerId": 1,
+				"text": "Orion bought Venus for 100₡."
+			}
+		],
+		"liquidation": null,
+		"winner": null,
+		"decks": {
+			"cosmicAnomaly": {
+				"drawPile": [
+					"darkMatterCache",
+					"gravityWell",
+					"quasarBeam",
+					"gammaBurst",
+					"nebulaBloom",
+					"gravitySurge",
+					"hyperjump",
+					"eclipse",
+					"solarFlare",
+					"magnetarPulse",
+					"starfall",
+					"micrometeorites",
+					"solarSail",
+					"asteroidField"
+				],
+				"discardPile": []
+			},
+			"subspaceTransmission": {
+				"drawPile": [
+					"deepSpaceSurvey",
+					"asteroidClaim",
+					"escapeThrusters",
+					"tradeConvoy",
+					"stationFees",
+					"hullRepair",
+					"fuelLevy",
+					"cosmicTariff",
+					"insurancePayout",
+					"salvageRights",
+					"courierRun",
+					"miningDividend",
+					"relayBonus",
+					"supplyCache"
+				],
+				"discardPile": []
+			}
+		},
+		"modifiers": {
+			"quickStart": false,
+			"turnLimit": false,
+			"hostileTakeover": false
+		},
+		"round": 0,
+		"lastRoll": null
+	}
+}

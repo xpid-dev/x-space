@@ -1,0 +1,235 @@
+/* ==========================================================================
+   M5 — Enhanced Visuals stylesheet.
+   Everything Milestone 5 adds lives here (app.css stays frozen): the canvas
+   backdrop, the special-effects layer, comet-tail trails, the enhanced token
+   glow, and the graphics toggle. The layer is pure garnish — every decorative
+   surface is pointer-events:none so the QA-1/2/8 input contracts hold.
+   ========================================================================== */
+
+/* ---------- Enhanced board container ---------- */
+
+/* isolation: isolate creates the stacking context that keeps the backdrop's
+   negative z-index INSIDE .board — behind every child, above nothing else. */
+.board--enhanced {
+	isolation: isolate;
+}
+
+/* The static CSS starfield yields to the animated canvas: flat deep-space
+   base so the canvas nebulae read as light, not as stacked gradients. */
+.board--enhanced.starfield {
+	background-image: none;
+	background-color: var(--background);
+}
+
+/* ---------- Space backdrop (canvas) ---------- */
+
+.space-backdrop {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	/* Behind the board content (negative z inside the isolated context),
+	   never an input target, never announced. */
+	z-index: -1;
+	pointer-events: none;
+}
+
+/* ---------- Special effects layer ---------- */
+
+/* Sits above the tokens (z-5 layer, z-9 movers) but below the handoff banner
+   (z-30) and every dialog (z-40/50). Purely decorative. */
+.effects-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 10;
+}
+
+/* The flyby badge rides ABOVE dialogs (z-50): a Mission Grant is a reward
+   notification and must read even while a dialog owns the turn. Pointer-events
+   stay off, so it never blocks a dialog button. */
+.effects-overlay {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 60;
+}
+
+.fx-warp-streak,
+.fx-warp-flash,
+.fx-vortex-ring,
+.fx-vortex-core,
+.fx-badge {
+	position: absolute;
+	pointer-events: none;
+	will-change: transform, opacity;
+}
+
+/* Wormhole Warp — a hyperspace streak racing mouth-to-mouth. */
+.fx-warp-streak {
+	transform-origin: 0 50%;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		oklch(0.75 0.12 220 / 0.85) 35%,
+		oklch(0.95 0.04 210) 78%,
+		transparent
+	);
+	box-shadow: 0 0 14px oklch(0.75 0.14 220 / 0.65);
+}
+
+/* Wormhole Warp — arrival flash at the far mouth. */
+.fx-warp-flash {
+	width: 92px;
+	height: 92px;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		oklch(0.95 0.05 210 / 0.9),
+		oklch(0.75 0.13 230 / 0.45) 45%,
+		transparent 72%
+	);
+}
+
+/* Black Hole Pull — spiralling event-horizon rings. */
+.fx-vortex-ring {
+	border-radius: 50%;
+	border: 2px solid oklch(0.72 0.19 302 / 0.85);
+	box-shadow:
+		0 0 18px oklch(0.6 0.2 302 / 0.55),
+		inset 0 0 14px oklch(0.6 0.2 302 / 0.4);
+}
+
+/* Black Hole Pull — the swallowing core. */
+.fx-vortex-core {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		oklch(0.08 0.02 300) 30%,
+		oklch(0.35 0.16 302 / 0.75) 62%,
+		transparent 75%
+	);
+	box-shadow: 0 0 26px oklch(0.5 0.18 302 / 0.6);
+}
+
+/* Earth Flyby — the floating Mission Grant badge (credit-green family). */
+.fx-badge {
+	font-weight: 800;
+	font-size: clamp(0.85rem, 2.4vmin, 1.15rem);
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+	color: oklch(0.93 0.15 150);
+	text-shadow:
+		0 0 10px oklch(0.8 0.16 150 / 0.85),
+		0 1px 2px oklch(0 0 0 / 0.8);
+}
+
+/* ---------- Enhanced movement flavor ---------- */
+
+/* Comet-tail ghosts ride UNDER the moving ship (z-9) but above settled ones. */
+.token--trail {
+	z-index: 4;
+	filter: saturate(1.3) brightness(1.15);
+}
+
+/* The moving ship itself gains a stronger engine glow while Enhanced. */
+.board--enhanced .token--moving,
+.board--enhanced .token--warping {
+	filter: drop-shadow(0 0 10px color-mix(in oklch, var(--ship) 85%, transparent))
+		drop-shadow(0 0 22px color-mix(in oklch, var(--ship) 45%, transparent));
+}
+
+/* ---------- Graphics toggle (HUD header) ---------- */
+
+/* The graphics button takes the auto-margin slot (mute steps aside beside
+   it) — DESIGN-BRIEF §3 anticipates graphics/audio toggles in the header,
+   and it must never collide with the title or primary actions. */
+.hud-graphics {
+	display: grid;
+	place-items: center;
+	margin-left: auto;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease,
+		box-shadow 160ms ease;
+}
+
+.hud-graphics:hover {
+	color: var(--text);
+	border-color: oklch(0.55 0.08 265);
+}
+
+.hud-graphics:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+/* Enhanced Visuals engaged — a soft cyan spark signature. */
+.hud-graphics[aria-pressed="true"] {
+	color: oklch(0.82 0.13 210);
+	border-color: oklch(0.6 0.14 210 / 0.65);
+	box-shadow: 0 0 10px oklch(0.7 0.14 210 / 0.3);
+}
+
+/* Mute keeps its own footprint; the auto-margin now belongs to graphics. */
+.hud-mute {
+	margin-left: 0.4rem;
+}
+
+/* Reduced motion: the store already forces Classic and disables the toggle —
+   the dimmed, non-interactive state says why without a single word of copy. */
+.hud-graphics:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+	box-shadow: none;
+}
+
+.hud-graphics:disabled:hover {
+	color: var(--text-dim);
+	border-color: oklch(0.4 0.06 265 / 0.7);
+}
+
+/* ---------- Reduced-motion floor ---------- */
+
+/* Touch floor (DESIGN-BRIEF §2: ≥44px on coarse pointers): the M4/M5 header
+   toggles join the 2.75rem bump m3.css already applies to .hud-help — the
+   graphics button must never ship below the phone touch target. `flex: none`
+   is load-bearing: the phone header row is tight, and plain flex-shrink
+   compressed the bumped buttons back to ~38px (the regression this locks). */
+@media (pointer: coarse) {
+	.hud-graphics,
+	.hud-mute,
+	.hud-help {
+		flex: none;
+	}
+
+	.hud-graphics,
+	.hud-mute {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+}
+
+/* Belt-and-braces: the enhanced layer never mounts under RM (the store
+   forces Classic), but if any effect element ever existed it must not move. */
+@media (prefers-reduced-motion: reduce) {
+	.fx-warp-streak,
+	.fx-warp-flash,
+	.fx-vortex-ring,
+	.fx-vortex-core,
+	.fx-badge,
+	.token--trail {
+		animation: none !important;
+		transition: none !important;
+	}
+}

@@ -1,0 +1,617 @@
+/* ==========================================================================
+   M4 — Persistence, Polish & Audio: resume prompt, Property Inspector,
+   interactive tiles, HUD mute toggle. app.css stays frozen; every M4 rule
+   lives here (loaded after app/m2/m3, so same-specificity overrides win).
+   ========================================================================== */
+
+/* ---------- Resume prompt (Setup screen) ---------- */
+
+.resume-card {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.9rem 1.25rem;
+	margin-bottom: 1rem;
+	padding: 1rem 1.25rem;
+	border: 1px solid oklch(0.75 0.13 200 / 0.45);
+	border-radius: var(--radius-lg);
+	background:
+		radial-gradient(120% 160% at 0% 0%, oklch(0.75 0.13 200 / 0.1), transparent 55%),
+		linear-gradient(165deg, oklch(0.2 0.035 262), oklch(0.155 0.03 262));
+	box-shadow:
+		0 0 0 1px oklch(0 0 0 / 0.35),
+		0 10px 30px oklch(0 0 0 / 0.4),
+		0 0 22px oklch(0.75 0.13 200 / 0.12);
+	animation: resume-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes resume-in {
+	from {
+		opacity: 0;
+		transform: translateY(-0.5rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.resume-kicker {
+	margin: 0 0 0.2rem;
+	font-size: 0.62rem;
+	font-weight: 700;
+	letter-spacing: 0.28em;
+	text-transform: uppercase;
+	color: oklch(0.85 0.14 200);
+}
+
+.resume-title {
+	margin: 0;
+	font-size: 1.02rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	color: oklch(0.95 0.01 240);
+}
+
+.resume-meta {
+	margin: 0.25rem 0 0;
+	font-size: 0.74rem;
+	letter-spacing: 0.04em;
+	color: var(--text-dim);
+	font-variant-numeric: tabular-nums;
+}
+
+.resume-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+}
+
+.resume-actions :global(button) {
+	min-height: 2.75rem;
+}
+
+/* ---------- Interactive tiles (Property Inspector entry points) ---------- */
+
+.tile {
+	cursor: pointer;
+	transition:
+		border-color 140ms ease,
+		box-shadow 140ms ease;
+}
+
+@media (hover: hover) {
+	.tile:hover {
+		border-color: oklch(0.52 0.09 262);
+		box-shadow: 0 0 10px oklch(0.6 0.1 262 / 0.18);
+		z-index: 4;
+	}
+}
+
+.tile:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+	z-index: 6;
+}
+
+.tile--inspected {
+	border-color: oklch(0.8 0.14 200 / 0.9);
+	box-shadow:
+		0 0 0 1px oklch(0.8 0.14 200 / 0.55),
+		0 0 16px oklch(0.8 0.14 200 / 0.28);
+	z-index: 5;
+}
+
+/* ---------- HUD mute toggle ---------- */
+
+/* The mute button takes the auto-margin slot; Help sits beside it. */
+.hud-mute {
+	display: grid;
+	place-items: center;
+	margin-left: auto;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.4 0.06 265 / 0.7);
+	background: oklch(0.13 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.hud-mute:hover {
+	color: var(--text);
+	border-color: oklch(0.55 0.08 265);
+}
+
+.hud-mute:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+.hud-mute[aria-pressed="true"] {
+	color: oklch(0.7 0.16 25);
+	border-color: oklch(0.62 0.22 25 / 0.55);
+}
+
+.hud-help {
+	margin-left: 0.4rem;
+}
+
+/* ---------- Property Inspector ---------- */
+
+/* Base (tablet portrait): a FLOW child between the board and the dock — the
+   board frame shrinks to make room, so the inspector never covers tiles, the
+   HUD, or the primary actions. It scrolls internally and shrinks first when
+   space runs out (flex-shrink with min-height 0). Phone portrait overrides
+   this with a floating overlay (QA-8 block below); landscape docks it as a
+   fixed side panel. */
+.inspector {
+	position: static;
+	flex: 0 1 auto;
+	min-height: 0;
+	max-height: min(32dvh, 18rem);
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+	margin: 0 0.25rem;
+	padding: 1.1rem 1.2rem 1.2rem;
+	border: 1px solid oklch(0.45 0.08 262 / 0.9);
+	border-radius: var(--radius-lg);
+	background:
+		radial-gradient(130% 120% at 100% 0%, oklch(0.72 0.16 220 / 0.09), transparent 55%),
+		linear-gradient(170deg, oklch(0.19 0.032 262 / 0.97), oklch(0.145 0.028 262 / 0.97));
+	backdrop-filter: blur(10px);
+	box-shadow:
+		0 0 0 1px oklch(0 0 0 / 0.4),
+		0 18px 44px oklch(0 0 0 / 0.55),
+		0 0 26px oklch(0.72 0.16 220 / 0.1);
+	overflow-y: auto;
+	color: oklch(0.93 0.01 240);
+	animation: inspector-rise 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes inspector-rise {
+	from {
+		opacity: 0;
+		transform: translateY(0.75rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* Landscape/desktop: a docked scan panel on the right edge of the board —
+   fixed, so it leaves the flex flow and the center HUD untouched. */
+@media (min-aspect-ratio: 1/1) {
+	.inspector {
+		position: fixed;
+		top: 50%;
+		right: clamp(0.75rem, 1.6vw, 1.4rem);
+		width: min(21.5rem, 32vw);
+		max-height: min(82dvh, 42rem);
+		margin: 0;
+		transform: translateY(-50%);
+		animation: inspector-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	@keyframes inspector-in {
+		from {
+			opacity: 0;
+			transform: translate(1.1rem, -50%);
+		}
+		to {
+			opacity: 1;
+			transform: translate(0, -50%);
+		}
+	}
+}
+
+.inspector-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.inspector-kicker {
+	margin: 0 0 0.15rem;
+	font-size: 0.6rem;
+	font-weight: 700;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: oklch(0.78 0.12 200);
+}
+
+.inspector-name {
+	margin: 0;
+	font-size: 1.15rem;
+	font-weight: 700;
+	letter-spacing: 0.015em;
+	line-height: 1.15;
+	color: oklch(0.96 0.005 240);
+}
+
+.inspector-close {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 0.55rem;
+	border: 1px solid oklch(0.42 0.07 265 / 0.8);
+	background: oklch(0.15 0.03 262);
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		border-color 120ms ease;
+}
+
+.inspector-close:hover {
+	color: oklch(0.95 0.01 240);
+	border-color: oklch(0.6 0.1 265);
+}
+
+.inspector-close:focus-visible {
+	outline: 2px solid oklch(0.78 0.12 200);
+	outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+	.inspector-close {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+}
+
+.inspector-group {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	font-size: 0.74rem;
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+}
+
+.inspector-chip {
+	width: 0.8rem;
+	height: 0.8rem;
+	flex: none;
+	border-radius: 0.25rem;
+	box-shadow: 0 0 8px currentColor;
+}
+
+.inspector-owner {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	margin: 0;
+	font-size: 0.86rem;
+	color: oklch(0.9 0.01 240);
+}
+
+.inspector-owner-dot {
+	width: 0.7rem;
+	height: 0.7rem;
+	flex: none;
+	border-radius: 50%;
+	background: var(--ship);
+	box-shadow: 0 0 8px color-mix(in oklch, var(--ship) 70%, transparent);
+}
+
+.inspector-unclaimed {
+	color: var(--text-dim);
+	font-style: italic;
+}
+
+.inspector-mortgaged {
+	padding: 0.12rem 0.45rem;
+	border: 1px solid oklch(0.62 0.22 25 / 0.5);
+	border-radius: 999px;
+	background: oklch(0.62 0.22 25 / 0.1);
+	color: oklch(0.75 0.18 25);
+	font-size: 0.62rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.inspector-rent {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.8rem;
+}
+
+.inspector-rent th,
+.inspector-rent td {
+	padding: 0.34rem 0.5rem;
+	text-align: left;
+	border-bottom: 1px solid oklch(0.32 0.04 262 / 0.6);
+}
+
+.inspector-rent thead th {
+	font-size: 0.6rem;
+	font-weight: 700;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+}
+
+.inspector-rent tbody th {
+	font-weight: 500;
+	color: oklch(0.85 0.015 240);
+}
+
+.inspector-rent td {
+	font-variant-numeric: tabular-nums;
+	color: oklch(0.92 0.01 240);
+	white-space: nowrap;
+}
+
+.inspector-rent tbody tr:last-child th,
+.inspector-rent tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.inspector-rent--current {
+	background: oklch(0.72 0.16 220 / 0.1);
+	box-shadow: inset 2px 0 0 oklch(0.78 0.12 200);
+}
+
+.inspector-rent--current th,
+.inspector-rent--current td {
+	color: oklch(0.95 0.02 220);
+	font-weight: 600;
+}
+
+.inspector-current,
+.inspector-build {
+	margin: 0;
+	font-size: 0.82rem;
+	line-height: 1.45;
+	color: oklch(0.88 0.01 240);
+}
+
+.inspector-current strong {
+	color: oklch(0.95 0.02 200);
+	font-variant-numeric: tabular-nums;
+}
+
+.inspector-bonus {
+	display: inline-block;
+	margin-left: 0.35rem;
+	padding: 0.1rem 0.42rem;
+	border: 1px solid oklch(0.78 0.12 200 / 0.4);
+	border-radius: 999px;
+	background: oklch(0.78 0.12 200 / 0.08);
+	color: oklch(0.85 0.12 200);
+	font-size: 0.62rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.inspector-build {
+	padding-top: 0.65rem;
+	border-top: 1px dashed oklch(0.36 0.05 262 / 0.7);
+	color: var(--text-dim);
+}
+
+.inspector-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+	margin: 0;
+	font-size: 0.85rem;
+	line-height: 1.5;
+	color: oklch(0.88 0.01 240);
+}
+
+.inspector-copy strong {
+	color: oklch(0.95 0.02 220);
+}
+
+.inspector-space-icon {
+	width: 1.4rem;
+	height: 1.4rem;
+	color: oklch(0.78 0.12 200);
+	filter: drop-shadow(0 0 6px oklch(0.78 0.12 200 / 0.5));
+}
+
+.inspector-pressure {
+	margin: 0;
+	padding: 0.55rem 0.7rem;
+	border: 1px solid oklch(0.75 0.15 55 / 0.4);
+	border-radius: var(--radius-md);
+	background: oklch(0.75 0.15 55 / 0.08);
+	color: oklch(0.85 0.13 70);
+	font-size: 0.72rem;
+	line-height: 1.45;
+	letter-spacing: 0.02em;
+}
+
+/* ---------- Small-screen polish ---------- */
+
+@media (max-width: 480px) {
+	.resume-card {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.resume-actions :global(button) {
+		flex: 1 1 auto;
+	}
+
+	.inspector {
+		padding: 0.95rem 1rem 1.05rem;
+	}
+}
+
+/* ==========================================================================
+   QA-2 — Turn-handoff banner relocated into the board's center void.
+   The M3 toast was position:fixed at top-center, i.e. exactly over the top
+   perimeter row at every viewport (DESIGN-BRIEF §3: a handoff banner must
+   never cover board tiles). It is now a grid item inside .board-grid, placed
+   in the empty center void (grid rows/cols 2–7) — a region that provably
+   holds no tiles. Portrait centers it over the watermark; landscape pins it
+   to the top of the void, clear of the centered command HUD. Pure CSS
+   relocation: the component, its test id, and the sr-only live region are
+   unchanged.
+   ========================================================================== */
+
+.turn-banner {
+	position: static;
+	top: auto;
+	left: auto;
+	transform: none;
+	grid-area: 2 / 2 / 8 / 8;
+	place-self: center;
+	z-index: 30;
+	max-width: calc(100% - 1.25rem);
+	animation: turn-banner-in-void 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (min-aspect-ratio: 1/1) {
+	.turn-banner {
+		place-self: start center;
+		margin-top: 0.4rem;
+	}
+}
+
+@keyframes turn-banner-in-void {
+	from {
+		opacity: 0;
+		transform: translateY(-14px) scale(0.92);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes turn-banner-out-void {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.94);
+	}
+}
+
+.turn-banner--leaving {
+	animation: turn-banner-out-void 260ms ease-in both;
+}
+
+/* ==========================================================================
+   QA-1 — Short-viewport portrait mode.
+   On realistic short phones (390×664 = iPhone 13 Safari with browser chrome)
+   the docked HUD (~375px) plus the board frame left no vertical room: the
+   flow inspector collapsed to a ~38px sliver and the board squeezed to ~27px
+   rows, clipping tile names mid-glyph. Fixes scoped to short portrait
+   viewports so the verified 390×844 / 768×1024 / 1440×900 layouts are
+   untouched:
+   (1) compact the docked HUD (shorter log, tighter rhythm) so the board keeps
+       a legible row height;
+   (2) tile-name legibility on compact tiles — the inspector float itself is
+       the QA-8 block below (all phone-portrait heights, not just ≤800px).
+   ========================================================================== */
+
+@media (max-height: 800px) and (orientation: portrait) {
+	/* (1) Compact docked HUD — reclaims ~120px for the board. */
+	.hud--dock {
+		gap: 0.5rem;
+		padding: 0.7rem 0.9rem;
+	}
+
+	.hud-message {
+		min-height: 1.4em;
+	}
+
+	.hud-players {
+		gap: 0.25rem;
+	}
+
+	.hud-player {
+		padding-block: 0.25rem;
+	}
+
+	.activity-log--dock {
+		height: 1.9rem;
+	}
+
+	.hud--dock .die {
+		width: 2.6rem;
+		height: 2.6rem;
+	}
+
+	/* (2) Tile-name legibility: at phone widths the token ring + color bar
+	     squeeze 3-line names ("Subspace Transmission") below the clip. Give
+	     the name more of the tile — slightly smaller slot ring, tighter
+	     leading — so every label stays whole. Scoped to short viewports so the
+	     verified 390×844 tile geometry is untouched. */
+	@container (max-width: 60px) {
+		.tile-slots {
+			flex-basis: 34%;
+		}
+
+		.tile-name {
+			line-height: 1.05;
+		}
+	}
+}
+
+/* ==========================================================================
+   QA-8 — Phone-portrait inspector: float over the board, never compress it.
+   The QA-1 overlay was scoped to max-height:800px, so on the mandated
+   390×844 phone viewport the inspector reverted to a flow child: opening it
+   flexed the board frame down to its 220px floor and clipped ten tile names
+   mid-glyph (DESIGN-BRIEF §2: all 28 perimeter tiles stay readable at
+   390×844). On phone-width portrait the board becomes a two-row grid —
+   board (1fr) over dock (auto) — and the inspector shares the board's grid
+   cell as a scan card centered in the empty center void (the same tile-free
+   region QA-2 uses for the handoff banner): it floats over the board without
+   consuming layout space, covers no tile (so every tile stays clickable —
+   re-click-to-close and scan-switching keep working), and being confined to
+   row 1 it can never reach the dock. Tablet portrait keeps the validated
+   flow layout (its board has slack the panel fits into).
+   ========================================================================== */
+
+@media (orientation: portrait) and (max-width: 480px) {
+	.board {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+
+	.board-frame {
+		grid-area: 1 / 1;
+	}
+
+	/* The void is the middle 6/8 of the board (rows/cols 2–7) minus gaps —
+	   ~74.6% of each dimension. The card is capped at 70% so it always stays
+	   inside the void with air on every side. Content scrolls within it. */
+	.inspector {
+		grid-area: 1 / 1;
+		place-self: center;
+		width: min(20rem, 70%);
+		max-height: 70%;
+		margin: 0;
+	}
+
+	.board-dock {
+		grid-area: 2 / 1;
+	}
+}

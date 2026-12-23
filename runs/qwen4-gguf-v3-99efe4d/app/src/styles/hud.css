@@ -1,0 +1,166 @@
+/* ---------- HUD ---------- */
+
+.hud {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+	width: 100%;
+	border: 1px solid var(--panel-edge);
+	border-radius: var(--radius-xl);
+	background: var(--panel);
+	padding: 0.95rem 1.05rem;
+	box-shadow: 0 14px 44px oklch(0 0 0 / 0.42);
+	backdrop-filter: blur(6px);
+}
+
+.hud--center {
+	max-width: min(30rem, 100%);
+}
+
+.hud--dock {
+	max-width: 42rem;
+	margin-inline: auto;
+}
+
+.hud-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.hud-title {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.24em;
+	text-transform: uppercase;
+	color: oklch(0.78 0.08 220);
+}
+
+.hud-title-icon {
+	width: 0.95rem;
+	height: 0.95rem;
+}
+
+.hud-turn {
+	font-size: 0.72rem;
+	letter-spacing: 0.08em;
+	color: var(--text-dim);
+	font-variant-numeric: tabular-nums;
+}
+
+.hud-players {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hud-player {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.34rem 0.6rem;
+	border: 1px solid oklch(0.32 0.04 262 / 0.7);
+	border-radius: var(--radius-md);
+	background: oklch(0.19 0.03 262 / 0.6);
+	font-size: 0.8rem;
+	min-width: 0;
+	transition:
+		border-color 160ms,
+		background 160ms,
+		box-shadow 160ms;
+}
+
+.hud-player--active {
+	border-color: color-mix(in oklch, var(--ship) 70%, transparent);
+	background: color-mix(in oklch, var(--ship) 11%, oklch(0.19 0.03 262 / 0.6));
+	box-shadow: 0 0 14px color-mix(in oklch, var(--ship) 28%, transparent);
+}
+
+.hud-ship {
+	width: 0.95rem;
+	height: 0.95rem;
+	color: var(--ship);
+	flex: none;
+}
+
+.hud-name {
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.hud-trapped {
+	font-size: 0.62rem;
+	padding: 0 0.4rem;
+	flex: none;
+}
+
+.hud-credits {
+	margin-left: auto;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	color: oklch(0.9 0.06 145);
+	white-space: nowrap;
+}
+
+.hud-pos {
+	font-size: 0.68rem;
+	line-height: 1.15;
+	color: var(--text-dim);
+	text-align: right;
+	max-width: 11ch;
+	flex: none;
+}
+
+.hud-controls {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.6rem;
+	align-items: center;
+}
+
+.hud-dice {
+	display: flex;
+	gap: 0.45rem;
+}
+
+.hud--dock .die {
+	width: 3.15rem;
+	height: 3.15rem;
+}
+
+.hud-action {
+	min-height: 3rem;
+	letter-spacing: 0.05em;
+}
+
+.hud-action--fuel,
+.hud-hint {
+	grid-column: 1 / -1;
+}
+
+.hud-action--fuel {
+	min-height: 3rem;
+	border-color: oklch(0.62 0.22 25 / 0.55);
+}
+
+.hud-hint {
+	margin: 0;
+	font-size: 0.72rem;
+	color: var(--text-dim);
+}
+
+.hud-message {
+	margin: 0;
+	font-size: 0.82rem;
+	line-height: 1.4;
+	color: oklch(0.88 0.015 240);
+	min-height: 2.6em;
+}
+
