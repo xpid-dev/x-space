@@ -1,0 +1,484 @@
+/* ================================================================== */
+/* Space Monopoly — Milestone 4: Property Inspector, cockpit controls  */
+/* (mute toggle + Sector Pressure badge), the Setup resume panel, a    */
+/* dialog scrim, and 44px touch-target polish.                         */
+/*                                                                     */
+/* Loaded after economy.css from +layout.svelte; unlayered, so it wins */
+/* cascade ties where we intentionally override (swatch hit areas,     */
+/* switch sizing, liq buttons). src/app.css and economy.css are near   */
+/* the LOC ratchet ceiling, so new styles live here.                   */
+/* ================================================================== */
+
+/* ---------- Dialog scrim ---------- */
+/* Mandatory dialogs and the inspector float over a dimmed, blurred    */
+/* scrim so the board recedes without disappearing (context stays).    */
+/* bits-ui's Overlay is unstyled — the fixed inset positioning here is  */
+/* what gives the scrim its area (the shadcn dialog wrapper is not      */
+/* used by ActionDialog/PropertyInspector). Z-40 sits above the board   */
+/* and turn banner (z-30) but below the z-50 dialog content.            */
+.dialog-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: oklch(0.06 0.02 260 / 0.6);
+	backdrop-filter: blur(3px);
+	transition: opacity 200ms ease;
+}
+
+/* ---------- Property Inspector ---------- */
+.inspector-panel {
+	gap: clamp(12px, 2vmin, 16px);
+}
+
+.inspector-kicker {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 24px;
+}
+
+.inspector-kind-icon {
+	width: 16px;
+	height: 16px;
+	color: var(--accent);
+	filter: drop-shadow(0 0 4px color-mix(in oklab, var(--accent) 55%, transparent));
+}
+
+.inspector-kind {
+	font-family: var(--font-display);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.inspector-owner-chip {
+	margin-left: auto;
+	padding: 3px 10px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--owner) 55%, transparent);
+	background: color-mix(in oklab, var(--owner) 14%, transparent);
+	color: var(--owner);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	white-space: nowrap;
+}
+
+.inspector-unclaimed {
+	margin-left: auto;
+	font-size: 12px;
+	font-style: italic;
+	color: var(--muted-foreground);
+}
+
+.inspector-desc {
+	font-size: clamp(12px, 1.9vmin, 14px);
+	line-height: 1.55;
+	color: var(--muted-foreground);
+}
+
+.inspector-stats {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.inspector-stat {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	border: 1px solid oklch(0.55 0.05 260 / 0.25);
+	background: oklch(0.13 0.03 260 / 0.6);
+}
+
+/* The odd stat out (Current rent when owned, Mortgage when unclaimed)
+   spans the full row instead of orphaning a half-empty grid cell. */
+.inspector-stat:last-child {
+	grid-column: 1 / -1;
+}
+
+.inspector-stat-label {
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.inspector-stat-value {
+	font-family: var(--font-display);
+	font-size: 14px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--foreground);
+	white-space: nowrap;
+}
+
+.inspector-rent-now {
+	color: var(--accent);
+}
+
+.inspector-rent-table {
+	display: grid;
+	gap: 4px;
+}
+
+.inspector-rent-head {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.inspector-rent-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6px 12px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: oklch(0.13 0.03 260 / 0.45);
+}
+
+.inspector-rent-row--now {
+	border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+	background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+.inspector-rent-tier {
+	font-size: 13px;
+	color: var(--muted-foreground);
+}
+
+.inspector-rent-row--now .inspector-rent-tier {
+	color: var(--foreground);
+	font-weight: 600;
+}
+
+.inspector-rent-value {
+	font-family: var(--font-display);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--foreground);
+}
+
+.inspector-pressure {
+	font-size: 12px;
+	line-height: 1.5;
+	color: oklch(0.75 0.15 25);
+}
+
+/* ---------- HUD: Sector Pressure badge ---------- */
+.hud-pressure {
+	gap: 5px;
+	letter-spacing: 0.04em;
+}
+
+.hud-pressure-icon {
+	width: 12px;
+	height: 12px;
+}
+
+/* ---------- Setup resume panel ---------- */
+.setup-resume {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: clamp(12px, 2vmin, 16px) clamp(14px, 2.4vmin, 18px);
+	border-radius: 14px;
+	border: 1px solid color-mix(in oklab, oklch(0.72 0.16 220) 40%, transparent);
+	background:
+		linear-gradient(150deg, oklch(0.2 0.05 260 / 0.85), oklch(0.13 0.03 260 / 0.9));
+	box-shadow:
+		0 10px 30px oklch(0.05 0.02 260 / 0.45),
+		0 0 22px oklch(0.72 0.16 220 / 0.08);
+}
+
+.setup-resume-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.setup-resume-title {
+	font-family: var(--font-display);
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: oklch(0.85 0.12 220);
+}
+
+.setup-resume-text {
+	font-size: 13px;
+	color: var(--muted-foreground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.setup-resume-actions {
+	display: flex;
+	gap: 8px;
+	flex: none;
+}
+
+.setup-resume-btn {
+	min-height: 44px;
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+
+/* ---------- Tile affordance ---------- */
+.tile {
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.tile:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* ---------- Touch targets: 44px floor ---------- */
+/* Swatches: 8 hull colors in a 4×44px grid — the visual 22px circle    */
+/* lives on ::before so every hit area clears 44px, and the grid kills  */
+/* the orphan-row wrap of the old flex row.                             */
+.setup-swatches {
+	display: grid;
+	grid-template-columns: repeat(4, 44px);
+	gap: 4px;
+}
+
+.setup-swatch {
+	position: relative;
+	width: 44px;
+	height: 44px;
+	border: none;
+	border-radius: 10px;
+	background: transparent;
+}
+
+.setup-swatch::before {
+	content: "";
+	position: absolute;
+	inset: 11px;
+	border-radius: 999px;
+	border: 2px solid transparent;
+	background: var(--swatch);
+	transition:
+		transform 140ms ease,
+		border-color 140ms ease,
+		box-shadow 140ms ease;
+}
+
+.setup-swatch:hover::before {
+	transform: scale(1.14);
+}
+
+.setup-swatch--on {
+	box-shadow: none; /* glow moves to ::before (the visible circle) */
+	border-color: transparent;
+}
+
+.setup-swatch--on::before {
+	border-color: var(--foreground);
+	box-shadow: 0 0 8px var(--swatch);
+}
+
+/* QA-1 (M5): a hull belongs to exactly one ship. Swatches worn by another
+   player are dimmed and badged with the owner's ship number; clicking one
+   swaps the two hulls, so identical tokens can never reach the board. */
+.setup-swatch--claimed::before {
+	opacity: 0.3;
+}
+
+.setup-swatch--claimed:hover::before {
+	opacity: 0.55;
+}
+
+.setup-swatch--claimed::after {
+	content: attr(data-claimed-by);
+	position: absolute;
+	right: 5px;
+	top: 3px;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--muted-foreground);
+	pointer-events: none;
+}
+
+/* Ship icons: 6 icons in a 3×44px grid, 20px glyphs. */
+.setup-iconrow {
+	display: grid;
+	grid-template-columns: repeat(3, 44px);
+	gap: 4px;
+}
+
+.setup-iconbtn {
+	width: 44px;
+	height: 44px;
+}
+
+.setup-iconbtn svg {
+	width: 20px;
+	height: 20px;
+}
+
+/* Modifier switches: the 20px-tall bits-ui track grows to a 44px hit    */
+/* area (68×44 track, 36px thumb); the checked offset is restated here    */
+/* because the primitive's translate utility is baked into its classes.   */
+.setup-switch-slot button {
+	height: 44px;
+	width: 68px;
+}
+
+.setup-switch-slot button > span {
+	width: 36px;
+	height: 36px;
+}
+
+.setup-switch-slot button[data-state="checked"] > span {
+	translate: 28px 0;
+}
+
+/* Liquidation row buttons clear the touch floor too. */
+.liq-actions button {
+	min-height: 44px;
+}
+
+/* Upgrade markers stay decorative (aria-hidden) but legible. */
+.upgrade-icon {
+	width: 12px;
+	height: 12px;
+}
+
+/* ---------- Setup vertical rhythm ---------- */
+/* At 1440x900 the raw rhythm overflowed the fold by ~83px: Launch Match,
+   How to Play, and the footer hint were cut off. The 44px touch-floor grids
+   (swatches, icons, switches) added real height, so the rhythm is tightened
+   across the board and the desktop CTA row stays unwrapped — the whole
+   setup screen clears the fold without touching the design tokens. */
+.setup {
+	padding: clamp(10px, 2.4vmin, 22px);
+}
+
+.setup-inner {
+	gap: clamp(8px, 1.5vmin, 13px);
+}
+
+/* QA-1 (M4 round 1): the centered column must never exceed the viewport.
+   .setup-inner is a grid item under place-items:center, so its automatic
+   minimum size is its min-content — the resume panel's side-by-side action
+   row (~409px) widened the whole column to ~438px inside a 390px phone and
+   clipped every full-width child (CTAs, crew buttons, ship panels, swatches,
+   modifier copy) with no discoverable scroll. width:100% + min-width:0 caps
+   the column at the grid area; app.css's max-width:620px still centers it
+   on wide screens, where the cap is inert. */
+.setup-inner {
+	width: 100%;
+	min-width: 0;
+}
+
+/* QA-1 (M4 round 1): safe centering. The grid's place-items:center clips
+   content taller than the scroll area ABOVE the scroll origin, where it is
+   unreachable — and with the resume panel + stacked ship cards the mobile
+   setup overflows for real. Flex + margin:auto centers whenever there is free
+   space and degrades to top-aligned + fully scrollable when there is not. */
+.setup {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.setup-inner {
+	margin: auto;
+}
+
+.setup-title {
+	font-size: clamp(28px, 5.6vmin, 46px);
+}
+
+.setup-crew {
+	margin-top: 2px;
+	gap: 8px;
+	padding: clamp(8px, 1.4vmin, 12px);
+}
+
+.setup-player {
+	gap: 4px;
+	padding: 6px 10px;
+}
+
+.setup-mods {
+	gap: 6px;
+	padding: clamp(8px, 1.4vmin, 11px);
+}
+
+/* Desktop: Launch Match + How to Play share one row. The pair was a few px
+   short of its max-content width under flex-wrap:wrap, wrapping the secondary
+   CTA below the fold; nowrap keeps them side by side. The <=620px block below
+   stacks them full-width instead (nowrap is inert in column direction). */
+.setup-actions {
+	flex-wrap: nowrap;
+}
+
+/* Name inputs clear the 44px touch floor like every other setup control. */
+.setup-name {
+	min-height: 44px;
+}
+
+/* ---------- Narrow layouts ---------- */
+/* Last in the file so these win cascade ties over the base rules above. */
+@media (max-width: 620px) {
+	.setup-resume {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	/* QA-1: stack the resume actions full-width. Side by side, the two lg
+	   buttons carry a ~409px min-content that no phone column can absorb —
+	   stacking keeps the panel (and with it the whole setup column) inside
+	   the viewport. Matches the full-width stacked CTA pattern below. */
+	.setup-resume-actions {
+		flex-direction: column;
+	}
+
+	.setup-resume-btn {
+		width: 100%;
+	}
+
+	/* Full-width stacked CTAs read better than wrapped pills on a phone. */
+	.setup-actions {
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.setup-actions button {
+		width: 100%;
+	}
+
+	/* Center the fixed-width control grids inside the full-width ship cards
+	   (the 4x44px swatch and 3x44px icon grids would otherwise hug the left
+	   edge and leave a dead column on the right). */
+	.setup-swatches,
+	.setup-iconrow {
+		justify-content: center;
+	}
+
+	.inspector-stats {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

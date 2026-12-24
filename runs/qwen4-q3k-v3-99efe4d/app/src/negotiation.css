@@ -1,0 +1,348 @@
+/* ================================================================== */
+/* Space Monopoly — Milestone 7: Orbital Auctions & Direct Asset      */
+/* Trading dialogs, plus the HUD Trade button.                        */
+/*                                                                     */
+/* Kept in its own file because src/app.css sits at the LOC ratchet   */
+/* ceiling. Loaded after the earlier stylesheets from +layout.svelte;  */
+/* being unlayered it wins cascade ties over Tailwind utilities where  */
+/* we intentionally override (dialog controls, bid chips).             */
+/* ================================================================== */
+
+/* ---------- Orbital Auction dialog ---------- */
+
+.auction-headline {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.auction-list-price {
+	font-size: clamp(11px, 1.7vmin, 13px);
+	color: var(--muted-foreground);
+	letter-spacing: 0.04em;
+}
+
+.auction-bid-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+.auction-bid-amount {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(16px, 2.6vmin, 21px);
+	color: var(--foreground);
+	letter-spacing: 0.03em;
+}
+
+.auction-bid-leader {
+	font-size: clamp(11px, 1.8vmin, 13px);
+	color: var(--muted-foreground);
+}
+
+.auction-bidders {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.auction-bidder {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	font-size: clamp(11px, 1.7vmin, 12.5px);
+	color: var(--muted-foreground);
+	background: transparent;
+}
+
+.auction-bidder--active {
+	border-color: var(--accent-foreground);
+	color: var(--foreground);
+	background: color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.auction-bidder--out {
+	opacity: 0.45;
+	text-decoration: line-through;
+}
+
+.auction-bidder-credits {
+	font-variant-numeric: tabular-nums;
+	color: var(--muted-foreground);
+}
+
+/* The pointer-holder marker — disambiguates "to bid" from "leads". */
+.auction-bidder-turn {
+	font-size: 9.5px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--accent-foreground);
+	background: color-mix(in oklab, var(--background) 55%, transparent);
+	border-radius: 999px;
+	padding: 1px 7px;
+}
+
+.auction-controls {
+	display: grid;
+	gap: 10px;
+	margin-top: 2px;
+}
+
+.auction-custom {
+	display: flex;
+	gap: 8px;
+	align-items: stretch;
+}
+
+.auction-custom input {
+	min-width: 0;
+	flex: 1;
+	min-height: 44px; /* touch-friendly at every viewport */
+	padding: 0 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--muted);
+	color: var(--foreground);
+	font-family: var(--font-display);
+	font-size: clamp(13px, 2vmin, 15px);
+	font-variant-numeric: tabular-nums;
+}
+
+.auction-custom input:focus-visible {
+	outline: 2px solid var(--accent-foreground);
+	outline-offset: 1px;
+}
+
+.auction-custom input:disabled {
+	opacity: 0.5;
+}
+
+.auction-hint {
+	font-size: clamp(11px, 1.7vmin, 12.5px);
+	color: var(--muted-foreground);
+	line-height: 1.45;
+}
+
+/* ---------- Trade Offer dialog ---------- */
+
+.trade-section-label {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: clamp(11px, 1.8vmin, 13px);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.trade-recipients {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.trade-recipient {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px; /* touch-friendly at every viewport */
+	padding: 0 14px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted-foreground);
+	font-family: var(--font-display);
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	cursor: pointer;
+	transition:
+		border-color 160ms ease,
+		background 160ms ease,
+		color 160ms ease;
+}
+
+.trade-recipient:hover {
+	border-color: var(--accent-foreground);
+	color: var(--foreground);
+}
+
+.trade-recipient--selected {
+	border-color: var(--accent-foreground);
+	background: color-mix(in oklab, var(--accent) 55%, transparent);
+	color: var(--foreground);
+}
+
+.trade-recipient-credits {
+	font-variant-numeric: tabular-nums;
+	color: var(--muted-foreground);
+}
+
+.trade-rows {
+	display: grid;
+	gap: 10px;
+}
+
+.trade-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.trade-row-label {
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	color: var(--foreground);
+}
+
+.trade-row input[type="number"] {
+	width: 96px;
+	min-height: 44px;
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--muted);
+	color: var(--foreground);
+	font-family: var(--font-display);
+	font-size: clamp(13px, 2vmin, 15px);
+	font-variant-numeric: tabular-nums;
+}
+
+.trade-row input[type="number"]:focus-visible {
+	outline: 2px solid var(--accent-foreground);
+	outline-offset: 1px;
+}
+
+.trade-row input[type="number"]:disabled {
+	opacity: 0.5;
+}
+
+.trade-worlds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-height: 132px;
+	overflow-y: auto;
+	padding: 2px;
+}
+
+.trade-world {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 0 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: transparent;
+	color: var(--muted-foreground);
+	font-size: clamp(11.5px, 1.8vmin, 13px);
+	cursor: pointer;
+	transition:
+		border-color 160ms ease,
+		background 160ms ease,
+		color 160ms ease;
+}
+
+.trade-world input {
+	accent-color: var(--accent-foreground);
+}
+
+.trade-world--selected {
+	border-color: var(--accent-foreground);
+	background: color-mix(in oklab, var(--accent) 45%, transparent);
+	color: var(--foreground);
+}
+
+.trade-world--blocked {
+	opacity: 0.5;
+	cursor: not-allowed;
+	text-decoration: line-through;
+}
+
+.trade-world-price {
+	font-variant-numeric: tabular-nums;
+	color: var(--muted-foreground);
+}
+
+.trade-error {
+	font-size: clamp(11.5px, 1.8vmin, 13px);
+	color: var(--destructive);
+	line-height: 1.45;
+}
+
+/* Review mode: the pending proposal summary. */
+.trade-summary {
+	display: grid;
+	gap: 6px;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: color-mix(in oklab, var(--accent) 30%, transparent);
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	line-height: 1.5;
+	color: var(--foreground);
+}
+
+.trade-summary-line {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.trade-summary-key {
+	color: var(--muted-foreground);
+}
+
+/* Review mode: whose decision it is (hotseat hand-off clarity). */
+.trade-review-note {
+	margin: 10px 0 0;
+	font-size: clamp(11.5px, 1.8vmin, 13px);
+	color: var(--muted-foreground);
+	text-align: center;
+}
+
+.trade-empty {
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+
+/* ---------- HUD Trade button ---------- */
+
+.hud-btn--trade {
+	border-color: var(--accent-foreground);
+	color: var(--foreground);
+	background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+
+.hud-btn--trade:hover {
+	background: color-mix(in oklab, var(--accent) 65%, transparent);
+}
+
+/* ---------- Narrow viewports ---------- */
+
+@media (max-width: 480px) {
+	.auction-bid-row {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+	}
+	.trade-row {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+	}
+	.trade-row input[type="number"] {
+		width: 100%;
+	}
+}

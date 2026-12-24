@@ -1,0 +1,776 @@
+@import "tailwindcss";
+@import "@fontsource/orbitron/500.css";
+@import "@fontsource/orbitron/700.css";
+@import "@fontsource/orbitron/900.css";
+@import "@fontsource/roboto-condensed/500.css";
+@import "@fontsource/roboto-condensed/700.css";
+
+:root {
+	--background: oklch(0.13 0.02 260);
+	--foreground: oklch(0.95 0.01 240);
+	--card: oklch(0.17 0.025 260);
+	--card-foreground: oklch(0.95 0.01 240);
+	--popover: oklch(0.17 0.025 260);
+	--popover-foreground: oklch(0.95 0.01 240);
+	--primary: oklch(0.72 0.16 220);
+	--primary-foreground: oklch(0.13 0.02 260);
+	--secondary: oklch(0.24 0.03 260);
+	--secondary-foreground: oklch(0.92 0.01 240);
+	--muted: oklch(0.22 0.03 260);
+	--muted-foreground: oklch(0.7 0.02 250);
+	--accent: oklch(0.28 0.04 260);
+	--accent-foreground: oklch(0.95 0.01 240);
+	--destructive: oklch(0.62 0.22 25);
+	--destructive-foreground: oklch(0.98 0.01 240);
+	--border: oklch(0.3 0.03 260);
+	--input: oklch(0.3 0.03 260);
+	--ring: oklch(0.72 0.16 220);
+	--radius: 0.625rem;
+	--font-display: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+	--font-board: "Roboto Condensed", ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: calc(var(--radius) + 2px);
+	--radius-xl: calc(var(--radius) + 8px);
+	--font-display: var(--font-display);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+
+	html,
+	body {
+		height: 100%;
+		overflow: hidden; /* the app is a fixed cockpit — zero page scroll */
+	}
+
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family:
+			ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+			sans-serif;
+		/* Deep-space starfield: two nebula washes + three tiled star layers. */
+		background-image:
+			radial-gradient(ellipse 90% 55% at 72% -12%, oklch(0.55 0.18 285 / 0.16), transparent),
+			radial-gradient(ellipse 70% 45% at 8% 112%, oklch(0.7 0.14 220 / 0.1), transparent),
+			radial-gradient(1px 1px at 22px 34px, oklch(0.95 0.02 240 / 0.75), transparent),
+			radial-gradient(1px 1px at 128px 92px, oklch(0.95 0.02 240 / 0.5), transparent),
+			radial-gradient(1.5px 1.5px at 205px 165px, oklch(0.85 0.06 250 / 0.6), transparent),
+			radial-gradient(1px 1px at 64px 205px, oklch(0.95 0.02 240 / 0.4), transparent);
+		background-size:
+			100% 100%,
+			100% 100%,
+			260px 260px,
+			260px 260px,
+			340px 340px,
+			300px 300px;
+		background-attachment: fixed;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* App shell & screen transitions                                      */
+/* ------------------------------------------------------------------ */
+
+.app {
+	position: relative;
+	height: 100dvh;
+	width: 100%;
+	overflow: hidden;
+	animation: screen-in 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes screen-in {
+	from {
+		opacity: 0;
+		transform: scale(0.985);
+	}
+}
+
+.board-region {
+	position: absolute;
+	inset: 0;
+}
+
+/* The HUD lives in the board's reserved center void at every viewport. */
+.hud-region {
+	position: absolute;
+	inset: 12.5%;
+	padding: clamp(2px, 0.8vmin, 8px); /* breathing room from the side columns */
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+	z-index: 20;
+}
+
+.hud-region > * {
+	pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------ */
+/* Board grid & tiles                                                  */
+/* ------------------------------------------------------------------ */
+
+.board {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-columns: repeat(8, 1fr);
+	grid-template-rows: repeat(8, 1fr);
+	gap: clamp(2px, 0.45vmin, 5px);
+	padding: clamp(4px, 0.8vmin, 10px);
+}
+
+.tile {
+	position: relative;
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	border-radius: clamp(4px, 0.9vmin, 9px);
+	border: 1px solid oklch(0.55 0.04 260 / 0.22);
+	background: linear-gradient(160deg, oklch(0.24 0.04 260 / 0.72), oklch(0.16 0.03 260 / 0.88));
+	padding: clamp(2px, 0.55vmin, 6px);
+	transition: box-shadow 200ms ease;
+}
+
+.tile-bar {
+	flex: none;
+	height: clamp(2px, 0.5vmin, 4px);
+	border-radius: 2px;
+	background: var(--accent);
+	opacity: 0.95;
+	box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.tile-head {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1px;
+	margin-top: clamp(1px, 0.4vmin, 4px);
+	min-width: 0;
+}
+
+.tile-icon {
+	flex: none;
+	width: clamp(10px, 2.1vmin, 17px);
+	height: clamp(10px, 2.1vmin, 17px);
+	color: var(--accent);
+	filter: drop-shadow(0 0 4px color-mix(in oklab, var(--accent) 60%, transparent));
+}
+
+/* Small-tile legibility floor (tablet ~91px & phone ~47px tiles — both under
+   the 120px container threshold): zero letter-spacing + bold. Letter-spaced
+   type rasterizes at DPR1 into intra-word gaps that read as mid-word splits
+   (QA-1 tablet, QA-2 mobile). Tiles >=120px wide restore spacing further down. */
+.tile-name {
+	font-family: var(--font-board);
+	font-size: 8px;
+	line-height: 1.2;
+	font-weight: 700;
+	letter-spacing: 0;
+	min-width: 0; /* flex item: allow shrinking below max-content so names wrap, never clip */
+	overflow-wrap: break-word;
+	color: oklch(0.92 0.01 240 / 0.95);
+}
+
+.tile-sub {
+	flex: none;
+	font-size: 7px;
+	line-height: 1.25;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+
+.tile-price {
+	flex: none;
+	font-size: 7.5px;
+	font-weight: 600;
+	color: color-mix(in oklab, var(--accent) 75%, white);
+	letter-spacing: 0.03em;
+}
+
+/* Corner tiles get a stronger presence and themed wells. */
+.tile--corner {
+	border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+	box-shadow: inset 0 0 clamp(10px, 2.4vmin, 22px) color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+/* Corners share the small-tile legibility floor (8px/700/ls 0 — uppercase
+   rasterizes worst); the spaced-uppercase look returns only inside
+   @container (min-width: 120px). */
+.tile--corner .tile-name {
+	text-transform: uppercase;
+}
+
+.tile--earth {
+	background:
+		radial-gradient(circle at 50% 42%, oklch(0.7 0.17 150 / 0.14), transparent 72%),
+		linear-gradient(160deg, oklch(0.24 0.04 260 / 0.72), oklch(0.16 0.03 260 / 0.88));
+}
+
+.tile--wormhole-alpha,
+.tile--wormhole-beta {
+	background:
+		radial-gradient(circle at 50% 45%, oklch(0.6 0.2 280 / 0.18), transparent 70%),
+		linear-gradient(160deg, oklch(0.24 0.04 260 / 0.72), oklch(0.16 0.03 260 / 0.88));
+}
+
+.tile--black-hole {
+	background:
+		radial-gradient(circle at 50% 42%, oklch(0.7 0.18 55 / 0.16), oklch(0.1 0.02 260 / 0.95) 68%),
+		linear-gradient(160deg, oklch(0.2 0.04 260 / 0.8), oklch(0.1 0.02 260 / 0.95));
+}
+
+/* Active player's tile: hull-colored ring so mission control reads at a glance. */
+.tile--active {
+	box-shadow:
+		0 0 0 2px color-mix(in oklab, var(--active-ship, var(--primary)) 75%, transparent),
+		0 0 clamp(8px, 2vmin, 18px) color-mix(in oklab, var(--active-ship, var(--primary)) 40%, transparent);
+}
+
+/* One-shot landing pulse (animated via Web Animations in Tile.svelte). */
+.land-pulse {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	border: 2px solid oklch(0.95 0.01 240 / 0.8);
+	opacity: 0;
+}
+
+/* 2×2 token sub-grid: up to four ships share a tile without overlap. */
+.token-grid {
+	margin-top: auto;
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	grid-template-rows: repeat(2, 1fr);
+	gap: 1px;
+}
+
+.token-slot {
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	min-height: 0;
+}
+
+.token {
+	width: 100%;
+	height: 100%;
+	display: grid;
+	place-items: center;
+	color: var(--ship);
+	will-change: transform;
+}
+
+.token-ship {
+	width: min(82%, 26px);
+	height: min(82%, 26px);
+	filter: drop-shadow(0 0 5px color-mix(in oklab, var(--ship) 80%, transparent));
+}
+
+.token[data-trapped="true"] .token-ship {
+	animation: trapped-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes trapped-pulse {
+	50% {
+		filter: drop-shadow(0 0 10px var(--ship)) brightness(1.45);
+	}
+}
+
+/* Tile typography scales with tile width, not viewport. Narrow tiles stack
+   the icon above the name so long names get the full tile width. */
+@container (min-width: 120px) {
+	.tile-head {
+		flex-direction: row;
+		align-items: center;
+		gap: clamp(3px, 0.6vmin, 6px);
+	}
+
+	.tile-name {
+		font-size: 11.5px;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+	}
+
+	.tile-price,
+	.tile-sub {
+		font-size: 9px;
+	}
+
+	.tile--corner .tile-name {
+		font-size: 12px;
+		letter-spacing: 0.06em;
+	}
+}
+
+@container (max-width: 60px) {
+	.tile-price,
+	.tile-sub {
+		display: none; /* keep the smallest tiles to name + ships */
+	}
+
+	/* Phone-density tiles: condensed type keeps long names on clean lines. */
+	.tile-name {
+		font-size: 7.5px;
+	}
+}
+
+/* Phones: denser board chrome so every space name fits its tile on one or two
+   clean lines. Type legibility is container-driven — see the .tile-name floor. */
+@media (max-width: 480px) {
+	.board {
+		padding: 2px;
+		gap: 1px;
+	}
+
+	.tile {
+		padding: 1px;
+	}
+
+	.setup-count {
+		min-width: 0;
+		padding-inline: 8px;
+		font-size: 12px;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Center void emblem (decorative depth behind the HUD)                */
+/* ------------------------------------------------------------------ */
+
+.void-emblem {
+	position: absolute;
+	inset: 12.5%;
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+	z-index: 10;
+}
+
+.emblem-rings {
+	position: absolute;
+	inset: 6%;
+}
+
+.emblem-rings span {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	border-radius: 50%;
+	border: 1px dashed oklch(0.6 0.06 260 / 0.16);
+	animation: orbit-spin 90s linear infinite;
+}
+
+.emblem-rings span:nth-child(1) {
+	width: 92%;
+	height: 92%;
+}
+
+.emblem-rings span:nth-child(2) {
+	width: 64%;
+	height: 64%;
+	animation-duration: 60s;
+	animation-direction: reverse;
+	border-style: solid;
+	border-color: oklch(0.6 0.06 260 / 0.1);
+}
+
+.emblem-rings span:nth-child(3) {
+	width: 38%;
+	height: 38%;
+	animation-duration: 40s;
+}
+
+@keyframes orbit-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.emblem-core {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	opacity: 0.55;
+}
+
+.emblem-icon {
+	width: clamp(22px, 4vmin, 34px);
+	height: clamp(22px, 4vmin, 34px);
+	color: oklch(0.7 0.12 250);
+}
+
+.emblem-title {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(10px, 1.8vmin, 15px);
+	letter-spacing: 0.32em;
+	text-transform: uppercase;
+	color: oklch(0.75 0.05 250);
+}
+
+/* ------------------------------------------------------------------ */
+/* HUD                                                                 */
+/* ------------------------------------------------------------------ */
+
+.hud-card {
+	width: min(100%, 560px);
+	max-height: 100%;
+	overflow-y: auto;
+	background: oklch(0.14 0.03 260 / 0.86);
+	backdrop-filter: blur(10px);
+	border-color: oklch(0.55 0.05 260 / 0.3);
+	box-shadow:
+		0 14px 44px oklch(0.05 0.02 260 / 0.55),
+		0 0 26px oklch(0.72 0.16 220 / 0.09);
+}
+
+.hud-body {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(6px, 1.4vmin, 12px);
+	padding: clamp(10px, 2vmin, 18px);
+}
+
+.hud-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.hud-player {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 5px 12px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--ship) 45%, transparent);
+	background: color-mix(in oklab, var(--ship) 12%, transparent);
+	color: var(--ship);
+	font-weight: 700;
+	font-size: clamp(12px, 1.9vmin, 14px);
+}
+
+.hud-player-icon {
+	width: 15px;
+	height: 15px;
+	filter: drop-shadow(0 0 4px var(--ship));
+}
+
+.hud-credits {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 0.85em;
+	color: oklch(0.9 0.02 240 / 0.85);
+	letter-spacing: 0.04em;
+}
+
+.hud-trap {
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	font-size: 10px;
+}
+
+.hud-quit {
+	margin-left: auto;
+	color: var(--muted-foreground);
+}
+
+.hud-dice {
+	display: flex;
+	align-items: center;
+	gap: clamp(8px, 1.6vmin, 14px);
+	will-change: transform;
+}
+
+.die {
+	width: clamp(34px, 6.4vmin, 52px);
+	aspect-ratio: 1;
+	flex: none;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: repeat(3, 1fr);
+	/* Padding must be absolute: a % padding resolves against the (wide)
+	   containing block under global border-box, which inflated the die and
+	   collapsed the pip grid to ~0px. Scale it to the die's own clamp instead. */
+	padding: clamp(5px, 1.1vmin, 9px);
+	border-radius: 10px;
+	border: 1px solid oklch(0.55 0.05 260 / 0.4);
+	background: linear-gradient(150deg, oklch(0.28 0.04 260), oklch(0.15 0.03 260));
+	box-shadow:
+		inset 0 1px 0 oklch(0.9 0.02 240 / 0.1),
+		0 3px 10px oklch(0.05 0.02 260 / 0.5);
+}
+
+.die--empty {
+	opacity: 0.45;
+}
+
+.pip {
+	border-radius: 50%;
+}
+
+.pip--on {
+	width: 58%;
+	height: 58%;
+	align-self: center;
+	justify-self: center;
+	background: var(--primary);
+	box-shadow: 0 0 7px oklch(0.72 0.16 220 / 0.85);
+}
+
+.hud-sum {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(16px, 3vmin, 24px);
+	color: oklch(0.9 0.02 240);
+	letter-spacing: 0.05em;
+	min-width: 2ch;
+	text-shadow: 0 0 12px oklch(0.72 0.16 220 / 0.5);
+}
+
+.hud-sum--empty {
+	opacity: 0.35;
+	text-shadow: none;
+}
+
+.hud-log {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-height: calc(3 * 1.45em);
+	font-size: clamp(10.5px, 1.7vmin, 12.5px);
+	color: var(--muted-foreground);
+}
+
+.hud-log-line:first-child {
+	color: oklch(0.88 0.02 240 / 0.92);
+	font-weight: 600;
+}
+
+.hud-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.hud-btn {
+	min-height: 44px; /* touch-friendly at every viewport */
+	font-family: var(--font-display);
+	font-weight: 500;
+	letter-spacing: 0.05em;
+}
+
+.hud-btn--roll {
+	flex: 1 1 170px;
+	box-shadow: 0 0 18px oklch(0.72 0.16 220 / 0.35);
+}
+
+.hud-btn--fuel {
+	flex: 1 1 130px;
+	border-color: oklch(0.7 0.18 55 / 0.5);
+	color: oklch(0.85 0.12 55);
+}
+
+.hud-btn--end {
+	flex: 1 1 100%;
+}
+
+.btn-icon {
+	width: 16px;
+	height: 16px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Setup screen                                                        */
+/* ------------------------------------------------------------------ */
+
+.setup {
+	height: 100%;
+	display: grid;
+	place-items: center;
+	padding: clamp(16px, 4vmin, 40px);
+	overflow-y: auto;
+}
+
+.setup::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	background:
+		radial-gradient(circle at 50% 40%, transparent 26%, oklch(0.6 0.14 280 / 0.05) 27%, transparent 29%),
+		radial-gradient(circle at 50% 40%, transparent 38%, oklch(0.6 0.14 280 / 0.04) 39%, transparent 41%);
+}
+
+.setup-inner {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: clamp(14px, 2.6vmin, 22px);
+	max-width: 620px;
+	text-align: center;
+}
+
+.setup-kicker {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: clamp(10px, 1.7vmin, 12px);
+	letter-spacing: 0.42em;
+	text-transform: uppercase;
+	color: var(--primary);
+	text-shadow: 0 0 14px oklch(0.72 0.16 220 / 0.6);
+}
+
+.setup-title {
+	font-family: var(--font-display);
+	font-weight: 900;
+	font-size: clamp(30px, 7.2vmin, 58px);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	line-height: 1.05;
+	background: linear-gradient(180deg, oklch(0.97 0.01 240), oklch(0.75 0.09 230));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	filter: drop-shadow(0 0 22px oklch(0.72 0.16 220 / 0.35));
+}
+
+.setup-tag {
+	max-width: 46ch;
+	font-size: clamp(12.5px, 2vmin, 15px);
+	line-height: 1.55;
+	color: var(--muted-foreground);
+}
+
+.setup-crew {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	margin-top: clamp(4px, 1vmin, 10px);
+	padding: clamp(14px, 2.4vmin, 22px);
+	border-radius: var(--radius-lg);
+	border: 1px solid oklch(0.55 0.05 260 / 0.28);
+	background: oklch(0.16 0.03 260 / 0.65);
+	backdrop-filter: blur(8px);
+	width: min(100%, 460px);
+}
+
+.setup-label {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 11px;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.setup-counts {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 10px;
+	width: 100%;
+}
+
+.setup-count {
+	width: 100%;
+	min-height: 44px;
+	font-family: var(--font-display);
+	font-weight: 500;
+	letter-spacing: 0.04em;
+}
+
+.setup-ships {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+
+.setup-ship {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 12px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--ship) 45%, transparent);
+	background: color-mix(in oklab, var(--ship) 11%, transparent);
+	color: var(--ship);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.setup-ship-icon {
+	width: 13px;
+	height: 13px;
+	filter: drop-shadow(0 0 4px var(--ship));
+}
+
+.setup-launch {
+	min-height: 48px;
+	min-width: min(100%, 260px);
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 15px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	box-shadow: 0 0 26px oklch(0.72 0.16 220 / 0.4);
+}
+
+.setup-hint {
+	font-size: 11.5px;
+	color: oklch(0.6 0.02 250);
+	max-width: 52ch;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: every animation gets an instant, non-animated twin. */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}

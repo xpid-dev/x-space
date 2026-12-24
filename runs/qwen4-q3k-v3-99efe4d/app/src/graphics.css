@@ -1,0 +1,188 @@
+/* ================================================================== */
+/* Space Monopoly — Milestone 5: Enhanced Visuals.                     */
+/*                                                                     */
+/* The canvas starfield backdrop, the dedicated space-event effects    */
+/* (wormhole warp streak, Black Hole vortex, Earth flyby grant badge), */
+/* the tile-stepping thruster glow, and the HUD graphics toggle. All   */
+/* of it mounts only while `graphics.effective === "enhanced"` — under  */
+/* prefers-reduced-motion the store collapses to Classic and none of    */
+/* these rules ever apply. app.css / economy.css / cockpit.css sit at   */
+/* the LOC ratchet ceiling, so new styles live here.                    */
+/* ================================================================== */
+
+/* ---------- Animated space backdrop ---------- */
+/* Canvas 2D parallax starfield + nebula wash, behind the tile grid.    */
+/* Absolutely positioned (out of grid flow) so it covers the board's    */
+/* padding box; tiles' translucent gradients let the stars breathe      */
+/* through the gaps without touching legibility.                        */
+.starfield {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	pointer-events: none;
+}
+
+/* ---------- Effects layer ---------- */
+/* Above the tiles (z 15) and below the center HUD (z 20): every effect  */
+/* lands on a perimeter tile, never over the command deck. Purely        */
+/* decorative — pointer-events off so tiles stay survey targets.         */
+.fx-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 15;
+	pointer-events: none;
+}
+
+/* ---------- Wormhole Warp ---------- */
+/* A hyperspace streak along the 7↔21 diagonal plus an arrival flash.   */
+/* Geometry (left/top/width) is set inline by EffectsLayer; the         */
+/* transform/opacity lifecycle runs on the Web Animations API.           */
+.fx-warp {
+	position: absolute;
+	height: 4px;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		oklch(0.82 0.14 220) 28%,
+		oklch(0.96 0.01 240) 50%,
+		oklch(0.72 0.2 285) 72%,
+		transparent
+	);
+	box-shadow:
+		0 0 14px oklch(0.72 0.16 220 / 0.85),
+		0 0 42px oklch(0.6 0.2 285 / 0.6);
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+.fx-flash {
+	position: absolute;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		oklch(0.92 0.09 220 / 0.9),
+		oklch(0.68 0.18 285 / 0.4) 45%,
+		transparent 72%
+	);
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+/* ---------- Black Hole Pull ---------- */
+/* Counter-rotating conic rings masked into annuli around a pulsing     */
+/* event-horizon core. The spin/pulse are CSS keyframes (decorative,    */
+/* gated by the Enhanced mount); the scale/opacity lifecycle is WAAPI   */
+/* and removes the element when it finishes.                            */
+.fx-vortex {
+	position: absolute;
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+.fx-vortex-ring {
+	position: absolute;
+	inset: 0;
+	border-radius: 50%;
+	background: conic-gradient(
+		from 0deg,
+		transparent 0%,
+		oklch(0.72 0.2 285 / 0.95) 10%,
+		transparent 28%,
+		oklch(0.72 0.16 220 / 0.85) 52%,
+		transparent 70%,
+		oklch(0.8 0.16 300 / 0.75) 86%,
+		transparent 100%
+	);
+	mask: radial-gradient(circle, transparent 50%, black 56%, black 74%, transparent 80%);
+	-webkit-mask: radial-gradient(circle, transparent 50%, black 56%, black 74%, transparent 80%);
+	animation: vortex-spin 1.5s linear infinite;
+}
+
+.fx-vortex-ring--rev {
+	inset: 11%;
+	animation-direction: reverse;
+	animation-duration: 1.05s;
+	opacity: 0.85;
+}
+
+.fx-vortex-core {
+	position: absolute;
+	inset: 32%;
+	border-radius: 50%;
+	background: radial-gradient(
+		circle,
+		oklch(0.08 0.02 260) 30%,
+		oklch(0.35 0.12 285 / 0.65) 62%,
+		transparent 100%
+	);
+	box-shadow: 0 0 16px oklch(0.6 0.2 285 / 0.75);
+	animation: vortex-pulse 0.85s ease-in-out infinite;
+}
+
+@keyframes vortex-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes vortex-pulse {
+	50% {
+		transform: scale(1.3);
+	}
+}
+
+/* ---------- Earth Flyby ---------- */
+/* The Mission Grant badge floats up over Earth. The amount is the      */
+/* move's actual grant (200 bare, 400 on a Wormhole Beta flyby) —       */
+/* EffectsLayer renders it, never a hard-coded string.                  */
+.fx-grant {
+	position: absolute;
+	padding: 5px 13px;
+	border-radius: 999px;
+	border: 1px solid oklch(0.85 0.14 85 / 0.65);
+	background: linear-gradient(160deg, oklch(0.28 0.07 85 / 0.95), oklch(0.18 0.05 85 / 0.95));
+	color: oklch(0.92 0.14 90);
+	font-family: var(--font-display);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	box-shadow:
+		0 6px 16px oklch(0.05 0.02 260 / 0.55),
+		0 0 18px oklch(0.85 0.14 85 / 0.4);
+	opacity: 0;
+	will-change: transform, opacity;
+}
+
+/* ---------- Tile-stepping thruster glow ---------- */
+/* Enhanced stepping marks the token `data-stepping`; the hull glow      */
+/* intensifies while the chain runs (classic HUD keeps the baseline      */
+/* drop-shadow untouched).                                               */
+.token[data-stepping="true"] .token-ship {
+	filter: drop-shadow(0 0 9px var(--ship)) brightness(1.35) saturate(1.2);
+}
+
+/* ---------- HUD graphics toggle ---------- */
+/* aria-pressed doubles as the visual state: Enhanced lights the icon    */
+/* in the command cyan; reduced motion disables it with an explanatory   */
+/* title (see Hud.svelte copy).                                          */
+.hud-graphics[aria-pressed="true"] {
+	color: oklch(0.85 0.12 220);
+}
+
+.hud-graphics[aria-pressed="true"] svg {
+	filter: drop-shadow(0 0 6px oklch(0.72 0.16 220 / 0.85));
+}
+
+.hud-graphics:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.hud-graphics:disabled svg {
+	filter: none;
+}
