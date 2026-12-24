@@ -1,0 +1,34 @@
+{
+  "verdict": "pass",
+  "summary": "Re-audit after remediation round 1: the blocking QA-1 AI profile chip overflow is fixed (measured overflow 0px on desktop/tablet/mobile vs +56/+55/+0 before, confirmed visually in a post-fix capture and by an independent viewport sweep), no new regressions were introduced, and the two prior minor polish notes (below-fold Launch CTA at 3-4 players, tiny/dim hull-color owner badges) persist but remain non-blocking.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "desktop,tablet,mobile",
+      "symptom": "With 3-4 players the primary 'Launch Match' CTA (and 'How to Play') sit below the fold with no sticky action bar; on desktop/tablet the second row of ship cards even clips the Human/AI Pilot buttons mid-control at the fold line. At 3 players on desktop and tablet the third ship card leaves a dead empty grid cell beside it. Unchanged by the round-1 remediation, as expected (it was not in scope).",
+      "stepsToReproduce": [
+        "Open Setup at 1440x900, 768x1024, or 390x844.",
+        "Select 3 or 4 players.",
+        "Note the Launch Match button position relative to the viewport without scrolling.",
+        "At 3 players, observe the empty grid cell next to Ship 3 on desktop/tablet."
+      ],
+      "expected": "The launch CTA is reachable without scrolling, or a sticky action bar keeps it visible for 3-4 player rosters; the ship-card grid has no dead cell with an odd card count.",
+      "observed": "Desktop reviewers found zero CTA pixels inside the viewport at 3-4 players (clipped button slivers at y~889-899 instead) and a ~236x260px empty grid cell at 3 players; tablet reviewers found the CTA ~130-190px below the fold with the modifiers panel cut mid-row and a ~222x318px dead cell at 3 players; mobile reviewers measured the CTA ~265px below the fold (reachable via the inner .setup scroller, verified functional).",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-3-players.png, desktop-03-4-players.png, tablet-02-3-players.png, tablet-03-4-players.png, mobile-03-4-players.png plus per-viewport subagent pixel measurements"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Hull-color owner badges are the smallest type on screen (10px/700, ~5x8px glyph) and claimed swatches at opacity 0.3 read muddy (dimmed lime -> olive, dimmed cyan -> navy) rather than unmistakably 'in use'; contrast passes AA (~6.8-6.9:1 measured) but the indicators sit near the legibility floor and rely on the tiny badge plus a white ring to convey state.",
+      "stepsToReproduce": [
+        "Open Setup and select 4 players.",
+        "Inspect the hull swatch grids on ship cards for the small owner numerals and dimmed claimed colors at arm's length."
+      ],
+      "expected": "Taken-color indicators are comfortably legible and unmistakably marked as in-use (e.g. slightly larger badge, chip background, or a strikethrough/dot on claimed swatches).",
+      "observed": "Badges measure 10px/700 muted-gray numerals (~6.8:1 contrast, AA pass); claimed swatches use opacity 0.3 alone. All three viewport reviewers independently flagged both as polish items; swap logic itself verified correct in every state.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-03-4-players.png, desktop-05-hull-color-2-for-player-1-wo.png, tablet-03-4-players.png; src/cockpit.css badge/swatch rules; per-viewport subagent contrast measurements"
+    }
+  ]
+}

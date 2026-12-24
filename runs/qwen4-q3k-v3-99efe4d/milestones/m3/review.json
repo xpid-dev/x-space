@@ -1,0 +1,46 @@
+{
+  "verdict": "approve",
+  "summary": "The sole blocking finding REV-1 is correctly remediated — rematch() now caches the last StartOptions (#lastOptions) and replays them, with layered regression coverage (store unit tests, desktop+mobile E2E guard, defects.json entry); all 112 affected unit tests pass and the prior suggestions remain non-blocking.",
+  "findings": [
+    {
+      "id": "REV-1-RESOLVED",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:329",
+      "description": "REMEDIATED (was blocking): rematch() now calls this.start(this.#playerCount, this.#lastOptions ?? {}) and start() caches opts, so names, ships, and Fast-Pace Modifiers survive consecutive rematches. Verified statically and by re-running the affected unit suites: src/lib/stores/game.test.ts asserts roster/modifier survival across consecutive rematches and that a fresh start() replaces the cache; tests/e2e/economy.spec.ts 'Rematch preserves the roster, hulls, and modifiers (REV-1)' exercises the full path at desktop+mobile with all referenced testids present in components (name-N, swatch-i-k, mod-<key>, liquidation-dialog, victory-modal, rematch, hud-player-name, activity-log); defects.json registers the permanent guard. No residual defect found.",
+      "evidence": "git show 44e8be4; npx vitest run src/lib/stores/game.test.ts src/lib/engine/game.test.ts src/lib/engine/cards.test.ts src/lib/engine/economy.test.ts -> 4 files, 112 tests passed. Note: the one-shot setup seam (#setupSeamRead) is intentionally cached and re-applied on rematch, which is correct for the E2E guard's bankruptcy setup; quit() leaves #lastOptions cached but that is unreachable outside a match."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:250",
+      "description": "Still open from round 1 (non-blocking): when a ship trapped in the Black Hole waits on a non-doubles roll, the store computes landed = (before.position + dice sum) % BOARD_SIZE even though the engine does not move the ship, so a false lastMove.warped can emit a 'Warped to <space>' log line alongside the correct 'Gravity holds' line. Cosmetic view-layer bookkeeping; engine state is unaffected.",
+      "evidence": "roll(): const landed = (before.position + dice[0] + dice[1]) % BOARD_SIZE; ... warped: mover.position !== landed; describeRoll: if (warped) lines.push(`Warped to ${getSpace(after.position).name}`)."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/cards.ts:104",
+      "description": "Still open from round 1 (non-blocking): Wormhole Rift card copy ('A unstable rift flings you to Wormhole Alpha') misdescribes the net effect — the corner rule immediately warps the ship to Wormhole Beta and the traversal awards the Earth grant — and contains a grammar slip ('A' -> 'An').",
+      "evidence": "cards.ts wormhole-rift text vs game.test.ts 'Wormhole Rift lands on Wormhole Alpha and warps to Beta' (position 21, +200 grant); moveShip corner case 'wormhole-alpha': position = 21."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/cards.spec.ts:92",
+      "description": "Still open from round 1 (non-blocking): leftover draft reasoning comments ('P0 [2,4] -> 6? No: ...') committed inside the Subspace Transmission test. The final dice are correct; only the abandoned exploratory comments should be cleaned up.",
+      "evidence": "tests/e2e/cards.spec.ts lines ~92-95 contain discarded alternatives above the actual assertion path."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/components/board/Token.svelte:22",
+      "description": "Still open from round 1 (non-blocking): opening Help unmounts/remounts Board and Hud, resetting Token's consumed-nonce and Hud's seenNonce, so the last move's animation replays once on return. Purely cosmetic; engine state intact per help.spec.ts.",
+      "evidence": "Token.svelte: let consumed = -1 with a $effect that animates when move.nonce !== consumed; +page.svelte swaps view 'board' -> 'help' -> 'board'."
+    }
+  ]
+}

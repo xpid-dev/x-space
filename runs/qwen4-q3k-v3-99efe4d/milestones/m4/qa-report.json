@@ -1,0 +1,59 @@
+{
+  "verdict": "pass",
+  "summary": "Re-run QA after remediation round 1 confirms the blocking mobile resume-screen overflow (QA-1) is fully fixed at 390x844 (setup column now 364px wide, all controls contained, verified numerically and visually), with zero JS errors, zero overflow, and zero blocked clicks across all three viewports; four previously-reported minor polish issues (resume-banner text truncation on desktop/tablet, duplicate hull colors allowed, 42px liquidation buttons, low-contrast disabled Pay button) persist but remain non-blocking.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "On the Setup resume prompt (desktop and tablet), the match summary text is still clipped mid-word ('2-player match · Rou…'), hiding the round number and player names; the 'MISSION IN PROGRESS' label wraps to two lines in the squeezed copy column.",
+      "stepsToReproduce": [
+        "At 1440x900 (or 768x1024) with a saved match, reload to the Setup screen",
+        "Read the resume banner summary line"
+      ],
+      "expected": "The resume summary shows the full match description (player count, round, names) legibly.",
+      "observed": "Summary truncates with an ellipsis: measured scrollWidth 306px in a 153px box on tablet; desktop shows identical 'Rou…' truncation. Banner now aligns with the setup column (fixed side effect of QA-1 remediation), but the text clip remains because the two lg buttons consume ~400px of the 620px panel.",
+      "evidence": ".harness/qa-scratch/verify-resume-banner.mjs output (textClipped: true on both desktop and tablet); .harness/qa-scratch/shots/rerun-desktop-resume.png, rerun-tablet-resume.png (note: these captures landed mid screen-in fade; the settled .harness/qa-scratch/shots/desktop-04-resume-prompt.png shows the same truncation at full brightness)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup still allows two or more players to pick the same hull color with no warning, dedupe, or 'taken' indication; with all ships defaulting to the same rocket icon, duplicate color + icon produces visually identical tokens on the board.",
+      "stepsToReproduce": [
+        "On the Setup screen, select 2+ players",
+        "Give Player 1 the same hull color as Player 2 (e.g., pink) without changing icons",
+        "Launch the match and compare the two ship tokens"
+      ],
+      "expected": "Either prevent duplicate hull colors (disable/mark taken swatches, or auto-swap) or warn the player, so board tokens remain unambiguous.",
+      "observed": "Verified live: clicking Player 2's swatch after Player 1 picked pink leaves both swatches aria-pressed=true with no conflict cue (SetupScreen.svelte swatch handler sets colors[i] unconditionally). Filmstrip shots desktop/tablet-05 and -06 show duplicate defaults selected with no indication.",
+      "evidence": ".harness/qa-scratch/verify-dead-controls.mjs output ('clicked: Hull color 1 for player 2 after: [{pressed:true},{pressed:true}]'); .harness/qa-probe/filmstrip/desktop-05-hull-color-2-for-player-1.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "In the Liquidation dialog, the per-property Sell/Mortgage row buttons still render 42px tall, below the 44px touch-target floor (they only appear once a debtor holds property).",
+      "stepsToReproduce": [
+        "At 390x844, drive a match where a player with property owes unpayable rent (e.g., ?dice=1,1&setup={\"credits\":[5,1500],\"positions\":[25,0],\"own\":[[0,1],[1,27]]})",
+        "Open the Liquidation dialog and measure the 'Mortgage +30 CR' row buttons"
+      ],
+      "expected": "All interactive controls meet the ≥44px touch-target floor at mobile size.",
+      "observed": "Re-measured live after remediation: [{'text':'Mortgage +30 CR','w':109,'h':42}] — unchanged from the previous round.",
+      "evidence": ".harness/qa-scratch/verify-liq.mjs re-run output against the post-remediation build"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The disabled 'Pay N CR' button in the Liquidation dialog (cyan primary at opacity 0.5 with dark text) still reads as dark-teal-on-dark and looks broken/unstyled rather than deliberately disabled; pre-roll dice render as blank panels plus a bare '—' dash with no 'awaiting roll' hint.",
+      "stepsToReproduce": [
+        "Trigger a liquidation where credits < debt so 'Pay' is disabled (e.g., the bankruptcy seed in QA-4)",
+        "Also observe the HUD dice area before the first roll of a turn"
+      ],
+      "expected": "Disabled actions have a clearly legible muted treatment, and empty dice show an intentional 'awaiting roll' affordance.",
+      "observed": "Re-measured live: disabled Pay button computes opacity 0.5, background oklch(0.72 0.16 220) (cyan) with text oklch(0.13 0.02 260) (near-black) — unchanged from the previous round.",
+      "evidence": ".harness/qa-scratch/verify-dead-controls.mjs output ('pay button: {\"text\":\"Pay 50 CR\",\"disabled\":true,\"opacity\":\"0.5\",...}'); .harness/qa-scratch/shots/desktop-07-liquidation.png"
+    }
+  ]
+}

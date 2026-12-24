@@ -1,0 +1,180 @@
+/* ------------------------------------------------------------------ */
+/* Milestone 6 — AI Pilot chrome: setup seat controllers, HUD AI      */
+/* indicator + speed toggle, locked-dialog note, Help section icon.   */
+/* Kept in its own file: app/economy/cockpit sit at the LOC ratchet.  */
+/* ------------------------------------------------------------------ */
+
+/* ---------- Setup: per-seat Human / AI controller ---------- */
+
+.setup-controller {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 2px;
+}
+
+.setup-controller-toggle {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+}
+
+/* Seat toggle buttons clear the 44px touch floor like every other setup
+   control (the shadcn sm size is below it). */
+.setup-controller-toggle button {
+	min-height: 44px;
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 12px;
+	letter-spacing: 0.05em;
+}
+
+.setup-controller-toggle .btn-icon {
+	width: 14px;
+	height: 14px;
+}
+
+/* The ship card is the size container for the profile-chip grid (QA-1, M6):
+   at the default ~190px card width the two chips cannot sit side by side —
+   "CONSERVATIVE" is an unbreakable uppercase word (~129px min-content in
+   11px Orbitron) — so 1fr tracks overflowed the card by ~55px onto the
+   neighbour. Stack by default; side-by-side only when the card is wide
+   enough for both chips' min-content (2 x ~129px + gap). */
+.setup-player {
+	container-type: inline-size;
+}
+
+/* Strategy profile chips — visible only while the seat flies an AI. */
+.setup-profiles {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 6px;
+}
+
+@container (min-width: 290px) {
+	.setup-profiles {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+.setup-profile {
+	min-height: 44px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	border: 1px solid oklch(0.55 0.05 260 / 0.35);
+	background: oklch(0.13 0.02 260 / 0.7);
+	color: var(--muted-foreground);
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition:
+		border-color 140ms ease,
+		color 140ms ease,
+		box-shadow 140ms ease;
+}
+
+.setup-profile:hover {
+	border-color: oklch(0.72 0.16 220 / 0.5);
+	color: var(--foreground);
+}
+
+.setup-profile--on {
+	border-color: var(--primary);
+	color: var(--primary);
+	box-shadow: 0 0 12px oklch(0.72 0.16 220 / 0.35);
+}
+
+/* All-AI spectator hint under the ship cards. */
+.setup-spectate {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 8px 14px;
+	border-radius: 999px;
+	border: 1px solid oklch(0.72 0.16 220 / 0.4);
+	background: oklch(0.72 0.16 220 / 0.08);
+	color: var(--primary);
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-align: center;
+}
+
+.setup-spectate-icon {
+	width: 15px;
+	height: 15px;
+	flex: none;
+	filter: drop-shadow(0 0 5px oklch(0.72 0.16 220 / 0.7));
+}
+
+/* ---------- HUD: AI indicator + speed toggle ---------- */
+
+.hud-ai-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	border: 1px solid oklch(0.72 0.16 220 / 0.5);
+	background: oklch(0.72 0.16 220 / 0.12);
+	color: var(--primary);
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+
+.hud-ai-badge-icon {
+	width: 11px;
+	height: 11px;
+}
+
+/* The speed gauge reads as an active system control (vs. ghost toggles). */
+.hud-ai-speed {
+	color: var(--primary);
+}
+
+.hud-ai-speed[aria-pressed="true"] {
+	background: oklch(0.72 0.16 220 / 0.14);
+	box-shadow: 0 0 10px oklch(0.72 0.16 220 / 0.4);
+}
+
+/* ---------- Locked decision dialogs (AI turn) ---------- */
+
+.dialog-ai-note {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 12px;
+	border-radius: 8px;
+	border: 1px dashed oklch(0.72 0.16 220 / 0.45);
+	background: oklch(0.72 0.16 220 / 0.07);
+	color: var(--primary);
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+/* While locked, the action row dims so the note reads as the live state. */
+.dialog-panel:has(.dialog-ai-note) .dialog-actions {
+	opacity: 0.55;
+}
+
+/* ---------- Help: AI Pilots section ---------- */
+
+.help-h2-icon {
+	width: 16px;
+	height: 16px;
+	vertical-align: -2px;
+	margin-right: 6px;
+	color: var(--primary);
+	filter: drop-shadow(0 0 5px oklch(0.72 0.16 220 / 0.6));
+}

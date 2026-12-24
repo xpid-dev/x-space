@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "M8 refactor is a verbatim, behavior-preserving decomposition of engine/stores/persistence with strengthened (not weakened) tests, meaningful 128-match stress and mid-auction/mid-trade migration coverage; all gates (determinism, arch boundaries, ratchet, lint, svelte-check, 300 vitest tests) pass clean.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/stores/game-seams.ts:20",
+      "description": "parseDiceFaces and parseCardIds are exported but only consumed within the module; consider dropping the export keyword to keep the seam API surface minimal.",
+      "evidence": "grep shows no external importers of parseDiceFaces/parseCardIds outside game-seams.ts itself."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/stores/persistence.ts",
+      "description": "Handoff notes app.css/economy.css/cockpit.css and the largest test files remain above the 450-line soft goal (max-file-loc ratchet currently 776, out of scope per handoff). Fine for this milestone, but worth scheduling before v1.0 if the soft floor is ever tightened.",
+      "evidence": "check-ratchet.mjs passes at initialMax baseline; handoff.md explicitly defers CSS/test decomposition as optional polish."
+    }
+  ]
+}

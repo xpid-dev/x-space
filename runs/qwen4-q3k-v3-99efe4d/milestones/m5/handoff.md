@@ -1,0 +1,20 @@
+# Handoff — Milestone 5 (Optional Enhanced Graphics)
+
+## Architecture
+- View-only; engine + SaveEnvelope untouched. `stores/graphics.svelte.ts`: `GraphicsStore` — `mode` (`classic|enhanced`), `reducedMotion`, `effective = reducedMotion ? "classic" : mode`; `detectDefaultGraphics()` (cores ≥4 + WebGL + Canvas2D); cached+released WebGL probe (`WEBGL_lose_context`); `createGraphicsStore(host)` seam + browser singleton. Preference key `x-space/graphics/v1` lives BESIDE the save (like mute) so mid-game toggle is zero-state-loss.
+- `board/motion.ts` (pure): `stepPath(from,to)` clockwise wrap-safe ring (≤28); `landingEffects(move, trapped)` → warp/vortex/flyby. **`warped` alone is untrustworthy** (a trapped ship that fails to move reports `warped:true`) — warp requires `move.from !== move.to`.
+- `board/Starfield.svelte`: Canvas2D 3-layer parallax (STAR_CAP 240, DPR_CAP 1.5, pre-rendered nebula), ResizeObserver, pauses on `visibilitychange`, full rAF/listener teardown. `board/EffectsLayer.svelte`: WAAPI warp streak + launch/arrival glow, Black-Hole vortex, flyby badge — keyed to `lastMove.nonce`, module `seenNonce` (no remount replay), teardown registry. `board/Token.svelte`: enhanced per-tile chained steps / warp flicker (no stepping) / classic FLIP; `Chain` fires `game.endAnimation()` exactly once (no `data-animating` wedge). `Hud.svelte`: graphics toggle beside mute (disabled+explained under reduced-motion). **New styles → `src/graphics.css`** (app/economy/cockpit at ratchet ceiling), imported in +layout.svelte.
+
+## Invariants & gotchas
+- **Hull colors are unique per crew (QA-1, M5 r1):** the 4-slot `colors` array stays unique at all moments — `pickColor` swaps with any slot (out-of-crew slots are silent reserves, so crew growth never collides); only owners `< crew` get dimmed + `data-claimed-by` badges (no phantom reserve badges). `game.start()` runs exported pure `normalizeShips()` (duplicate → first unused `DEFAULT_SHIPS` color) before `createGame`, caching the normalized roster so rematch replays stay unique. Legacy pre-fix saves may still carry duplicates on resume (intentional boundary — no new match can).
+- OS reduced-motion outranks the persisted choice (choice preserved underneath). Effects mount only when `effective === "enhanced"`; Board carries `data-graphics`/`data-graphics-mode`.
+- **Warp streak anchors at the wormhole ENTRY (opposite corner of `move.to`), not `move.from`** — else Earth→Alpha→Beta collapses to a vertical column (`warp-streak-wrong-anchor`). **Flyby badge anchors at the tile TOP edge** so it never covers "Earth (GO)" (`flyby-badge-covers-label`).
+- **Badge renders `move.grant` (200/400), never hard-coded**; grant is a move property (`RollResolution.grant`), never a credits diff. E2E seams: `data-fx`, `data-fx-amount`, `data-step-path`, `data-warp`, `data-stepping`. Match only `[data-state="open"]` dialogs; no `setTimeout`/`waitForTimeout` in tests.
+
+## Tests
+- vitest 184 (+5 hull-uniqueness in game.test.ts; balance sim unchanged — 2P median 126/p90 143, 4P 243/277). Playwright 124 = 120 + 2 setup QA-1 tests (swap/unique tokens + reserve phantom-claim guard; desktop + mobile). defects.json = 11 (+`duplicate-hull-colors`, check `-g "QA-1"`). `npm run verify` bare before commit; M5 board/effect shots → `.impeccable/review/m5/` via `.impeccable/scratch/m5-shots.mjs`.
+
+## Next session
+- M5 reviewed PASS (board/warp/flyby @ 1440×900 / 768×1024 / 390×844); impeccable detector clean after softening the dice-land easing to ease-out-quint. No engine or dependency changes.
+- M5 r1 remediation: QA-1 duplicate hull colors fixed (UI swap + `normalizeShips`); permanent check `npx vitest run src/lib/stores/game.test.ts && npm run build && npx playwright test tests/e2e/setup.spec.ts -g "unique"`.
+- Non-blocking advisories: HUD icon buttons measure ~43px (`h-11 w-11`, consistent with pre-existing mute/help/quit); vortex re-fires on every trapped roll at tile 14 (intended flavor); thruster-escape landings on 14 (not trapped) show no vortex (landingEffects guard).

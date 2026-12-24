@@ -1,0 +1,135 @@
+{
+  "generatedAt": "2026-12-24T08:24:18.841Z",
+  "churn": {
+    "base": "8792380e347806197cbc56d027ae3b5447bc22c4",
+    "head": "f9c16258c7bb33ac3bf0ace55f52221fd052d931",
+    "filesChanged": 19,
+    "linesAdded": 2068,
+    "linesRemoved": 24,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/graphics.spec.ts",
+        "added": 386,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/EffectsLayer.svelte",
+        "added": 249,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Token.svelte",
+        "added": 191,
+        "removed": 17
+      },
+      {
+        "path": "src/lib/components/board/Starfield.svelte",
+        "added": 199,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphics.test.ts",
+        "added": 195,
+        "removed": 0
+      },
+      {
+        "path": "src/graphics.css",
+        "added": 188,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphics.svelte.ts",
+        "added": 174,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/motion.test.ts",
+        "added": 93,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.test.ts",
+        "added": 78,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/board/motion.ts",
+        "added": 63,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/setup.spec.ts",
+        "added": 58,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/Hud.svelte",
+        "added": 36,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 36,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 36,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 28,
+        "removed": 2
+      },
+      {
+        "path": "src/cockpit.css",
+        "added": 23,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 19,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 15,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+layout.svelte",
+        "added": 1,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 80,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

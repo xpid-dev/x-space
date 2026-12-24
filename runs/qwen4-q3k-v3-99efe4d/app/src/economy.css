@@ -1,0 +1,707 @@
+/* ================================================================== */
+/* Space Monopoly — Milestone 2: economy dialogs, tile ownership &    */
+/* upgrade markers, and the scrollable activity log.                  */
+/*                                                                     */
+/* Kept in its own file because src/app.css is at the LOC ratchet     */
+/* ceiling (max-file-loc <= 779). Loaded after app.css from           */
+/* +layout.svelte; being unlayered it wins cascade ties over Tailwind  */
+/* utilities where we intentionally override (dialog transform/width). */
+/* ================================================================== */
+
+/* ---------- Shared dialog motion language ---------- */
+/* bits-ui's presence layer keeps overlay + content mounted while their */
+/* CSS transition runs, tagging them data-starting-style on enter and   */
+/* data-ending-style on exit. The global prefers-reduced-motion block   */
+/* collapses these durations, so mandatory dialogs appear instantly.    */
+
+.dialog-overlay {
+	transition: opacity 200ms ease;
+}
+.dialog-overlay[data-starting-style],
+.dialog-overlay[data-ending-style] {
+	opacity: 0;
+}
+
+.dialog-panel {
+	max-width: min(32rem, calc(100vw - 2rem));
+	opacity: 1;
+	transform: translate(-50%, -50%) scale(1);
+	transition:
+		opacity 240ms ease,
+		transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dialog-panel[data-starting-style],
+.dialog-panel[data-ending-style] {
+	opacity: 0;
+	transform: translate(-50%, -50%) scale(0.95);
+}
+
+.dialog-title {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(15px, 2.4vmin, 19px);
+	letter-spacing: 0.05em;
+	color: var(--foreground);
+}
+
+.dialog-desc {
+	font-size: clamp(12px, 1.9vmin, 14px);
+	line-height: 1.5;
+	color: var(--muted-foreground);
+}
+
+.dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 2px;
+}
+.dialog-actions button {
+	min-height: 44px; /* touch-friendly at every viewport */
+	font-family: var(--font-display);
+	font-weight: 500;
+	letter-spacing: 0.04em;
+}
+
+/* ---------- Liquidation dialog ---------- */
+.liq-tally {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: color-mix(in oklab, var(--muted) 65%, transparent);
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: clamp(12px, 2vmin, 14px);
+	letter-spacing: 0.03em;
+}
+.liq-debt {
+	color: var(--destructive);
+}
+
+.liq-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 30vh;
+	overflow-y: auto;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.liq-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+	background: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+.liq-name {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
+	font-size: clamp(11px, 1.8vmin, 13px);
+	overflow-wrap: anywhere;
+}
+.liq-meta {
+	flex: none;
+	font-size: clamp(10px, 1.6vmin, 12px);
+	color: var(--muted-foreground);
+	white-space: nowrap;
+}
+.liq-actions {
+	display: flex;
+	flex: none;
+	gap: 6px;
+}
+.liq-actions button {
+	min-height: 34px;
+	font-size: clamp(10px, 1.6vmin, 12px);
+}
+.liq-none {
+	font-size: clamp(10px, 1.6vmin, 12px);
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+.liq-empty {
+	padding: 8px 2px;
+	font-size: clamp(11px, 1.8vmin, 13px);
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+
+/* ---------- Victory modal ---------- */
+.victory-body {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 0 2px;
+}
+.victory-trophy {
+	width: clamp(42px, 8vmin, 64px);
+	height: clamp(42px, 8vmin, 64px);
+	filter: drop-shadow(0 0 16px currentColor);
+}
+.victory-caption {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: clamp(13px, 2.2vmin, 16px);
+	letter-spacing: 0.03em;
+	text-align: center;
+}
+
+/* ---------- Activity log (scrollable) ---------- */
+.hud-log-scroll {
+	height: clamp(88px, 17vmin, 148px);
+	padding: 6px 8px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+	background: color-mix(in oklab, var(--muted) 30%, transparent);
+}
+.hud-log-empty {
+	color: var(--muted-foreground);
+	font-style: italic;
+}
+
+/* ---------- Tile ownership & upgrades ---------- */
+/* Owner-colored border (border-color only — never box-shadow, so the   */
+/* active-player ring in app.css is never clobbered) + a compact        */
+/* top-right cluster: owner chip and outpost/starbase icons.            */
+
+.tile--owned {
+	border-color: color-mix(in oklab, var(--owner) 72%, transparent);
+}
+
+.tile-owner {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 2px;
+	pointer-events: none;
+}
+
+.owner-badge {
+	display: grid;
+	place-items: center;
+	min-width: 15px;
+	height: 15px;
+	padding: 0 3px;
+	border-radius: 999px;
+	background: var(--owner);
+	color: oklch(0.13 0.02 260);
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 9px;
+	line-height: 1;
+	box-shadow: 0 0 6px color-mix(in oklab, var(--owner) 55%, transparent);
+}
+
+.upgrade-row {
+	display: flex;
+	align-items: center;
+	gap: 1px;
+}
+
+.upgrade-icon {
+	width: 10px;
+	height: 10px;
+	color: var(--owner);
+	filter: drop-shadow(0 0 3px color-mix(in oklab, var(--owner) 55%, transparent));
+}
+
+/* Shrink the ownership cluster on the smallest tiles so labels never   */
+/* garble (tiles are inline-size containers — see app.css .tile).       */
+@container (max-width: 74px) {
+	.owner-badge {
+		min-width: 12px;
+		height: 12px;
+		font-size: 8px;
+	}
+	.upgrade-icon {
+		width: 8px;
+		height: 8px;
+	}
+}
+/* ================================================================== */
+/* Milestone 3 — cards, speed modes, help & turn handoff               */
+/* ================================================================== */
+
+/* ---------- HUD additions (round chip, thrusters, button pair) ------ */
+
+.hud-top-buttons {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	margin-left: auto;
+}
+.hud-top-buttons .hud-quit {
+	margin-left: 0;
+}
+
+.hud-round {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+	padding: 3px 9px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+	background: color-mix(in oklab, var(--muted) 40%, transparent);
+	white-space: nowrap;
+}
+
+.hud-thrusters {
+	background: color-mix(in oklab, #fbbf24 16%, transparent);
+	border-color: color-mix(in oklab, #fbbf24 50%, transparent);
+	color: #fcd34d;
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 10px;
+	letter-spacing: 0.05em;
+}
+.hud-thrusters-icon {
+	width: 11px;
+	height: 11px;
+	margin-right: 2px;
+	filter: drop-shadow(0 0 4px #fbbf24);
+}
+
+/* ---------- Hotseat turn-handoff banner ---------- */
+/* Floats at the top of the board's center void — never over tiles, the
+   title, or the primary buttons. Slides down on entrance, fades on exit;
+   the global reduced-motion block collapses both. */
+
+.turn-banner {
+	position: absolute;
+	/* Rest just inside the void: the board's padding/gap let the top tile row
+	   intrude a few px below the 12.5% inset line, so a top:0 banner would clip
+	   it. 6px clears the worst-case intrusion (~3px) with margin. */
+	top: 6px;
+	left: 50%;
+	/* The base rest transform is load-bearing: the banner-in keyframes and the
+	   --exit state both carry translate(-50%, 0), but without it here the
+	   transform reverts to `none` the instant the entrance animation finishes
+	   and the beacon rests half its width right of center (off-screen on
+	   mobile). Keep rest, entrance, and exit transforms aligned. */
+	transform: translate(-50%, 0);
+	z-index: 30;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 16px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--ship) 55%, transparent);
+	background: color-mix(in oklab, oklch(0.14 0.03 260) 82%, transparent);
+	backdrop-filter: blur(8px);
+	box-shadow: 0 6px 24px oklch(0.05 0.02 260 / 0.5);
+	pointer-events: none;
+	animation: banner-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition:
+		opacity 260ms ease,
+		transform 260ms ease;
+}
+.turn-banner--exit {
+	opacity: 0;
+	transform: translate(-50%, 0) scale(0.92);
+}
+/* Scale-in-place (no vertical travel) so the beacon never sweeps over the top
+   tile row on entry or exit — it materialises and dissolves inside the void. */
+@keyframes banner-in {
+	from {
+		opacity: 0;
+		transform: translate(-50%, 0) scale(0.92);
+	}
+	to {
+		opacity: 1;
+		transform: translate(-50%, 0) scale(1);
+	}
+}
+.turn-banner-pip {
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	background: var(--ship);
+	box-shadow: 0 0 8px var(--ship);
+	flex: none;
+}
+.turn-banner-text {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: clamp(11px, 1.8vmin, 13px);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--foreground);
+	white-space: nowrap;
+}
+
+/* ---------- Card draw dialog ---------- */
+
+.card-face {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	padding: clamp(14px, 2.6vmin, 22px) clamp(12px, 2.2vmin, 18px);
+	border-radius: 12px;
+	border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+	background:
+		radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 62%),
+		color-mix(in oklab, var(--muted) 42%, transparent);
+	text-align: center;
+}
+.card-deck-kicker {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 10px;
+	letter-spacing: 0.3em;
+	text-transform: uppercase;
+	color: var(--accent);
+	text-shadow: 0 0 12px color-mix(in oklab, var(--accent) 60%, transparent);
+}
+.card-icon-wrap {
+	display: grid;
+	place-items: center;
+	width: clamp(52px, 9vmin, 72px);
+	height: clamp(52px, 9vmin, 72px);
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+	background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.card-icon {
+	width: clamp(28px, 5vmin, 40px);
+	height: clamp(28px, 5vmin, 40px);
+	color: var(--accent);
+	filter: drop-shadow(0 0 12px color-mix(in oklab, var(--accent) 70%, transparent));
+}
+.card-text {
+	font-size: clamp(12.5px, 2vmin, 14.5px);
+	line-height: 1.55;
+	color: var(--muted-foreground);
+	max-width: 38ch;
+}
+
+/* ---------- Setup screen: ships & modifiers ---------- */
+
+.setup-players {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	gap: 10px;
+	width: 100%;
+}
+.setup-player {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	border: 1px solid color-mix(in oklab, var(--ship) 40%, transparent);
+	background: color-mix(in oklab, var(--ship) 7%, oklch(0.16 0.03 260 / 0.6));
+}
+.setup-player-head {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--ship);
+}
+.setup-player-icon {
+	width: 16px;
+	height: 16px;
+	filter: drop-shadow(0 0 5px var(--ship));
+}
+.setup-player-tag {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 11px;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+.setup-name {
+	width: 100%;
+	min-height: 38px;
+	padding: 6px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--input);
+	background: oklch(0.13 0.02 260 / 0.8);
+	color: var(--foreground);
+	font-size: 13px;
+	font-weight: 600;
+}
+.setup-name::placeholder {
+	color: oklch(0.5 0.02 250);
+}
+.setup-name:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+.setup-swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.setup-swatch {
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	border: 2px solid transparent;
+	background: var(--swatch);
+	cursor: pointer;
+	transition: transform 140ms ease, border-color 140ms ease;
+}
+.setup-swatch:hover {
+	transform: scale(1.12);
+}
+.setup-swatch--on {
+	border-color: var(--foreground);
+	box-shadow: 0 0 8px var(--swatch);
+}
+.setup-iconrow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.setup-iconbtn {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	border: 1px solid var(--input);
+	background: oklch(0.13 0.02 260 / 0.7);
+	color: var(--muted-foreground);
+	cursor: pointer;
+	transition: color 140ms ease, border-color 140ms ease;
+}
+.setup-iconbtn svg {
+	width: 16px;
+	height: 16px;
+}
+.setup-iconbtn--on {
+	color: var(--ship);
+	border-color: color-mix(in oklab, var(--ship) 60%, transparent);
+	box-shadow: 0 0 8px color-mix(in oklab, var(--ship) 40%, transparent);
+}
+
+.setup-mods {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: clamp(10px, 1.7vmin, 14px);
+	border-radius: var(--radius-lg);
+	border: 1px solid oklch(0.55 0.05 260 / 0.28);
+	background: oklch(0.16 0.03 260 / 0.65);
+	width: min(100%, 460px);
+}
+.setup-mod {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	text-align: left;
+}
+/* bits-ui's Switch root drops data-testid, so the test hook lives on this
+   wrapper; it must not shrink like a bare flex item would. */
+.setup-switch-slot {
+	display: inline-flex;
+	flex-shrink: 0;
+}
+.setup-mod-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.setup-mod-title {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 12px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--foreground);
+}
+.setup-mod-text {
+	font-size: 11.5px;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+}
+
+.setup-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+}
+.setup-help {
+	min-height: 48px;
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.06em;
+}
+
+/* ---------- Help screen (Mission Manual) ---------- */
+
+.help {
+	height: 100%;
+	display: grid;
+	place-items: center;
+	padding: clamp(14px, 3.4vmin, 36px);
+}
+.help-inner {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(12px, 2.2vmin, 18px);
+	width: min(100%, 980px);
+	height: 100%;
+	min-height: 0;
+}
+.help-header {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.help-kicker {
+	font-family: var(--font-display);
+	font-weight: 500;
+	font-size: 11px;
+	letter-spacing: 0.4em;
+	text-transform: uppercase;
+	color: var(--primary);
+	text-shadow: 0 0 14px oklch(0.72 0.16 220 / 0.6);
+}
+.help-title {
+	font-family: var(--font-display);
+	font-weight: 900;
+	font-size: clamp(22px, 4.6vmin, 34px);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	line-height: 1.1;
+	background: linear-gradient(180deg, oklch(0.97 0.01 240), oklch(0.75 0.09 230));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+.help-back {
+	min-height: 44px;
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.05em;
+}
+.help-scroll {
+	min-height: 0;
+	flex: 1;
+	border-radius: var(--radius-lg);
+	border: 1px solid oklch(0.55 0.05 260 / 0.28);
+	background: oklch(0.15 0.03 260 / 0.6);
+	padding: clamp(12px, 2.2vmin, 20px);
+}
+.help-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+	gap: 12px;
+	align-items: start;
+}
+.help-section {
+	padding: clamp(12px, 2vmin, 16px);
+	border-radius: 10px;
+	border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+	background: color-mix(in oklab, var(--muted) 32%, transparent);
+}
+.help-section p {
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	line-height: 1.55;
+	color: var(--muted-foreground);
+}
+.help-section p + p {
+	margin-top: 8px;
+}
+.help-section strong {
+	color: var(--foreground);
+	font-weight: 700;
+}
+.help-section ul {
+	margin: 8px 0 0;
+	padding-left: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	font-size: clamp(12px, 1.9vmin, 13.5px);
+	line-height: 1.5;
+	color: var(--muted-foreground);
+	list-style: disc;
+}
+.help-h2 {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(12px, 2vmin, 14px);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--primary);
+	margin-bottom: 8px;
+}
+.help-footer {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	justify-content: center;
+	margin-top: 14px;
+	font-size: 11px;
+	color: oklch(0.55 0.02 250);
+}
+.help-footer-icon {
+	width: 13px;
+	height: 13px;
+}
+
+/* ================================================================== */
+/* Milestone 3 polish: setup toggles + first-screen fold.              */
+/* economy.css imports after app.css and is unlayered, so these        */
+/* overrides win at equal specificity without touching app.css (which   */
+/* sits at the LOC ratchet ceiling).                                    */
+/* ================================================================== */
+
+/* The M3 setup grew — name inputs, hull swatches, icon pickers, and three
+   modifier toggles — and pushed Launch below the fold at 1440x900. Tighten
+   the vertical rhythm so the primary CTA is visible on the first screen;
+   the screen still scrolls when content demands it. */
+.setup {
+	padding: clamp(12px, 2.4vmin, 24px);
+}
+.setup-inner {
+	gap: clamp(10px, 1.5vmin, 12px);
+}
+.setup-hint {
+	/* One line on wide screens so the footer sits above the fold. */
+	max-width: 64ch;
+}
+.setup-title {
+	font-size: clamp(27px, 5.4vmin, 48px);
+}
+.setup-crew {
+	gap: 9px;
+	padding: clamp(10px, 1.6vmin, 14px);
+}
+
+/* Off-state modifier switches rendered dark-on-dark (bg-input track over the
+   dark panel, bg-background thumb) and read as a smudge. Lift the track, edge
+   the root, and lighten the thumb so every toggle is unmistakably a control
+   in both states; the checked state keeps its primary track. */
+.setup-switch-slot [role="switch"] {
+	border-color: oklch(0.6 0.05 260 / 0.42);
+}
+.setup-switch-slot [role="switch"][data-state="unchecked"] {
+	background: oklch(0.32 0.045 260);
+}
+.setup-switch-slot [role="switch"] > span {
+	background: oklch(0.88 0.012 250);
+}

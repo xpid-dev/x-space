@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 correctly fixes both QA blockers: the dice padding is now an absolute clamp so faces and pips render at their intended size, and mobile tile labels lose letter-spacing at the phone breakpoint with deterministic regression guards added; all 36 unit tests pass and no new blocking defects were introduced.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/stores/game.svelte.ts:103",
+      "description": "Carried over from round 0, not addressed in remediation: in roll(), `warped` is computed as `mover.position !== landed` where `landed = (before.position + dice[0] + dice[1]) % 28`. When a trapped player is held inside the Black Hole, the engine does not move the ship but the nominal landing is still computed, so the activity log prints a bogus 'Warped to Black Hole' line on every held turn. Gameplay state and E2E assertions are unaffected.",
+      "evidence": "game.svelte.ts:103 `warped: mover.position !== landed` plus describeRoll's `if (warped) lines.push(...)`; for a held player at position 14 rolling [1,2], landed=17 while mover.position=14, so the log claims a warp that never occurred."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "vite.config.ts:15",
+      "description": "Carried over from round 0, not addressed: Vitest runs with `passWithNoTests: true`, so `npm test` would still exit 0 if the engine test files were ever deleted or renamed. Tests exist and pass (36/36 verified), so this is a latent gate weakness only.",
+      "evidence": "vite.config.ts test block contains `passWithNoTests: true`."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": ".gitignore:7",
+      "description": "Carried over from round 0, not addressed: the ignore was broadened from `.impeccable/review/` to all of `.impeccable/`, so screenshot evidence the completion gate expects under .impeccable/review/ is no longer committable. Intentional if screenshots are meant to stay local.",
+      "evidence": "git diff a0b5713..HEAD .gitignore: `-.impeccable/review/` -> `+.impeccable/`."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/legibility.spec.ts:116",
+      "description": "The mobile letter-spacing guard silently returns (no-op) for viewports wider than 480px, so under the desktop-chromium project the test always passes vacuously. Coverage is real because the mobile-chromium project runs it, but the desktop pass gives a false green; consider asserting a non-zero letter-spacing baseline on desktop instead of skipping.",
+      "evidence": "legibility.spec.ts: `if (!viewport || viewport.width > 480) return;` before any assertion."
+    }
+  ]
+}

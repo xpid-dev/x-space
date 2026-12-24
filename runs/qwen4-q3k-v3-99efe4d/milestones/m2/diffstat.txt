@@ -1,0 +1,26 @@
+ defects.json                                    |   7 +-
+ src/app.css                                     |  41 +--
+ src/economy.css                                 | 233 +++++++++++++
+ src/lib/components/board/Board.svelte           |   2 +
+ src/lib/components/board/Tile.svelte            |  35 +-
+ src/lib/components/hud/ActionDialog.svelte      |  54 +++
+ src/lib/components/hud/ActivityLog.svelte       |  23 ++
+ src/lib/components/hud/BuyDialog.svelte         |  44 +++
+ src/lib/components/hud/GameDialogs.svelte       |  18 +
+ src/lib/components/hud/Hud.svelte               |  18 +-
+ src/lib/components/hud/LiquidationDialog.svelte |  97 ++++++
+ src/lib/components/hud/UpgradeDialog.svelte     |  65 ++++
+ src/lib/components/hud/VictoryModal.svelte      |  32 ++
+ src/lib/engine/board.ts                         |   3 +-
+ src/lib/engine/economy.test.ts                  | 439 ++++++++++++++++++++++++
+ src/lib/engine/economy.ts                       | 175 ++++++++++
+ src/lib/engine/game.test.ts                     |  10 +-
+ src/lib/engine/game.ts                          | 287 +++++++++++++++-
+ src/lib/engine/types.ts                         | 118 ++++++-
+ src/lib/stores/game.svelte.ts                   | 326 ++++++++++++++++--
+ src/routes/+layout.svelte                       |   1 +
+ src/routes/+page.svelte                         |   2 +
+ tests/e2e/economy.spec.ts                       | 230 +++++++++++++
+ tests/e2e/legibility.spec.ts                    |  51 +++
+ tests/e2e/movement.spec.ts                      |  24 +-
+ 25 files changed, 2253 insertions(+), 82 deletions(-)

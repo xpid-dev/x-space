@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Re-audit after remediation round 1: the QA-1 AI profile chip overflow is fixed structurally (container-query chip grid on .setup-player), the new ai.spec guard is non-vacuous and timing-free, an independent 360-1600px viewport sweep across 2/3/4-player configs found zero residual chip overflow, and all 238 unit tests pass — no blocking defects remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts:33",
+      "description": "Pre-existing stale comment (flagged in the round-0 review, not part of this remediation): 'AI (seat 1) rolls 4+5 → Ceres (unclaimed, 140 CR)' contradicts the assertion below it, which correctly expects 'Player 2 claims Vesta' (dice 4+5 lands on idx 9, Vesta, 160 CR). The test logic is correct; only the comment drifted.",
+      "evidence": "Comment at tests/e2e/ai.spec.ts:33 vs. assertion `expect(page.getByTestId(\"activity-log\")).toContainText(/Player 2 claims Vesta/i)` further down the same test."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/ai.css:57",
+      "description": "The @container (min-width: 290px) side-by-side threshold is close to the true fit point for two chips (2 x ~145px min-content + 6px gap + card padding/border ≈ 318px), leaving a theoretical ~290-318px danger band. Empirically this band is never reached: .setup-players (repeat(auto-fit, minmax(190px, 1fr)) inside a 620px-max column) only produces ~212-216px cards (stacked regime) or ~352px cards (side-by-side regime with ~34px slack), and a sweep of widths 360-1600px at 20px steps for 2/3/4 players with all seats AI found zero overflow. A slightly higher threshold (e.g. 320px) would make the invariant robust against future layout changes, but no defect exists today.",
+      "evidence": "Instrumented measurement against vite preview: card widths observed were 212/213/216 (desktop/tablet) and 352 (mobile 390px); chip right-edge overflow <= 0 at every sampled width for count-2, count-3, count-4."
+    }
+  ]
+}

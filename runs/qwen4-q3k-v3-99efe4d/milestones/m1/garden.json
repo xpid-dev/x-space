@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T01:01:23.866Z",
+  "churn": {
+    "base": "a0b5713c69e61acad6397458164f3bf40be17d4e",
+    "head": "57d7f98f71605a02bdc0ecb510dcad0688bde953",
+    "filesChanged": 24,
+    "linesAdded": 5797,
+    "linesRemoved": 3118,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "package-lock.json",
+        "added": 3125,
+        "removed": 3105
+      },
+      {
+        "path": "src/app.css",
+        "added": 722,
+        "removed": 3
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 317,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 272,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 178,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 149,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/legibility.spec.ts",
+        "added": 124,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 117,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/Hud.svelte",
+        "added": 111,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Tile.svelte",
+        "added": 109,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Token.svelte",
+        "added": 75,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/palette.ts",
+        "added": 69,
+        "removed": 0
+      },
+      {
+        "path": ".github/workflows/deploy.yml",
+        "added": 58,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 58,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 50,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/layout.test.ts",
+        "added": 43,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/smoke.spec.ts",
+        "added": 35,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/components/board/layout.ts",
+        "added": 36,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 23,
+        "removed": 5
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 45,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

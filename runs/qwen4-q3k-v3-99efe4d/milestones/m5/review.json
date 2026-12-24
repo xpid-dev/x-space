@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "QA-1 is properly remediated on two independent layers (UI swap seam keeping the 4-slot roster unique at all moments, plus a deterministic normalizeShips() guard in start() with a normalized rematch cache), verified by 5 new unit tests and 2 new E2E guards passing at desktop and mobile; the prior review's three suggestions remain unaddressed but were non-blocking.",
+  "findings": [
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/setup/SetupScreen.svelte:52",
+      "description": "pickColor's swap branch assumes the colors array holds at most one duplicate of any color. That invariant holds today (defaults are unique and every assignment either sets an unowned color or swaps), but the function is written defensively against an owner index it never validates; a future mutation path that introduced two slots wearing the same color would silently leave the second duplicate. A one-line invariant note or a while-loop swap would make the guard total. Non-blocking: no reachable path violates the invariant.",
+      "evidence": "pickColor() uses findIndex (first owner only); uniqueness is maintained only by the invariant that colors starts unique and pickColor is the sole mutator. Unit tests cover normalizeShips fully, and E2E covers the swap seam, but nothing pins the pickColor invariant beyond those two flows."
+    },
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/EffectsLayer.svelte:43",
+      "description": "Carried over from round 1 (unchanged by remediation, non-blocking): the 'module-scoped' seenNonce comment is inaccurate in Svelte 5 — a top-level let in a component <script> is per-instance, so remounting via a mode toggle re-runs the effect with the current game.lastMove and replays the last move's fx once (cosmetic only; elements self-remove). seenNonce is also assigned before the layer === null guard, so a null layer on first run would consume the nonce and skip the move's effects permanently.",
+      "evidence": "EffectsLayer.svelte:42-43 comment vs. per-instance scoping; $effect at line 224 assigns seenNonce before the null-layer early return."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/board/EffectsLayer.svelte:48",
+      "description": "Carried over from round 1 (unchanged, non-blocking): teardown() is dead code — defined with a comment claiming unmount cancels live animations and removes elements, but nothing (no $effect cleanup, no onDestroy) ever calls it. There is no actual leak (effect elements are children of the layer and unmount with it), but the unused function and the overclaiming comment should be reconciled.",
+      "evidence": "grep shows teardown referenced only at its definition; the $effect returns no cleanup function."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/graphics.spec.ts",
+      "description": "Carried over from round 1 (unchanged, non-blocking): graphics.spec does not assert behavior on the Enhanced->Classic->Enhanced remount path (the REV-1 replay above) — the mid-game-toggle test toggles back to Enhanced but asserts only starfield visibility and credits, never the fx-layer settled state.",
+      "evidence": "graphics.spec.ts 'mid-game toggle' test never inspects data-fx or fx-layer children after toggling back to Enhanced."
+    }
+  ]
+}

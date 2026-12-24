@@ -1,0 +1,25 @@
+ .github/workflows/deploy.yml                |   58 +
+ .gitignore                                  |    2 +-
+ defects.json                                |   13 +-
+ package-lock.json                           | 6230 ++++++++++++++-------------
+ package.json                                |    4 +-
+ src/app.css                                 |  725 +++-
+ src/lib/components/board/Board.svelte       |   58 +
+ src/lib/components/board/Tile.svelte        |  109 +
+ src/lib/components/board/Token.svelte       |   75 +
+ src/lib/components/board/layout.test.ts     |   43 +
+ src/lib/components/board/layout.ts          |   36 +
+ src/lib/components/board/palette.ts         |   69 +
+ src/lib/components/hud/Die.svelte           |   21 +
+ src/lib/components/hud/Hud.svelte           |  111 +
+ src/lib/components/setup/SetupScreen.svelte |   50 +
+ src/lib/engine/board.ts                     |   89 +
+ src/lib/engine/game.test.ts                 |  317 ++
+ src/lib/engine/game.ts                      |  149 +
+ src/lib/engine/types.ts                     |  117 +
+ src/lib/stores/game.svelte.ts               |  178 +
+ src/routes/+page.svelte                     |   28 +-
+ tests/e2e/legibility.spec.ts                |  124 +
+ tests/e2e/movement.spec.ts                  |  272 ++
+ tests/e2e/smoke.spec.ts                     |   37 +-
+ 24 files changed, 5797 insertions(+), 3118 deletions(-)

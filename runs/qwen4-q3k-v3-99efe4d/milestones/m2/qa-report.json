@@ -1,0 +1,116 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation R1 verified: the blocking tablet tile-label garble (QA-1) is fixed at 768×1024 (pixel-verified across all 28 perimeter tiles, zero intra-word gaps) with no regressions on desktop or mobile; probe shows 0 hard failures and only 3 advisory classes, all confirmed benign or previously-reported minor polish items.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "The 'Mortgage +¢40' action button in the Liquidation dialog is 34px tall — below the 44px touch-target floor (primary Declare Bankruptcy / Pay buttons are 44px).",
+      "stepsToReproduce": [
+        "Start a match with a player holding ¢5 and a mortgageable property, land on an opponent's planet to trigger Liquidation.",
+        "Measure the bounding box of the 'Mortgage +¢40' button at 390×844 touch."
+      ],
+      "expected": "All interactive touch targets ≥44px (DESIGN-BRIEF §2 mobile touch-friendly targets; probe minTouchTargetPx=44).",
+      "observed": "Still present after R1: src/economy.css `.liq-actions button { min-height: 34px }` unchanged; reads as a small secondary pill rather than a primary touch target.",
+      "evidence": "src/economy.css:122 (post-fix grep); prior-round .harness/qa-scratch/liq-assets.mjs measurement h=34px."
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Dialog overlays have no scrim/dim: the board and HUD stay fully bright behind Buy/Upgrade/Liquidation/Victory modals (overlay is an opacity transition only, no background color or backdrop-filter).",
+      "stepsToReproduce": [
+        "Launch a match, roll to trigger the Buy dialog.",
+        "Observe the board/HUD brightness around the dialog panel; inspect .dialog-overlay computed style."
+      ],
+      "expected": "DESIGN-BRIEF §3: dialogs use cohesive dark surfaces with clear focus; shadcn-svelte's own overlay uses bg-black/75 + backdrop-blur.",
+      "observed": "Still present after R1: src/economy.css `.dialog-overlay` defines only `transition: opacity 200ms` with no bg/backdrop, and ActionDialog uses `Dialog.Overlay class=\"dialog-overlay\"` — the panel itself is a cohesive opaque dark surface, but the undimmed bright board behind it weakens modal focus.",
+      "evidence": "src/economy.css:17-22 and src/lib/components/hud/ActionDialog.svelte:40 (post-fix grep)."
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Wormhole corner subtitles show raw engine ring indices ('warp → 21', 'warp → 7 +¢200') that players cannot map to tile names.",
+      "stepsToReproduce": [
+        "Launch a match and read the wormhole corner subtitles on the board."
+      ],
+      "expected": "Copy should name the destination world(s) or explain the jump, not expose internal indices.",
+      "observed": "Unchanged after R1: desktop-04 frame still shows numeric ring indices; values are engine-correct but meaningless to players.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-launch-match.png (re-reviewed post-fix); src/lib/components/board/palette.ts:52,54."
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Outpost/Starbase icons on owned tiles are ~10px (8px on smallest tiles) — present and owner-glowed, but counting tiers (1 vs 2 vs 3 Outposts) is hard at 1×.",
+      "stepsToReproduce": [
+        "Buy a planet, land on it again, build Outposts, then inspect the tile icons at desktop zoom."
+      ],
+      "expected": "DESIGN-BRIEF §2: ownership and upgrade markers must be 'unmistakable' without obscuring the space name or tokens.",
+      "observed": "Unchanged after R1: .upgrade-icon still 10px (8px under @container max-width 74px); icons render and data-upgrades increments correctly, but tier counting is ambiguous at 1×.",
+      "evidence": "src/economy.css:214-232 (post-fix grep); prior-round .harness/qa-scratch/shots/desktop-outpost-icon.png."
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Currency renders as '¢' glyph throughout (tiles, HUD, dialogs, log) while the Milestone 2 spec wording uses 'CR' (e.g., 'paid 80 CR'); at 7.5–9px the ¢ can read ambiguously.",
+      "stepsToReproduce": [
+        "Compare any price/rent label in the UI against docs/3-milestone-economy.md wording."
+      ],
+      "expected": "Consistent, unambiguous currency presentation matching product copy.",
+      "observed": "UI is internally consistent on ¢; only the docs' 'CR' example differs. Cosmetic.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-launch-match.png (tile price spans); docs/3-milestone-economy.md §5 log example."
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Crew-size selection silently resets to '2 players' after launching a 4-player match and pressing New Game.",
+      "stepsToReproduce": [
+        "Select 4 players, launch a match, click the quit/new-game control, observe the setup screen."
+      ],
+      "expected": "Confirm whether resetting to default is intended; last selection is dropped without notice.",
+      "observed": "Re-confirmed post-fix on all three viewports (desktop-05, tablet-05, mobile-05 identical to 2-player default). Crew is local $state(2) in SetupScreen.svelte. Acceptable default but worth confirming intent.",
+      "evidence": ".harness/qa-probe/filmstrip/{desktop,tablet,mobile}-05-new-game-back-to-setup.png vs -03-4-players.png."
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "An eliminated (bankrupt) player's ship token remains visible on its last tile after the Victory modal opens.",
+      "stepsToReproduce": [
+        "Trigger a bankruptcy → Victory modal, then inspect the board tile where the eliminated ship stood."
+      ],
+      "expected": "Eliminated players are skipped in turn order; whether their token should vanish from the board is unspecified but visually implies an active ship.",
+      "observed": "Prior-round finding; not re-triggered in this round's probe (no bankruptcy in the captured flow), no evidence of change.",
+      "evidence": ".harness/qa-scratch/shots/mobile-victory-settled.png (prior round)."
+    },
+    {
+      "id": "QA-9",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Pre-roll dice area shows two blank rounded squares plus a bare '—' dash, reading as unrendered content rather than an intentional idle state.",
+      "stepsToReproduce": [
+        "Launch a match and look at the center HUD dice area before the first roll."
+      ],
+      "expected": "An intentional-looking idle state (e.g., faint dice pips or a 'roll to begin' hint).",
+      "observed": "Observed in desktop-04, tablet-04, and mobile-04 frames; low-contrast placeholder is legible but reads as empty scaffolding.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-launch-match.png, tablet-04-launch-match.png, mobile-04-launch-match.png."
+    },
+    {
+      "id": "QA-10",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Probe advisory 'deadControl on 2 players' is a false positive, but 'Roll Dice' and the New Game exit button sit at exactly 44px and trip the probe's undersized-touch check.",
+      "stepsToReproduce": [
+        "Run the runtime probe and inspect the deadControls and undersizedTouchTargets advisories."
+      ],
+      "expected": "Advisories should distinguish pre-selected defaults and floor-meeting sizes from real violations.",
+      "observed": "'2 players' is the pre-selected default (clicking it changes nothing by design); 'Roll Dice' measures 264×44 and the exit button 44×44 — both meet the ≥44px floor (rounding trips the probe). No user-visible defect; probe triage note only.",
+      "evidence": ".harness/qa-probe/summary.md advisories; mobile review worker pixel measurements (mobile-00/mobile-04 frames)."
+    }
+  ]
+}

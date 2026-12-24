@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T11:50:53.700Z",
+  "churn": {
+    "base": "18b197f283287c805937985d8c85a5cebe45f0ca",
+    "head": "f9ab8f145d900e413e1e598c0fd6878d309ab73d",
+    "filesChanged": 36,
+    "linesAdded": 3900,
+    "linesRemoved": 140,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/negotiation.css",
+        "added": 348,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TradeDialog.svelte",
+        "added": 329,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/auction.test.ts",
+        "added": 296,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/negotiation.spec.ts",
+        "added": 272,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/negotiation.test.ts",
+        "added": 267,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai-simulation.test.ts",
+        "added": 237,
+        "removed": 4
+      },
+      {
+        "path": "src/lib/engine/auction.ts",
+        "added": 219,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/trade.test.ts",
+        "added": 217,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 203,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 193,
+        "removed": 9
+      },
+      {
+        "path": "src/lib/engine/trade.ts",
+        "added": 200,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 151,
+        "removed": 44
+      },
+      {
+        "path": "src/lib/components/hud/AuctionDialog.svelte",
+        "added": 146,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 122,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 117,
+        "removed": 3
+      },
+      {
+        "path": "src/lib/stores/negotiation.svelte.ts",
+        "added": 107,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 76,
+        "removed": 16
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 53,
+        "removed": 30
+      },
+      {
+        "path": "src/lib/stores/log.test.ts",
+        "added": 52,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/helpers.ts",
+        "added": 42,
+        "removed": 4
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 99,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

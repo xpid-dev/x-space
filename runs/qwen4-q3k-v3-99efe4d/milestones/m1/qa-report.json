@@ -1,0 +1,46 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation round 1 verified: dice now render at correct clamp sizes with visible pips post-roll in all viewports and mobile tile labels are legible with no mid-word breaks; only pre-existing minor polish items (emblem bleed-through, empty pre-roll dice state, crew reset on New Game) remain.",
+  "defects": [
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The decorative center-void 'SPACE MONOPOLY' emblem watermark still shows through the translucent HUD card directly behind the dice row and log line, reading as a rendering artifact under primary HUD content.",
+      "stepsToReproduce": [
+        "Open the built app at any viewport (1440x900, 768x1024, or 390x844)",
+        "Launch a match and look at the HUD card in the board center"
+      ],
+      "expected": "HUD card content is visually clean; decorative watermarks do not bleed through primary HUD surfaces.",
+      "observed": "Faint orbit emblem and 'SPACE MONOPOLY' glyphs visible through the 0.86-alpha card in all three viewports (measured luminance ~16-32 vs card background ~13 on tablet); cosmetic only, text remains readable.",
+      "evidence": "Filmstrip desktop-04-launch-match.png, tablet-04-launch-match.png, mobile-04-launch-match.png; subagent pixel-level crops; .hud-card background oklch(0.14 0.03 260 / 0.86) over .void-emblem at z-index 10."
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Pre-roll state reads as missing content: dice faces are dimmed (45% opacity) blank plates and an unlabeled floating '—' dash sits beside them, which can read as 'broken dice' to a first-time player.",
+      "stepsToReproduce": [
+        "Launch a match at any viewport",
+        "Observe the dice/sum area in the center HUD before clicking Roll Dice"
+      ],
+      "expected": "The idle dice area shows a deliberate unrolled state (e.g. faint placeholder pips or a '?') rather than blank panels plus an unexplained dash.",
+      "observed": "Two empty .die--empty plates (face === null renders zero pip spans) plus a gray '—' sum placeholder; confirmed live pre-roll (desktop 52x52, mobile 34x34, no pips) and in all filmstrip launch-match shots.",
+      "evidence": ".harness/qa-scratch/recheck-dice-labels.mjs pre-roll output; filmstrip *-04-launch-match.png."
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Returning to the Setup screen via 'New game' resets the crew selection to the 2-player default instead of preserving the last choice (e.g. a 4-player match returns to a 2-player setup).",
+      "stepsToReproduce": [
+        "Launch a match with 4 players",
+        "Click 'New game — back to setup'",
+        "Observe the crew-size selection"
+      ],
+      "expected": "Setup screen preserves (or at least signals) the previous crew choice, or the reset is intentional and unambiguous.",
+      "observed": "Setup returns with 2 players pre-selected (aria-pressed=true); subagents judged it an acceptable reset but flagged it as worth confirming as desired UX.",
+      "evidence": "Filmstrip *-05-new-game-back-to-setup.png vs *-03-4-players.png; live crew-button aria-pressed audit in recheck-dice-labels.mjs."
+    }
+  ]
+}

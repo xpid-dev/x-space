@@ -1,0 +1,14 @@
+{
+  "verdict": "approve",
+  "summary": "All three blocking findings are correctly remediated with structural guards: the Earth grant is now measured in resolveRoll before rent and consumed via RollResolution.grant (pinned by turn.test.ts + roll-grant.test.ts), the Help pressure copy renders from engine constants (help.spec derives the expectation from the engine), and the mobile resume overflow is fixed structurally in CSS with a passing edge-measurement guard on both desktop and mobile projects; full unit suite (152) and the targeted persistence E2E guard pass.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/PropertyInspector.svelte:139",
+      "description": "Carried over from round 0 (non-blocking): the Property Inspector's 'Current rent' stat still calls computeRent(ownership, index) without the current round, so from round 10 onward it shows the base rent while the player is charged the pressure-multiplied amount. The adjacent inspector-pressure note (×1.95 at round 12) mitigates the divergence; passing game.state.round or relabeling to 'Base rent' would close it.",
+      "evidence": "PropertyInspector.svelte:139 `computeRent(game.state?.ownership ?? {}, index ?? 0)` vs game.ts charging `computeRent(state.ownership, index, state.round)`. Judgment call explicitly deferred in round 0; not a regression introduced by the remediation commit."
+    }
+  ]
+}

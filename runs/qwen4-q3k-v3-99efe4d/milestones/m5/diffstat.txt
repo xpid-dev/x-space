@@ -1,0 +1,20 @@
+ defects.json                                 |  15 ++
+ src/cockpit.css                              |  23 ++
+ src/graphics.css                             | 188 +++++++++++++
+ src/lib/components/board/Board.svelte        |  19 ++
+ src/lib/components/board/EffectsLayer.svelte | 249 +++++++++++++++++
+ src/lib/components/board/Starfield.svelte    | 199 ++++++++++++++
+ src/lib/components/board/Token.svelte        | 208 +++++++++++++--
+ src/lib/components/board/motion.test.ts      |  93 +++++++
+ src/lib/components/board/motion.ts           |  63 +++++
+ src/lib/components/hud/Hud.svelte            |  38 ++-
+ src/lib/components/setup/SetupScreen.svelte  |  30 ++-
+ src/lib/stores/game.svelte.ts                |  38 ++-
+ src/lib/stores/game.test.ts                  |  79 +++++-
+ src/lib/stores/graphics.svelte.ts            | 174 ++++++++++++
+ src/lib/stores/graphics.test.ts              | 195 ++++++++++++++
+ src/lib/stores/persistence.ts                |  36 +++
+ src/routes/+layout.svelte                    |   1 +
+ tests/e2e/graphics.spec.ts                   | 386 +++++++++++++++++++++++++++
+ tests/e2e/setup.spec.ts                      |  58 ++++
+ 19 files changed, 2068 insertions(+), 24 deletions(-)

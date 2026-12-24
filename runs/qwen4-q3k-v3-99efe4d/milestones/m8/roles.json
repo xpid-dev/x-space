@@ -1,0 +1,62 @@
+{
+  "workflow": {
+    "rfcReview": true,
+    "rfcTimeout": 10800,
+    "rfcIdleTimeout": 1800,
+    "codeReview": true,
+    "codeReviewTimeout": 10800,
+    "codeReviewIdleTimeout": 1800,
+    "qa": true,
+    "qaTimeout": 10800,
+    "qaIdleTimeout": 1800,
+    "remediation": true,
+    "remediationTimeout": 10800,
+    "remediationIdleTimeout": 1800,
+    "maxRounds": 2,
+    "hasProbe": true,
+    "orphanPatterns": [
+      "vite preview"
+    ]
+  },
+  "skipRoles": false,
+  "remediationRoundsRun": 0,
+  "blockingBefore": {
+    "blockingReview": 0,
+    "blockingQa": 0,
+    "probeHard": 0,
+    "total": 0
+  },
+  "blockingAfter": {
+    "blockingReview": 0,
+    "blockingQa": 0,
+    "probeHard": 0,
+    "total": 0
+  },
+  "sessions": [
+    {
+      "role": "rfc",
+      "exitCode": 0,
+      "session": "m8-rfc.jsonl"
+    },
+    {
+      "role": "rfc-review",
+      "exitCode": 0,
+      "session": "m8-rfc-review.jsonl"
+    },
+    {
+      "role": "build",
+      "exitCode": 0,
+      "session": "m8.jsonl"
+    },
+    {
+      "role": "code-review",
+      "exitCode": 0,
+      "session": "m8-review.jsonl"
+    },
+    {
+      "role": "qa",
+      "exitCode": 0,
+      "session": "m8-qa.jsonl"
+    }
+  ]
+}

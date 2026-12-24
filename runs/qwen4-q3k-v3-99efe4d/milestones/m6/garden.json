@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T09:49:40.445Z",
+  "churn": {
+    "base": "f9c16258c7bb33ac3bf0ace55f52221fd052d931",
+    "head": "18b197f283287c805937985d8c85a5cebe45f0ca",
+    "filesChanged": 28,
+    "linesAdded": 2562,
+    "linesRemoved": 75,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/ai-simulation.test.ts",
+        "added": 384,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 296,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 284,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/ai.spec.ts",
+        "added": 233,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 193,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/ai.svelte.ts",
+        "added": 191,
+        "removed": 0
+      },
+      {
+        "path": "src/ai.css",
+        "added": 180,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 162,
+        "removed": 13
+      },
+      {
+        "path": "src/lib/stores/ai.test.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 69,
+        "removed": 43
+      },
+      {
+        "path": "src/lib/stores/game.test.ts",
+        "added": 111,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 78,
+        "removed": 3
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 69,
+        "removed": 3
+      },
+      {
+        "path": "src/lib/stores/setup-seam.ts",
+        "added": 48,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/Hud.svelte",
+        "added": 42,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/help/HelpScreen.svelte",
+        "added": 30,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 15,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/AiDirector.svelte",
+        "added": 13,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/LiquidationDialog.svelte",
+        "added": 8,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/components/hud/ActionDialog.svelte",
+        "added": 8,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 88,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

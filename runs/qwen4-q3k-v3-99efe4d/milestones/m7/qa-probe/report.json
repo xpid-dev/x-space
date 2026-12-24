@@ -1,0 +1,548 @@
+{
+  "generatedAt": "2026-12-24T11:42:28.709Z",
+  "baseUrl": "http://127.0.0.1:41683/",
+  "minTouchTargetPx": 44,
+  "maxActionsPerViewport": 6,
+  "serverReady": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "scrollWidth": 1440,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 players",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-02-3-players.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-03-4-players.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Hull color 1 for player 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Hull color 2 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-05-hull-color-2-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Hull color 1 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-06-hull-color-1-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 607,
+        "audit": {
+          "viewportWidth": 1440,
+          "viewportHeight": 900,
+          "scrollWidth": 1440,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/desktop-00-initial.png",
+        "filmstrip/desktop-02-3-players.png",
+        "filmstrip/desktop-03-4-players.png",
+        "filmstrip/desktop-05-hull-color-2-for-player-1-wo.png",
+        "filmstrip/desktop-06-hull-color-1-for-player-1-wo.png"
+      ]
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 768,
+        "viewportHeight": 1024,
+        "scrollWidth": 768,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 players",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-02-3-players.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-03-4-players.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Hull color 1 for player 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Hull color 2 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-05-hull-color-2-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Hull color 1 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-06-hull-color-1-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 607,
+        "audit": {
+          "viewportWidth": 768,
+          "viewportHeight": 1024,
+          "scrollWidth": 768,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/tablet-00-initial.png",
+        "filmstrip/tablet-02-3-players.png",
+        "filmstrip/tablet-03-4-players.png",
+        "filmstrip/tablet-05-hull-color-2-for-player-1-wo.png",
+        "filmstrip/tablet-06-hull-color-1-for-player-1-wo.png"
+      ]
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "initialAudit": {
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "scrollWidth": 390,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 players",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-02-3-players.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 players",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-03-4-players.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Hull color 1 for player 1",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Hull color 2 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-05-hull-color-2-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "Hull color 1 for player 1 — worn by Ship 2, click to swap",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-06-hull-color-1-for-player-1-wo.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 607,
+        "audit": {
+          "viewportWidth": 390,
+          "viewportHeight": 844,
+          "scrollWidth": 390,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/mobile-00-initial.png",
+        "filmstrip/mobile-02-3-players.png",
+        "filmstrip/mobile-03-4-players.png",
+        "filmstrip/mobile-05-hull-color-2-for-player-1-wo.png",
+        "filmstrip/mobile-06-hull-color-1-for-player-1-wo.png"
+      ]
+    }
+  },
+  "summary": {
+    "hardFailures": 0,
+    "advisories": 6,
+    "counts": {
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "horizontalOverflowCount": 0,
+      "clickBlockedCount": 0,
+      "offscreenControlCount": 0,
+      "clippedCount": 0,
+      "overlapCount": 0,
+      "undersizedTouchCount": 0,
+      "deadControlCount": 6,
+      "blankCanvasCount": 0
+    },
+    "perViewport": {
+      "desktop": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 2,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      },
+      "tablet": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 2,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      },
+      "mobile": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 2,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      }
+    }
+  }
+}

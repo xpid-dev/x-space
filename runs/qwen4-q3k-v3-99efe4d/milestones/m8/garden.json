@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T12:54:29.772Z",
+  "churn": {
+    "base": "f9ab8f145d900e413e1e598c0fd6878d309ab73d",
+    "head": "c568a209eac61a5f6b12822ee2f27b61a1c043a7",
+    "filesChanged": 27,
+    "linesAdded": 2375,
+    "linesRemoved": 1970,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/sim-harness.ts",
+        "added": 573,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 33,
+        "removed": 531
+      },
+      {
+        "path": "src/lib/engine/ai-simulation.test.ts",
+        "added": 17,
+        "removed": 523
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 100,
+        "removed": 429
+      },
+      {
+        "path": "src/lib/engine/actions.ts",
+        "added": 304,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 2,
+        "removed": 296
+      },
+      {
+        "path": "src/lib/stores/persistence-validate.ts",
+        "added": 293,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game-verbs.svelte.ts",
+        "added": 261,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence-migrate.ts",
+        "added": 194,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/events.ts",
+        "added": 146,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 0,
+        "removed": 144
+      },
+      {
+        "path": "src/lib/stores/game-seams.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/stress.test.ts",
+        "added": 81,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game-gates.ts",
+        "added": 78,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence-schema.ts",
+        "added": 75,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game-types.ts",
+        "added": 34,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 34,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 11,
+        "removed": 13
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 3,
+        "removed": 11
+      },
+      {
+        "path": "src/lib/engine/turn.ts",
+        "added": 4,
+        "removed": 10
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 110,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

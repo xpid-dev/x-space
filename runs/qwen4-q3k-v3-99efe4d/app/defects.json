@@ -1,0 +1,77 @@
+[
+	{
+		"id": "dice-percent-padding-collapse",
+		"summary": "HUD dice rendered as blank oversized panels: percentage padding on .die resolved against the wide containing block under global border-box, inflating the die and collapsing the 3x3 pip grid to ~0px. Fixed with an absolute clamp() padding. Guard asserts die stays in its 34-54px clamp and every lit pip has real area.",
+		"check": "npm run build && npx playwright test tests/e2e/legibility.spec.ts -g \"dice render\""
+	},
+	{
+		"id": "mobile-tile-label-garble",
+		"summary": "Tile names garbled into mid-word-looking splits at DPR1: letter-spaced small type rasterizes with inter-letter gaps. First fixed for mobile (390x844) by zeroing letter-spacing, bolding, and sizing up \u2014 but that fix was gated behind a <=480px viewport media query, so the identical class resurfaced on tablet (768x1024): ~91px tiles sit below the 120px container-query threshold and kept the letter-spaced base type (QA-1, M2 round 1). The floor is now container-driven: every tile under 120px wide computes letter-spacing 0 and font-weight >= 700 (phones get 7.5px via @container (max-width: 60px); tiles >= 120px restore the spaced look inside @container (min-width: 120px)). Guards assert the small-tile regime at tablet (zero spacing + bold, non-vacuous tile width < 120px), no mid-word breaks or clipping at tablet and mobile, and >=7px type.",
+		"check": "npm run build && npx playwright test tests/e2e/legibility.spec.ts -g \"tile names|letter-spacing\""
+	},
+	{
+		"id": "dialog-exit-transition-contention",
+		"summary": "bits-ui's presence layer keeps a declined dialog mounted through its ~240ms fade-out (data-state=\"closed\" + data-ending-style), and Playwright still counts a fading dialog as visible. E2E endTurn helpers that matched bare [data-testid] dialog locators therefore strict-mode-violated against the End Turn button whenever an exiting dialog coexisted with it \u2014 the engine settles synchronously, so the next endTurn ran inside the exit window \u2014 then tried to click buttons inside the unmounting dialog (30s timeout cascade). Fixed by matching only [data-state=\"open\"] dialogs in both endTurn helpers; exiting dialogs unmount on their own. Guard: movement + economy specs exercise decline-then-end-turn back-to-back at desktop and mobile.",
+		"check": "npm run build && npx playwright test tests/e2e/movement.spec.ts tests/e2e/economy.spec.ts"
+	},
+	{
+		"id": "rematch-drops-start-options",
+		"summary": "VictoryModal's Rematch restarted the match with default options: rematch() called start(playerCount) with no opts, so custom names, ship colors/icons, and Fast-Pace Modifiers were silently reset to defaults \u2014 destroying the player's M3 configuration with one click. Fixed by caching the last StartOptions in the store and replaying them on rematch. Guard asserts names, ships, and modifiers survive consecutive rematches, and that a fresh start() replaces the cached roster.",
+		"check": "npx vitest run src/lib/stores/game.test.ts"
+	},
+	{
+		"id": "banner-rest-transform-offset",
+		"summary": "The hotseat turn banner rested off-center at every viewport and clipped off-screen on mobile: .turn-banner set left:50% but carried its translate(-50%,0) only inside the banner-in keyframes and the --exit state, so the moment the 300ms entrance animation finished the transform reverted to none and the beacon jumped half its width right (resting ~1.9s per turn, overlapping the top tile row on 390px screens). Fixed by adding the base transform to the rest rule so rest, entrance, and exit stay aligned. Guard: handoff.spec now checks collisions AND horizontal centering in both the entrance regime and the settled rest regime (state-based wait on animation completion \u2014 no timers).",
+		"check": "npm run build && npx playwright test tests/e2e/handoff.spec.ts -g \"banner never covers\""
+	},
+	{
+		"id": "earth-grant-net-of-rent",
+		"summary": "roll() recorded the Earth Mission Grant as mover.credits - before.credits AFTER resolveRoll had already applied rent internally (turn.ts applyRent), so a roll that both passed Earth and landed on rent logged the NET amount: 'Mission Grant +180 CR' instead of +200 (log.ts), and the credits SFX gate (grant > 0) was suppressed entirely once rent + pressure exceeded 200. Pre-M4 the grant was computed right after rollDiceAndMove. Fixed by measuring the grant inside resolveRoll immediately after the move (before takeover/rent) and exposing it on RollResolution; the store consumes resolved.grant and never re-derives it from a credits diff. Guard: turn.test.ts pins grant 0/200 across bare and Starbase rent on the same landing; roll-grant.test.ts pins the exact '+200' log line, MoveRecord.grant, credits, and the credits chime on a pass-Earth-onto-Starbase-rent roll.",
+		"check": "npx vitest run src/lib/engine/turn.test.ts src/lib/stores/roll-grant.test.ts"
+	},
+	{
+		"id": "help-pressure-copy-drift",
+		"summary": "The Help screen documented Sector Pressure with a hard-coded example that contradicted the engine: 'round 12 rents are x1.5625' while pressureMultiplier(12) = 1.25^3 = x1.953 (the inspector E2E asserts 'Sector x1.95' at round 12). Fixed structurally: HelpScreen renders the rule from the engine constants (PRESSURE_START_ROUND, PRESSURE_GROWTH, pressureMultiplier), so the copy cannot drift. Guard: help.spec derives the expected string from the engine itself and asserts the rendered text, plus the stale x1.5625 value must never reappear.",
+		"check": "npm run build && npx playwright test tests/e2e/help.spec.ts -g \"Sector Pressure\""
+	},
+	{
+		"id": "mobile-resume-setup-overflow",
+		"summary": "With a save present, the Setup screen overflowed a 390px phone: the side-by-side resume actions (~409px min-content) widened the centered .setup-inner column to ~438-451px, clipping every full-width child (kicker, H1, Start New Game, crew buttons, Ship 2 panel, hull swatches, modifier copy) at the right edge. .app overflow:hidden masked the overflow (document.scrollWidth stayed 390), and grid place-items:center additionally clipped tall content above the unreachable scroll origin. Fixed structurally: .setup-inner is capped to the grid/flex area (width:100% + min-width:0, defeating the automatic min-content floor), the <=620px block stacks the resume actions full-width, and .setup switched to flex + margin:auto safe centering (centers with free space, top-aligns + scrolls when content overflows). Guard: persistence.spec measures every setup control's edges at 390x844 with a live save on both projects, plus vertical reachability of the title and footer hint.",
+		"check": "npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"resume setup\""
+	},
+	{
+		"id": "warp-streak-wrong-anchor",
+		"summary": "The Wormhole Warp hyperspace streak was anchored at move.from (the ship pre-roll position) instead of the wormhole it actually entered, so a roll from Earth that landed on Wormhole Alpha and warped to Beta drew the streak from Earth to Beta \u2014 both tiles sit in the right column \u2014 collapsing the intended Alpha-to-Beta diagonal into a vertical laser hugging the board edge. Fixed in EffectsLayer.fireWarp: a warp always lands on a wormhole corner, so the entry tile is derived as the opposite corner of move.to (landing on Beta means entry was Alpha, and vice versa), and the streak now runs entry to destination with a launch glow at the entry. Guard: graphics.spec measures the streak bounding-box centre against the board width and asserts it stays in the middle half \u2014 a column-collapsed streak would hug the right edge instead.",
+		"check": "npm run build && npx playwright test tests/e2e/graphics.spec.ts -g \"wormhole warp\""
+	},
+	{
+		"id": "flyby-badge-covers-label",
+		"summary": "The Earth Flyby Mission Grant badge was anchored at the Earth tile centre and floated up through the tile, covering the Earth (GO) name for most of its 1.5s life. Fixed in EffectsLayer.fireFlyby: the badge is anchored at the tile top edge (TilePoint.top) and rises from there, so it never intrudes on the tile interior or obscures the label. Guard: graphics.spec measures the badge bounding box against the Earth tile .tile-name box and asserts they never intersect.",
+		"check": "npm run build && npx playwright test tests/e2e/graphics.spec.ts -g \"Wormhole Beta flyby\""
+	},
+	{
+		"id": "duplicate-hull-colors",
+		"summary": "Setup accepted the same hull color for two or more players (Player 1 picking Player 2's default pink was the repro), so board tokens rendered pixel-identical \u2014 same --ship color and same rocket icon \u2014 at Earth and on shared tiles, violating the distinct-identity floor in DESIGN-BRIEF \u00a72. Fixed on two layers: (1) the setup UI never lets a duplicate persist \u2014 claiming a hull another slot wears swaps the two, keeping the full 4-slot array unique at all moments (crew growth can never collide); swatches owned by a real crew member are dimmed and badged with the owner's ship number (data-claimed-by), while out-of-crew slots are silent reserves (no phantom badges \u2014 a first-pass fix that badged reserve hulls '3'/'4' in a 2-player game was caught in screenshot review); (2) game.start() runs normalizeShips() before createGame \u2014 a pure, deterministic reassignment of any duplicate color to the first unused DEFAULT_SHIPS hull \u2014 and caches the normalized roster so rematch replays and corrupted caches can't reintroduce duplicates. Guard: game.test.ts pins uniqueness across start/rematch with duplicate and fully-duplicated rosters (plus normalizeShips determinism); setup.spec asserts the swap seam, owner badges, absence of phantom reserve claims, collision-free crew growth, and four distinct --ship token values after launch at desktop and mobile.",
+		"check": "npx vitest run src/lib/stores/game.test.ts && npm run build && npx playwright test tests/e2e/setup.spec.ts -g \"QA-1\""
+	},
+	{
+		"id": "ai-profile-chip-overflow",
+		"summary": "Setup AI Pilot strategy chips overflowed their ship cards: .setup-profiles used grid-template-columns 1fr 1fr, but each chip's min-content is the unbreakable uppercase word 'CONSERVATIVE' (~129px in 11px Orbitron), so at the ~190px desktop/tablet card width the 1fr tracks overflowed the card by ~55px onto the neighbouring card (QA-1, M6 round 1; mobile was clean only because single-column cards there are ~330px wide). Fixed structurally with a container query: .setup-player becomes a size container (container-type: inline-size), the chip grid stacks one-per-row by default, and side-by-side 1fr 1fr returns only inside @container (min-width: 290px) \u2014 wide enough for both chips' min-content. Guard: ai.spec measures every profile chip's edges against its .setup-player card at 1440x900, 768x1024, and 390x844 and asserts zero overflow with non-vacuous chip area.",
+		"check": "npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"profile chips\""
+	},
+	{
+		"id": "auction-bid-ceiling-unbounded",
+		"summary": "AI auction bidding was capped only by cash reserves (credits \u2212 buy reserve), ignoring the world's worth \u2014 two aggressive pilots would bid a 100 CR planet to 1400+ CR (~140-bid war, ~2 min at normal AI pacing \u2192 E2E timeouts, and an economically absurd purchase). Fixed in engine/ai.ts auctionDecision: ceiling = min(world value [list price + pair/galaxy appetite bonus], credits \u2212 reserve), so bids stay bounded by what the world is worth to the bidder and every auction settles fast. The cap is still \u2264 credits, so an AI can never overbid its cash.",
+		"check": "npx vitest run src/lib/engine/ai.test.ts src/lib/engine/ai-simulation.test.ts"
+	},
+	{
+		"id": "auction-log-list-price-drift",
+		"summary": "The auction-opened activity log reconstructed the list price as minBid * 10, but auctionOpenBid floors the opening bid at AUCTION_MIN_INCREMENT (10), so the two sub-100 CR worlds logged a factually wrong price: Mercury (list 60) and Venus (list 80) both open at minBid 10 and rendered 'Orbital Auction — Mercury (list 100 CR)'. No test pinned the line, so the drift went unnoticed. Fixed by carrying the true listPrice on the auction-opened event (AuctionState already stores it) and rendering it directly in describeEvent — the log never re-derives price from minBid. Guard: log.test.ts pins the rendered line for Mercury/Venus (the broken sub-100 cases) and Mars (the already-correct case) against the board's real prices; auction.test.ts pins the emitted event's listPrice.",
+		"check": "npx vitest run src/lib/stores/log.test.ts src/lib/engine/auction.test.ts"
+	},
+	{
+		"id": "trade-with-ai-e2e-gap",
+		"summary": "The Human→AI trade path (proposeTrade → AiController.actorIsAi → resolveTrade → evaluateTrade → the locked 'AI Pilot is evaluating…' spectator dialog) was exercised only by Vitest unit tests (ai.test.ts evaluateTrade / trade-response) — no browser E2E covered a trade proposal to an AI Pilot at either viewport, so the locked dialog and the AI accept/reject resolution could regress silently. negotiation.spec.ts's startMatch never configured an AI seat. Fixed by adding negotiation.spec.ts E2E tests that launch a match with seat 1 flipped to an AI Pilot and drive a fair offer (Mars for 50 CR — accepted) and a lopsided offer (Mars for 500 CR — declined) through the locked dialog, asserting the evaluating note, the hidden human Accept/Decline, atomic ownership/credit transfer, the freed turn, and the narrated log line — at desktop and mobile.",
+		"check": "npm run build && npx playwright test tests/e2e/negotiation.spec.ts -g \"AI Pilot\""
+	}
+]

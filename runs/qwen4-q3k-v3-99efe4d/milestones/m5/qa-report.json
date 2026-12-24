@@ -1,0 +1,63 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 5 remediation round 1 holds: the QA-1 duplicate-hull-color defect is fully fixed and verified live at desktop, tablet, and mobile (claim-a-worn-hull now swaps, claimed swatches are dimmed and owner-badged with correct aria-labels, no phantom badges for out-of-crew reserves, four distinct --ship tokens at Earth, and the committed QA-1 E2E guards pass 4/4), with zero page/console errors and no new blocking findings — only minor polish items remain, including one narrow legacy-save resume gap.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "With 3 or 4 players the primary 'Launch Match' CTA (and the Fast-Pace Modifiers panel) sits below the fold at every viewport with no visible scroll affordance; unchanged from the previous round.",
+      "stepsToReproduce": [
+        "Open the app at 1440x900, 768x1024, or 390x844",
+        "Select 3 or 4 players on the Setup screen",
+        "Observe the position of the Fast-Pace Modifiers panel and the Launch Match button relative to the viewport bottom"
+      ],
+      "expected": "The primary action should be scannable without scrolling, or a clear scroll affordance should exist, per the setup screen's role as the app's first screen (docs/DESIGN-BRIEF.md §3).",
+      "observed": "Live measurement of the launch button bottom edge: 1127px at 1440x900 (viewport 900), 1111px at 768x1024 (viewport 1024), and 1346px (3 players) / 1627px (4 players) at 390x844 (viewport 844). Only the top sliver of the modifiers panel is visible at desktop scroll-0. Content remains reachable because the setup container scrolls (overflow-y: auto), but reviewers confirmed no scrollbar band or other cue appears in any captured frame, so users must scroll blind. Vertical rhythm still appears tuned for the 2-player default, which fits fully at every viewport.",
+      "evidence": ".harness/qa-scratch/m5r1-verify.mjs check1_desktop.fold and check2_tablet_grid output; .harness/qa-scratch/badge-followup.mjs mobileFold output; filmstrip frames desktop-02/03-players.png, tablet-02/03-players.png, mobile-02/03-players.png (subagent review confirmed no scroll affordance in-frame)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "With 3 players the ship-card grid renders 2 columns, leaving Ship 3 alone on the second row with a dead empty cell beside it; the same orphan pattern was also measured at desktop 1440x900. Unchanged from the previous round.",
+      "stepsToReproduce": [
+        "Use a 768x1024 tablet viewport (or 1440x900 desktop)",
+        "Select 3 players on the Setup screen",
+        "Observe the ship-card grid layout"
+      ],
+      "expected": "Ship cards should form a balanced grid for 3 players (e.g., a centered or single-column row) with no orphaned dead cell.",
+      "observed": "Live measurement: 3 cards laid out as 2 columns x 2 rows at both 768x1024 and 1440x900 — Ship 3 sits bottom-left with an empty right cell. 2-player and 4-player layouts are balanced (2x1 and 2x2). Cosmetic asymmetry only; selection, badges, and swap state render correctly in the orphaned card.",
+      "evidence": ".harness/qa-scratch/m5r1-verify.mjs check2_tablet_grid ({cardCount:3, columns:2, rows:2}); .harness/qa-scratch/badge-followup.mjs desktop3Grid ({cardCount:3, columns:2, rows:2}); filmstrip frames tablet-02-3-players.png and desktop-02-3-players.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The new claimed-swatch owner badge is the weakest text on the setup screen: a 10px muted-gray digit, and with several swatches dimmed in one row the dimmed hues converge (dim yellow reads olive-brown, dim lime reads olive-green), so ownership state leans entirely on the tiny badge.",
+      "stepsToReproduce": [
+        "Open the app, select 4 players",
+        "Look at the hull swatch rows: swatches worn by other ships render dimmed (opacity 0.3) with a small owner-number badge",
+        "Compare badge legibility and hue separation at 1x on desktop, tablet, and mobile"
+      ],
+      "expected": "Ownership state should be unambiguous at a glance per docs/DESIGN-BRIEF.md §1 (high-contrast readable typography), without relying on a near-minimum-size label.",
+      "observed": "Badges measure 10px in var(--muted-foreground) on dark cards; measured contrast is acceptable (~6.8:1 on mobile) and placement is clean (top-right of the 44px hit cell, no overlap with the swatch circle, neighbors, or controls at any viewport — verified in all three filmstrip batches and live). The polish gap is size/weight and hue convergence, not correctness: dimming plus badge together still communicate ownership unambiguously, and hover lifts opacity.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-hull-color-2-for-player-1-wo.png, tablet-05-hull-color-2-for-player-1-wo.png, mobile-05-hull-color-2-for-player-1-wo.png; subagent reviews of all three viewport batches; src/cockpit.css .setup-swatch--claimed rules (read-only inspection)"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Resuming an in-progress match saved by the pre-fix build (which allowed duplicate hull colors) restores the duplicated roster as-is, so pixel-identical tokens reappear on the board; the duplicate also travels into the match's cached options and would replay on Rematch. Not reachable through any current UI flow — the setup screen now swaps instead of duplicating — but the save schema version was not bumped, so legacy duplicate-color saves are still accepted as valid.",
+      "stepsToReproduce": [
+        "Start a 2-player match (the current UI writes a valid save envelope)",
+        "Simulate a pre-fix save by setting the saved state's second player ship color equal to the first player's in localStorage (key x-space/save/v1) — this is exactly the shape the buggy pre-fix UI could produce",
+        "Reload the app and click Resume Game",
+        "Inspect the two tokens at Earth"
+      ],
+      "expected": "A resumed match should honor the same distinct-hull floor as a fresh start (docs/DESIGN-BRIEF.md §2), or a legacy save carrying duplicates should be treated as incompatible and reset gracefully via the schema version.",
+      "observed": "The tampered envelope passes save validation (shape-valid, no uniqueness check), Resume restores it without normalization, and both tokens render --ship #38bdf8 — duplicates confirmed live. Every current-UI path is clean: setup swap keeps the roster unique at all moments, start() normalizes, rematch replays the normalized roster, and out-of-crew reserves never phantom-badge (verified 4/4 on the committed QA-1 E2E guards plus live checks at all three viewports). This defect is confined to migration from the pre-fix build, hence minor rather than blocking.",
+      "evidence": ".harness/qa-scratch/m5r1-verify.mjs check5_legacy_duplicate_save output ({tamper.colors: ['#38bdf8','#38bdf8'], resumedTokens: both '#38bdf8', resumedDuplicates: ['#38bdf8']}); src/lib/stores/game.svelte.ts resume() (read-only inspection — restores saved.state without normalizeShips)"
+    }
+  ]
+}

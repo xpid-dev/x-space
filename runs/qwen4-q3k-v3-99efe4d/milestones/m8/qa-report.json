@@ -1,0 +1,59 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 8 artifact passes: Setup and Board screens render cleanly at desktop/tablet/mobile with zero overflow, clipping, overlap, console/page errors, or undersized touch targets, and all historic defect guards (mobile setup overflow, tile garble, dice collapse, banner offset) verified fixed — only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "desktop,tablet",
+      "symptom": "With 3-4 players the primary CTA (Launch Match / How to Play), Fast-Pace Modifiers card, and footer hint sit below the fold with no visible scroll affordance, so a first-time user may not discover how to start the match.",
+      "stepsToReproduce": [
+        "Open the Setup screen at 1440x900 or 768x1024",
+        "Select 3 or 4 players (crew buttons)",
+        "Do not scroll the internal .setup container"
+      ],
+      "expected": "The Launch Match CTA is visible at the initial scroll position, or a scroll affordance signals more content below.",
+      "observed": "Content is reachable via the internal scroll container (overflow-y: auto), but the captures show no scrollbar/affordance and the CTA is hidden below the fold for 3-4 player setups; only the 2-player default clears the fold.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-03-4-players.png, tablet-03-4-players.png (subagent review); src/app.css internal scroll container confirmed reachable by live probe"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup footer hint text (~11.5px muted) measures ~4.9:1 contrast — passes WCAG AA but is the weakest text on the screen (everything else >= 6.8:1).",
+      "stepsToReproduce": [
+        "Open the Setup screen at any viewport",
+        "Measure contrast of the footer hint (.setup-hint) against its background"
+      ],
+      "expected": "All text meets a comfortable legibility contrast floor consistent with the rest of the UI.",
+      "observed": "Footer hint ~4.9:1 (AA pass, below the 6.8:1+ of other elements); ship-card claim-owner badges are 10px but legible (~6.8:1).",
+      "evidence": "Tablet subagent pixel-measured contrast review of .harness/qa-probe/filmstrip/tablet-00-initial.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "On phone tiles, prices and warp subtitles are hidden entirely (0/20 prices, 0/4 subtitles visible) and tile names render at 7.5px at DPR1, leaving warp reward info undiscoverable without opening the Property Inspector.",
+      "stepsToReproduce": [
+        "Open a match at 390x844",
+        "Inspect perimeter tiles: note no price or warp subtitle is shown; tile names are 7.5px bold"
+      ],
+      "expected": "Names stay legible per the design brief (they do); ideally some hint of price/warp reward, or larger name type, is discoverable at phone size.",
+      "observed": "@container (max-width: 60px) hides .tile-price and .tile-sub; 7.5px bold names pass the >=7px guard and wrap on word boundaries, but sit at the edge of the legibility floor.",
+      "evidence": ".harness/qa-scratch/board-mobile.png + board subagent DOM audit (src/app.css:339-347); design brief only mandates name legibility, so informational"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The Milestone 8 review screenshots (.impeccable/review/desktop|tablet|mobile.png) all capture the Setup screen, not the board — the screenshot script never navigates past launch, so the shipped board screen was not covered by the standard review artifact.",
+      "stepsToReproduce": [
+        "Run npm run screenshot after npm run build",
+        "Open the three PNGs: all show New Game Setup"
+      ],
+      "expected": "Review screenshots cover the main play screen (board) per the review convention.",
+      "observed": "All three review PNGs are the Setup screen; board coverage required a separate targeted probe (which passed: 28 tiles, no overflow, zero console/page errors at all three viewports).",
+      "evidence": ".impeccable/review/*.png inspected by subagent; scripts/screenshot.mjs defaults to --path / with no click-through; QA scratch captures .harness/qa-scratch/board-{desktop,tablet,mobile}.png verified the board instead"
+    }
+  ]
+}

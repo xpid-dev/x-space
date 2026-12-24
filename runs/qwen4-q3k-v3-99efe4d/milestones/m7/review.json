@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Both blocking round-0 findings are remediated and verified: the auction-opened log now carries the true listPrice on the event (pinned by log.test.ts and auction.test.ts regression tests), and the Human\u2192AI trade path is covered by new Playwright E2E tests that pass at both desktop and mobile viewports; the full unit suite (295 tests) is green.",
+  "findings": [
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/help.spec.ts:1",
+      "description": "Carried over from round 0 (unresolved, non-blocking): help.spec.ts still contains no assertion that the new 'Auctions & Trading' Help copy renders or that stale 'No Trading' text is absent \u2014 it only gained a settleAuction() call. The HelpScreen change itself is correct; the regression guard for it remains manual-inspection-only.",
+      "evidence": "grep of tests/e2e/help.spec.ts shows no reference to 'Trading' or 'Auction' copy assertions beyond settleAuction(page); docs/8-milestone-trading-auctions.md acceptance criterion on Help copy is verified only manually."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/AuctionDialog.svelte:116",
+      "description": "Carried over from round 0 (unresolved, non-blocking): the quick 'Bid {nextBid} CR' button remains enabled even when the current human bidder's credits are below nextBid; clicking is a silent no-op (placeBid rejects bid > credits, negotiation.auctionBid swallows the empty result). No deadlock (Drop Out always works), but the button should be disabled or annotated when nextBid > bidder.credits, mirroring the custom-bid input's validation.",
+      "evidence": "AuctionDialog.svelte:116 renders `<Button onclick={() => bid()} data-testid=\"auction-bid\">Bid {nextBid} CR</Button>` with no disabled/credits check, while the custom-bid input at line 133 uses disabled={!customValid}."
+    }
+  ]
+}

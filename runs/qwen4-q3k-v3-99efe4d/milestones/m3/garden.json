@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T04:55:54.020Z",
+  "churn": {
+    "base": "877063c999603bd363426c8bf4a25ff5a1d8983b",
+    "head": "44e8be4ec3f0010b9cfcd83585fff23a203487b5",
+    "filesChanged": 32,
+    "linesAdded": 3250,
+    "linesRemoved": 216,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/economy.css",
+        "added": 469,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/cards.test.ts",
+        "added": 332,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 301,
+        "removed": 17
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 271,
+        "removed": 20
+      },
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 273,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 218,
+        "removed": 6
+      },
+      {
+        "path": "src/lib/components/setup/SetupScreen.svelte",
+        "added": 136,
+        "removed": 14
+      },
+      {
+        "path": "src/lib/components/help/HelpScreen.svelte",
+        "added": 127,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 64,
+        "removed": 59
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 119,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/board/palette.ts",
+        "added": 106,
+        "removed": 8
+      },
+      {
+        "path": "tests/e2e/cards.spec.ts",
+        "added": 101,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/setup.spec.ts",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/takeover.spec.ts",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/handoff.spec.ts",
+        "added": 74,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/helpers.ts",
+        "added": 69,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TurnBanner.svelte",
+        "added": 66,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.test.ts",
+        "added": 64,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/help.spec.ts",
+        "added": 64,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 14,
+        "removed": 50
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 62,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

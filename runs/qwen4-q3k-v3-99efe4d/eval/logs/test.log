@@ -1,0 +1,44 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+Human-vs-Conservative: {"median":136,"p90":156,"max":158}
+Human-vs-Aggressive: {"median":133,"p90":152,"max":158}
+Stress standard 2P (60): {"median":121,"p90":146,"max":169} auctions=31 trades=350
+Mixed 4P: {"median":279,"p90":297,"max":297}
+Stress fast-pace 2P (30): {"median":109,"p90":115,"max":128}
+Negotiations (5 seeds): {"auctionsWon":1,"auctionsUnowned":1,"tradesSealed":19,"tradesDeclined":1}
+All-AI 2P: {"median":145,"p90":168,"max":232}
+Stress 4P (30): {"median":273,"p90":292,"max":302}
+ [32m✓[39m src/lib/engine/stress.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 52[2mms[22m[39m
+All-AI 4P: {"median":278,"p90":295,"max":318}
+ [32m✓[39m src/lib/engine/ai-simulation.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/motion.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 158[2mms[22m[39m
+2P balance: {"median":126,"p90":143,"max":160,"meanRounds":23.82} rolls; meanRounds=23.8
+ [32m✓[39m src/lib/engine/game.test.ts [2m([22m[2m48 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+4P balance: {"median":243,"p90":277,"max":291,"meanRounds":27.56} rolls; meanRounds=27.6
+ [32m✓[39m src/lib/engine/simulation.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persistence.test.ts [2m([22m[2m32 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/ai.test.ts [2m([22m[2m35 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/stores/ai.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/stores/game.test.ts [2m([22m[2m19 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m26 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/audio/sfx.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/stores/negotiation.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/auction.test.ts [2m([22m[2m16 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m35 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/trade.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/stores/roll-grant.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/layout.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/stores/graphics.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/turn.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/stores/log.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m20 passed[39m[22m[90m (20)[39m
+[2m      Tests [22m [1m[32m300 passed[39m[22m[90m (300)[39m
+[2m   Start at [22m 12:55:16
+[2m   Duration [22m 1.22s[2m (transform 797ms, setup 0ms, import 1.30s, tests 388ms, environment 3ms)[22m
+

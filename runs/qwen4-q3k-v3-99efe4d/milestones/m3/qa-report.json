@@ -1,0 +1,73 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 3 passes QA after remediation round 1: the REV-1 rematch fix is verified end-to-end (custom names, hull colors, and Fast-Pace Modifiers survive Rematch on desktop and mobile with zero console/page errors), the post-fix runtime probe reports 0 hard failures across desktop/tablet/mobile, and filmstrip review across all three viewports finds no blocking defects — only the five previously documented minor polish items remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Duplicate ship hull colors are allowed silently — two players can end up with identical ship colors with no warning or disabled swatch, making cards and board tokens ambiguous.",
+      "stepsToReproduce": [
+        "Open the Setup screen",
+        "Set player count to 3",
+        "Change Player 1's hull color to option 2 (pink, matching Player 2's default) or option 3 (green, matching Player 3's default)"
+      ],
+      "expected": "Swatches already taken by another ship are disabled, flagged, or a duplicate is prevented/warned so ships remain distinguishable.",
+      "observed": "Any swatch can be selected unconditionally; the duplicate player's card border, label tint, and rocket render identically with no indication of the collision. Re-confirmed post-remediation on all three viewports (remediation round 1 changed only rematch logic, so this is unchanged).",
+      "evidence": "filmstrip/desktop-05-hull-color-2-for-player-1.png and desktop-06-hull-color-3-for-player-1.png; tablet-05/06 and mobile-05/06 show identical duplicate pairs; subagent reviews of all three filmstrip batches; src/lib/components/setup/SetupScreen.svelte:108 assigns colors with no cross-player dedupe"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Several Setup controls fall below the 44px touch-target floor: hull swatches measure 22x22px, ship-icon buttons 32x32px, modifier switches 20x36px, and name inputs 38px tall.",
+      "stepsToReproduce": [
+        "Open the app on a 390x844 touch viewport",
+        "Attempt to tap the name inputs, hull color swatches, ship icons, and Fast-Pace Modifier toggles"
+      ],
+      "expected": "All interactive controls meet the 44px minimum touch target for comfortable phone use.",
+      "observed": "Probe reports 10 undersized touch targets on mobile; pixel-measured swatches (22px), icons (32px), switches (20px), and inputs (38px) are below the floor, while crew-size buttons (108x44px) and Launch Match (260x48px) meet it.",
+      "evidence": ".harness/qa-probe/summary.md (mobile: touch<44px=10); mobile filmstrip batch pixel measurements (economy.css:423,446,467; switch.svelte h-5 w-9); .harness/handoff.md QA minors list"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "With 3-4 players the primary actions (Launch Match, How to Play, and the last modifier row) fall below the fold on desktop and tablet; on mobile even 'How to Play' sits below the fold at 2 players.",
+      "stepsToReproduce": [
+        "Open the Setup screen at 1440x900 or 768x1024",
+        "Select 3 or 4 players",
+        "Alternatively, open the app at 390x844 and inspect the first screen"
+      ],
+      "expected": "Key actions remain visible without scrolling, or a sticky/compacted action area keeps Launch and Help reachable at higher crew counts.",
+      "observed": "Content exceeds the viewport at 3+ ships on desktop/tablet (Launch at the bottom edge, How to Play cut off); reachable via the scrollable .setup container, but not visible at first paint. Mobile shows Launch Match only, with How to Play below the fold even at 2 players.",
+      "evidence": "filmstrip/desktop-03-4-players.png, tablet-02/03-*.png, mobile-00-initial.png; subagent reviews (desktop: CTA below fold at 3+ ships; tablet: How to Play fully cut off; mobile: How to Play below fold at all counts); src/app.css:624-630 (.setup overflow-y: auto)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Help-screen and UI copy use the '¢' currency symbol while the milestone spec and docs refer to credits as 'CR', a minor terminology mismatch between docs and product copy.",
+      "stepsToReproduce": [
+        "Open the Help screen from the Setup screen",
+        "Search the copy for credit references"
+      ],
+      "expected": "Currency terminology is consistent with the game documentation ('CR') or the docs are treated as authoritative for copy.",
+      "observed": "Help copy uses '¢' exclusively; 'CR' does not appear. Carried over from the previous round — remediation round 1 did not touch copy (per .harness/handoff.md 'Next session' list).",
+      "evidence": "Prior scratch check output: 'help currency notation — ¢ present: true, \"CR\" present: false'; docs/4-milestone-twists.md uses 'CR'; .harness/handoff.md lists it as an unfixed minor"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Ship-card control rows wrap awkwardly: the hull-color swatch row wraps 6+2 (tablet) / 5+2 (desktop) and the 6-icon row wraps 5+1, leaving an orphaned ghost icon alone on the second line in every ship card; the 3-player grid also leaves an asymmetric orphan gap.",
+      "stepsToReproduce": [
+        "Open the Setup screen at 1440x900 or 768x1024",
+        "Inspect any ship card's hull-color swatch row and ship-icon row; select 3 players and inspect the grid"
+      ],
+      "expected": "Swatch and icon rows fit on single lines or wrap evenly (e.g., grid layout) without orphaned controls.",
+      "observed": "Rows wrap unevenly inside the ~190-290px card interior; the lone orphan icon is visible in every ship card in both strips. Cosmetic only — rows are consistent and not broken.",
+      "evidence": "filmstrip/desktop-00-initial.png and tablet-00-initial.png; subagent reviews (desktop: 7 swatches wrap 5+2, 6 icons wrap 5+1; tablet: 8 swatches wrap 6+2, icons 5+1; src/economy.css:390-394,441-446,462-469)"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Remediation Brief
+
+Blocking findings to fix: **1** (codeReview=0, qa=1, runtimeProbe=0)
+
+## Blocking QA Defects
+- **QA-1** [desktop,tablet]: When a seat is configured as an AI Pilot, the 'Aggressive' strategy chip overflows the right edge of its ship card by ~55px on desktop (1440x900) and tablet (768x1024), spilling over the adjacent card's border/background; on Ship 4 the chip renders past the panel's right margin. Chip text remains legible and no control is occluded, but the layout is visibly broken on a primary Milestone 6 surface. | Repro: Open the app at desktop 1440x900 (or tablet 768x1024). -> Select 4 players (or 3) on the Setup screen. -> Click the 'AI Pilot' button on any seat (e.g. seat-ai-0). -> Observe the Conservative/Aggressive chips: the 'Aggressive' chip's right edge (~760px desktop, ~423px tablet) crosses its card's right edge (~715px / ~379px). | Expected: Profile chips wrap or shrink within their ship card so no chip extends past the card boundary or the panel margin at any viewport >= 768px wide. | Observed: Instrumented bounding-box measurement (.harness/qa-scratch/check-ai-chips.mjs against vite preview) shows overflowRight of +56px (desktop) and +55px (tablet) for the Aggressive chip on every AI seat; mobile (390x844) is clean (overflow 0). Pixel review confirms the chip overlaps the neighboring card rather than being clipped. | Evidence: .harness/qa-scratch/ai-setup-desktop.png, .harness/qa-scratch/ai-setup-tablet.png, and the overflow table printed by .harness/qa-scratch/check-ai-chips.mjs
+
+Check `.harness/qa-probe/summary.md` and `.harness/qa-probe/filmstrip/*.png` for visual evidence.

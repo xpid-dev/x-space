@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T06:44:05.701Z",
+  "churn": {
+    "base": "44e8be4ec3f0010b9cfcd83585fff23a203487b5",
+    "head": "8792380e347806197cbc56d027ae3b5447bc22c4",
+    "filesChanged": 38,
+    "linesAdded": 3414,
+    "linesRemoved": 283,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/cockpit.css",
+        "added": 461,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 183,
+        "removed": 201
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 340,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.test.ts",
+        "added": 304,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 290,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 237,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 226,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/PropertyInspector.svelte",
+        "added": 181,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 176,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/inspector.spec.ts",
+        "added": 144,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/turn.ts",
+        "added": 136,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/log.ts",
+        "added": 109,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.test.ts",
+        "added": 99,
+        "removed": 1
+      },
+      {
+        "path": "tests/e2e/handoff.spec.ts",
+        "added": 61,
+        "removed": 27
+      },
+      {
+        "path": "src/lib/stores/roll-grant.test.ts",
+        "added": 74,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/turn.test.ts",
+        "added": 61,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/audio.spec.ts",
+        "added": 60,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 34,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 21,
+        "removed": 16
+      },
+      {
+        "path": "src/lib/components/help/HelpScreen.svelte",
+        "added": 28,
+        "removed": 8
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 73,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

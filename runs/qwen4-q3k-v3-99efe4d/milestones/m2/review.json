@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 2 re-audit after remediation round 1: both targeted defects (tablet small-tile legibility floor, dialog-exit transition contention) are correctly fixed with non-vacuous guards, the pure economy engine and 67 unit tests pass, and spec fidelity is intact; only minor non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/economy.ts:145",
+      "description": "Two exported helpers, `colorPairIndices` and `propertyIndices`, are dead code: neither is imported by the store, UI, or any test (only internal `pairIndices` is used). `liquidationValue` is exercised solely by economy.test.ts. These are small and harmless, but unused public API surface invites drift; either wire them into the UI (e.g. a holdings summary) or drop them before the codebase grows around them.",
+      "evidence": "grep across src/ and tests/ shows zero imports of `colorPairIndices` or `propertyIndices`; `liquidationValue` appears only in economy.test.ts."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/game.svelte.ts:452",
+      "description": "Carried from the prior review: the `?setup=` test seam parses URL JSON with an unchecked `as SetupSeam` cast and is active in production builds. A malformed seed (e.g. `own` entries that are not [number, number] pairs) is silently written into `ownership` under arbitrary keys instead of failing loudly. Consistent with the pre-existing `?dice=` seam pattern, so non-blocking, but the seam should validate its shape and ideally be gated to non-production builds.",
+      "evidence": "`this.#setupSeam = JSON.parse(raw) as SetupSeam;` with only a try/catch around JSON.parse; `applySetupSeam` writes `ownership[spaceIndex]` without checking that `spaceIndex` is a valid board index or that `playerId` exists."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/BuyDialog.svelte:29",
+      "description": "Carried from the prior review: the Buy dialog labels a Galaxy's `baseRent` (¢25) as \"base rent\", but actual Warp Gate rent scales with the owner's Galaxy count (25/50/100/200 per `computeRent`). The copy is technically correct (it is the base value) but may lead players to underestimate rent as a portfolio grows; consider wording like \"rent scales with Galaxies owned\" for galaxy spaces.",
+      "evidence": "BuyDialog maps `space.kind === \"galaxy\"` to `rent: space.baseRent` and renders \"base rent ¢${info.rent}\"; economy.ts `computeRent` returns `baseRent * 2 ** (owned - 1)` for galaxies."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/LiquidationDialog.svelte:19",
+      "description": "`playerId` is derived from `game.state?.currentPlayerIndex` and passed to `game.ownedBy(playerId)`, which filters by `record.ownerId`. This works only because player ids currently equal their roster indices; if ids and indices ever diverge (e.g. a future AI-opponents milestone that reorders rosters), the liquidation list would silently show the wrong player's holdings. Deriving the id from `game.active?.id` would make the coupling explicit at no cost.",
+      "evidence": "`const playerId = $derived(game.state?.currentPlayerIndex ?? 0);` then `game.ownedBy(playerId)`; `ownedBy` in game.svelte.ts filters `record.ownerId === playerId`."
+    }
+  ]
+}

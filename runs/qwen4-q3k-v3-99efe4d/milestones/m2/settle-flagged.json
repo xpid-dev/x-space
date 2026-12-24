@@ -1,0 +1,10 @@
+{
+  "flaggedAt": "2026-12-24T02:40:29.620Z",
+  "mechanism": "milestone settle",
+  "continuationsUsed": 2,
+  "maxContinuations": 2,
+  "violations": [
+    "handoff artifact is stale: .harness/handoff.md has not been updated since this session started",
+    "working tree is dirty (22 path(s)): M src/lib/components/board/Board.svelte, M src/lib/components/board/Tile.svelte, M src/lib/components/hud/Hud.svelte, M src/lib/engine/board.ts, M src/lib/engine/game.test.ts, M src/lib/engine/game.ts, M src/lib/engine/types.ts, M src/lib/stores/game.svelte.ts, M src/routes/+layout.svelte, M src/routes/+page.svelte, M tests/e2e/movement.spec.ts, ?? src/economy.css, ?? src/lib/components/hud/ActionDialog.svelte, ?? src/lib/components/hud/ActivityLog.svelte, ?? src/lib/components/hud/BuyDialog.svelte, ?? src/lib/components/hud/GameDialogs.svelte, ?? src/lib/components/hud/LiquidationDialog.svelte, ?? src/lib/components/hud/UpgradeDialog.svelte, ?? src/lib/components/hud/VictoryModal.svelte, ?? src/lib/engine/economy.test.ts, … — commit the milestone work"
+  ]
+}

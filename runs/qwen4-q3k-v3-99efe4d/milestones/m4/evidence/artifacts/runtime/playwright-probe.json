@@ -1,0 +1,74 @@
+{
+  "url": "http://127.0.0.1:4179",
+  "serverReady": true,
+  "versionJson": {
+    "sha": "8792380e347806197cbc56d027ae3b5447bc22c4",
+    "builtAt": "2026-12-24T06:44:05.944Z"
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "viewports": {
+    "desktop": {
+      "initial": {
+        "title": "Space Monopoly",
+        "bodyTextLength": 546,
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      },
+      "enteredGame": true,
+      "rolledDice": true,
+      "dismissedModal": true,
+      "active": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "horizontalOverflow": false
+      }
+    },
+    "tablet": {
+      "initial": {
+        "title": "Space Monopoly",
+        "bodyTextLength": 546,
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false
+      },
+      "enteredGame": true,
+      "rolledDice": true,
+      "dismissedModal": true,
+      "active": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "horizontalOverflow": false
+      }
+    },
+    "mobile": {
+      "initial": {
+        "title": "Space Monopoly",
+        "bodyTextLength": 546,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "enteredGame": true,
+      "rolledDice": true,
+      "dismissedModal": true,
+      "active": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      }
+    }
+  },
+  "screenshots": [
+    "01-initial-desktop.png",
+    "02-active-desktop.png",
+    "03-board-desktop.png",
+    "01-initial-tablet.png",
+    "02-active-tablet.png",
+    "03-board-tablet.png",
+    "01-initial-mobile.png",
+    "02-active-mobile.png",
+    "03-board-mobile.png"
+  ]
+}

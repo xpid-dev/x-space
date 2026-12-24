@@ -1,0 +1,71 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 7 remediation round 1 verified: REV-1 (Human→AI trade E2E, 18/18 negotiation tests passing on desktop & mobile) and REV-2 (auction log list price — live check confirms 'Venus (list 80 CR) opens at 10 CR' with no minBid*10 drift) are both fixed with no regressions; runtime probe shows 0 hard failures and all three filmstrip batches found no blocking defects, leaving only prior minor polish notes.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "In trade review mode the proposer can click Accept/Decline on the recipient's behalf — all three action buttons are visible to whoever holds the device, with no actor gating.",
+      "stepsToReproduce": [
+        "Start a 2-player match, own a planet, open Trade, offer it to Player 1 and Send Offer",
+        "In review mode, note that Withdraw renders only for the proposer while Accept/Decline render for anyone"
+      ],
+      "expected": "Only the recipient (or the proposer, for Withdraw) can decide the parked offer, or the UI makes the handover requirement unmistakable.",
+      "observed": "Accept/Decline are clickable by the proposer too; the only signal is the text note 'Player 1 decides — hand over the controls'. Hotseat trust model, so not blocking. Unchanged by remediation R1 (which touched tests and the activity log only).",
+      "evidence": ".impeccable/review/m7/trade-review-desktop.png; src/lib/components/hud/TradeDialog.svelte review-mode action block; resolveTrade/withdrawTradeOffer in src/lib/stores/negotiation.svelte.ts have no actor guard"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Disabled 'Send Offer' button reads as broken styling rather than disabled: saturated cyan at 50% opacity with near-black glyphs measures ~2.1–3.0:1 contrast, and no hint explains why it is disabled.",
+      "stepsToReproduce": [
+        "Open the Trade dialog before selecting a recipient or adding any offer",
+        "Observe the Send Offer button"
+      ],
+      "expected": "A disabled control that looks intentionally disabled (neutral surface), ideally with a hint like 'pick a recipient'.",
+      "observed": "Vivid teal button with dim text; users may not learn that selecting a recipient activates it. Unchanged by remediation R1.",
+      "evidence": ".impeccable/review/m7/trade-desktop.png, trade-tablet.png, trade-mobile.png; pixel contrast measured by visual reviewer at 2.1–3.0:1"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Claimed hull swatches on Setup render at opacity 0.3 (measured ~1.6–1.9:1 contrast against card background) and their owner badges are 10px muted text; on touch devices the hover lift to 0.55 never fires, so dimmed claimed swatches read as indistinguishable dark blobs.",
+      "stepsToReproduce": [
+        "Open Setup at tablet or mobile with 2–4 players",
+        "Try to tell which hull colors are already claimed by other ships"
+      ],
+      "expected": "Claimed vs. available swatches are distinguishable at a glance without zoom, and the visible dot approximates its hit area.",
+      "observed": "Re-confirmed this round by tablet and mobile filmstrip batches: unclaimed swatches are bright and fine, but claimed ones are near-invisible dark blobs on touch; owner badge legible but small (~6.8:1 at 10px). Click-to-swap and aria-labels still work, so polish only.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-00-initial.png, mobile-05-hull-color-2-for-player-1-wo.png, tablet-03-4-players.png; src/cockpit.css:303-321 (opacity 0.3 claimed state, 10px badge)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "At 1440x900 with 3–4 players, ship-card Human/AI control rows are cut at the viewport bottom and Fast-Pace Modifiers plus Launch Match / How to Play sit below the fold with no scroll cue or sticky CTA; the 3-player grid also leaves a dead hole beside the third ship card.",
+      "stepsToReproduce": [
+        "Open Setup at desktop 1440x900, select 3 or 4 players",
+        "Note the severed row at the bottom edge and that the primary CTA is invisible until scrolling"
+      ],
+      "expected": "Primary action discoverable without hunting, and ship cards fill the grid symmetrically.",
+      "observed": "Re-confirmed this round by the desktop filmstrip batch. Mitigating: .setup has overflow-y:auto so the page scrolls and nothing is unreachable — polish, not blocking.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-3-players.png, desktop-03-4-players.png; src/app.css:624-630 (.setup overflow-y:auto), src/economy.css:396-400 (auto-fit ship grid)"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Small-text polish: the auction 'TO BID' turn pill is fixed at 9.5px (the only non-clamped string in the dialog) and doesn't scale up on desktop; the disabled custom-bid button has weak affordance (borderless dim text, ~4.2:1); the trade builder shows only the recipient's balance, hiding the proposer's own credit ceiling while composing.",
+      "stepsToReproduce": [
+        "Open an auction on desktop and observe the 'TO BID' pill size vs. other dialog text",
+        "Open Trade as a proposer and look for your own credit balance"
+      ],
+      "expected": "Consistent typographic scaling and visible proposer balance while composing an offer.",
+      "observed": "Pill stays 9.5px at every viewport; proposer balance invisible behind the overlay. Unchanged by remediation R1.",
+      "evidence": ".impeccable/review/m7/auction-desktop.png, auction-bid-desktop.png, trade-desktop.png; src/negotiation.css .auction-bidder-turn"
+    }
+  ]
+}

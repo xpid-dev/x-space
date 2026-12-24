@@ -1,0 +1,20 @@
+# RFC Review — Milestone 8 (Hardening / Refactor / Polish)
+
+Overall the RFC is accurate and well-scoped: I verified the LOC numbers (game.svelte.ts 776, engine/game.ts 708, persistence.ts 632, types.ts 501), the gates (`check-ratchet.mjs check .` etc. resolve from `/opt/bench-scripts` and exit 0), the 15 defect classes, the existing seam/teardown inventory, and that stress runtime is cheap (current 20-seed ai-simulation suite runs in ~200ms). The plan matches `docs/9-milestone-hardening.md` requirement-for-requirement. Three concrete issues to address:
+
+## Blocking Concerns
+
+1. **Engine split has a circular-import trap.** The private helpers in `engine/game.ts` — `currentPlayer` (L45), `withPlayer` (L138), `withCredits` (L411), `withPlayerById` (L421) — are used by *both* the functions staying in `game.ts` (`createGame`, `moveShip`, `rollDiceAndMove`, `endTurn`, `applyCardEffect`) and the actions being extracted (`takeoverOffer`…`declareBankruptcy`, L434–708). A naive `actions.ts` extraction forces either duplication of those helpers or an `actions.ts ↔ game.ts` import cycle. Plan a one-way dependency graph up front (e.g., a shared `engine/internals.ts` holding the helpers, with `game.ts` and `actions.ts` both importing it) and confirm with `check-arch-boundaries.mjs` + a quick vitest run before proceeding.
+
+2. **"Pure" seams.ts contradicts the stateful seam contract.** `#diceRng` consumes `#seamIndex` across calls (pairs of faces), `#nextForcedCard` consumes `#cardSeamIndex` per draw slot, and `#readSeam`/`#readSetupSeam` cache per instance (game.svelte.ts L705–760). Extracting these as *pure* functions would break the `?dice=`/`?cards=` ordering semantics that E2E depends on (RFC invariant #2). Keep the mutable index/cache state on the `GameStore` class (or a per-instance factory in `seams.ts`); only the URL-parsing helpers can be truly pure.
+
+3. **Dialog sweep reachability for Victory/Liquidation is unspecified.** `VictoryModal.svelte` and `LiquidationDialog.svelte` require endgame/bankruptcy state; no existing dice/setup seam forces those. The RFC must say how the sweep reaches them — e.g., inject a near-end v3 save via `localStorage` the way `tests/e2e/persistence.spec.ts` already does — or explicitly narrow the sweep to seam-reachable dialogs and cover Victory/Liquidation at the store/unit level. Hand-crafted fixtures risk tripping the v3 tamper/future-version validators added in M6/M7.
+
+## Advisory Notes
+
+- **Ratchet timing:** for `lte` metrics `allowed = max(baseline, softFloor)` = 776 today, so `check` stays green even mid-split — softFloor only bites once the baseline drops. Run `check-ratchet.mjs update` as soon as each file lands ≤450 (update can only tighten: `min(prior, current)`), not once at the end, or mid-milestone regressions below 776 pass silently.
+- **types.ts split:** the `GameEvent` union is ~134 lines (L298–431); splitting lands ~370 < 450, so the RFC's "if still >450 after trimming" hedge resolves toward splitting. But ~13 files import from `types.ts`; trimming doc comments alone might clear 450 with less churn. Pick one approach, not a half-measure of both.
+- **Stress budget is a non-issue:** 100+ matches is trivially fast given current runtime; keep the fixed seed list literal in the test file (the determinism checker forbids time/random sources in tests).
+- **Teardown probe:** instrumenting timers via `addInitScript` is safe (the determinism checker only scans test files), but assert quiescence with `expect` polling on counters — never fixed waits. Also ensure quit fully unmounts the board so Starfield's `visibilitychange` pause doesn't mask an orphaned rAF.
+- **Touch-target assertions:** assert ≥44px only in the `mobile-chromium` project (hasTouch); bounding boxes under `isMobile` emulation in the desktop project aren't comparable.
+- Minor: `TradeDialog.svelte` lives in `src/lib/components/hud/`, not `board/` — worth knowing when auditing component directories.
