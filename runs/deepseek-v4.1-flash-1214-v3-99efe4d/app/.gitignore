@@ -1,0 +1,11 @@
+node_modules
+.harness/
+.svelte-kit/
+build/
+test-results/
+playwright-report/
+.impeccable/review/
+static/version.json
+.env
+.env.*
+!.env.example

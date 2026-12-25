@@ -1,0 +1,224 @@
+.help-nav {
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.help-nav-chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	min-height: 2.75rem;
+	padding: 0 0.75rem;
+	border-radius: 999px;
+	border: 1px solid rgba(125, 211, 252, 0.28);
+	background: rgba(15, 23, 42, 0.6);
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.64rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	text-decoration: none;
+	color: rgb(203 213 225);
+	transition:
+		border-color 150ms ease,
+		background 150ms ease,
+		color 150ms ease;
+}
+
+.help-nav-chip:hover {
+	border-color: rgba(125, 211, 252, 0.55);
+	background: rgba(30, 41, 59, 0.78);
+	color: #f8fafc;
+}
+
+.help-nav-chip:focus-visible {
+	outline: 2px solid rgb(56 189 248);
+	outline-offset: 2px;
+}
+
+.help-section {
+	scroll-margin-top: 0.75rem;
+}
+
+.help-body {
+	scrollbar-gutter: stable;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(148, 163, 184, 0.45) rgba(2, 6, 23, 0.45);
+}
+
+.help-body::-webkit-scrollbar {
+	width: 8px;
+}
+
+.help-body::-webkit-scrollbar-track {
+	background: rgba(2, 6, 23, 0.45);
+}
+
+.help-body::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background: rgba(148, 163, 184, 0.48);
+}
+
+.help-heading {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.65rem;
+	font-size: 1rem;
+	font-weight: 800;
+	letter-spacing: 0.02em;
+	color: #f8fafc;
+}
+
+.help-heading :global(svg) {
+	color: rgb(125 211 252);
+}
+
+.help-text {
+	font-size: 0.82rem;
+	line-height: 1.55;
+	color: rgb(168 183 201);
+}
+
+.help-text + .help-text {
+	margin-top: 0.45rem;
+}
+
+.help-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	padding-left: 1.1rem;
+	font-size: 0.82rem;
+	line-height: 1.5;
+	color: rgb(168 183 201);
+}
+
+.help-list.list-decimal {
+	list-style: decimal;
+}
+
+.help-list.list-disc {
+	list-style: disc;
+}
+
+.help-grid {
+	display: grid;
+	gap: 0.55rem;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.help-card {
+	padding: 0.8rem 0.85rem;
+	border-radius: 0.75rem;
+	border: 1px solid rgba(148, 163, 184, 0.13);
+	background: rgba(15, 23, 42, 0.42);
+}
+
+.help-card-title {
+	font-size: 0.82rem;
+	font-weight: 700;
+	color: rgb(226 232 240);
+}
+
+.help-card-body {
+	margin-top: 0.3rem;
+	font-size: 0.78rem;
+	line-height: 1.5;
+	color: rgb(168 183 201);
+}
+
+.help-deck {
+	padding: 0.75rem 0.8rem;
+	border-radius: 0.85rem;
+	border: 1px solid rgba(148, 163, 184, 0.14);
+	background: rgba(2, 6, 23, 0.45);
+}
+
+.help-deck-anomaly {
+	border-color: rgba(251, 113, 133, 0.24);
+	background:
+		radial-gradient(circle at 100% 0%, rgba(251, 113, 133, 0.12), transparent 55%),
+		rgba(2, 6, 23, 0.45);
+}
+
+.help-deck-subspace {
+	border-color: rgba(103, 232, 249, 0.22);
+	background:
+		radial-gradient(circle at 100% 0%, rgba(103, 232, 249, 0.1), transparent 55%),
+		rgba(2, 6, 23, 0.45);
+}
+
+.help-card-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+	padding-top: 0.34rem;
+	border-top: 1px solid rgba(148, 163, 184, 0.09);
+}
+
+.help-card-row:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.help-card-name {
+	font-size: 0.76rem;
+	font-weight: 700;
+	color: rgb(226 232 240);
+}
+
+.help-card-summary {
+	font-size: 0.74rem;
+	line-height: 1.45;
+	color: rgb(168 183 201);
+}
+
+.help-close:focus-visible {
+	outline: 2px solid rgb(56 189 248);
+	outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+	.help-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.65rem;
+	}
+	.help-text,
+	.help-list {
+		font-size: 0.86rem;
+	}
+	.help-card-title {
+		font-size: 0.86rem;
+	}
+	.help-card-body {
+		font-size: 0.81rem;
+	}
+	.help-card-name {
+		font-size: 0.79rem;
+	}
+	.help-card-summary {
+		font-size: 0.78rem;
+	}
+}
+
+
+.help-nav-chip.is-active {
+	border-color: rgba(125, 211, 252, 0.78);
+	background: rgba(56, 189, 248, 0.16);
+	color: #f8fafc;
+	box-shadow: 0 0 16px rgba(56, 189, 248, 0.16);
+}
+
+.help-dialog::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: 1.5rem;
+	background: linear-gradient(to top, rgba(2, 6, 23, 0.96), transparent);
+	border-radius: 0 0 0.75rem 0.75rem;
+	pointer-events: none;
+}
