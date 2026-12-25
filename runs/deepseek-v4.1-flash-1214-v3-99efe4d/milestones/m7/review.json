@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 closes the blocking legacy v2→v3 Playwright E2E coverage gap while keeping the engine, persistence, UI, audio, help, and split test suites sound; only two non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/engine/trade.ts:63",
+      "description": "tradeOfferError still validates index >= 0 without an upper bound before isOwnableIndex calls getSpace, so the exported canonical validator/proposeTrade API can throw RangeError on an out-of-range space index instead of returning \"invalid-space\". Current UI and save parsing paths pre-bound indexes via parseSpaces.",
+      "evidence": "trade.ts:63 checks `allSpaces.every((index) => Number.isInteger(index) && index >= 0)` then checkSpaces calls isOwnableIndex(index) -> getSpace(index), which throws for index >= 28. Save parsing (saveTrading.ts parseSpaces) bounds indexes to 0..BOARD_SIZE-1 before tradeOfferError, so this is not reachable through the browser flows."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/stores/persistenceMigration.test.ts:230",
+      "description": "The save-schema invariant rejecting a thruster card duplicated across deck piles and a player's heldThrusters (or duplicated in held lists) still has no negative fixture; the invalid-state list covers pending auction/trade but not thruster-overlap cases.",
+      "evidence": "saveSchema.ts seenThrusters validation spans deck draw/discard and player.heldThrusters, while persistenceMigration.test.ts round-trips a valid held thruster after removing it from the deck but never asserts parseSave returns null for an overlapping or duplicated thruster save."
+    }
+  ]
+}

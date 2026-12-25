@@ -1,0 +1,15 @@
+{
+  "updatedAt": "2026-12-25T14:19:12.713Z",
+  "metrics": {
+    "ts-escapes": 0,
+    "rot-markers": 0,
+    "max-file-loc": 373,
+    "lint-warnings": 0
+  },
+  "lastObserved": {
+    "ts-escapes": 0,
+    "rot-markers": 0,
+    "max-file-loc": 373,
+    "lint-warnings": 0
+  }
+}

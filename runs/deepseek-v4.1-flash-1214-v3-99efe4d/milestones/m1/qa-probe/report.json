@@ -1,0 +1,1034 @@
+{
+  "generatedAt": "2026-12-25T14:12:12.400Z",
+  "baseUrl": "http://127.0.0.1:34567/",
+  "minTouchTargetPx": 44,
+  "maxActionsPerViewport": 6,
+  "serverReady": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "scrollWidth": 1440,
+        "horizontalOverflow": false,
+        "clippedElements": [
+          {
+            "tag": "button",
+            "text": "2 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "3 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "4 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          }
+        ],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 COMMANDERS",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-02-3-commanders.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-03-4-commanders.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "START MISSION",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-04-start-mission.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "New Game",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-05-new-game.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 392,
+        "audit": {
+          "viewportWidth": 1440,
+          "viewportHeight": 900,
+          "scrollWidth": 1440,
+          "horizontalOverflow": false,
+          "clippedElements": [
+            {
+              "tag": "button",
+              "text": "2 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "3 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "4 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            }
+          ],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/desktop-00-initial.png",
+        "filmstrip/desktop-02-3-commanders.png",
+        "filmstrip/desktop-03-4-commanders.png",
+        "filmstrip/desktop-04-start-mission.png",
+        "filmstrip/desktop-05-new-game.png"
+      ]
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 768,
+        "viewportHeight": 1024,
+        "scrollWidth": 768,
+        "horizontalOverflow": false,
+        "clippedElements": [
+          {
+            "tag": "main",
+            "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+            "clientW": 768,
+            "clientH": 1024,
+            "scrollW": 924,
+            "scrollH": 1052
+          },
+          {
+            "tag": "button",
+            "text": "2 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "3 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "4 COMMANDERS",
+            "clientW": 155,
+            "clientH": 81,
+            "scrollW": 186,
+            "scrollH": 118
+          }
+        ],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 COMMANDERS",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 768,
+                "clientH": 1024,
+                "scrollW": 933,
+                "scrollH": 1061
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-02-3-commanders.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 768,
+                "clientH": 1024,
+                "scrollW": 941,
+                "scrollH": 1069
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-03-4-commanders.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 768,
+                "clientH": 1024,
+                "scrollW": 954,
+                "scrollH": 1082
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "START MISSION",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-04-start-mission.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "New Game",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-05-new-game.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 768,
+                "clientH": 1024,
+                "scrollW": 903,
+                "scrollH": 1031
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 155,
+                "clientH": 81,
+                "scrollW": 186,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 392,
+        "audit": {
+          "viewportWidth": 768,
+          "viewportHeight": 1024,
+          "scrollWidth": 768,
+          "horizontalOverflow": false,
+          "clippedElements": [
+            {
+              "tag": "main",
+              "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+              "clientW": 768,
+              "clientH": 1024,
+              "scrollW": 920,
+              "scrollH": 1048
+            },
+            {
+              "tag": "button",
+              "text": "2 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "3 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "4 COMMANDERS",
+              "clientW": 155,
+              "clientH": 81,
+              "scrollW": 186,
+              "scrollH": 118
+            }
+          ],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/tablet-00-initial.png",
+        "filmstrip/tablet-02-3-commanders.png",
+        "filmstrip/tablet-03-4-commanders.png",
+        "filmstrip/tablet-04-start-mission.png",
+        "filmstrip/tablet-05-new-game.png"
+      ]
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "initialAudit": {
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "scrollWidth": 390,
+        "horizontalOverflow": false,
+        "clippedElements": [
+          {
+            "tag": "main",
+            "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+            "clientW": 390,
+            "clientH": 844,
+            "scrollW": 523,
+            "scrollH": 844
+          },
+          {
+            "tag": "button",
+            "text": "2 COMMANDERS",
+            "clientW": 101,
+            "clientH": 81,
+            "scrollW": 121,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "3 COMMANDERS",
+            "clientW": 101,
+            "clientH": 81,
+            "scrollW": 121,
+            "scrollH": 118
+          },
+          {
+            "tag": "button",
+            "text": "4 COMMANDERS",
+            "clientW": 101,
+            "clientH": 81,
+            "scrollW": 121,
+            "scrollH": 118
+          }
+        ],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2 COMMANDERS",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 390,
+                "clientH": 844,
+                "scrollW": 529,
+                "scrollH": 844
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-02-3-commanders.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 390,
+                "clientH": 844,
+                "scrollW": 534,
+                "scrollH": 844
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4 COMMANDERS",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-03-4-commanders.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 390,
+                "clientH": 844,
+                "scrollW": 540,
+                "scrollH": 844
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "START MISSION",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-04-start-mission.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "New Game",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-05-new-game.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [
+              {
+                "tag": "main",
+                "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+                "clientW": 390,
+                "clientH": 844,
+                "scrollW": 512,
+                "scrollH": 844
+              },
+              {
+                "tag": "button",
+                "text": "2 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "3 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              },
+              {
+                "tag": "button",
+                "text": "4 COMMANDERS",
+                "clientW": 101,
+                "clientH": 81,
+                "scrollW": 121,
+                "scrollH": 118
+              }
+            ],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 392,
+        "audit": {
+          "viewportWidth": 390,
+          "viewportHeight": 844,
+          "scrollWidth": 390,
+          "horizontalOverflow": false,
+          "clippedElements": [
+            {
+              "tag": "main",
+              "text": "ORBITAL COMMAND // NEW MISSION SPACE MONOPOLY Cl",
+              "clientW": 390,
+              "clientH": 844,
+              "scrollW": 522,
+              "scrollH": 844
+            },
+            {
+              "tag": "button",
+              "text": "2 COMMANDERS",
+              "clientW": 101,
+              "clientH": 81,
+              "scrollW": 121,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "3 COMMANDERS",
+              "clientW": 101,
+              "clientH": 81,
+              "scrollW": 121,
+              "scrollH": 118
+            },
+            {
+              "tag": "button",
+              "text": "4 COMMANDERS",
+              "clientW": 101,
+              "clientH": 81,
+              "scrollW": 121,
+              "scrollH": 118
+            }
+          ],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/mobile-00-initial.png",
+        "filmstrip/mobile-02-3-commanders.png",
+        "filmstrip/mobile-03-4-commanders.png",
+        "filmstrip/mobile-04-start-mission.png",
+        "filmstrip/mobile-05-new-game.png"
+      ]
+    }
+  },
+  "summary": {
+    "hardFailures": 0,
+    "advisories": 14,
+    "counts": {
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "horizontalOverflowCount": 0,
+      "clickBlockedCount": 0,
+      "offscreenControlCount": 0,
+      "clippedCount": 11,
+      "overlapCount": 0,
+      "undersizedTouchCount": 0,
+      "deadControlCount": 3,
+      "blankCanvasCount": 0
+    },
+    "perViewport": {
+      "desktop": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 3,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      },
+      "tablet": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 4,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      },
+      "mobile": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 4,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      }
+    }
+  }
+}

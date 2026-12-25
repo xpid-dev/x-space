@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 correctly routes unaffordable Black Hole fuel fees into liquidation and bankruptcy for both manual and auto-launch paths, preserves the pending launch and landing effects after settlement, and passes all 82 unit tests and lint.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/liquidation.ts:119",
+      "description": "Debt-settlement eligibility and flow remain duplicated between `settleDebtIfCovered` and `settleDebtIfCoveredWithEvent`; both should delegate to one internal helper to avoid divergent recovery rules.",
+      "evidence": "liquidation.ts:59-72 and 119-128 repeat the phase/debt, current-debtor, and `credits >= debt.amount` checks before calling `settleDebt`."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/TokenLayer.svelte:265",
+      "description": "Bankrupt players' ship tokens are still rendered at their last board position and continue occupying a token slot; filtering eliminated players from the rendered token set would make elimination visually clean.",
+      "evidence": "TokenLayer iterates all `players` without checking `player.active`/`player.bankrupt`, while `declareBankruptcy` in liquidation.ts sets `active: false, bankrupt: true` but leaves `position` unchanged."
+    }
+  ]
+}

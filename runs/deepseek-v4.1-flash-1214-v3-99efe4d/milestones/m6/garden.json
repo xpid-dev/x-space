@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T19:32:57.681Z",
+  "churn": {
+    "base": "98bf5abf6f255e63cc7859d1ca032b011ee84a17",
+    "head": "26227a5abd21212af79d4651455d4c60903b3e06",
+    "filesChanged": 40,
+    "linesAdded": 2821,
+    "linesRemoved": 127,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 389,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/ai.spec.ts",
+        "added": 377,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 338,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/aiTurn.test.ts",
+        "added": 235,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/aiTurn.svelte.ts",
+        "added": 187,
+        "removed": 0
+      },
+      {
+        "path": "tests/fixtures/legacyV1Save.ts",
+        "added": 154,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 62,
+        "removed": 83
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 124,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/aiSimulation.test.ts",
+        "added": 117,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/styles/setup-controls.css",
+        "added": 106,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/SeatControllerPicker.svelte",
+        "added": 92,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/aiSimulation.ts",
+        "added": 91,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/aiPrefs.ts",
+        "added": 64,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HelpAiSection.svelte",
+        "added": 63,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/GameHud.svelte",
+        "added": 42,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/components/hud/SetupScreen.svelte",
+        "added": 44,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/engine/setup.ts",
+        "added": 47,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/hud/AiSpeedToggle.svelte",
+        "added": 47,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/saveMigration.ts",
+        "added": 39,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/gameLog.ts",
+        "added": 30,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 127,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

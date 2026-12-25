@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 6 implements the pure AI engine, deterministic profile divergence, AI turn controller/locking, Help/Setup updates, and lossless v1→v2 migration with solid unit/E2E coverage; only minor resilience and test-hygiene suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/aiTurn.svelte.ts:13",
+      "description": "AiPrefsStore accesses the global localStorage getter directly without the try/catch guard used by aiPrefs.defaultStorage/graphicsStore, so environments where accessing window.localStorage throws (e.g. blocked/sandboxed storage) would crash at module singleton construction instead of falling back to defaults.",
+      "evidence": "this.#storage = options.storage === undefined ? typeof localStorage === \"undefined\" ? null : localStorage : options.storage; — compare aiPrefs.ts defaultStorage() which wraps the same access in try/catch."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/aiTurn.svelte.ts:120",
+      "description": "If an AI action is rejected by a store/engine guard and leaves state unchanged, the view controller silently drops busy/pending and stops instead of retrying fallbackAiAction or failing loudly; on a structurally valid but semantically inconsistent restored save this can leave an AI-locked dialog permanently unprogressable.",
+      "evidence": "if (!nextState || nextView.state === state) { this.busy = false; this.pendingPhase = null; return; } — no fallback or error path, unlike applyAiAction in engine/ai.ts which retries fallbackAiAction and throws if no progress."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/stores/persistence.test.ts:312",
+      "description": "The test named 'defaults v1 lastConfig absent seat fields to human without mutating input' never asserts the migrated lastConfig values or input immutability; it only verifies the raw fixture lacks controller fields. The preceding migration test covers the behavior, so this test is effectively vacuous.",
+      "evidence": "it(\"defaults v1 lastConfig absent seat fields to human without mutating input\", () => { ... expect(parsed).not.toBeNull(); expect(raw.schemaVersion).toBe(1); expect(state.players.every((player) => !(\"controller\" in player))).toBe(true); }) — parsed is otherwise unused."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts:104",
+      "description": "Two web-first assertions override the 5s assertion ceiling from docs/ENGINEERING.md §3 with a 10s timeout, which can hide AI pacing regressions; the normal 800ms cadence should settle well within the standard 5s assertion budget.",
+      "evidence": "await expect(page.locator(\"[data-board]\")).toHaveAttribute(\"data-active-player\", \"1\", { timeout: 10_000 }) — also line 220."
+    }
+  ]
+}

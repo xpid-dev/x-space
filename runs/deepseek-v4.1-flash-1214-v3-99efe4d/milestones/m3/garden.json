@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T16:44:45.423Z",
+  "churn": {
+    "base": "e0059842e5dbd585e716425aa7d42759133d1e74",
+    "head": "98e8494707d9c3aa4452e158d11cfa05682a30b9",
+    "filesChanged": 42,
+    "linesAdded": 5014,
+    "linesRemoved": 465,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/milestone3.spec.ts",
+        "added": 585,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 447,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HelpScreen.svelte",
+        "added": 410,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/modifiers.test.ts",
+        "added": 408,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/cards.test.ts",
+        "added": 378,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 186,
+        "removed": 178
+      },
+      {
+        "path": "src/lib/stores/log.ts",
+        "added": 319,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/SetupScreen.svelte",
+        "added": 259,
+        "removed": 45
+      },
+      {
+        "path": "src/lib/styles/setup-controls.css",
+        "added": 240,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 98,
+        "removed": 130
+      },
+      {
+        "path": "src/lib/components/hud/TurnBanner.svelte",
+        "added": 227,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/styles/help.css",
+        "added": 205,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/CardDialog.svelte",
+        "added": 167,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/cardResolution.ts",
+        "added": 154,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/modifiers.ts",
+        "added": 139,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TakeoverDialog.svelte",
+        "added": 131,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/movement.ts",
+        "added": 101,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 91,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/styles/setup.css",
+        "added": 56,
+        "removed": 34
+      },
+      {
+        "path": "src/lib/components/hud/GameHud.svelte",
+        "added": 64,
+        "removed": 11
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 80,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

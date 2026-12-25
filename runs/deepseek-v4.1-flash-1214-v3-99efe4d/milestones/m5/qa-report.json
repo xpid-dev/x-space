@@ -1,0 +1,74 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 5 remediation round 1 is verified: the Earth Flyby +200 CR badge now stays visible above modal scrims at desktop, tablet, and mobile with clean cleanup and working modal input, leaving only minor visual polish issues.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The animated Earth Flyby +200 CR pill overlaps the Earth tile label on tablet and mobile mid-animation and duplicates the tile's static +200 CR reward tag.",
+      "stepsToReproduce": [
+        "Open the app at tablet (768x1024) or mobile (390x844) with Enhanced Visuals active (localStorage x-space:graphics = enhanced).",
+        "Start a 2-commander game and set player 0 to position 25 with phase awaiting-roll.",
+        "Queue dice [1,2] and click Roll Dice so the ship lands on Earth (0) with no modal.",
+        "Observe the Earth tile while the earth-flyby cue is around 650ms into its run."
+      ],
+      "expected": "The +200 CR badge stays fully inside the viewport and clear of the core Earth tile label/tokens.",
+      "observed": "At 650ms the badge overlaps the Earth name (tablet badge y=930-952 vs label y=946-960; mobile badge y=767-788 vs label y=781-790), and the tile already displays a static '+200 CR' meta tag behind the animated pill.",
+      "evidence": ".harness/qa-scratch/recheck-shots/tablet-earth-nomodal.png, .harness/qa-scratch/recheck-shots/mobile-earth-nomodal.png, .harness/qa-scratch/recheck-results.json (earthNoModal badgeRect/tileNameRect)."
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The Setup screen exceeds the viewport height and pushes the primary Start Mission call-to-action or footer content below the fold on tablet and mobile with multiple commanders.",
+      "stepsToReproduce": [
+        "Open the setup screen at desktop (1440x900), tablet (768x1024), and mobile (390x844).",
+        "Measure the default 2-commander layout, then select 3 COMMANDERS."
+      ],
+      "expected": "The setup first screen keeps the Start Mission button and primary hierarchy visible or clearly reachable without extra scrolling.",
+      "observed": "Tablet 3 commanders produces a 1240px page with Start Mission at y=1088-1144 in a 1024px viewport; mobile produces 1275px (2 commanders, CTA y=1079-1135) and 1493px (3 commanders, CTA y=1297-1353) in an 844px viewport; desktop 3 commanders produces a 1004px page with footer/stat chips below the 900px fold.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-06-3-commanders.png, .harness/qa-probe/filmstrip/mobile-00-initial.png, .harness/qa-probe/filmstrip/mobile-06-3-commanders.png, .harness/qa-scratch/misc-check.mjs output (setup2/setup3 pageH and ctaTop/ctaBottom)."
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Three Help section navigation chips (CARDS, MODIFIERS, CONTROLS) are offscreen or cut mid-label on mobile with no visible overflow cue.",
+      "stepsToReproduce": [
+        "Open How to Play at 390x844.",
+        "Inspect the Help section nav row OBJECTIVE/TURN/SPACES/ECONOMY/CARDS/MODIFIERS/CONTROLS."
+      ],
+      "expected": "All Help section navigation is discoverable at mobile width, or horizontal overflow is clearly signposted.",
+      "observed": "Only OBJECTIVE, TURN, SPACES, ECONOMY, and part of a clipped 'CAR...' chip are visible; the probe places CARDS at left=344..406, MODIFIERS at 412..502, and CONTROLS at 508..592 in a 390px viewport with no scrollbar/fade/chevron affordance.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png, .harness/qa-probe/report.json (mobile step 1 offscreenControls: CARDS, MODIFIERS, CONTROLS)."
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Enhanced Wormhole Warp and Black Hole Pull effects extend past viewport edges and are hard-clipped, and their brightest regions wash out the Wormhole Alpha/Black Hole tile labels.",
+      "stepsToReproduce": [
+        "Start a 2-commander Enhanced Visuals game.",
+        "From Earth (0), queue dice [3,4] and roll so the ship steps to Wormhole Alpha (7) and warps to Wormhole Beta (21); observe the warp flash at its midpoint.",
+        "Reset to position 11, queue dice [1,2], and roll into Black Hole (14); observe the pull/vortex effect."
+      ],
+      "expected": "Event effects remain contained or intentionally masked inside the board/tile so no hard viewport cut appears and core tile labels stay legible.",
+      "observed": "Warp effect bounds extend outside the viewport on all three sizes (desktop l=-35/b=938 in 1440x900; tablet l=-30/b=1053 in 768x1024; mobile l=-22/b=865 in 390x844) and rays are visibly cut at the left/bottom screen edges; Black Hole Pull rects also start at l=-17 on tablet/mobile and the bright core overlaps the Black Hole label.",
+      "evidence": ".harness/qa-scratch/recheck-shots/desktop-warp-mid.png, .harness/qa-scratch/recheck-shots/tablet-warp-mid.png, .harness/qa-scratch/recheck-shots/mobile-warp-mid.png, .harness/qa-scratch/recheck-shots/desktop-blackhole.png, .harness/qa-scratch/warp-results.json, .harness/qa-scratch/recheck-results.json."
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The Graphics Mode toggle communicates the current mode weakly: on the mobile board header it is icon-only with no visible label, and on the setup screen the button text swaps between 'Enhanced Visuals' and 'Classic HUD' without a persistent active/current-mode indicator.",
+      "stepsToReproduce": [
+        "Open the setup screen and toggle the graphics mode button between Enhanced Visuals and Classic HUD.",
+        "Start a game at 390x844 and compare the board header graphics toggle in Enhanced vs Classic mode."
+      ],
+      "expected": "Touch users can clearly tell which graphics mode is active and what tapping the toggle will do.",
+      "observed": "On mobile the board toggle is a 44x48 icon-only button (Sparkles vs Monitor) with aria-label/title unavailable on touch, and in Classic mode it shows a neutral monitor icon with no text; on setup both labels use the same outlined pill styling so the label reads as an action rather than a current-state readout.",
+      "evidence": ".harness/qa-scratch/recheck-shots/mobile-enhanced-board.png, .harness/qa-scratch/recheck-shots/mobile-classic-board.png, .harness/qa-probe/filmstrip/mobile-03-graphics-mode-enhanced-visua.png, .harness/qa-probe/filmstrip/desktop-03-graphics-mode-enhanced-visua.png."
+    }
+  ]
+}

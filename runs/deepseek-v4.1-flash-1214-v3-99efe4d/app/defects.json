@@ -1,0 +1,47 @@
+[
+	{
+		"id": "QA-1-roster-truncation",
+		"summary": "The Setup roster preview must render full 'Commander 1'–'Commander 4' labels without ellipsis or clipping at desktop, tablet, and mobile widths.",
+		"check": "npm run build && npx playwright test tests/e2e/layout.spec.ts -g \"setup roster shows full Commander labels\""
+	},
+	{
+		"id": "QA-2-label-token-overlap",
+		"summary": "Board tile names must never overlap the 2x2 token sub-grid or occupied ships at any viewport, including long wrapped labels and multiple ships on one space.",
+		"check": "npm run build && npx playwright test tests/e2e/layout.spec.ts -g \"tile labels stay clear of the 2x2 token sub-grid\""
+	},
+	{
+		"id": "REV-1-fuel-fee-liquidation",
+		"summary": "An unaffordable Black Hole fuel fee (manual pay or third-turn auto-launch) must enter liquidation for the full 50 CR fee instead of disabling Pay or clamping credits; settlement resumes the pending launch and bankruptcy eliminates/skips the debtor.",
+		"check": "npm run build && npx playwright test tests/e2e/fuel-liquidation.spec.ts"
+	},
+	{
+		"id": "REV-2-turn-banner-layout-shift",
+		"summary": "The turn handoff banner must occupy a constant slot with no board/layout resize on mount or exit, so in-flight ship animations are never settled or cancelled by handoff chrome.",
+		"check": "npm run build && npx playwright test tests/e2e/milestone3.spec.ts -g \"turn handoff banner never resizes\""
+	},
+	{
+		"id": "QA-3-earth-flyby-modal-occlusion",
+		"summary": "The Earth Flyby +200 CR cue must remain visibly painted above modal scrims when crossing Earth and landing on a space that immediately opens Buy/Upgrade/Card/Takeover chrome, without losing tile anchoring or self-cleanup.",
+		"check": "npm run build && npx playwright test tests/e2e/graphics.spec.ts -g \"Earth Flyby badge stays visible above the modal scrim\""
+	},
+	{
+		"id": "REV-3-ai-turn-dialog-lock",
+		"summary": "While an AI turn displays a locked Buy/Upgrade/Card/Takeover/Liquidation dialog, its action buttons must remain non-interactive, body scroll locking must not trap pointer events, and HUD header buttons must stay clickable above the scrim so New Game can cancel the AI turn mid-step.",
+		"check": "npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"AI action dialogs stay readable but locked while header controls remain usable\""
+	},
+	{
+		"id": "REV-4-legacy-v2-e2e-migration",
+		"summary": "The concrete legacy v2 save fixture must migrate losslessly to schema v3 in the browser on reload/resume, preserving AI seat controllers and profiles, and resave as v3 so later reloads restore the same session.",
+		"check": "npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"legacy v2 save fixture migrates losslessly on reload and resaves as v3\""
+	},
+	{
+		"id": "QA-4-help-nav-clipping",
+		"summary": "All seven Help section tabs must remain fully legible and inside the Help dialog without horizontal scrolling, mid-word clipping, or hidden offscreen tabs at desktop, tablet, and mobile widths.",
+		"check": "npm run build && npx playwright test tests/e2e/layout.spec.ts -g \"help section tabs expose all seven labels without clipping\""
+	},
+	{
+		"id": "QA-5-roster-label-truncation",
+		"summary": "Crew roster chips must show distinguishable, non-truncated commander names alongside credits at 3 and 4 players on desktop, tablet, and mobile widths.",
+		"check": "npm run build && npx playwright test tests/e2e/layout.spec.ts -g \"crew roster shows distinguishable commander names alongside credits\""
+	}
+]

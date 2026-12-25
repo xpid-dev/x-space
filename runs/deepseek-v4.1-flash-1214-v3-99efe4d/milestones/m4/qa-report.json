@@ -1,0 +1,116 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 4 is functionally complete and visually cohesive across setup, help, board, inspector, dialogs, resume, and victory; persistence, mute, and 110 seeded simulation matches pass, with only minor polish and audio-cue nits.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Start Mission is below the fold on phone and for 3/4-commander setups, requiring a long scroll with no sticky primary action.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 (or 768x1024 / 1440x900) and stay on the default 2-commander setup.",
+        "Select 4 commanders.",
+        "Observe the Start Mission button position relative to the viewport."
+      ],
+      "expected": "The primary setup action remains reachable without excessive scrolling, or is pinned/sticky on compact viewports.",
+      "observed": "On mobile the full page is 1275px tall for 2 commanders and 1710px for 4, with Start Mission 236–671px below the 844px fold; tablet 3/4-commander captures are 1240px tall and desktop 3/4-commander captures are 1004px tall.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-00-initial.png, mobile-04-3-commanders.png, mobile-05-4-commanders.png, tablet-04-3-commanders.png, desktop-04-3-commanders.png; filmstrip subagent measurements"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Help section tabs are clipped mid-label and later tabs are hidden with no auto-scroll of the active tab.",
+      "stepsToReproduce": [
+        "Open the app at 390x844.",
+        "Tap How to Play.",
+        "Inspect the horizontal section tab row."
+      ],
+      "expected": "All section tabs are discoverable, or the active tab is kept in view with an obvious scroll affordance.",
+      "observed": "The tab row shows OBJECTIVE TURN SPACES ECONOMY CAR and cuts CARDS mid-label; MODIFIERS and CONTROLS are completely off-screen, relying on a subtle 20px fade.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png, .harness/qa-scratch/shots/mobile-help-from-board.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Property Inspector exposes raw internal space IDs such as 'andromeda' in its subtitle.",
+      "stepsToReproduce": [
+        "Start a match.",
+        "Click Galaxy tile 3 (Andromeda).",
+        "Read the inspector subtitle under the category label."
+      ],
+      "expected": "The subtitle shows a user-facing display name or identifier, not an internal lowercase slug.",
+      "observed": "Subtitle reads 'Sector 3 · andromeda' (same pattern would expose 'the-moon', 'wormhole-alpha', etc.).",
+      "evidence": ".harness/qa-scratch/shots/desktop-inspector.png and mobile-inspector.png; src/lib/components/hud/InspectorContent.svelte renders space.id"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Ending a turn plays the dice rattle sound even though no dice were rolled.",
+      "stepsToReproduce": [
+        "Start a 2-commander match with audio unmuted.",
+        "Force dice [1,2], roll, and pass the purchase prompt.",
+        "Observe Web Audio oscillator creation, then click End Turn and observe again."
+      ],
+      "expected": "End Turn produces no dice cue; only rolling produces the dice rattle.",
+      "observed": "Roll created 8 oscillators (5 dice + 3 steps), passing the purchase added 0, and End Turn added 5 more oscillators (a full dice cue) because the transition mapper treats the reset of lastRoll to null as a new roll.",
+      "evidence": ".harness/qa-scratch/audio-endturn-check.mjs output: {\"beforeRoll\":0,\"afterRoll\":8,\"afterPass\":8,\"afterEndTurn\":13,\"endTurnAdded\":5}; src/lib/audio/transitionSfx.ts"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Secondary and metadata typography falls to roughly 6–10px on several screens, and some status labels miss WCAG AA contrast.",
+      "stepsToReproduce": [
+        "Inspect setup helper/modifier copy at desktop/tablet/mobile.",
+        "Open the Resume prompt and Victory modal.",
+        "Inspect mobile board tile price/meta text."
+      ],
+      "expected": "Supporting copy stays comfortably legible and status text meets AA contrast at all verified viewports.",
+      "observed": "Setup helper copy is ~9.6–10.6px; Resume stat labels ~8.8px; Victory 'FINAL STANDINGS' and status pills ~8.3px with ~4.09:1 contrast; mobile board price/meta text drops to ~6.4px.",
+      "evidence": ".harness/qa-probe/filmstrip/*; .harness/qa-scratch/shots/desktop-resume-prompt.png, desktop-victory.png, mobile-board.png; subagent measurements"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Mobile board tile names are cramped and mid-word hyphenated, weakening scanability of the 28-space perimeter.",
+      "stepsToReproduce": [
+        "Start a match at 390x844.",
+        "Inspect side tiles such as Subspace Transmission, Wormhole Beta, Sombrero, and Triangulum."
+      ],
+      "expected": "Core space names remain easily scannable without awkward mid-word breaks.",
+      "observed": "Tiles render at ~9.1px with breaks like 'Sub-space / Trans-mission', 'Worm-hole / Beta', 'Som-brero', and 'Triang-ulum'; labels are present but strained at phone size.",
+      "evidence": ".harness/qa-scratch/shots/mobile-board.png"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Victory modal secondary action has a very faint outline and the player-count badge copy is ambiguous.",
+      "stepsToReproduce": [
+        "Open the Victory modal after a match ends.",
+        "Inspect the New Mission button boundary and champion badge text."
+      ],
+      "expected": "Secondary actions have a clearly visible boundary and metadata labels are unambiguous and grammatically conditional.",
+      "observed": "New Mission border contrast is ~1.4:1 against the modal surface, and the badge reads '1,500 CR · 2 Commanders', which can look like a winner stat and always pluralizes.",
+      "evidence": ".harness/qa-scratch/shots/desktop-victory.png and mobile-victory.png; subagent contrast measurements"
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Resume prompt's destructive Start New Game action has no confirmation and the modal has no focus trap or Escape handler.",
+      "stepsToReproduce": [
+        "Reload with an in-progress save to open the Resume prompt.",
+        "Click Start New Game.",
+        "Alternate: press Tab repeatedly or Escape while the prompt is open."
+      ],
+      "expected": "Destructive reset is confirmed or clearly guarded, and aria-modal focus stays within the prompt and dismisses on Escape.",
+      "observed": "Start New Game immediately clears the save on one click, Escape does nothing, and Tab can move focus into blurred setup controls behind the modal.",
+      "evidence": ".harness/qa-scratch/shots/desktop-resume-prompt.png, mobile-resume-prompt.png; src/lib/components/hud/ResumePrompt.svelte"
+    }
+  ]
+}

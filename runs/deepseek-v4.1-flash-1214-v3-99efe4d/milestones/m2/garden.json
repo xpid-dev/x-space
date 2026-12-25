@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T15:22:13.663Z",
+  "churn": {
+    "base": "024d70beebd13d300d34a44ccc4bf285a067d3ec",
+    "head": "e0059842e5dbd585e716425aa7d42759133d1e74",
+    "filesChanged": 31,
+    "linesAdded": 3729,
+    "linesRemoved": 191,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 416,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/liquidation.test.ts",
+        "added": 390,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 368,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 346,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/LiquidationDialog.svelte",
+        "added": 265,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/liquidation.ts",
+        "added": 249,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 232,
+        "removed": 6
+      },
+      {
+        "path": "src/lib/components/hud/UpgradeDialog.svelte",
+        "added": 211,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/BuyDialog.svelte",
+        "added": 163,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 104,
+        "removed": 53
+      },
+      {
+        "path": "src/lib/components/hud/VictoryModal.svelte",
+        "added": 153,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 137,
+        "removed": 15
+      },
+      {
+        "path": "src/lib/components/hud/GameHud.svelte",
+        "added": 47,
+        "removed": 96
+      },
+      {
+        "path": "tests/e2e/fuel-liquidation.spec.ts",
+        "added": 132,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/ActivityLog.svelte",
+        "added": 124,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 77,
+        "removed": 1
+      },
+      {
+        "path": "src/app.css",
+        "added": 77,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/ActionDialog.svelte",
+        "added": 72,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/blackhole.test.ts",
+        "added": 53,
+        "removed": 9
+      },
+      {
+        "path": "tests/e2e/helpers.ts",
+        "added": 31,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 63,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

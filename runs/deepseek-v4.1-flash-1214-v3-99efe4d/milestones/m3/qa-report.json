@@ -1,0 +1,114 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 3 remediation round 1 verifies cleanly: the turn-handoff banner no longer resizes the board or interrupts layout (0 board resizes, identical rects across banner mount/exit at desktop, tablet, and mobile), fuel-fee liquidation still passes, and no blocking user-visible defects remain; remaining findings are minor layout, copy, and readability polish.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Selecting 3-4 commanders pushes the Setup screen past the viewport: at tablet 768x1024 the Start Mission button is entirely below the fold, and on mobile the CTA is below the fold for 2, 3, and 4 commanders (desktop 3/4 keeps the CTA visible but pushes footer pills below the fold).",
+      "stepsToReproduce": [
+        "Open the app at 768x1024.",
+        "Select 3 or 4 Commanders.",
+        "Observe the Start Mission button and the bottom of the setup screen."
+      ],
+      "expected": "The Setup screen fits the target viewport cleanly or keeps the primary CTA visible without requiring an off-screen scroll.",
+      "observed": "At tablet with 3/4 commanders the document is 1240px tall and Start Mission sits at y=1088-1144 in a 1024px viewport. On mobile, Start Mission is at y=1079-1135 (2 commanders), 1297-1353 (3), and 1515-1571 (4) in an 844px viewport. At desktop 1440x900 with 3/4 commanders the document is 1004px tall, with CTA at y=840-896 and footer pills below the fold. Labels themselves no longer truncate.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-04-3-commanders.png; .harness/qa-probe/filmstrip/mobile-00-initial.png; .harness/qa-scratch/round1.log SETUP lines"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "desktop|tablet",
+      "symptom": "With 3 commanders selected, the third roster card sits alone in the left column of the 2-column grid and leaves a large empty rectangle beside it, making the setup layout lopsided compared with 2- and 4-commander states.",
+      "stepsToReproduce": [
+        "Open the app at 1440x900 or 768x1024.",
+        "Select 3 Commanders and observe the roster grid."
+      ],
+      "expected": "The 3-player roster layout uses the empty cell cleanly without a conspicuous dead rectangle.",
+      "observed": "Commander 3 occupies only the left half of the second roster row while the right half remains blank; 2- and 4-commander states are balanced.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-3-commanders.png; .harness/qa-probe/filmstrip/tablet-04-3-commanders.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "In the mobile Help screen, the section chip row clips the Cards chip at the right edge and hides Modifiers and Controls off-screen with no visible scrollbar or edge-fade affordance; the Help body likewise gives no clear cue that more content exists below.",
+      "stepsToReproduce": [
+        "Open the app at 390x844.",
+        "Tap How to Play to open Help.",
+        "Inspect the section chip row and the bottom edge of the Help body."
+      ],
+      "expected": "All Help section links are discoverable (wrapped, or with an obvious horizontal scroll affordance) and the scrollable body indicates additional content.",
+      "observed": "The Help nav is 595px wide inside a 364px row; Cards is partially clipped (left 333, right 391 of 390) and Modifiers (397-481) and Controls (487-564) are fully off-screen. Chips can be reached by swipe and the body scrolls internally (bodyScrollH 5181 vs clientH 575), but there is no visible cue.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png; .harness/qa-probe/report.json mobile step 1 offscreenControls; .harness/qa-scratch/round1.log HELP mobile"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "On a card space at 390px the HUD location line truncates the sector: 'Subspace Transmission · S…' hides the sector number.",
+      "stepsToReproduce": [
+        "Open the board at 390x844.",
+        "Roll to Space 11 (Subspace Transmission) so the HUD location line shows the space name and sector.",
+        "Read the location line under the active player's name."
+      ],
+      "expected": "The full location and sector number remain legible (wrap or place the sector on its own line).",
+      "observed": "The location element reports scrollWidth 183px inside a 151px client width, clipping 'Sector 11' to 'S…'.",
+      "evidence": ".harness/qa-scratch/round1/mobile-space11-card.png; .harness/qa-scratch/round1.log SPACE11 mobile location sw=183 cw=151"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The HUD footer renders at 8-9px in low-contrast slate-500, wraps mid-phrase on mobile ('EARTH +200' / 'CR · …'), and calls the System Bonus 'Pair bonus' instead of matching the 'System Bonus' terminology used in Help and dialogs.",
+      "stepsToReproduce": [
+        "Open the board at 390x844 or 1440x900.",
+        "Inspect the footer line under the Comms Log inside the HUD."
+      ],
+      "expected": "Footer copy is readable at AA contrast, wraps cleanly without splitting '+200 CR', and uses consistent 'System Bonus' terminology.",
+      "observed": "Footer text is 0.5rem (8px) slate-500, wraps between '+200' and 'CR' on mobile, and reads '28 SECTORS · EARTH +200 CR · PAIR BONUS 2× RENT'.",
+      "evidence": ".harness/qa-scratch/round1/mobile-board.png; .harness/qa-scratch/round1/desktop-board.png; .harness/qa-scratch/round1/desktop-board-banner.png"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "In the mobile HUD roster, all four commander chips truncate their names to the same 'Co…' label, so players are distinguishable only by color or by opening the active-player title.",
+      "stepsToReproduce": [
+        "Start a 4-player match at 390x844.",
+        "Inspect the four roster chips beneath the active player's balance in the HUD."
+      ],
+      "expected": "Each roster chip shows a recognizable short identity (e.g., initials or distinguishable labels) on narrow viewports.",
+      "observed": "All four chips render the identical truncated label 'Co…' because the names share the 'Commander' prefix and truncate in the 4-column grid.",
+      "evidence": ".harness/qa-scratch/round1/mobile-board-banner.png; .harness/qa-scratch/round1/mobile-board.png"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "In the Turn Limit victory modal, runner-up standings are badged 'ACTIVE' after the match has already ended, which reads as a turn-in-progress state on a final scoreboard.",
+      "stepsToReproduce": [
+        "Enable Turn Limit (or load a round-20 turn-limit state) and finish the match.",
+        "Open the Victory modal and read the Final Standings rows for non-winning, non-bankrupt players."
+      ],
+      "expected": "Final standings use end-of-match labels (e.g., runner-up / defeated) rather than the in-game 'Active' badge.",
+      "observed": "VictoryModal renders the 'Active' badge for any non-winner, non-bankrupt player at game over; the previous capture shows 'Player 1 1,500 NW ACTIVE' and 'Player 3 10 NW ACTIVE'.",
+      "evidence": ".harness/qa-scratch/shots/mobile-victory.png; src/lib/components/hud/VictoryModal.svelte Final Standings badge branch"
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Small metadata labels in the Card dialog and Victory modal are ~8-9px slate-500 on near-black surfaces (around 4.2:1 contrast, below the AA threshold for small text), and the CardDialog deck badge icon sits flush against its label.",
+      "stepsToReproduce": [
+        "At 1440x900, land on Subspace Transmission to open the card dialog.",
+        "Inspect the 'High Variance' / 'Economy & Utility' label and the icon/label spacing in the deck badge.",
+        "On mobile, open the Turn Limit victory modal and inspect the 'Final Standings' heading."
+      ],
+      "expected": "Small metadata text is legible at AA contrast (or larger) and icon+label pairs have consistent spacing.",
+      "observed": "Metadata labels render at 0.52-0.58rem in slate-500, and the deck badge icon sits flush against its text.",
+      "evidence": ".harness/qa-scratch/round1/desktop-space11-card.png; .harness/qa-scratch/shots/mobile-victory.png"
+    }
+  ]
+}

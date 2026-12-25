@@ -1,0 +1,46 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 resolves both blocking QA defects (setup roster truncation and tile label/token-grid overlap) with permanent E2E regression coverage, and the Milestone 1 engine, movement flow, and tests otherwise meet the spec; only minor copy, maintainability, and evidence suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/board/SpaceTile.svelte:66",
+      "description": "The Earth Mission Grant value is still duplicated as literal copy across UI and log modules instead of being derived from the canonical engine constant EARTH_GRANT, so future rule changes could leave stale UI text.",
+      "evidence": "SpaceTile.svelte uses meta \"+200\"; GameHud.svelte:58 and :236 say \"+200 CR\" / \"Earth +200 CR\"; game.svelte.ts:136,:139 hardcode \"(+200 CR)\" / \"collects +200 CR\"; SetupScreen.svelte:131 says \"+200 CR on Earth\"; engine defines EARTH_GRANT = 200 in src/lib/engine/game.ts."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/GameHud.svelte:236",
+      "description": "The HUD footer claims \"28 sectors · 4 warps\", which is ambiguous and can be read as contradicting the board's two Wormholes; align the copy with the actual board terminology (e.g., 2 Wormholes / 4 Galaxies).",
+      "evidence": "QA report flagged QA-3 as minor: Setup says \"2 Wormholes\" / \"4 Galaxies\" while GameHud footer reads \"28 sectors · 4 warps · Earth +200 CR\"."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/movement.spec.ts:33",
+      "description": "Browser E2E only verifies initial tokens for 3- and 4-player matches, while every movement/turn/warp/Black Hole flow runs with 2 players; add one roll + end-turn assertion with 3 or 4 players to directly cover the \"2–4 ships can roll dice\" criterion in-browser.",
+      "evidence": "The opening movement spec loops [2,3,4] only to assert data-player-count and ship-token counts before clicking New Game; all later rollTo/queueDice flows call startGame(page, 2). Unit tests already cover 2/3/4 rotation."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": ".impeccable/review/desktop.png",
+      "description": "The canonical full-verify screenshots still capture only the Setup screen; regenerate or add a board capture to the canonical review artifacts so the required visual evidence shows the board, HUD, and tokens after the remediation layout changes.",
+      "evidence": "npm run verify invokes scripts/screenshot.mjs without interaction flags, so .impeccable/review/{desktop,tablet,mobile}.png default to the Setup view; board captures remain only in the separate .impeccable/review/board/ directory."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/styles/setup.css:9",
+      "description": "The Setup screen still allows vertical scrolling into empty background on desktop because the oversized orbit-ring decorations overflow the min-height viewport container.",
+      "evidence": "QA report flagged QA-4 as minor: desktop setup main scrollHeight exceeds clientHeight by ~62px from absolute orbit-ring elements while .setup-screen uses overflow: hidden auto."
+    }
+  ]
+}

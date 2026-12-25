@@ -1,0 +1,46 @@
+{
+  "verdict": "approve",
+  "summary": "The blocking turn-banner layout-shift defect is fixed with a permanently mounted fixed-height slot and a targeted ResizeObserver regression test; milestone 3 correctness and tests hold, with only minor architecture/copy/standings suggestions remaining.",
+  "findings": [
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/cardResolution.ts:144",
+      "description": "Domain defaults and board indices are still duplicated instead of using canonical engine constants: Gravity Surge hardcodes Black Hole index 14 rather than BLACK_HOLE_INDEX; CardDialog hardcodes 'Space 27 · The Moon' and 'Black Hole · Space 14'; SetupScreen and mergeModifiers re-encode literal all-false modifier defaults instead of DEFAULT_MODIFIERS; SetupScreen still hardcodes '2' for Quick Start instead of QUICK_START_PROPERTIES.",
+      "evidence": "cardResolution.ts:144 `applyDirectMove(player, 14, true)`; CardDialog.svelte:128,133 hardcoded labels; SetupScreen.svelte:52,77 literal values; modifiers.ts:12-16 literal false defaults; DEFAULT_MODIFIERS defined in setup.ts:21 is only used by tests."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/stores/log.ts:306",
+      "description": "Dead/unused code remains: cardForEvent and spaceNameForEvent in log.ts are never referenced, and isShipColor/isShipIcon in setup.ts are unused while createGame accepts setup.color/setup.icon without runtime validation.",
+      "evidence": "Only definitions exist for cardForEvent (log.ts:306), spaceNameForEvent (log.ts:314), isShipColor (setup.ts:43), and isShipIcon (setup.ts:47); createPlayers in game.ts uses `setup?.color ?? fallback.color` without calling the validators."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/HelpScreen.svelte:301",
+      "description": "Help copy still does not match implemented rules exactly: it prints the Cosmic Anomaly deck count as the count for both decks, says effects apply when pressing Continue although Escape Thrusters resolve through Keep/Discard, and states both Hyperjump and Gravity Surge resolve landing prompts (purchase/rent/upgrade/Hostile Takeover) even though Gravity Surge only traps the ship in the Black Hole without resolving landing economy.",
+      "evidence": "HelpScreen.svelte:301-304 wording; cardResolution.ts:136-146 Hyperjump resolves resolveLandingEconomy while Gravity Surge only calls applyDirectMove(player, 14, true); CardDialog.svelte:142-167 exposes card-keep/card-discard for Escape Thrusters."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/VictoryModal.svelte:26",
+      "description": "Turn Limit standings still sort tied net-worth players only by net worth, while Help and turnLimitWinnerId break ties on credits and then lowest seat id; non-winner rows in 3–4 player matches can be ordered inconsistently with the documented rule. Additionally, non-bankerrupt non-winners are badged 'Active' after game over instead of an end-of-match label.",
+      "evidence": "VictoryModal.svelte:26 returns `netWorth(state, b.id) - netWorth(state, a.id)` (0 on ties); modifiers.ts:68-73 tie-breaks on credits then a.id - b.id; HelpScreen.svelte states ties break on credits, then lowest seat number; VictoryModal.svelte badge falls back to 'Active' for active non-winners."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/LiquidationDialog.svelte:96",
+      "description": "LiquidationDialog still derives its accent from playerColor(debtor.id) instead of the player's configured ship color, unlike the rest of the UI updated in this milestone.",
+      "evidence": "LiquidationDialog.svelte:96 `const accent = $derived(debtor ? playerColor(debtor.id) : \"#fb7185\");` while other components use playerColorOf(debtor, debtor.id)."
+    }
+  ]
+}

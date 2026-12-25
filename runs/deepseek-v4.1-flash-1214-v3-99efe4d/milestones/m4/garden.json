@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T17:30:40.651Z",
+  "churn": {
+    "base": "98e8494707d9c3aa4452e158d11cfa05682a30b9",
+    "head": "5d7501251d0736d388ec6df8a787e207dc71aabd",
+    "filesChanged": 33,
+    "linesAdded": 3472,
+    "linesRemoved": 141,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/components/hud/InspectorContent.svelte",
+        "added": 361,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 300,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 289,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/milestone4.spec.ts",
+        "added": 265,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/saveFields.ts",
+        "added": 257,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.test.ts",
+        "added": 244,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/PropertyInspector.svelte",
+        "added": 239,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/ResumePrompt.svelte",
+        "added": 218,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/saveEvent.ts",
+        "added": 197,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/saveSchema.ts",
+        "added": 194,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulation.ts",
+        "added": 138,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 50,
+        "removed": 81
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 88,
+        "removed": 29
+      },
+      {
+        "path": "src/lib/components/board/tileInfo.ts",
+        "added": 99,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/transitionSfx.ts",
+        "added": 73,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 68,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/restore.ts",
+        "added": 54,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 53,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/escalation.test.ts",
+        "added": 50,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/liquidation.ts",
+        "added": 29,
+        "removed": 15
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 100,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

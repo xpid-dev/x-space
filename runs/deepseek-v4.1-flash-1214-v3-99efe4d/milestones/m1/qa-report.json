@@ -1,0 +1,32 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation round 1 resolves both prior blocking QA defects — all Commander 1–4 roster labels render untruncated across desktop, tablet, and mobile, and tile labels no longer overlap the 2x2 token sub-grid or ships (including double occupancy on space 11) — with core 4-player rolling and Wormhole warp smoke checks passing; only two minor copy/scroll polish issues remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The board HUD footer reads \"28 sectors · 4 warps · Earth +200 CR\", which contradicts the Setup feature pill \"2 Wormholes\" and the board's two wormhole corners.",
+      "stepsToReproduce": [
+        "Open the app at any viewport and start a match.",
+        "Compare the Setup feature pills (\"2 Wormholes\") with the HUD footer text under the mission log."
+      ],
+      "expected": "Footer copy matches the actual board composition (two Wormholes).",
+      "observed": "Footer says \"4 warps\" at desktop, tablet, and mobile; only Wormhole Alpha and Wormhole Beta exist on the board.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-start-mission.png, tablet-04-start-mission.png, mobile-04-start-mission.png; .harness/qa-scratch/round1-check.json (footer \"28 sectors · 4 warps · Earth +200 CR\" at all three viewports); src/lib/components/hud/GameHud.svelte:236"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "desktop|tablet",
+      "symptom": "The Setup screen can still be scrolled vertically by roughly 80px on desktop (and ~20px on tablet) into empty starfield background.",
+      "stepsToReproduce": [
+        "Open the app at 1440x900 desktop or 768x1024 tablet on the Setup screen.",
+        "Scroll the setup page down slightly."
+      ],
+      "expected": "Setup fits the viewport without revealing empty background below the centered content.",
+      "observed": "The rotating orbit-ring decoration extends beyond the viewport, making main.scrollHeight 980–982 vs clientHeight 900 on desktop (and 1042–1044 vs 1024 on tablet) with overflow-y: auto; mobile fits at 844/844.",
+      "evidence": ".harness/qa-scratch/setup-overflow.mjs output (desktop 2/3/4 commanders mainScrollH 980/981/982 vs 900; tablet 1042/1043/1044 vs 1024); .harness/qa-probe/filmstrip/desktop-00-initial.png; src/lib/styles/setup.css:9,55"
+    }
+  ]
+}

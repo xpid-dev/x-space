@@ -1,0 +1,46 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 6 is user-visible functional and visually sound across desktop, tablet, and mobile: AI seat setup/profiles, the pure AI turn controller, AI speed persistence and reduced-motion instant stepping, timer cancellation, and lossless v1→v2 save migration all passed exploratory QA with no blocking defects.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "While an AI turn displays a locked action dialog, the dialog itself shows no AI Pilot/lock message and the desktop header status still reads \"Hotseat Link\" during All-AI and mixed AI turns.",
+      "stepsToReproduce": [
+        "Open the Setup screen and set two seats to AI Pilot, then start the match.",
+        "Force an AI roll that lands on an unowned planet (e.g., 1+2 to Mercury) and wait for the Buy dialog while the AI decides.",
+        "Inspect the modal header/buttons and the board header status during the locked dialog."
+      ],
+      "expected": "The locked dialog or header clearly identifies that an AI Pilot is acting/deciding (and the header reflects AI control), so users understand why the dialog buttons are non-interactive.",
+      "observed": "The dialog only dims/disables its buttons with no visible lock or AI-acting copy; on desktop the header status reads \"Hotseat Link\" while AI controls the turn. The AI Pilot badge exists in the HUD but is covered by the modal scrim.",
+      "evidence": ".harness/qa-scratch/desktop-ai-locked-dialog-settled.png, .harness/qa-scratch/mobile-ai-locked-dialog-settled.png; .harness/qa-probe/filmstrip/desktop-00-initial.png; BoardScreen.svelte header-status copy and ActionDialog.svelte data-ai-locked-only attribute"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Corrupt, truncated, or future-version saves reset to Setup silently with no user-facing explanation that the save was discarded.",
+      "stepsToReproduce": [
+        "Set localStorage key x-space:save to truncated JSON (e.g., {\"schemaVersion\":1,\"state\":) or to a valid v2 payload with schemaVersion bumped to 3.",
+        "Reload the app and observe the landing screen."
+      ],
+      "expected": "The incompatible/corrupt save resets gracefully and the user receives clear feedback that the save could not be loaded and was cleared.",
+      "observed": "The app lands on the Setup screen with no resume prompt, no toast/banner, and the localStorage save key silently removed; no console or page errors occur.",
+      "evidence": ".harness/qa-scratch/qa-m6.log (truncated save resets gracefully / future-v3 save resets gracefully lines); src/lib/stores/persistence.ts loadSave clears invalid saves without emitting feedback"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "On the mobile Help screen, three of the seven section-nav chips (CARDS, MODIFIERS, CONTROLS) sit offscreen in a horizontal scroller with only a faint edge fade and no obvious scroll cue; the new AI Pilots section also has no nav anchor.",
+      "stepsToReproduce": [
+        "At 390x844 open the app and tap How to Play.",
+        "Inspect the section navigation row below the Help header and try to reach CARDS, MODIFIERS, and CONTROLS."
+      ],
+      "expected": "All Help sections are readily discoverable, or the horizontal section nav provides an unmistakable scroll affordance on mobile.",
+      "observed": "Only OBJECTIVE, TURN, SPACES, ECONOMY, and a clipped portion of CARDS are visible; CARDS/MODIFIERS/CONTROLS are offscreen to the right (probe: CARDS left 344 right 406, MODIFIERS 412–502, CONTROLS 508–592 in a 390px viewport). The content is swipe-scrollable, so this is non-blocking.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png; .harness/qa-probe/report.json mobile step 1 offscreenControls; HelpScreen.svelte sections array (7 entries, no help-ai anchor)"
+    }
+  ]
+}

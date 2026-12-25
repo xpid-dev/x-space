@@ -1,0 +1,62 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation round 1 resolves both blocking Milestone 8 QA defects — mobile Help tabs now wrap with all seven labels fully visible and navigable, and 3–4 player crew roster names render untruncated at desktop, tablet, and mobile — with only minor polish issues remaining and zero hard runtime errors.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "desktop|tablet",
+      "symptom": "Selecting 3 or 4 commanders still pushes the START MISSION primary action below the fold on desktop 1440x900 and tablet 768x1024, leaving an empty half-width slot beside the third/fourth roster card.",
+      "stepsToReproduce": [
+        "Open the app at 1440x900 (or 768x1024).",
+        "Select 3 or 4 Commanders.",
+        "Look for the START MISSION button without scrolling."
+      ],
+      "expected": "The Setup screen keeps the primary CTA discoverable within the initial viewport and balances the 3–4 seat roster grid.",
+      "observed": "At 1440x900 START MISSION renders at y949–1005 on an 1113px-tall page (2 players: y706–762 on a 900px page); 3/4 commanders place the extra card alone in the left column. Tablet pushes the CTA below the 1024px fold as well. Content remains reachable by scrolling.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-06-3-commanders.png, tablet-06-3-commanders.png; .harness/qa-scratch/recheck.json desktopSetup (3/4: startTop 949, startBottom 1005, inViewport false)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The graphics mode toggle loses its active accent when Classic HUD is selected and labels the current mode rather than the action, so Classic reads like a neutral secondary button.",
+      "stepsToReproduce": [
+        "Open the app at any viewport.",
+        "Click 'Enhanced Visuals' to switch to Classic HUD.",
+        "Compare the toggle's styling to its Enhanced state and to the adjacent How to Play button."
+      ],
+      "expected": "The current graphics mode is clearly indicated as active/selected with consistent state styling and an unambiguous label or affordance.",
+      "observed": "'Enhanced Visuals' has aria-pressed=true with a cyan border and glow, while 'Classic HUD' has aria-pressed=false, neutral border/background, and no glow, visually matching a secondary button; the label names the current mode rather than the switch target.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-03-graphics-mode-enhanced-visua.png and desktop-04-graphics-mode-classic-hud-sw.png; .harness/qa-scratch/recheck.json graphicsToggle (enhanced aria-pressed=true, shadow cyan; classic aria-pressed=false, neutral)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Help dialog body cuts text mid-sentence at the lower dialog edge with no visible scroll indicator or fade cue at rest.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 with touch emulation.",
+        "Tap How to Play.",
+        "Observe the bottom of the visible Help body without scrolling."
+      ],
+      "expected": "A clear scroll affordance (visible scrollbar or fade/hint) signals that more Help content continues below the fold.",
+      "observed": "The body ends mid-sentence at the dialog edge (e.g., 'End Turn: hand the console to the next active…') with no discernible scroll cue, though overflow-y auto scrolling does reveal all sections.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png; .harness/qa-scratch/recheck-mobile-help.png; .harness/qa-scratch/recheck.json mobileHelpNav bodyClientH 554 vs bodyScrollH 8408"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Crew roster chips show credits without thousands separators ('1500') while the active-player HUD shows '1,500 CR'.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 with touch emulation.",
+        "Launch a 2–4 commander mission.",
+        "Compare credits in the center HUD roster chips with the active player balance panel."
+      ],
+      "expected": "Credit formatting is consistent across the roster chips and player balance display.",
+      "observed": "Roster chips display '1500' on every seat while the HUD balance reads '1,500 CR'.",
+      "evidence": ".harness/qa-scratch/recheck-mobile-board-2p.png, recheck-mobile-board-4p.png; .harness/qa-scratch/recheck.json mobileRoster leaf nodes '1500'"
+    }
+  ]
+}

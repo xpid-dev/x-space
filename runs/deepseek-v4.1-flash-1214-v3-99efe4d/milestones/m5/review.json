@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 5 plus remediation round 1 meets the spec: the Earth Flyby cue now portals above modal scrims with tile anchoring and cleanup, and targeted unit tests pass; only minor non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/stores/graphics.svelte.ts:100",
+      "description": "attach() still unconditionally reconciles reducedMotion against readReducedMotionPreference() even when capabilities/watchReducedMotion are injected, which can overwrite an injected reduced-motion state and weakens the store's test seam.",
+      "evidence": "Lines 100-105 call readReducedMotionPreference() and overwrite this.capabilities after the injected watcher runs; in a non-browser test environment this returns false and can flip an injected reducedMotion: true back to false."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/tokenMotion.ts:106",
+      "description": "For warp moves whose pre-warp steps cross Earth, earthMs is derived from /steps instead of the /totalWeight warp timeline, so the Earth Flyby cue lags the ship by up to ~60ms on those rare moves.",
+      "evidence": "Warp frames place prePath index i at offset i/totalWeight (totalWeight = steps + 2), while line 106 computes ((earthStep + 1) / steps) * durationMs; e.g. 27 -> 0 -> ... -> 7 yields 138ms instead of ~111ms."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/graphics.spec.ts:442",
+      "description": "The new occlusion regression test checks that the badge is within viewport bounds and hit-testable, but not that its center remains anchored to the Earth tile while the modal is open; a misplacement clamped to a viewport edge could still pass.",
+      "evidence": "Lines 442-445 assert rect.left/top >= 0 and rect.right/bottom <= viewport, but do not compare the badge/tile rects against [data-tile-index=\"0\"]. Likewise anchorCue updates only on mount and window resize, not on other layout changes."
+    }
+  ]
+}

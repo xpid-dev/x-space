@@ -1,0 +1,55 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/ai.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persistenceMigration.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/trade.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/engine/blackhole.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/engine/game.test.ts [2m([22m[2m22 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/modifiers.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/aiTrading.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/liquidationBankruptcy.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/audio/sfx.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/engine/hostileTakeover.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/stores/saveRecovery.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/liquidation.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/engine/auction.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+ [32m✓[39m src/lib/stores/aiTurn.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/effectPlan.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/stores/persistence.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m src/lib/audio/audioLifecycle.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/aiSimulation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 51[2mms[22m[39m
+ [32m✓[39m src/lib/stores/graphicsPrefs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/upgradeLanding.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/tokenMotion.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/thrusters.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/board.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/stores/graphicsStore.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/engine/simulation.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 62[2mms[22m[39m
+ [32m✓[39m src/lib/engine/escalation.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/layout.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/backdropField.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/lib/engine/hardeningStress.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 11216[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 2p standard matches with finite balances [33m 821[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 2p Fast-Pace Modifier matches including turn limits [33m 746[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 3p standard matches with finite balances [33m 1337[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 3p Fast-Pace Modifier matches including turn limits [33m 1294[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 4p standard matches with finite balances [33m 2094[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 20 seeded 4p Fast-Pace Modifier matches including turn limits [33m 1917[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 10 mixed 2p human-conservative matches with auctions and trades [33m 404[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 10 mixed 2p human-aggressive matches with auctions and trades [33m 412[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 10 mixed 3p human-mixed matches with auctions and trades [33m 623[2mms[22m[39m
+     [33m[2m✓[22m[39m completes 10 mixed 4p mixed-roster matches with auctions and trades [33m 939[2mms[22m[39m
+     [33m[2m✓[22m[39m completes mixed Human/AI Fast-Pace matches with modifiers and full invariants [33m 625[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m31 passed[39m[22m[90m (31)[39m
+[2m      Tests [22m [1m[32m235 passed[39m[22m[90m (235)[39m
+[2m   Start at [22m 21:46:57
+[2m   Duration [22m 11.61s[2m (transform 912ms, setup 0ms, import 1.36s, tests 11.57s, environment 5ms)[22m
+

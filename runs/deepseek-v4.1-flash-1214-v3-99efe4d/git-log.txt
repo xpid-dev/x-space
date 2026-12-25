@@ -1,0 +1,535 @@
+commit db5bf8ddc3546489b5d23784fd1546844a75f158
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 21:35:54 2026 +0000
+
+    fix: wrap mobile help tabs and prevent roster name truncation
+
+ defects.json                             |  10 +++
+ src/lib/components/hud/HelpScreen.svelte |   2 +-
+ src/lib/components/hud/HudRoster.svelte  |  14 ++--
+ src/lib/styles/help.css                  |   5 +-
+ tests/e2e/layout.spec.ts                 | 129 +++++++++++++++++++++++++++++++
+ 5 files changed, 149 insertions(+), 11 deletions(-)
+
+commit 387c64822fc3f0ae557e292f0db93bb54ebd0397
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 21:15:06 2026 +0000
+
+    feat: milestone 8 architectural hardening and accessibility polish
+
+ src/app.css                                     |   2 +
+ src/lib/audio/audioLifecycle.test.ts            | 205 +++++++++++++++
+ src/lib/audio/sfx.ts                            |  50 +++-
+ src/lib/components/board/EventEffects.svelte    |  69 +----
+ src/lib/components/board/SpaceTile.svelte       | 112 +-------
+ src/lib/components/board/TileBadges.svelte      | 132 ++++++++++
+ src/lib/components/board/TokenLayer.svelte      |  67 +----
+ src/lib/components/board/cueMotion.ts           |  67 +++++
+ src/lib/components/board/tokenTrail.ts          |  57 ++++
+ src/lib/components/hud/HelpBody.svelte          | 271 +++++++++++++++++++
+ src/lib/components/hud/HelpScreen.svelte        | 291 +--------------------
+ src/lib/components/hud/PropertyInspector.svelte |  22 ++
+ src/lib/components/hud/ResumePrompt.svelte      |  29 ++-
+ src/lib/components/hud/SetupRosterSeat.svelte   | 115 +++++++++
+ src/lib/components/hud/SetupScreen.svelte       | 115 +--------
+ src/lib/engine/ai.ts                            | 329 +----------------------
+ src/lib/engine/aiChoices.ts                     | 257 ++++++++++++++++++
+ src/lib/engine/aiSimulation.ts                  |   6 +-
+ src/lib/engine/aiTypes.ts                       |  58 +++++
+ src/lib/engine/cardCatalog.ts                   | 322 +++++++++++++++++++++++
+ src/lib/engine/cards.test.ts                    |  83 +-----
+ src/lib/engine/cards.ts                         | 330 +-----------------------
+ src/lib/engine/economy.test.ts                  |  86 ------
+ src/lib/engine/economy.ts                       | 169 +++---------
+ src/lib/engine/economyPricing.ts                | 138 ++++++++++
+ src/lib/engine/hardeningStress.test.ts          | 187 ++++++++++++++
+ src/lib/engine/hostileTakeover.test.ts          | 189 ++++++++++++++
+ src/lib/engine/liquidation.test.ts              | 217 +---------------
+ src/lib/engine/liquidationBankruptcy.test.ts    | 247 ++++++++++++++++++
+ src/lib/engine/modifiers.test.ts                | 161 +-----------
+ src/lib/engine/simulation.ts                    |  12 +-
+ src/lib/engine/thrusters.test.ts                |  86 ++++++
+ src/lib/engine/upgradeLanding.test.ts           | 114 ++++++++
+ src/lib/stores/actionGuard.ts                   |  36 ++-
+ src/lib/stores/game.svelte.ts                   | 225 ++++------------
+ src/lib/stores/gameActions.ts                   | 173 +++++++++++++
+ src/lib/stores/gameLog.ts                       |   4 +-
+ src/lib/stores/gameTrading.ts                   |  34 +--
+ src/lib/stores/log.ts                           | 201 +--------------
+ src/lib/stores/logEvents.ts                     | 173 +++++++++++++
+ src/lib/stores/logTypes.ts                      |  28 ++
+ src/lib/stores/saveRecovery.test.ts             | 203 +++++++++++++++
+ src/lib/styles/setup-roster.css                 |  52 ++++
+ src/lib/styles/setup.css                        |  51 ----
+ src/routes/+page.svelte                         |   3 +-
+ tests/e2e/hardening.spec.ts                     | 251 ++++++++++++++++++
+ tests/e2e/hardeningHelpers.ts                   | 122 +++++++++
+ tests/e2e/hardeningRuntime.spec.ts              | 103 ++++++++
+ 48 files changed, 3836 insertions(+), 2418 deletions(-)
+
+commit 69e4cc590b46be9f9c3adf7d08effc6158edc0ad
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:29:56 2026 +0000
+
+    test: cover legacy v2 save migration in browser E2E
+
+ defects.json         |   5 +++
+ tests/e2e/ai.spec.ts | 115 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 120 insertions(+)
+
+commit 58755bff7e3ae6adc083fb8bfc6f801570e88ca0
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:07:27 2026 +0000
+
+    test: split oversized ai and persistence test suites under LOC ratchet
+
+ src/lib/engine/ai.test.ts                   | 306 +----------------
+ src/lib/engine/aiTrading.test.ts            | 219 ++++++++++++
+ src/lib/stores/persistence.test.ts          | 509 +---------------------------
+ src/lib/stores/persistenceMigration.test.ts | 366 ++++++++++++++++++++
+ tests/fixtures/aiFixtures.ts                |  91 +++++
+ tests/fixtures/persistenceFixtures.ts       | 142 ++++++++
+ 6 files changed, 830 insertions(+), 803 deletions(-)
+
+commit 533433373b16ac29fcdef2cee5945374cf5b43be
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 19:58:59 2026 +0000
+
+    feat: milestone 7 orbital auctions, direct asset trading, and schema v3
+
+ docs/1-overview.md                                |   2 +-
+ src/app.d.ts                                      |   1 +
+ src/lib/audio/sfx.test.ts                         |  58 ++-
+ src/lib/audio/sfx.ts                              |  31 +-
+ src/lib/audio/transitionSfx.ts                    |   8 +
+ src/lib/components/board/Board.svelte             |   9 +-
+ src/lib/components/board/BoardScreen.svelte       |   4 +
+ src/lib/components/hud/ActivityLog.svelte         |  12 +
+ src/lib/components/hud/AuctionDialog.svelte       | 225 +++++++++++
+ src/lib/components/hud/BuyDialog.svelte           |   6 +-
+ src/lib/components/hud/GameHud.svelte             | 175 ++++-----
+ src/lib/components/hud/HelpAiSection.svelte       |  11 +-
+ src/lib/components/hud/HelpControlsSection.svelte |  13 +-
+ src/lib/components/hud/HelpScreen.svelte          |   8 +-
+ src/lib/components/hud/HelpTradingSection.svelte  |  56 +++
+ src/lib/components/hud/HudRoster.svelte           |  94 +++++
+ src/lib/components/hud/TradeDialog.svelte         | 360 +++++++++++++++++
+ src/lib/components/hud/TradeReviewDialog.svelte   | 131 +++++++
+ src/lib/engine/actor.ts                           |  16 +
+ src/lib/engine/ai.test.ts                         | 274 ++++++++++++-
+ src/lib/engine/ai.ts                              |  71 +++-
+ src/lib/engine/aiSimulation.test.ts               |  14 +
+ src/lib/engine/aiSimulation.ts                    |  23 +-
+ src/lib/engine/aiValuation.ts                     |  63 +++
+ src/lib/engine/auction.test.ts                    | 201 ++++++++++
+ src/lib/engine/auction.ts                         | 263 +++++++++++++
+ src/lib/engine/blackhole.test.ts                  |  13 +-
+ src/lib/engine/cardResolution.ts                  |   2 +
+ src/lib/engine/cards.test.ts                      |  14 +-
+ src/lib/engine/economy.test.ts                    |  19 +-
+ src/lib/engine/economy.ts                         |  11 +-
+ src/lib/engine/game.test.ts                       |   7 +-
+ src/lib/engine/game.ts                            |  10 +
+ src/lib/engine/liquidation.test.ts                |   4 +-
+ src/lib/engine/liquidation.ts                     |   2 +
+ src/lib/engine/modifiers.ts                       |   4 +
+ src/lib/engine/simulation.test.ts                 |  10 +
+ src/lib/engine/simulation.ts                      | 104 ++++-
+ src/lib/engine/testSupport.ts                     |  18 +
+ src/lib/engine/trade.test.ts                      | 300 +++++++++++++++
+ src/lib/engine/trade.ts                           | 223 +++++++++++
+ src/lib/engine/types.ts                           |  50 +++
+ src/lib/stores/actionGuard.ts                     |   5 +-
+ src/lib/stores/aiTurn.svelte.ts                   |  20 +-
+ src/lib/stores/game.svelte.ts                     |  92 +++--
+ src/lib/stores/gameTrading.ts                     |  90 +++++
+ src/lib/stores/log.ts                             |  94 ++++-
+ src/lib/stores/persistence.test.ts                | 281 +++++++++++++-
+ src/lib/stores/restore.ts                         |   3 +-
+ src/lib/stores/saveEvent.ts                       |  93 +++++
+ src/lib/stores/saveMigration.ts                   |  21 +-
+ src/lib/stores/saveSchema.ts                      |  48 ++-
+ src/lib/stores/saveTrading.ts                     | 151 ++++++++
+ src/lib/test-hook.ts                              |   5 +-
+ tests/e2e/ai.spec.ts                              |   6 +-
+ tests/e2e/economy.spec.ts                         |  12 +
+ tests/e2e/fuel-liquidation.spec.ts                |   5 +
+ tests/e2e/helpers.ts                              |  27 ++
+ tests/e2e/milestone7.spec.ts                      | 448 ++++++++++++++++++++++
+ tests/fixtures/legacyV2Save.ts                    |  26 ++
+ 60 files changed, 4137 insertions(+), 210 deletions(-)
+
+commit 26227a5abd21212af79d4651455d4c60903b3e06
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 19:07:14 2026 +0000
+
+    feat: milestone 6 autonomous AI opponents and save migration
+
+ defects.json                                       |   5 +
+ src/app.d.ts                                       |  19 +-
+ src/lib/components/board/Board.svelte              |   3 +
+ src/lib/components/board/BoardScreen.svelte        |  17 +-
+ src/lib/components/hud/ActionDialog.svelte         |   5 +
+ src/lib/components/hud/AiSpeedToggle.svelte        |  47 +++
+ src/lib/components/hud/BuyDialog.svelte            |   6 +-
+ src/lib/components/hud/CardDialog.svelte           |   5 +
+ src/lib/components/hud/GameHud.svelte              |  52 ++-
+ src/lib/components/hud/HelpAiSection.svelte        |  63 ++++
+ src/lib/components/hud/HelpControlsSection.svelte  |  14 +-
+ src/lib/components/hud/HelpScreen.svelte           |   7 +-
+ src/lib/components/hud/LiquidationDialog.svelte    |   5 +
+ src/lib/components/hud/SeatControllerPicker.svelte |  92 +++++
+ src/lib/components/hud/SetupScreen.svelte          |  49 ++-
+ src/lib/components/hud/TakeoverDialog.svelte       |   5 +-
+ src/lib/components/hud/UpgradeDialog.svelte        |   6 +-
+ src/lib/engine/ai.test.ts                          | 389 +++++++++++++++++++++
+ src/lib/engine/ai.ts                               | 338 ++++++++++++++++++
+ src/lib/engine/aiSimulation.test.ts                | 117 +++++++
+ src/lib/engine/aiSimulation.ts                     |  91 +++++
+ src/lib/engine/game.ts                             |   5 +-
+ src/lib/engine/setup.ts                            |  48 ++-
+ src/lib/engine/simulation.ts                       |   8 +-
+ src/lib/engine/types.ts                            |   8 +
+ src/lib/stores/actionGuard.ts                      |   7 +
+ src/lib/stores/aiPrefs.ts                          |  64 ++++
+ src/lib/stores/aiTurn.svelte.ts                    | 187 ++++++++++
+ src/lib/stores/aiTurn.test.ts                      | 235 +++++++++++++
+ src/lib/stores/game.svelte.ts                      | 145 ++++----
+ src/lib/stores/gameLog.ts                          |  30 ++
+ src/lib/stores/persistence.test.ts                 | 125 ++++++-
+ src/lib/stores/restore.ts                          |  10 +-
+ src/lib/stores/saveFields.ts                       |  20 ++
+ src/lib/stores/saveMigration.ts                    |  39 +++
+ src/lib/stores/saveSchema.ts                       |  21 +-
+ src/lib/styles/setup-controls.css                  | 106 ++++++
+ src/lib/test-hook.ts                               |  24 ++
+ tests/e2e/ai.spec.ts                               | 377 ++++++++++++++++++++
+ tests/fixtures/legacyV1Save.ts                     | 154 ++++++++
+ 40 files changed, 2821 insertions(+), 127 deletions(-)
+
+commit 98bf5abf6f255e63cc7859d1ca032b011ee84a17
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 18:16:49 2026 +0000
+
+    fix: render event cues above modal scrims
+
+ defects.json                                 |  5 ++
+ src/lib/components/board/EventEffects.svelte | 91 +++++++++++++++++++++-------
+ tests/e2e/graphics.spec.ts                   | 61 +++++++++++++++++++
+ 3 files changed, 136 insertions(+), 21 deletions(-)
+
+commit c7b6de12b182908bbd9ff5ea578d8c7da625264f
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 17:52:02 2026 +0000
+
+    feat: milestone 5 optional enhanced graphics
+
+ src/lib/components/board/Board.svelte             |  18 +
+ src/lib/components/board/BoardScreen.svelte       |  51 ++-
+ src/lib/components/board/EventEffects.svelte      | 355 ++++++++++++++++++++
+ src/lib/components/board/SpaceBackdrop.svelte     | 228 +++++++++++++
+ src/lib/components/board/TokenLayer.svelte        | 209 ++++++------
+ src/lib/components/board/backdropField.test.ts    |  54 +++
+ src/lib/components/board/backdropField.ts         | 106 ++++++
+ src/lib/components/board/effectPlan.test.ts       | 211 ++++++++++++
+ src/lib/components/board/effectPlan.ts            |  89 +++++
+ src/lib/components/board/tokenMotion.test.ts      | 122 +++++++
+ src/lib/components/board/tokenMotion.ts           | 239 ++++++++++++++
+ src/lib/components/hud/GraphicsToggle.svelte      |  41 +++
+ src/lib/components/hud/HelpControlsSection.svelte |  64 ++++
+ src/lib/components/hud/HelpScreen.svelte          |  50 +--
+ src/lib/components/hud/SetupScreen.svelte         |  24 +-
+ src/lib/stores/graphics.svelte.ts                 | 120 +++++++
+ src/lib/stores/graphicsPrefs.test.ts              | 137 ++++++++
+ src/lib/stores/graphicsPrefs.ts                   | 193 +++++++++++
+ src/lib/stores/graphicsStore.test.ts              |  94 ++++++
+ src/lib/styles/setup.css                          |   8 +
+ src/routes/+page.svelte                           |   3 +
+ tests/e2e/graphics.spec.ts                        | 385 ++++++++++++++++++++++
+ 22 files changed, 2640 insertions(+), 161 deletions(-)
+
+commit 5d7501251d0736d388ec6df8a787e207dc71aabd
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 17:13:00 2026 +0000
+
+    feat: milestone 4 persistence, audio, inspector and balance polish
+
+ src/lib/audio/sfx.test.ts                       | 244 ++++++++++++++++
+ src/lib/audio/sfx.ts                            | 300 ++++++++++++++++++++
+ src/lib/audio/transitionSfx.ts                  |  73 +++++
+ src/lib/components/board/Board.svelte           |   2 +
+ src/lib/components/board/BoardScreen.svelte     |  22 +-
+ src/lib/components/board/SpaceTile.svelte       | 131 ++++-----
+ src/lib/components/board/tileInfo.ts            |  99 +++++++
+ src/lib/components/hud/BuyDialog.svelte         |  21 +-
+ src/lib/components/hud/HelpScreen.svelte        |  40 ++-
+ src/lib/components/hud/InspectorContent.svelte  | 361 ++++++++++++++++++++++++
+ src/lib/components/hud/PropertyInspector.svelte | 239 ++++++++++++++++
+ src/lib/components/hud/ResumePrompt.svelte      | 218 ++++++++++++++
+ src/lib/components/hud/UpgradeDialog.svelte     |  11 +-
+ src/lib/engine/economy.ts                       |   9 +-
+ src/lib/engine/escalation.test.ts               |  50 ++++
+ src/lib/engine/escalation.ts                    |  15 +
+ src/lib/engine/liquidation.ts                   |  44 ++-
+ src/lib/engine/rng.ts                           |   9 +
+ src/lib/engine/simulation.test.ts               |  53 ++++
+ src/lib/engine/simulation.ts                    | 138 +++++++++
+ src/lib/stores/audio.svelte.ts                  |  22 ++
+ src/lib/stores/game.svelte.ts                   | 117 ++++++--
+ src/lib/stores/persistence.test.ts              | 289 +++++++++++++++++++
+ src/lib/stores/persistence.ts                   |  68 +++++
+ src/lib/stores/restore.ts                       |  54 ++++
+ src/lib/stores/saveEvent.ts                     | 197 +++++++++++++
+ src/lib/stores/saveFields.ts                    | 257 +++++++++++++++++
+ src/lib/stores/saveSchema.ts                    | 194 +++++++++++++
+ src/lib/stores/storeTypes.ts                    |  19 ++
+ src/lib/styles/help.css                         |  22 ++
+ src/lib/utils/helpScroll.ts                     |  11 +
+ src/routes/+page.svelte                         |  19 ++
+ tests/e2e/milestone4.spec.ts                    | 265 +++++++++++++++++
+ 33 files changed, 3472 insertions(+), 141 deletions(-)
+
+commit 98e8494707d9c3aa4452e158d11cfa05682a30b9
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 16:34:02 2026 +0000
+
+    fix: keep turn handoff banner slot layout-stable
+
+ defects.json                             |  5 +++
+ src/lib/components/hud/TurnBanner.svelte | 23 +++++++---
+ tests/e2e/milestone3.spec.ts             | 77 ++++++++++++++++++++++++++++++++
+ 3 files changed, 99 insertions(+), 6 deletions(-)
+
+commit 9aa252198a8ca2a52a84c1960ad809a5d075054f
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 16:07:51 2026 +0000
+
+    feat: milestone 3 cards, speed modifiers, help, and turn handoff
+
+ src/lib/components/board/Board.svelte        |   1 +
+ src/lib/components/board/BoardScreen.svelte  |  49 ++-
+ src/lib/components/board/SpaceTile.svelte    |  12 +-
+ src/lib/components/board/TokenLayer.svelte   |  11 +-
+ src/lib/components/hud/ActivityLog.svelte    |   6 +-
+ src/lib/components/hud/CardDialog.svelte     | 167 +++++++++
+ src/lib/components/hud/GameHud.svelte        |  75 +++-
+ src/lib/components/hud/HelpScreen.svelte     | 410 +++++++++++++++++++++
+ src/lib/components/hud/SetupScreen.svelte    | 304 +++++++++++++---
+ src/lib/components/hud/TakeoverDialog.svelte | 131 +++++++
+ src/lib/components/hud/TurnBanner.svelte     | 216 ++++++++++++
+ src/lib/components/hud/VictoryModal.svelte   |  24 +-
+ src/lib/engine/blackhole.test.ts             |  15 +-
+ src/lib/engine/cardResolution.ts             | 154 ++++++++
+ src/lib/engine/cards.test.ts                 | 378 ++++++++++++++++++++
+ src/lib/engine/cards.ts                      | 447 +++++++++++++++++++++++
+ src/lib/engine/economy.ts                    |  93 ++++-
+ src/lib/engine/game.test.ts                  |   4 +
+ src/lib/engine/game.ts                       | 228 ++++++------
+ src/lib/engine/liquidation.ts                |  25 +-
+ src/lib/engine/modifiers.test.ts             | 408 +++++++++++++++++++++
+ src/lib/engine/modifiers.ts                  | 139 ++++++++
+ src/lib/engine/movement.ts                   | 101 ++++++
+ src/lib/engine/rng.ts                        |  13 +
+ src/lib/engine/setup.ts                      |  49 +++
+ src/lib/engine/turn.ts                       |  14 +
+ src/lib/engine/types.ts                      |  68 +++-
+ src/lib/stores/game.svelte.ts                | 364 +++++++++----------
+ src/lib/stores/log.ts                        | 319 +++++++++++++++++
+ src/lib/styles/help.css                      | 205 +++++++++++
+ src/lib/styles/setup-controls.css            | 240 +++++++++++++
+ src/lib/styles/setup.css                     |  90 +++--
+ src/lib/theme/cardIcons.ts                   |  49 +++
+ src/lib/theme/colors.ts                      |  23 +-
+ src/lib/theme/shipIcons.ts                   |  13 +
+ src/routes/+page.svelte                      |   3 +
+ tests/e2e/economy.spec.ts                    |   6 +-
+ tests/e2e/helpers.ts                         |   3 +-
+ tests/e2e/layout.spec.ts                     |  14 +-
+ tests/e2e/milestone3.spec.ts                 | 508 +++++++++++++++++++++++++++
+ tests/e2e/movement.spec.ts                   |   7 +-
+ 41 files changed, 4921 insertions(+), 465 deletions(-)
+
+commit e0059842e5dbd585e716425aa7d42759133d1e74
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 15:09:52 2026 +0000
+
+    fix: route unaffordable Black Hole fuel fees through liquidation
+
+ defects.json                          |   5 ++
+ src/lib/components/hud/GameHud.svelte |   3 +-
+ src/lib/engine/blackhole.test.ts      |  55 ++++++++++++--
+ src/lib/engine/game.ts                |  60 ++++++++++++++--
+ src/lib/engine/liquidation.test.ts    | 106 +++++++++++++++++++++++++--
+ src/lib/engine/liquidation.ts         |  14 +++-
+ src/lib/engine/types.ts               |   2 +
+ src/lib/stores/game.svelte.ts         |  56 ++++++++++++---
+ tests/e2e/fuel-liquidation.spec.ts    | 132 ++++++++++++++++++++++++++++++++++
+ 9 files changed, 403 insertions(+), 30 deletions(-)
+
+commit 2122db8ca003127e0c163083138887a6587467e9
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:52:30 2026 +0000
+
+    fix: keep SpaceTile within file LOC ratchet
+
+ src/lib/components/board/SpaceTile.svelte | 10 ----------
+ 1 file changed, 10 deletions(-)
+
+commit 3b306ff5a0cf23b187aff90e352b4b61892c8088
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:49:34 2026 +0000
+
+    feat: milestone 2 core economy, upgrades, liquidation and victory
+
+ src/app.css                                        |  77 ++++
+ src/app.d.ts                                       |   3 +-
+ src/lib/components/board/Board.svelte              |   6 +-
+ src/lib/components/board/BoardScreen.svelte        |  12 +-
+ src/lib/components/board/SpaceTile.svelte          | 162 +++++++-
+ src/lib/components/hud/ActionDialog.svelte         |  72 ++++
+ src/lib/components/hud/ActivityLog.svelte          | 124 ++++++
+ src/lib/components/hud/BuyDialog.svelte            | 163 ++++++++
+ src/lib/components/hud/GameHud.svelte              | 140 +++----
+ src/lib/components/hud/LiquidationDialog.svelte    | 265 +++++++++++++
+ src/lib/components/hud/UpgradeDialog.svelte        | 211 +++++++++++
+ src/lib/components/hud/VictoryModal.svelte         | 153 ++++++++
+ src/lib/components/ui/dialog/dialog-content.svelte |   9 +-
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   1 +
+ src/lib/engine/blackhole.test.ts                   |   7 +-
+ src/lib/engine/board.ts                            |   6 +
+ src/lib/engine/economy.test.ts                     | 368 ++++++++++++++++++
+ src/lib/engine/economy.ts                          | 346 +++++++++++++++++
+ src/lib/engine/game.test.ts                        |  17 +-
+ src/lib/engine/game.ts                             | 101 ++---
+ src/lib/engine/liquidation.test.ts                 | 292 +++++++++++++++
+ src/lib/engine/liquidation.ts                      | 239 ++++++++++++
+ src/lib/engine/turn.ts                             |  19 +
+ src/lib/engine/types.ts                            |  76 +++-
+ src/lib/stores/game.svelte.ts                      | 198 +++++++++-
+ src/lib/test-hook.ts                               |   4 +
+ tests/e2e/economy.spec.ts                          | 416 +++++++++++++++++++++
+ tests/e2e/helpers.ts                               |  31 ++
+ tests/e2e/movement.spec.ts                         |  11 +
+ 29 files changed, 3352 insertions(+), 177 deletions(-)
+
+commit 024d70beebd13d300d34a44ccc4bf285a067d3ec
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:11:34 2026 +0000
+
+    fix: resolve setup roster truncation and tile label/token overlap
+
+ defects.json                              |  13 +++-
+ src/lib/components/board/Board.svelte     |   2 +-
+ src/lib/components/board/SpaceTile.svelte |  32 +++++++--
+ src/lib/components/hud/SetupScreen.svelte |   2 +-
+ src/lib/styles/setup.css                  |  10 +--
+ tests/e2e/layout.spec.ts                  | 112 +++++++++++++++++++++++++++++-
+ 6 files changed, 155 insertions(+), 16 deletions(-)
+
+commit bab5381eae77d84d41f5c1787d159e6d50e90f62
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 13:54:45 2026 +0000
+
+    feat: milestone 1 skeleton, board, and movement POC
+
+ .github/workflows/deploy.yml                |  56 ++++
+ playwright.config.ts                        |  12 +-
+ src/app.css                                 |  30 +++
+ src/app.d.ts                                |  10 +
+ src/app.html                                |   7 +-
+ src/lib/components/board/Board.svelte       | 128 ++++++++++
+ src/lib/components/board/BoardScreen.svelte | 166 ++++++++++++
+ src/lib/components/board/SpaceTile.svelte   | 302 ++++++++++++++++++++++
+ src/lib/components/board/TokenLayer.svelte  | 370 +++++++++++++++++++++++++++
+ src/lib/components/board/layout.test.ts     |  41 +++
+ src/lib/components/board/layout.ts          |  29 +++
+ src/lib/components/board/tileColors.ts      |   3 +
+ src/lib/components/hud/DiceDisplay.svelte   | 116 +++++++++
+ src/lib/components/hud/GameHud.svelte       | 362 ++++++++++++++++++++++++++
+ src/lib/components/hud/SetupScreen.svelte   | 145 +++++++++++
+ src/lib/engine/blackhole.test.ts            | 224 ++++++++++++++++
+ src/lib/engine/board.test.ts                |  95 +++++++
+ src/lib/engine/board.ts                     | 111 ++++++++
+ src/lib/engine/game.test.ts                 | 241 ++++++++++++++++++
+ src/lib/engine/game.ts                      | 301 ++++++++++++++++++++++
+ src/lib/engine/types.ts                     |  98 +++++++
+ src/lib/stores/game.svelte.ts               | 152 +++++++++++
+ src/lib/styles/setup.css                    | 379 ++++++++++++++++++++++++++++
+ src/lib/test-hook.ts                        |  22 ++
+ src/lib/theme/colors.ts                     |  18 ++
+ src/routes/+page.svelte                     |  20 +-
+ static/.nojekyll                            |   0
+ tests/e2e/helpers.ts                        |  71 ++++++
+ tests/e2e/layout.spec.ts                    | 214 ++++++++++++++++
+ tests/e2e/movement.spec.ts                  | 170 +++++++++++++
+ 30 files changed, 3885 insertions(+), 8 deletions(-)
+
+commit 1055d1d9218508c8b9c0ed025375d4fed436ea4b
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:31:35 2026 +0700
+
+    chore: benchmark starter seed
+
+ .gitignore                                         |   11 +
+ AGENTS.md                                          |   29 +
+ biome.json                                         |   34 +
+ components.json                                    |   16 +
+ defects.json                                       |    1 +
+ docs/1-overview.md                                 |  119 +
+ docs/2-milestone-poc.md                            |   64 +
+ docs/3-milestone-economy.md                        |   40 +
+ docs/4-milestone-twists.md                         |   37 +
+ docs/5-milestone-polish.md                         |   39 +
+ docs/6-milestone-graphics.md                       |   31 +
+ docs/7-milestone-ai-opponents.md                   |   48 +
+ docs/8-milestone-trading-auctions.md               |   52 +
+ docs/9-milestone-hardening.md                      |   40 +
+ docs/DESIGN-BRIEF.md                               |   32 +
+ docs/ENGINEERING.md                                |   57 +
+ docs/HARNESS-POLICY.md                             |  245 ++
+ docs/RUN-ANATOMY.md                                |   43 +
+ docs/RUNNING.md                                    |  233 ++
+ docs/VERSIONING.md                                 |   92 +
+ harness-policy.json                                |  192 ++
+ package-lock.json                                  | 3107 ++++++++++++++++++++
+ package.json                                       |   41 +
+ playwright.config.ts                               |   39 +
+ scripts/screenshot.mjs                             |  204 ++
+ scripts/verify.sh                                  |   82 +
+ scripts/write-version.mjs                          |   32 +
+ src/app.css                                        |   60 +
+ src/app.html                                       |   12 +
+ src/lib/components/ui/badge/badge.svelte           |   36 +
+ src/lib/components/ui/badge/index.ts               |    3 +
+ src/lib/components/ui/button/button.svelte         |   60 +
+ src/lib/components/ui/button/index.ts              |   15 +
+ src/lib/components/ui/card/card-content.svelte     |   10 +
+ src/lib/components/ui/card/card-description.svelte |   10 +
+ src/lib/components/ui/card/card-footer.svelte      |   10 +
+ src/lib/components/ui/card/card-header.svelte      |   10 +
+ src/lib/components/ui/card/card-title.svelte       |   10 +
+ src/lib/components/ui/card/card.svelte             |   13 +
+ src/lib/components/ui/card/index.ts                |   21 +
+ src/lib/components/ui/dialog/dialog-content.svelte |   37 +
+ .../components/ui/dialog/dialog-description.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-footer.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-header.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-title.svelte   |   16 +
+ src/lib/components/ui/dialog/index.ts              |   35 +
+ src/lib/components/ui/popover/index.ts             |   17 +
+ .../components/ui/popover/popover-content.svelte   |   23 +
+ src/lib/components/ui/scroll-area/index.ts         |    3 +
+ .../components/ui/scroll-area/scroll-area.svelte   |   25 +
+ src/lib/components/ui/switch/index.ts              |    3 +
+ src/lib/components/ui/switch/switch.svelte         |   25 +
+ src/lib/engine/.gitkeep                            |    0
+ src/lib/utils.ts                                   |    6 +
+ src/routes/+layout.svelte                          |    8 +
+ src/routes/+layout.ts                              |    2 +
+ src/routes/+page.svelte                            |    6 +
+ svelte.config.js                                   |   21 +
+ tests/e2e/smoke.spec.ts                            |   13 +
+ tsconfig.json                                      |   14 +
+ vite.config.ts                                     |   17 +
+ 62 files changed, 5553 insertions(+)

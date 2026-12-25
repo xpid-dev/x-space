@@ -1,0 +1,97 @@
+{
+  "verdict": "pass",
+  "summary": "Round-1 remediation verified: unaffordable Black Hole fuel fees now route to Liquidation for the full 50 CR and settle or bankrupt correctly, with no blocking defects remaining in Milestone 2; minor copy, hierarchy, and containment polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The Comms Log header shows '1 ENTRIES' with incorrect pluralization, and the counter is rendered in very small, low-contrast text.",
+      "stepsToReproduce": [
+        "Open the app and start a new 2-4 commander mission.",
+        "Read the top-right of the Comms Log in the center HUD."
+      ],
+      "expected": "The count reads '1 ENTRY' when there is one log entry and stays legible at every viewport.",
+      "observed": "The header reads '1 ENTRIES'; the counter is ~8px slate-600 text that is difficult to read on the dark HUD.",
+      "evidence": ".harness/qa-scratch/results.json (`log.header`: \"Comms Log 1 entries Mission launched — 2 commanders at Earth.\"); .harness/qa-probe/filmstrip/desktop-04-start-mission.png, tablet-04-start-mission.png, mobile-04-start-mission.png; .harness/qa-scratch/shots/desktop-rich-board.png"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Bankrupt/eliminated commanders' ship tokens remain rendered on the board at full opacity, occupying the tile even though the player is out of the game.",
+      "stepsToReproduce": [
+        "Load a 3-player game with a trapped player holding 10 CR and blackHoleTurns at 2, or reach the Victory screen.",
+        "Trigger the 50 CR auto-launch fee and declare bankruptcy, or inspect the board behind the Victory modal."
+      ],
+      "expected": "A bankrupt/eliminated commander's ship is removed from the board (or otherwise clearly marked eliminated) and releases its 2x2 token slot.",
+      "observed": "After declaring bankruptcy the roster chip shows OUT with data-bankrupt='true', but the ship token on the Black Hole remains visible with opacity 1; eliminated players' tokens are likewise still present on the Victory screen.",
+      "evidence": ".harness/qa-scratch/round1-results.json (`auto.afterBankruptcy.player0Token`: opacity \"1\", visible true); .harness/qa-scratch/results.json (`viewports.*.victory.visibleTokens` includes bankrupt player IDs 0 and 2); .harness/qa-scratch/shots/round1-desktop-auto-bankrupt.png, desktop-victory-modal.png, mobile-victory-modal.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The secondary action in action dialogs receives a bright cyan focus ring immediately on open, visually competing with the intended primary CTA.",
+      "stepsToReproduce": [
+        "Open the Buy/Pass dialog, Upgrade dialog, or Victory modal.",
+        "Observe the outlined secondary button (Pass / Done / New Mission) on initial open."
+      ],
+      "expected": "The primary action (Buy / Build / Rematch) is visually dominant; secondary actions do not appear selected on dialog open and Enter does not default to the exit action.",
+      "observed": "Pass, Done, and New Mission are programmatically focused on open and render a 2px sky-cyan ring, making them look selected/co-primary against the filled primary button.",
+      "evidence": ".harness/qa-scratch/round1-results.json (`focus.buy.activeLabel`=\"Pass\", `focus.upgrade.activeLabel`=\"Done\", `focus.victory.activeLabel`=\"New Mission\", each with focused=true and cyan 2px box-shadow); .harness/qa-scratch/shots/desktop-buy-dialog.png, desktop-upgrade-dialog.png, desktop-victory-modal.png, mobile-buy-dialog.png, mobile-upgrade-dialog.png, mobile-victory-modal.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "In Liquidation with several assets, the asset list clips rows with only a faint fade mask and no visible scrollbar or scroll cue; at mobile only 2 of 4 assets are fully visible.",
+      "stepsToReproduce": [
+        "Load a liquidation state where the debtor owns 4 assets and owes more than their credits (e.g., 4 assets, 40 CR available, 320 CR owed).",
+        "View the Liquidation dialog at mobile 390x844 (also desktop 1440x900 / tablet 768x1024)."
+      ],
+      "expected": "All debtor assets and their Sell/Mortgage actions are clearly discoverable, with an obvious scroll affordance and no mid-row clipping that makes rows look broken.",
+      "observed": "The asset viewport is fixed at 240px: scrollHeight is 391px on mobile (Whirlpool sliced mid-card and Sombrero fully hidden) and 257px on desktop/tablet (Sombrero row clipped mid-badge). Only a faint bottom fade hints the list scrolls; there is no visible scrollbar or 'more assets' cue.",
+      "evidence": ".harness/qa-scratch/results.json (`viewports.mobile.liquidationDialog.assetScroll`: scrollHeight 391 vs clientHeight 240; desktop/tablet 257 vs 240); .harness/qa-scratch/shots/mobile-liquidation-dialog.png, desktop-liquidation-dialog.png, tablet-liquidation-dialog.png"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "HUD metadata is inconsistent: roster balances show raw numbers like '1500' instead of '1,500 CR', and the board location exposes the zero-based internal index 'Earth · Sector 0' (and is truncated on mobile).",
+      "stepsToReproduce": [
+        "Start a 2-4 player mission and inspect the HUD player roster chips, credit badge, and subtitle.",
+        "Load a mid-game state on mobile to see the subtitle cut off."
+      ],
+      "expected": "Credit formatting is consistent with the setup screen and balance badge ('1,500 CR'), and sector numbering matches the user-facing 28-sector convention without hiding the sector on mobile.",
+      "observed": "Roster chips show unformatted values without CR (e.g., '1500'), the HUD subtitle shows 'Earth · Sector 0', and on mobile the subtitle truncates to 'Subspace Transmission · Secto...'.",
+      "evidence": ".harness/qa-scratch/results.json (`fuel.manual.hudText` shows \"10 CR\", roster \"1500\", and \"Event Horizon · Sector 14\"); .harness/qa-probe/filmstrip/tablet-04-start-mission.png and desktop-04-start-mission.png; .harness/qa-scratch/shots/mobile-rich-board.png"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "In the Upgrade dialog with the color pair complete, the unbuilt Starbase tier looks dim/locked and helper copy still says tier 4 needs the full pair, implying Starbase is still locked.",
+      "stepsToReproduce": [
+        "Load an upgrade prompt on Venus while owning both Mercury and Venus, with Venus at level 2 (next build Outpost 3).",
+        "Inspect the tier track and the helper line under the System Bonus strip."
+      ],
+      "expected": "When the pair is owned, tier 4 reads as unlocked/future (clear 'available after Outpost 3' styling and copy) rather than disabled/locked.",
+      "observed": "Tier 4 renders as a near-invisible slate castle/border with no visible label, while the check-mark note still says 'tier 4 needs the full pair' even though 'System Bonus active — 2× rent' is displayed.",
+      "evidence": ".harness/qa-scratch/shots/desktop-upgrade-dialog.png, tablet-upgrade-dialog.png, mobile-upgrade-dialog.png; .harness/qa-scratch/results.json (`viewports.*.upgradeDialog` buttons show only Done and Build Outpost 3); source copy in UpgradeDialog.svelte"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "During Turn Complete and Black Hole choice phases, the disabled 'Roll Dice' button keeps the bright sky primary fill while the only actionable button ('End Turn' or 'Stay') is styled as a quiet secondary control.",
+      "stepsToReproduce": [
+        "Load the rich board state in awaiting-end-turn phase (or arrive there after a roll).",
+        "Compare the disabled Roll Dice button with the enabled End Turn button in the HUD."
+      ],
+      "expected": "The available action is the clear visual primary, and disabled actions are visually recessive.",
+      "observed": "Disabled Roll Dice remains filled bright sky with a glow while End Turn is dark slate; similarly in Event Horizon choice, disabled Roll Dice competes with Stay. The only cue that Roll Dice is unavailable is reduced opacity/dim label.",
+      "evidence": ".harness/qa-scratch/shots/desktop-rich-board.png, mobile-rich-board.png, desktop-fuel-shortfall-dialog.png, round1-desktop-auto-bankrupt.png; .harness/qa-scratch/round1-results.json (`manual.before.phase`=black-hole-choice with pay enabled)"
+    }
+  ]
+}

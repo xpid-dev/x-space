@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T21:46:06.266Z",
+  "churn": {
+    "base": "69e4cc590b46be9f9c3adf7d08effc6158edc0ad",
+    "head": "db5bf8ddc3546489b5d23784fd1546844a75f158",
+    "filesChanged": 52,
+    "linesAdded": 3985,
+    "linesRemoved": 2429,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 10,
+        "removed": 320
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 10,
+        "removed": 319
+      },
+      {
+        "path": "src/lib/engine/cardCatalog.ts",
+        "added": 322,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HelpScreen.svelte",
+        "added": 5,
+        "removed": 288
+      },
+      {
+        "path": "src/lib/components/hud/HelpBody.svelte",
+        "added": 271,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/aiChoices.ts",
+        "added": 257,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/hardening.spec.ts",
+        "added": 251,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/liquidationBankruptcy.test.ts",
+        "added": 247,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 45,
+        "removed": 180
+      },
+      {
+        "path": "src/lib/engine/liquidation.test.ts",
+        "added": 3,
+        "removed": 214
+      },
+      {
+        "path": "src/lib/audio/audioLifecycle.test.ts",
+        "added": 205,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/saveRecovery.test.ts",
+        "added": 203,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/log.ts",
+        "added": 3,
+        "removed": 198
+      },
+      {
+        "path": "src/lib/engine/hostileTakeover.test.ts",
+        "added": 189,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/hardeningStress.test.ts",
+        "added": 187,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/gameActions.ts",
+        "added": 173,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/logEvents.ts",
+        "added": 173,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 31,
+        "removed": 138
+      },
+      {
+        "path": "src/lib/engine/modifiers.test.ts",
+        "added": 1,
+        "removed": 160
+      },
+      {
+        "path": "src/lib/engine/economyPricing.ts",
+        "added": 138,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 163,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

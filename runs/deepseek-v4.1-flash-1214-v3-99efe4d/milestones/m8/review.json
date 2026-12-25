@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 8 passes re-audit after remediation: the module splits preserve engine/store/UI behavior, the Help tab wrapping and HUD roster grid fixes resolve the mobile QA blockers without regressions, and unit tests (235 passed), check/lint, architectural ratchets, and targeted mobile layout E2E checks all passed. No blocking defects found.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/stores/gameTrading.ts:7",
+      "description": "The old TradingBridge/TradingBridgeHost aliases and createTradingBridge factory remain exported even though production code now uses createActionBridge directly. Removing the unused compatibility surface keeps the store refactor free of leftover helpers.",
+      "evidence": "gameTrading.ts lines 7-12 alias ActionBridge and re-export createTradingBridge, but grep shows no production or test caller; game.svelte.ts constructs createActionBridge for both trading and game actions."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/PropertyInspector.svelte:41",
+      "description": "The Tab/Shift+Tab focus-trap logic is duplicated between PropertyInspector and ResumePrompt. Extracting the shared focus trap into a small utility/action would prevent the two custom overlays from drifting apart.",
+      "evidence": "PropertyInspector.svelte lines 41-57 and ResumePrompt.svelte lines 16-32 contain the same focusable selector, visibility filter, and shift/wrap handling."
+    }
+  ]
+}

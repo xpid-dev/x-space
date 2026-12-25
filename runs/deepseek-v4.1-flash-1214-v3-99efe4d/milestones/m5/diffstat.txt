@@ -1,0 +1,24 @@
+ defects.json                                      |   5 +
+ src/lib/components/board/Board.svelte             |  18 +
+ src/lib/components/board/BoardScreen.svelte       |  51 ++-
+ src/lib/components/board/EventEffects.svelte      | 404 ++++++++++++++++++++
+ src/lib/components/board/SpaceBackdrop.svelte     | 228 +++++++++++
+ src/lib/components/board/TokenLayer.svelte        | 209 +++++-----
+ src/lib/components/board/backdropField.test.ts    |  54 +++
+ src/lib/components/board/backdropField.ts         | 106 +++++
+ src/lib/components/board/effectPlan.test.ts       | 211 ++++++++++
+ src/lib/components/board/effectPlan.ts            |  89 +++++
+ src/lib/components/board/tokenMotion.test.ts      | 122 ++++++
+ src/lib/components/board/tokenMotion.ts           | 239 ++++++++++++
+ src/lib/components/hud/GraphicsToggle.svelte      |  41 ++
+ src/lib/components/hud/HelpControlsSection.svelte |  64 ++++
+ src/lib/components/hud/HelpScreen.svelte          |  50 +--
+ src/lib/components/hud/SetupScreen.svelte         |  24 +-
+ src/lib/stores/graphics.svelte.ts                 | 120 ++++++
+ src/lib/stores/graphicsPrefs.test.ts              | 137 +++++++
+ src/lib/stores/graphicsPrefs.ts                   | 193 ++++++++++
+ src/lib/stores/graphicsStore.test.ts              |  94 +++++
+ src/lib/styles/setup.css                          |   8 +
+ src/routes/+page.svelte                           |   3 +
+ tests/e2e/graphics.spec.ts                        | 446 ++++++++++++++++++++++
+ 23 files changed, 2755 insertions(+), 161 deletions(-)

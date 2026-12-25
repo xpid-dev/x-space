@@ -1,0 +1,85 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 7 auction and direct-trading flows, AI evaluation, updated Help copy, audio hooks, reload persistence, and fresh v1/v2-to-v3 save migration work on the current build with zero page/console errors and no blocking user-facing defects; only minor responsive and polish issues remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "In the Trade Offer dialog at 390x844, Cancel and Send Offer (plus validation/readiness feedback) start below the visible dialog viewport with no sticky footer or scroll cue, so users must discover an internal scroll before they can send or dismiss an offer.",
+      "stepsToReproduce": [
+        "Open the app at 390x844 with touch emulation and start a 2-commander game.",
+        "Give both players an un-upgraded and an upgraded asset (and a held Escape Thruster).",
+        "Tap Trade Offer, then fill in an offer."
+      ],
+      "expected": "Primary Send Offer and Cancel actions, and the enabled/validation state, remain visible or clearly reachable within the mobile dialog viewport.",
+      "observed": "The dialog client height is 818px while content is 980px; Cancel and Send Offer render below the fold (top 873-977px) in both empty and filled states and only become visible after scrolling the dialog.",
+      "evidence": ".harness/qa-scratch/shots-r2/trade-mobile.png, .harness/qa-scratch/shots-r2/trade-filled-mobile.png, .harness/qa-scratch/results-r2.json (trade-mobile dialogMetrics: scrollH 980 vs clientH 818; Cancel top 873, Send Offer top 929)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "In the Trade Offer dialog on desktop and tablet, locked upgraded asset rows truncate the asset name to 'M..' or 'P..' and render the explanatory label at ~8px with reduced opacity, so users cannot identify which upgraded asset is listed.",
+      "stepsToReproduce": [
+        "Start a 2-commander game where Player 1 owns an upgraded Mars and Player 2 owns an upgraded Phobos.",
+        "At 1440x900 (or 768x1024), open Trade Offer."
+      ],
+      "expected": "Locked upgraded assets show their full name alongside a legible 'Upgraded \u2014 cannot trade' explanation.",
+      "observed": "Both locked rows render truncated single-letter names ('M..', 'P..') at desktop and tablet widths; mobile stacks the row and shows full names, confirming this is a desktop/tablet column-width issue.",
+      "evidence": ".harness/qa-scratch/shots-r2/trade-desktop.png, .harness/qa-scratch/shots-r2/trade-tablet.png, .harness/qa-scratch/shots-r2/trade-filled-desktop.png, .harness/qa-scratch/shots-r2/trade-filled-tablet.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "When selecting 3 or 4 commanders on the setup screen at 1440x900, the primary START MISSION button is pushed below the viewport fold with no scroll cue while a large empty area remains in the right column.",
+      "stepsToReproduce": [
+        "Open the app at 1440x900.",
+        "Select 3 COMMANDERS or 4 COMMANDERS on the setup screen."
+      ],
+      "expected": "The primary START MISSION action remains visible in the 1440x900 setup viewport, using the layout space efficiently.",
+      "observed": "With 4 commanders the page becomes 1113px tall and START MISSION sits at y=949-1005, fully below the 900px fold; with 3 commanders the capture similarly grows to 1113px with the CTA below the fold, while the modifiers column leaves a large blank area beside the roster. The same button sits below the fold on tablet at 768x1024.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-06-3-commanders.png, .harness/qa-scratch/shots-r2/setup-4-desktop-viewport.png, .harness/qa-scratch/shots-r2/setup-4-desktop-full.png, .harness/qa-scratch/results-r2.json (setup4Desktop: start.top 949, innerHeight 900, scrollHeight 1113)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "The Help screen section nav overflows horizontally on mobile: the Cards chip is clipped mid-label and Modifiers/Controls are off-screen with only a subtle edge fade and no explicit scroll indicator.",
+      "stepsToReproduce": [
+        "Open Help at 390x844.",
+        "Observe the section nav row under the Help header, then open or scroll to the Economy tab's Orbital Auctions & Direct Asset Trading section."
+      ],
+      "expected": "All Help section entries are clearly reachable or an obvious scroll/overflow affordance is shown.",
+      "observed": "The nav is 595px wide inside a 364px viewport; CARDS spans x=344-406 (clipped at edge) and MODIFIERS (412-502) and CONTROLS (508-592) are off-screen. The Milestone 7 trading copy itself is accurate, readable, and contains no stale 'No Trading' text once reached.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-01-how-to-play.png, .harness/qa-scratch/shots-r2/help-trading-mobile.png, .harness/qa-probe/summary.md (offscreen CARDS/MODIFIERS/CONTROLS), .harness/qa-scratch/results-r2.json (helpTrading-mobile nav: scrollW 595 vs clientW 364)"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Auction dialog metadata renders at ~9.6-10px and on mobile the sector line 'LIST 60 CR \u00b7 INCREMENT 3 CR' wraps with an orphaned 'CR' on a second line.",
+      "stepsToReproduce": [
+        "Trigger an Orbital Auction at 390x844 by passing on Venus (or open it at desktop/tablet).",
+        "Observe the sector metadata line and helper labels."
+      ],
+      "expected": "Metadata stays comfortably legible and wraps cleanly without orphaned units.",
+      "observed": "Metadata labels render around 0.6rem (9.6-10px); on mobile the list/increment line breaks as 'LIST 60 CR \u00b7 INCREMENT 3' / 'CR'.",
+      "evidence": ".harness/qa-scratch/shots-r2/auction-mobile.png, .harness/qa-scratch/shots-r2/auction-desktop.png, .harness/qa-scratch/shots-r2/auction-tablet.png"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The Auction dialog presents two Bid actions in one view: an inline 'Bid' button beside the custom amount input and a prominent footer 'Bid \u00b7 6 CR' primary button that bids the minimum, creating ambiguity about which action submits the typed amount.",
+      "stepsToReproduce": [
+        "Trigger an Orbital Auction.",
+        "Type a custom amount into the bid input, then observe the inline 'Bid' button and the footer primary 'Bid \u00b7 6 CR' button."
+      ],
+      "expected": "One unambiguous primary submit action, or clearly differentiated labels such as 'Bid custom' versus 'Bid minimum \u00b7 6 CR'.",
+      "observed": "Both actions are visible simultaneously at desktop, tablet, and mobile; the footer CTA is visually dominant but places the minimum bid rather than the value typed in the input.",
+      "evidence": ".harness/qa-scratch/shots-r2/auction-mobile.png, .harness/qa-scratch/shots-r2/auction-desktop.png, .harness/qa-scratch/results-r2.json (auction-desktop buttons: inline 'Bid' 48x48, footer 'Bid \u00b7 6 CR' 219x48)"
+    }
+  ]
+}

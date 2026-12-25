@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+:root {
+	--background: oklch(0.13 0.02 260);
+	--foreground: oklch(0.95 0.01 240);
+	--card: oklch(0.17 0.025 260);
+	--card-foreground: oklch(0.95 0.01 240);
+	--popover: oklch(0.17 0.025 260);
+	--popover-foreground: oklch(0.95 0.01 240);
+	--primary: oklch(0.72 0.16 220);
+	--primary-foreground: oklch(0.13 0.02 260);
+	--secondary: oklch(0.24 0.03 260);
+	--secondary-foreground: oklch(0.92 0.01 240);
+	--muted: oklch(0.22 0.02 260);
+	--muted-foreground: oklch(0.7 0.02 250);
+	--accent: oklch(0.28 0.04 260);
+	--accent-foreground: oklch(0.95 0.01 240);
+	--destructive: oklch(0.62 0.22 25);
+	--destructive-foreground: oklch(0.98 0.01 240);
+	--border: oklch(0.3 0.03 260);
+	--input: oklch(0.3 0.03 260);
+	--ring: oklch(0.72 0.16 220);
+	--radius: 0.625rem;
+	--font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	--font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+
+	html {
+		height: 100%;
+		background-color: #020617;
+		scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
+	}
+
+	body {
+		min-height: 100%;
+		margin: 0;
+		overflow-x: hidden;
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	button,
+	a,
+	input,
+	select {
+		touch-action: manipulation;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Shared action-dialog motion language (Buy / Upgrade / Liquidation / Victory). */
+.action-overlay {
+	background:
+		radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.08), transparent 55%),
+		rgba(2, 6, 23, 0.82);
+	backdrop-filter: blur(8px);
+}
+
+.action-overlay[data-state="open"] {
+	animation: action-overlay-in 180ms ease-out both;
+}
+
+.action-overlay[data-state="closed"] {
+	animation: action-overlay-out 140ms ease-in both;
+	pointer-events: none;
+}
+
+.action-dialog[data-state="open"] {
+	animation: action-dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.action-dialog[data-state="closed"] {
+	animation: action-dialog-out 140ms ease-in both;
+	pointer-events: none;
+}
+
+@keyframes action-overlay-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes action-overlay-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes action-dialog-in {
+	from {
+		opacity: 0;
+		scale: 0.93;
+		filter: blur(8px);
+	}
+	to {
+		opacity: 1;
+		scale: 1;
+		filter: blur(0);
+	}
+}
+
+@keyframes action-dialog-out {
+	from {
+		opacity: 1;
+		scale: 1;
+		filter: blur(0);
+	}
+	to {
+		opacity: 0;
+		scale: 0.96;
+		filter: blur(5px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.action-overlay,
+	.action-dialog {
+		animation: none !important;
+	}
+}

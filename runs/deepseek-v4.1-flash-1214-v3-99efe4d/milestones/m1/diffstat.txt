@@ -1,0 +1,32 @@
+ .github/workflows/deploy.yml                |  56 +++++
+ defects.json                                |  13 +-
+ playwright.config.ts                        |  12 +-
+ src/app.css                                 |  30 +++
+ src/app.d.ts                                |  10 +
+ src/app.html                                |   7 +-
+ src/lib/components/board/Board.svelte       | 128 ++++++++++
+ src/lib/components/board/BoardScreen.svelte | 166 +++++++++++++
+ src/lib/components/board/SpaceTile.svelte   | 326 ++++++++++++++++++++++++
+ src/lib/components/board/TokenLayer.svelte  | 370 +++++++++++++++++++++++++++
+ src/lib/components/board/layout.test.ts     |  41 +++
+ src/lib/components/board/layout.ts          |  29 +++
+ src/lib/components/board/tileColors.ts      |   3 +
+ src/lib/components/hud/DiceDisplay.svelte   | 116 +++++++++
+ src/lib/components/hud/GameHud.svelte       | 362 +++++++++++++++++++++++++++
+ src/lib/components/hud/SetupScreen.svelte   | 145 +++++++++++
+ src/lib/engine/blackhole.test.ts            | 224 +++++++++++++++++
+ src/lib/engine/board.test.ts                |  95 +++++++
+ src/lib/engine/board.ts                     | 111 +++++++++
+ src/lib/engine/game.test.ts                 | 241 ++++++++++++++++++
+ src/lib/engine/game.ts                      | 301 ++++++++++++++++++++++
+ src/lib/engine/types.ts                     |  98 ++++++++
+ src/lib/stores/game.svelte.ts               | 152 ++++++++++++
+ src/lib/styles/setup.css                    | 373 ++++++++++++++++++++++++++++
+ src/lib/test-hook.ts                        |  22 ++
+ src/lib/theme/colors.ts                     |  18 ++
+ src/routes/+page.svelte                     |  20 +-
+ static/.nojekyll                            |   0
+ tests/e2e/helpers.ts                        |  71 ++++++
+ tests/e2e/layout.spec.ts                    | 324 ++++++++++++++++++++++++
+ tests/e2e/movement.spec.ts                  | 170 +++++++++++++
+ 31 files changed, 4025 insertions(+), 9 deletions(-)

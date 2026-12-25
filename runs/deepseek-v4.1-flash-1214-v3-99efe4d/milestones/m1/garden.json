@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T14:18:45.252Z",
+  "churn": {
+    "base": "1055d1d9218508c8b9c0ed025375d4fed436ea4b",
+    "head": "024d70beebd13d300d34a44ccc4bf285a067d3ec",
+    "filesChanged": 31,
+    "linesAdded": 4025,
+    "linesRemoved": 9,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/styles/setup.css",
+        "added": 373,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/TokenLayer.svelte",
+        "added": 370,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/GameHud.svelte",
+        "added": 362,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 326,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/layout.spec.ts",
+        "added": 324,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 301,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 241,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/blackhole.test.ts",
+        "added": 224,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 170,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/BoardScreen.svelte",
+        "added": 166,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 152,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/SetupScreen.svelte",
+        "added": 145,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 128,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/DiceDisplay.svelte",
+        "added": 116,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 111,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 98,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.test.ts",
+        "added": 95,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/helpers.ts",
+        "added": 71,
+        "removed": 0
+      },
+      {
+        "path": ".github/workflows/deploy.yml",
+        "added": 56,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/layout.test.ts",
+        "added": 41,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 52,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

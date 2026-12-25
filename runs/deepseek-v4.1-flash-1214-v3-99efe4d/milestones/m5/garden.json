@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T18:28:00.642Z",
+  "churn": {
+    "base": "5d7501251d0736d388ec6df8a787e207dc71aabd",
+    "head": "98bf5abf6f255e63cc7859d1ca032b011ee84a17",
+    "filesChanged": 23,
+    "linesAdded": 2755,
+    "linesRemoved": 161,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/graphics.spec.ts",
+        "added": 446,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/EventEffects.svelte",
+        "added": 404,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/tokenMotion.ts",
+        "added": 239,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceBackdrop.svelte",
+        "added": 228,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/effectPlan.test.ts",
+        "added": 211,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/TokenLayer.svelte",
+        "added": 112,
+        "removed": 97
+      },
+      {
+        "path": "src/lib/stores/graphicsPrefs.ts",
+        "added": 193,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphicsPrefs.test.ts",
+        "added": 137,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/tokenMotion.test.ts",
+        "added": 122,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphics.svelte.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/backdropField.ts",
+        "added": 106,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/graphicsStore.test.ts",
+        "added": 94,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/effectPlan.ts",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/HelpControlsSection.svelte",
+        "added": 64,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/backdropField.test.ts",
+        "added": 54,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/BoardScreen.svelte",
+        "added": 45,
+        "removed": 6
+      },
+      {
+        "path": "src/lib/components/hud/HelpScreen.svelte",
+        "added": 2,
+        "removed": 48
+      },
+      {
+        "path": "src/lib/components/hud/GraphicsToggle.svelte",
+        "added": 41,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/SetupScreen.svelte",
+        "added": 14,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 18,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 114,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

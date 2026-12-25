@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T20:44:06.403Z",
+  "churn": {
+    "base": "26227a5abd21212af79d4651455d4c60903b3e06",
+    "head": "69e4cc590b46be9f9c3adf7d08effc6158edc0ad",
+    "filesChanged": 65,
+    "linesAdded": 4584,
+    "linesRemoved": 510,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/milestone7.spec.ts",
+        "added": 448,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistenceMigration.test.ts",
+        "added": 366,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TradeDialog.svelte",
+        "added": 360,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/trade.test.ts",
+        "added": 300,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/auction.ts",
+        "added": 263,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 8,
+        "removed": 230
+      },
+      {
+        "path": "src/lib/components/hud/AuctionDialog.svelte",
+        "added": 225,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/trade.ts",
+        "added": 223,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/aiTrading.test.ts",
+        "added": 219,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/auction.test.ts",
+        "added": 201,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/GameHud.svelte",
+        "added": 69,
+        "removed": 106
+      },
+      {
+        "path": "src/lib/stores/saveTrading.ts",
+        "added": 151,
+        "removed": 0
+      },
+      {
+        "path": "tests/fixtures/persistenceFixtures.ts",
+        "added": 142,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TradeReviewDialog.svelte",
+        "added": 131,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 49,
+        "removed": 77
+      },
+      {
+        "path": "tests/e2e/ai.spec.ts",
+        "added": 118,
+        "removed": 3
+      },
+      {
+        "path": "src/lib/engine/simulation.ts",
+        "added": 102,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/components/hud/HudRoster.svelte",
+        "added": 94,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/log.ts",
+        "added": 93,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/stores/saveEvent.ts",
+        "added": 93,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 143,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

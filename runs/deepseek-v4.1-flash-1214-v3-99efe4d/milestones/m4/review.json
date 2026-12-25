@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 4 satisfies persistence, Property Inspector, synthesized SFX/mute, and deterministic balance-simulation requirements with passing unit, check, lint, architecture, determinism, and ratchet gates; only non-blocking architecture, audio-mapping, and polish suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/components/hud/BuyDialog.svelte:36",
+      "description": "Market Surge rent composition is duplicated across UI components instead of going through a canonical engine helper, so future changes to the escalation rule (rounding, caps, or tier-specific scaling) can desync previews from actual charged rent.",
+      "evidence": "engine/economy.ts:96-98 defines the charged rule as baseRentForSpace(state, index) * rentEscalationMultiplier(state.round), while BuyDialog.svelte:95,103,132 computes `* surge`, UpgradeDialog.svelte:57-58 computes `propertyRent(...) * surge`, and InspectorContent.svelte:151,197 computes `tier.rent * multiplier` directly; only the multiplier function is shared."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/audio/transitionSfx.ts:52",
+      "description": "Fee card resolutions play the credit chime because the transition mapper treats any positive `card` event amount as a credit gain.",
+      "evidence": "cardResolution.ts:95 sets `lastEvent` with a positive `amount` for `credit` effects and cardResolution.ts:123 sets the same shape with a positive fee amount for `fee`/`per-level-fee` effects; transitionSfx.ts:52 queues `credit` for `event.type === \"card\" && event.amount > 0` without checking the card effect kind."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/simulation.test.ts:26",
+      "description": "Simulation assertions are looser than the stated 10–20 minute target range; tightening the upper bound would better protect against future economy regressions while still passing current results.",
+      "evidence": "The test only asserts `rounds < 150` and `turns < 500` with a median lower bound of 8, while actual 55-seed runs finish at max 43 rounds / 126 turns (median 18/22 rounds). An upper bound around 60 rounds and 150 turns would encode the verified fast target."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/components/hud/ResumePrompt.svelte:36",
+      "description": "The ResumePrompt and PropertyInspector overlays use `aria-modal=\"true\"` but do not trap focus or mark background controls inert, so keyboard users can tab to and activate Setup/Board controls hidden behind the overlay.",
+      "evidence": "ResumePrompt.svelte:36 and PropertyInspector.svelte:50 declare modal dialogs and focus the panel/close button, but neither component implements a Tab focus loop or inert background handling; PropertyInspector also restores focus manually only on close."
+    }
+  ]
+}
