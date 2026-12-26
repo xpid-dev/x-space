@@ -11,10 +11,13 @@ from datetime import datetime
 from pathlib import Path
 
 
-FORBIDDEN_ENGINE_PATTERNS = [
+FORBIDDEN_ENGINE_IMPORT_PATTERNS = [
     (r"from\s+['\"]svelte(?:/[^'\"]*)?['\"]", "svelte import in engine"),
     (r"from\s+['\"]\$app(?:/[^'\"]*)?['\"]", "$app import in engine"),
-    (r"\b(?:window|document|localStorage)\b", "browser global in engine"),
+]
+
+FORBIDDEN_ENGINE_GLOBAL_PATTERNS = [
+    (r"\b(?:window|document|localStorage|sessionStorage)\b", "browser global in engine"),
 ]
 
 SVELTE4_LEGACY_PATTERNS = [
@@ -57,6 +60,15 @@ def strip_js_comments(text: str) -> str:
     def _replace(match: re.Match[str]) -> str:
         if match.group("string") is not None:
             return match.group(0)
+        return re.sub(r"[^\n]", " ", match.group(0))
+
+    return JS_COMMENT_OR_STRING_RE.sub(_replace, text)
+
+
+def strip_js_comments_and_strings(text: str) -> str:
+    """Strip JS/TS comments and string literals while preserving line numbers."""
+
+    def _replace(match: re.Match[str]) -> str:
         return re.sub(r"[^\n]", " ", match.group(0))
 
     return JS_COMMENT_OR_STRING_RE.sub(_replace, text)
@@ -107,9 +119,14 @@ def analyze_code(workspace: Path) -> dict:
 
             if rel.startswith("lib/engine/") and path.suffix in {".ts", ".js"}:
                 if not is_test_file:
-                    for pat, label in FORBIDDEN_ENGINE_PATTERNS:
+                    for pat, label in FORBIDDEN_ENGINE_IMPORT_PATTERNS:
                         for match in re.finditer(pat, code_only):
                             line_no = code_only.count("\n", 0, match.start()) + 1
+                            engine_leaks.append({"file": f"src/{rel}", "line": line_no, "kind": label})
+                    code_no_strings = strip_js_comments_and_strings(text)
+                    for pat, label in FORBIDDEN_ENGINE_GLOBAL_PATTERNS:
+                        for match in re.finditer(pat, code_no_strings):
+                            line_no = code_no_strings.count("\n", 0, match.start()) + 1
                             engine_leaks.append({"file": f"src/{rel}", "line": line_no, "kind": label})
 
             if path.suffix == ".svelte":
