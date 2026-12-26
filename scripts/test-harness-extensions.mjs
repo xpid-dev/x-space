@@ -2880,5 +2880,59 @@ await test("milestone-settle injects open-blockers.json on Builder entry and ski
 	});
 });
 
+await test("analyze_evidence.py ignores browser global words inside string literals while catching real leaks", async () => {
+	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
+	await withWorkspace(async (dir) => {
+		const workspace = join(dir, "app");
+		const engineDir = join(workspace, "src/lib/engine");
+		const sessions = join(dir, "sessions");
+		const evalOut = join(dir, "eval");
+		mkdirSync(engineDir, { recursive: true });
+		mkdirSync(sessions, { recursive: true });
+
+		writeFileSync(
+			join(engineDir, "clean.ts"),
+			'export const msg = "A stable fold-space window opens overhead.";\n// document.body comment\n',
+		);
+		writeFileSync(
+			join(engineDir, "leaky.ts"),
+			'import { onMount } from "svelte";\nexport const href = () => window.location.href;\nvoid onMount;\n',
+		);
+
+		const res = spawnSync("python3", [analyzerScript, workspace, sessions, evalOut], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+		const metrics = JSON.parse(readFileSync(join(evalOut, "code-metrics.json"), "utf8"));
+		assert.equal(metrics.engineLeaks.length, 2);
+		assert.deepEqual(
+			metrics.engineLeaks.map((l) => [l.file, l.kind]),
+			[
+				["src/lib/engine/leaky.ts", "svelte import in engine"],
+				["src/lib/engine/leaky.ts", "browser global in engine"],
+			],
+		);
+	});
+});
+
+await test("capture_screenshots.mjs excludes help buttons and prefers start/launch CTAs", async () => {
+	const { selectEntryButtonCandidate } = await import(join(SCRIPTS_DIR, "capture_screenshots.mjs"));
+	assert.deepEqual(
+		selectEntryButtonCandidate(["How to Play", "Mute", "START MISSION"]),
+		{ index: 2, label: "START MISSION" },
+	);
+	assert.deepEqual(
+		selectEntryButtonCandidate(["Help & Rules", "Play Game"]),
+		{ index: 1, label: "Play Game" },
+	);
+	assert.equal(selectEntryButtonCandidate(["How to Play", "Help", "Rules"]), null);
+	assert.deepEqual(
+		selectEntryButtonCandidate(["Play Demo", "Launch App"], {
+			entryButtonPattern: "\\blaunch\\b",
+		}),
+		{ index: 1, label: "Launch App" },
+	);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

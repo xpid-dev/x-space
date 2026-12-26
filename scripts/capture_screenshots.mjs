@@ -7,14 +7,79 @@
  * viewports, and captures standardized screenshots for human / frontier-model visual grading.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const DEFAULT_ENTRY_PATTERN = '\\b(start|launch|begin|enter|play)(\\s+(new\\s+)?(game|mission|match))?\\b';
+const DEFAULT_ENTRY_EXCLUDE_PATTERN = '\\b(how\\s+to|help|rules|guide|tutorial|info|about)\\b';
+const STRONG_ENTRY_RE = /\b(start|launch|begin|enter)\b/i;
+
+/**
+ * Pure button-selection helper for entering the app's primary view.
+ * Excludes help/info buttons and prefers explicit start/launch/begin/enter CTAs
+ * over bare "play" matches regardless of DOM order.
+ */
+export function selectEntryButtonCandidate(labels, policyConfig = {}) {
+	if (!Array.isArray(labels) || labels.length === 0) return null;
+	const includeSource =
+		typeof policyConfig.entryButtonPattern === 'string' && policyConfig.entryButtonPattern.trim()
+			? policyConfig.entryButtonPattern.trim()
+			: DEFAULT_ENTRY_PATTERN;
+	const excludeSource =
+		typeof policyConfig.entryButtonExcludePattern === 'string' &&
+		policyConfig.entryButtonExcludePattern.trim()
+			? policyConfig.entryButtonExcludePattern.trim()
+			: DEFAULT_ENTRY_EXCLUDE_PATTERN;
+
+	let includeRe;
+	let excludeRe;
+	try {
+		includeRe = new RegExp(includeSource, 'i');
+	} catch {
+		includeRe = new RegExp(DEFAULT_ENTRY_PATTERN, 'i');
+	}
+	try {
+		excludeRe = new RegExp(excludeSource, 'i');
+	} catch {
+		excludeRe = new RegExp(DEFAULT_ENTRY_EXCLUDE_PATTERN, 'i');
+	}
+
+	let fallback = null;
+	for (let i = 0; i < labels.length; i += 1) {
+		const raw = String(labels[i] ?? '').trim().replace(/\s+/g, ' ');
+		if (!raw) continue;
+		if (excludeRe.test(raw)) continue;
+		if (!includeRe.test(raw)) continue;
+		if (STRONG_ENTRY_RE.test(raw)) {
+			return { index: i, label: raw };
+		}
+		if (fallback === null) {
+			fallback = { index: i, label: raw };
+		}
+	}
+	return fallback;
+}
+
+function loadEntryPolicy(workspace) {
+	const policyPath = resolve(workspace, 'harness-policy.json');
+	if (!existsSync(policyPath)) return {};
+	try {
+		const parsed = JSON.parse(readFileSync(policyPath, 'utf8'));
+		const rp = parsed && typeof parsed === 'object' ? parsed.runtimeProbe : null;
+		return rp && typeof rp === 'object' ? rp : {};
+	} catch {
+		return {};
+	}
+}
+
+async function runCli() {
 const workspace = resolve(process.argv[2] || '/workspace');
 const outDir = resolve(process.argv[3] || '/eval-out');
 const shotsDir = resolve(outDir, 'screenshots');
 mkdirSync(shotsDir, { recursive: true });
+const entryPolicy = loadEntryPolicy(workspace);
 
 // Load Playwright from the workspace or pre-baked starter deps
 const require = createRequire(import.meta.url);
@@ -118,16 +183,31 @@ try {
 				horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2
 			}));
 
-			// Best-effort attempt to enter active game board if a setup screen is shown
-			// (the app's first screen is the player setup screen since bench v2).
+			// Best-effort attempt to enter primary active view if a landing/setup screen is shown.
 			let enteredGame = false;
-			const startBtn = page
-				.getByRole('button', {
-					name: /\b(start|launch|begin|play)(\s+(new\s+)?(game|mission|match))?\b/i
+			const visibleLabels = await page.evaluate(() =>
+				Array.from(document.querySelectorAll('button, [role="button"]')).map((el) => {
+					const st = window.getComputedStyle(el);
+					const r = el.getBoundingClientRect();
+					if (
+						el.disabled ||
+						el.getAttribute('aria-disabled') === 'true' ||
+						st.display === 'none' ||
+						st.visibility === 'hidden' ||
+						Number.parseFloat(st.opacity) === 0 ||
+						r.width <= 1 ||
+						r.height <= 1
+					) {
+						return '';
+					}
+					return (el.getAttribute('aria-label') || el.innerText || el.textContent || '')
+						.trim()
+						.replace(/\s+/g, ' ');
 				})
-				.first();
-			if (await startBtn.isVisible().catch(() => false)) {
-				await startBtn.click().catch(() => {});
+			);
+			const chosen = selectEntryButtonCandidate(visibleLabels, entryPolicy);
+			if (chosen) {
+				await page.locator('button, [role="button"]').nth(chosen.index).click().catch(() => {});
 				await page.waitForTimeout(600);
 				enteredGame = true;
 			}
@@ -205,3 +285,19 @@ try {
 	}
 }
 process.exit(0);
+}
+
+const isEntrypoint = (() => {
+	try {
+		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+	} catch {
+		return false;
+	}
+})();
+
+if (isEntrypoint) {
+	runCli().catch((err) => {
+		console.error(err);
+		process.exit(1);
+	});
+}
