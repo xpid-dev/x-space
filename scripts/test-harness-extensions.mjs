@@ -3169,5 +3169,177 @@ await test("analyze_evidence.py counts and aggregates boundaryFlags across sessi
 	});
 });
 
+// ---------------------------------------------------------------------------
+// lsp.ts — 5-tool stdio JSON-RPC LSP client
+// ---------------------------------------------------------------------------
+
+await test("lsp.ts speaks JSON-RPC over stdio for all 5 tools, syncs edits, answers server requests, and shuts down cleanly", async () => {
+	const lspMod = await import(`${EXTENSIONS_DIR}lsp.ts`);
+	await withWorkspace(async (dir) => {
+		const mockServerPath = join(dir, "mock-lsp.mjs");
+		const logPath = join(dir, "lsp-log.jsonl");
+		const pidPath = join(dir, "lsp.pid");
+		const srcFile = join(dir, "sample.ts");
+		writeFileSync(srcFile, "export const answer = 42;\n");
+		writeFileSync(
+			mockServerPath,
+			`import { appendFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const logPath = process.argv[2];
+const pidPath = process.argv[3];
+writeFileSync(pidPath, String(process.pid));
+
+function send(obj) {
+	const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", ...obj }), "utf8");
+	const header = Buffer.from("Content-Length: " + body.length + "\\r\\n\\r\\n", "ascii");
+	process.stdout.write(Buffer.concat([header, body]));
+}
+
+function log(entry) {
+	appendFileSync(logPath, JSON.stringify(entry) + "\\n");
+}
+
+let buf = Buffer.alloc(0);
+process.stdin.on("data", (chunk) => {
+	buf = Buffer.concat([buf, chunk]);
+	while (true) {
+		const end = buf.indexOf("\\r\\n\\r\\n");
+		if (end === -1) return;
+		const hdr = buf.subarray(0, end).toString("ascii");
+		const m = /Content-Length:\\s*(\\d+)/i.exec(hdr);
+		if (!m) { buf = buf.subarray(end + 4); continue; }
+		const len = Number.parseInt(m[1], 10);
+		if (buf.length < end + 4 + len) return;
+		const raw = buf.subarray(end + 4, end + 4 + len).toString("utf8");
+		buf = buf.subarray(end + 4 + len);
+		const msg = JSON.parse(raw);
+		log({ method: msg.method ?? "response", id: msg.id ?? null, params: msg.params ?? null, result: msg.result ?? null });
+		if (msg.method === "initialize") {
+			send({ id: msg.id, result: { capabilities: { hoverProvider: true, definitionProvider: true, referencesProvider: true, documentSymbolProvider: true } } });
+			// Test server-to-client request handling
+			send({ id: 9001, method: "workspace/configuration", params: { items: [{ section: "typescript" }, { section: "svelte" }] } });
+		} else if (msg.method === "textDocument/didOpen" || msg.method === "textDocument/didChange") {
+			const uri = msg.params.textDocument.uri;
+			const text = msg.method === "textDocument/didOpen" ? msg.params.textDocument.text : msg.params.contentChanges[0].text;
+			const diags = text.includes("BAD")
+				? [{ range: { start: { line: 0, character: 2 }, end: { line: 0, character: 5 } }, severity: 1, code: "TS9999", source: "mock", message: "Found BAD token" }]
+				: [];
+			send({ method: "textDocument/publishDiagnostics", params: { uri, diagnostics: diags } });
+		} else if (msg.method === "textDocument/hover") {
+			const pos = msg.params.position;
+			send({ id: msg.id, result: { contents: { kind: "markdown", value: "pos=" + pos.line + ":" + pos.character + " const answer: 42" } } });
+		} else if (msg.method === "textDocument/definition") {
+			const pos = msg.params.position;
+			send({ id: msg.id, result: [{ uri: msg.params.textDocument.uri, range: { start: { line: pos.line, character: pos.character }, end: { line: pos.line, character: pos.character + 6 } } }] });
+		} else if (msg.method === "textDocument/references") {
+			send({ id: msg.id, result: [{ uri: msg.params.textDocument.uri, range: { start: { line: 0, character: 13 }, end: { line: 0, character: 19 } } }] });
+		} else if (msg.method === "textDocument/documentSymbol") {
+			send({ id: msg.id, result: [{ name: "answer", kind: 14, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 24 } }, selectionRange: { start: { line: 0, character: 13 }, end: { line: 0, character: 19 } } }] });
+		} else if (msg.method === "shutdown") {
+			send({ id: msg.id, result: null });
+		} else if (msg.method === "exit") {
+			process.exit(0);
+		}
+	}
+});
+`,
+		);
+		writePolicy(dir, {
+			lsp: {
+				timeoutSeconds: 10,
+				maxItems: 20,
+				maxChars: 4000,
+				diagnosticsWaitMs: 1000,
+				servers: [
+					{ id: "mock", extensions: [".ts"], command: process.execPath, args: [mockServerPath, logPath, pidPath] },
+				],
+			},
+		});
+
+		const prevEnv = process.env.HARNESS_LSP_TOOLS;
+		delete process.env.HARNESS_LSP_TOOLS;
+		const { pi, handlers, tools } = createMockPi();
+		lspMod.default(pi);
+		if (prevEnv !== undefined) process.env.HARNESS_LSP_TOOLS = prevEnv;
+
+		assert.deepEqual(
+			[...tools.keys()].sort(),
+			["lsp_definition", "lsp_diagnostics", "lsp_hover", "lsp_references", "lsp_symbols"],
+		);
+
+		const ctx = makeContext(dir);
+		const hoverRes = await tools.get("lsp_hover").execute("c1", { file: "sample.ts", line: 1, col: 14 }, ctx.signal, undefined, ctx);
+		assert.match(hoverRes.content[0].text, /pos=0:13 const answer: 42/);
+
+		const defRes = await tools.get("lsp_definition").execute("c2", { file: "sample.ts", line: 1, col: 14 }, ctx.signal, undefined, ctx);
+		assert.equal(defRes.content[0].text, "sample.ts:1:14");
+
+		const refRes = await tools.get("lsp_references").execute("c3", { file: "sample.ts", line: 1, col: 14 }, ctx.signal, undefined, ctx);
+		assert.equal(refRes.content[0].text, "sample.ts:1:14");
+
+		const symRes = await tools.get("lsp_symbols").execute("c4", { file: "sample.ts" }, ctx.signal, undefined, ctx);
+		assert.match(symRes.content[0].text, /Constant answer \(L1\)/);
+
+		// Clean diagnostics before edit
+		const cleanDiag = await tools.get("lsp_diagnostics").execute("c5", { file: "sample.ts" }, ctx.signal, undefined, ctx);
+		assert.match(cleanDiag.content[0].text, /0 diagnostics/);
+
+		// Edit file -> triggers didChange -> receives new diagnostic
+		writeFileSync(srcFile, "// BAD\nexport const answer = 42;\n");
+		const badDiag = await tools.get("lsp_diagnostics").execute("c6", { file: "sample.ts" }, ctx.signal, undefined, ctx);
+		assert.match(badDiag.content[0].text, /sample\.ts:1:3 error \(TS9999\): \[mock\] Found BAD token/);
+
+		// Check server received workspace/configuration response and didChange
+		const logEntries = readFileSync(logPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+		const cfgReply = logEntries.find((e) => e.method === "response" && e.id === 9001);
+		assert.ok(cfgReply, "expected server-to-client workspace/configuration reply");
+		assert.deepEqual(cfgReply.result, [{}, {}]);
+		assert.ok(logEntries.some((e) => e.method === "textDocument/didChange"), "expected didChange after file edit");
+
+		const serverPid = Number.parseInt(readFileSync(pidPath, "utf8"), 10);
+		await fire(handlers, "session_shutdown", {}, ctx);
+		// Ensure child exited
+		let alive = true;
+		try {
+			process.kill(serverPid, 0);
+		} catch {
+			alive = false;
+		}
+		assert.equal(alive, false, "LSP server process should exit on session_shutdown");
+	});
+});
+
+await test("lsp.ts respects HARNESS_LSP_TOOLS filtering and handles missing server binary gracefully", async () => {
+	const lspMod = await import(`${EXTENSIONS_DIR}lsp.ts`);
+	await withWorkspace(async (dir) => {
+		writeFileSync(join(dir, "a.ts"), "export const x = 1;\n");
+		writePolicy(dir, {
+			lsp: {
+				servers: [{ id: "missing", extensions: [".ts"], command: "nonexistent-lsp-binary-xyz" }],
+			},
+		});
+
+		const prev = process.env.HARNESS_LSP_TOOLS;
+		try {
+			process.env.HARNESS_LSP_TOOLS = "lsp_hover,lsp_symbols";
+			const sub = createMockPi();
+			lspMod.default(sub.pi);
+			assert.deepEqual([...sub.tools.keys()].sort(), ["lsp_hover", "lsp_symbols"]);
+
+			const res = await sub.tools.get("lsp_hover").execute("c1", { file: "a.ts", line: 1, col: 1 }, makeContext(dir).signal, undefined, makeContext(dir));
+			assert.match(res.content[0].text, /failed to start LSP server 'missing'/);
+
+			process.env.HARNESS_LSP_TOOLS = "none";
+			const none = createMockPi();
+			lspMod.default(none.pi);
+			assert.equal(none.tools.size, 0);
+		} finally {
+			if (prev === undefined) delete process.env.HARNESS_LSP_TOOLS;
+			else process.env.HARNESS_LSP_TOOLS = prev;
+		}
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

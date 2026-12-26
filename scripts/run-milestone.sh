@@ -245,8 +245,13 @@ run_readonly_role() {
 	local pre_dirty
 	local rc=0
 	local extra_exts=()
+	local lsp_tools_env="none"
 	if [ "$role" = "code-review" ] || [ "$role" = "qa" ]; then
 		extra_exts+=(-e /tmp/pi-agent/extensions/subagent.ts)
+	fi
+	if [ "$role" = "code-review" ] || [ "$role" = "rfc" ] || [ "$role" = "rfc-review" ]; then
+		extra_exts+=(-e /tmp/pi-agent/extensions/lsp.ts)
+		lsp_tools_env="lsp_definition,lsp_references,lsp_hover,lsp_symbols,lsp_diagnostics"
 	fi
 
 	pre_dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
@@ -257,6 +262,7 @@ run_readonly_role() {
 		HARNESS_ROLE_WRITE_ALLOWLIST="$allowlist" \
 		HARNESS_ROLE_REQUIRED_ARTIFACT="$required" \
 		HARNESS_ROLE_JSON_KEYS="$json_keys" \
+		HARNESS_LSP_TOOLS="$lsp_tools_env" \
 		HARNESS_SUBAGENT_MAX_MODE="readonly" \
 		HARNESS_BASE_COMMIT="$BASE_COMMIT" \
 		pi \
@@ -295,7 +301,7 @@ run_builder_session() {
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
-		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/bash-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
+		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/bash-guard.ts -e /tmp/pi-agent/extensions/lsp.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \

@@ -44,6 +44,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, 3-error edit nudges, and 3-error unknown-tool recovery hints | — |
 | `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
+| `pi-config/extensions/lsp.ts` | Policy-driven 5-tool stdio LSP client (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) with role-scoped `HARNESS_LSP_TOOLS` filtering | `lsp` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
 | `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, logs to `.harness/subagents/`) | — |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
@@ -256,6 +257,18 @@ under `scripts/run-with-watchdog.mjs` with a large hard wall-clock ceiling
 (`idleTimeoutSeconds`: `1800` / 30m) watching the session transcript and output
 log so slow shared-hardware runs and compactions continue uninterrupted while
 truly stuck runs terminate cleanly.
+
+### `lsp` — policy-driven 5-tool Language Server client
+
+Consumed by `pi-config/extensions/lsp.ts` (disabled cleanly when absent).
+Exposes five flat-argument tools (`lsp_diagnostics`, `lsp_hover`,
+`lsp_definition`, `lsp_references`, `lsp_symbols`) with 1-indexed `line`/`col`
+coordinates, lazy stdio server startup, `didOpen`/`didChange` syncing, bounded
+responses, and clean `session_shutdown` teardown. `HARNESS_LSP_TOOLS` selects a
+comma-separated subset (or `"none"` to disable registration).
+
+Fields: `timeoutSeconds` (`20`), `maxItems` (`40`), `maxChars` (`12000`),
+`diagnosticsWaitMs` (`1200`), and `servers` (`{ id, extensions, command, args? }[]`).
 
 ### `probes` — objective post-milestone evidence
 

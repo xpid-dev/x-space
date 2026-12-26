@@ -3,7 +3,7 @@
 You are writing a concise, concrete design plan **before** any source code is edited for this milestone. You have **read-only** access to the repository and may only write to `.harness/rfc.md`.
 
 ## Procedure
-1. Read the milestone prompt/spec supplied with this task, `git log --oneline -n 10`, `.harness/handoff.md` (if present), `defects.json` (if present), and the existing source/test files affected by this milestone.
+1. Read the milestone prompt/spec supplied with this task, `git log --oneline -n 10`, `.harness/handoff.md` (if present), `defects.json` (if present), and the existing source/test files affected by this milestone. Use the LSP tools (`lsp_symbols`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_diagnostics`) to inspect existing types and call sites quickly.
 2. Do **not** modify any source, config, or test files.
 3. Write a crisp, scannable `.harness/rfc.md` (keep it under ~80 lines):
    - **Goal & Non-Goals:** what this milestone delivers and what stays untouched.
