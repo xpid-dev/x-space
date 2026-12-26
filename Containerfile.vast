@@ -4,9 +4,9 @@
 # OpenSSH + rsync (for Vast.ai runtype: "ssh"), and baked
 # /opt/{starter,docs,pi-config,bench-scripts} so a single rented RTX 5090
 # container can download and benchmark a list of `.basalt` packs without DinD.
+ARG CUDA_TAG=13.0.2
 FROM node:24-bookworm-slim AS node-runtime
 
-ARG CUDA_TAG=13.0.2
 FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -50,9 +50,10 @@ RUN curl -fsSL https://astral.sh/uv/install.sh \
 # Keep the binary at /opt/basalt/bin/basalt (do not symlink into /usr/local/bin):
 # Basalt resolves its install root, data/profiles, and .venv relative to its binary path.
 ARG BASALT_VERSION=v0.11.0
-RUN set -euo pipefail; \
-    curl -fsSL "https://github.com/jesdga95/basalt/releases/download/${BASALT_VERSION}/basalt-${BASALT_VERSION}-linux-x64.tar.gz" \
-      | tar -xz --strip-components=1 -C /opt/basalt; \
+RUN set -eu; \
+    curl -fsSL -o /tmp/basalt.tar.gz "https://github.com/jesdga95/basalt/releases/download/${BASALT_VERSION}/basalt-${BASALT_VERSION}-linux-x64.tar.gz"; \
+    tar -xzf /tmp/basalt.tar.gz --strip-components=1 -C /opt/basalt; \
+    rm -f /tmp/basalt.tar.gz; \
     test -x /opt/basalt/bin/basalt; \
     test -f /opt/basalt/pyproject.toml; \
     cd /opt/basalt; \
@@ -146,11 +147,35 @@ RUN rm -rf \
 ENV HARNESS_SCRIPTS=/opt/bench-scripts \
     PATH="/opt/bench-scripts:/opt/basalt/bin:/usr/local/bin:${PATH}"
 
+RUN printf '%s\n' \
+      'export PATH="/opt/bench-scripts:/opt/basalt/bin:/usr/local/bin:${PATH}"' \
+      'export HARNESS_SCRIPTS="/opt/bench-scripts"' \
+      'export BENCH_RUNTIME="local"' \
+      'export PLAYWRIGHT_BROWSERS_PATH="/ms-playwright"' \
+      'export PI_OFFLINE="1"' \
+      'export IMPECCABLE_BIN="/usr/local/bin/impeccable-engine"' \
+      'export IMPECCABLE_BROWSER="/usr/local/bin/chromium-playwright"' \
+      'export npm_config_update_notifier="false"' \
+      > /etc/profile.d/xspace-env.sh \
+    && chmod 0644 /etc/profile.d/xspace-env.sh \
+    && (grep -v '^PATH=' /etc/environment 2>/dev/null || true) > /etc/environment.tmp \
+    && printf '%s\n' \
+      'PATH="/opt/bench-scripts:/opt/basalt/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"' \
+      'HARNESS_SCRIPTS="/opt/bench-scripts"' \
+      'BENCH_RUNTIME="local"' \
+      'PLAYWRIGHT_BROWSERS_PATH="/ms-playwright"' \
+      'PI_OFFLINE="1"' \
+      'IMPECCABLE_BIN="/usr/local/bin/impeccable-engine"' \
+      'IMPECCABLE_BROWSER="/usr/local/bin/chromium-playwright"' \
+      'npm_config_update_notifier="false"' \
+      >> /etc/environment.tmp \
+    && mv /etc/environment.tmp /etc/environment \
+    && chmod 0644 /etc/environment
+
 # Traceability metadata & labels placed at the end so commit-SHA updates never bust cache
 ARG BENCH_VERSION=v4
 ARG HARNESS_SHA=uncommitted
-ARG BASALT_VERSION=v0.11.0
-ARG CUDA_TAG=13.0.2
+ARG CUDA_TAG
 RUN python3 -c 'import json, sys; print(json.dumps({"benchVersion": sys.argv[1], "imageRevision": sys.argv[2], "variant": "vast-cuda", "engine": "basalt", "basaltVersion": sys.argv[3], "cudaTag": sys.argv[4]}))' \
       "${BENCH_VERSION}" "${HARNESS_SHA}" "${BASALT_VERSION}" "${CUDA_TAG}" > /opt/bench-image-meta.json
 LABEL org.opencontainers.image.title="x-space-vast" \
