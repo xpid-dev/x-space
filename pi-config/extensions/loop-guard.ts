@@ -10,7 +10,23 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 const BLOCK_THRESHOLD = 5;
 const TERMINATE_THRESHOLD = 8;
 const FAILED_EDIT_NUDGE_THRESHOLD = 3;
+const UNKNOWN_TOOL_NUDGE_THRESHOLD = 3;
 const OSCILLATION_WINDOW = 6;
+const UNKNOWN_TOOL_RE = /\bTool\s+(\S+)\s+not found\b/i;
+
+function extractText(content: unknown): string {
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter(
+			(part): part is { type: string; text: string } =>
+				part !== null &&
+				typeof part === "object" &&
+				(part as Record<string, unknown>).type === "text" &&
+				typeof (part as Record<string, unknown>).text === "string",
+		)
+		.map((part) => part.text)
+		.join("\n");
+}
 
 function stableStringify(value: unknown): string {
 	if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -24,12 +40,14 @@ function stableStringify(value: unknown): string {
 export default function (pi: ExtensionAPI) {
 	let lastSignature = "";
 	let consecutiveCount = 0;
+	let consecutiveUnknownToolCount = 0;
 	let recentSignatures: string[] = [];
 	const failedEditCounts = new Map<string, number>();
 
 	pi.on("session_start", () => {
 		lastSignature = "";
 		consecutiveCount = 0;
+		consecutiveUnknownToolCount = 0;
 		recentSignatures = [];
 		failedEditCounts.clear();
 	});
@@ -88,6 +106,26 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("tool_result", (event) => {
+		if (event.isError === true) {
+			const match = UNKNOWN_TOOL_RE.exec(extractText(event.content));
+			if (match) {
+				consecutiveUnknownToolCount += 1;
+				if (consecutiveUnknownToolCount >= UNKNOWN_TOOL_NUDGE_THRESHOLD) {
+					const badName = match[1];
+					const nudge =
+						`[loop guard] ${consecutiveUnknownToolCount} consecutive unknown-tool error(s) ` +
+						`(latest: \`${badName}\`). Call tools by their exact bare name without dotted ` +
+						`prefixes or duplicated names (e.g. read, edit, write, bash, grep, find, ls).`;
+					const content = [...event.content, { type: "text" as const, text: `\n${nudge}` }];
+					return event.structuredContent !== undefined
+						? { content, structuredContent: event.structuredContent }
+						: { content };
+				}
+				return undefined;
+			}
+		}
+		consecutiveUnknownToolCount = 0;
+
 		const rawPath = event.input?.path;
 		const path = typeof rawPath === "string" && rawPath !== "" ? rawPath : undefined;
 		if (!path) return undefined;
