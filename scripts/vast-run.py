@@ -51,6 +51,7 @@ REQUIRED_GPU_NORM = "rtx_5090"
 DEFAULT_MIN_CUDA = 13.0
 DEFAULT_MIN_DRIVER = "580.95.05"
 DEFAULT_MIN_RAM_GB = 32.0
+DEFAULT_EXCLUDED_COUNTRIES = ("CN",)
 BUGGY_DRIVER_MIN = (615, 0, 0)
 BUGGY_DRIVER_MAX_EXCL = (615, 71, 9)
 
@@ -87,6 +88,16 @@ def default_image() -> str:
 
 def normalize_gpu_name(name: str) -> str:
     return re.sub(r"[\s_-]+", "_", name.strip().lower())
+
+
+def offer_country_code(geolocation: Any) -> str | None:
+    if geolocation is None:
+        return None
+    text = str(geolocation).strip()
+    if not text:
+        return None
+    match = re.search(r"(?:^|,\s*)([A-Za-z]{2})$", text)
+    return match.group(1).upper() if match else None
 
 
 def parse_driver_version(raw: Any) -> tuple[int, ...] | None:
@@ -258,6 +269,7 @@ class VastClient:
         min_driver: str = DEFAULT_MIN_DRIVER,
         min_inet_down: float = 200.0,
         min_reliability: float = 0.95,
+        exclude_countries: tuple[str, ...] = DEFAULT_EXCLUDED_COUNTRIES,
         verified_only: bool = True,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
@@ -270,6 +282,8 @@ class VastClient:
             "type": "on-demand",
             "rentable": {"eq": True},
             "rented": {"eq": False},
+            "gpu_name": {"in": ["RTX 5090", "RTX_5090"]},
+            "order": [["dph_total", "asc"]],
             "disk_space": {"gte": disk_gb},
             "cuda_max_good": {"gte": min_cuda},
             "inet_down": {"gte": min_inet_down},
@@ -291,6 +305,7 @@ class VastClient:
         resp = self._request("POST", "/bundles/", query)
         offers = resp.get("offers", []) if isinstance(resp, dict) else []
 
+        excluded_set = {c.upper() for c in exclude_countries if c.strip()}
         filtered: list[dict[str, Any]] = []
         for offer in offers:
             if not isinstance(offer, dict):
@@ -298,6 +313,10 @@ class VastClient:
             offer_gpu = normalize_gpu_name(str(offer.get("gpu_name") or ""))
             if offer_gpu != REQUIRED_GPU_NORM:
                 continue
+            if excluded_set:
+                cc = offer_country_code(offer.get("geolocation"))
+                if cc and cc in excluded_set:
+                    continue
             count = int(offer.get("num_gpus") or 1)
             per_gpu_mb = float(offer.get("gpu_ram") or 0.0)
             total_vram_mb = per_gpu_mb * count
@@ -483,6 +502,7 @@ class RemoteRunner:
             suite_cmd.append("--stop-on-error")
         quoted = " ".join(shlex.quote(p) for p in suite_cmd)
         remote_script = (
+            "[ -f /etc/profile.d/xspace-env.sh ] && . /etc/profile.d/xspace-env.sh; "
             f"nohup {quoted} </dev/null >{shlex.quote(REMOTE_LOG_PATH)} 2>&1 & "
             f"echo $! > {shlex.quote(REMOTE_PID_PATH)}; "
             f"cat {shlex.quote(REMOTE_PID_PATH)}"
@@ -761,6 +781,7 @@ def add_search_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--min-driver", default=DEFAULT_MIN_DRIVER, help=f"Minimum NVIDIA driver version (default: {DEFAULT_MIN_DRIVER}).")
     parser.add_argument("--min-inet-down", type=float, default=200.0, help="Minimum download Mbps (default: 200).")
     parser.add_argument("--min-reliability", type=float, default=0.95, help="Minimum host reliability 0..1 (default: 0.95).")
+    parser.add_argument("--exclude-country", default=",".join(DEFAULT_EXCLUDED_COUNTRIES), help="Comma-separated 2-letter country codes to exclude (default: CN; pass '' to disable).")
     parser.add_argument("--unverified", action="store_true", help="Include unverified Vast.ai hosts.")
     parser.add_argument("--limit", type=int, default=100, help="Maximum offers fetched from API (default: 100).")
 
@@ -768,6 +789,7 @@ def add_search_args(parser: argparse.ArgumentParser) -> None:
 def cmd_search(args: argparse.Namespace) -> int:
     api_key = load_api_key(args.api_key_file)
     client = VastClient(api_key, args.api_base)
+    exclude_countries = tuple(c.strip().upper() for c in (args.exclude_country or "").split(",") if c.strip())
     offers = client.search_offers(
         gpu=args.gpu,
         num_gpus=args.num_gpus,
@@ -781,6 +803,7 @@ def cmd_search(args: argparse.Namespace) -> int:
         min_driver=args.min_driver,
         min_inet_down=args.min_inet_down,
         min_reliability=args.min_reliability,
+        exclude_countries=exclude_countries,
         verified_only=not args.unverified,
         limit=args.limit,
     )
@@ -851,6 +874,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.offer_id is not None:
         selected_offers = [{"id": args.offer_id, "gpu_name": "explicit", "dph_total": None}]
     else:
+        exclude_countries = tuple(c.strip().upper() for c in (args.exclude_country or "").split(",") if c.strip())
         selected_offers = client.search_offers(
             gpu=args.gpu,
             num_gpus=args.num_gpus,
@@ -864,6 +888,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             min_driver=args.min_driver,
             min_inet_down=args.min_inet_down,
             min_reliability=args.min_reliability,
+            exclude_countries=exclude_countries,
             verified_only=not args.unverified,
             limit=args.limit,
         )

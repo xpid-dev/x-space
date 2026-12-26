@@ -239,6 +239,20 @@ class MockVastState:
                 "reliability": 0.995,
                 "geolocation": "NL",
             },
+            {
+                "id": 110,
+                "gpu_name": "RTX 5090",
+                "num_gpus": 1,
+                "gpu_ram": 32768,
+                "cpu_ram": 64000,
+                "dph_total": 0.32,
+                "disk_space": 200,
+                "inet_down": 900,
+                "cuda_max_good": 13.0,
+                "driver_version": "580.95.05",
+                "reliability": 0.99,
+                "geolocation": "China, CN",
+            },
         ]
         self.instances: dict[int, dict[str, Any]] = {}
         self.next_id = 5000
@@ -974,8 +988,24 @@ class VastOrchestratorTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("102", proc.stdout)  # RTX_5090 580.95.05
             self.assertIn("105", proc.stdout)  # RTX 5090 615.71.09
-            for bad_id in ("101", "103", "104", "106", "107", "108", "109"):
+            for bad_id in ("101", "103", "104", "106", "107", "108", "109", "110"):
                 self.assertNotIn(f" {bad_id} ", f" {proc.stdout} ")
+
+            bundle_reqs = [body for method, path, body in self.state.requests if method == "POST" and path.rstrip("/") == "/bundles"]
+            self.assertTrue(bundle_reqs)
+            self.assertEqual(bundle_reqs[0].get("gpu_name"), {"in": ["RTX 5090", "RTX_5090"]})
+            self.assertEqual(bundle_reqs[0].get("order"), [["dph_total", "asc"]])
+
+            # Disabling country exclusion includes offer 110 (China, CN)
+            proc_with_cn = subprocess.run(
+                [sys.executable, str(VAST_RUN), "--api-base", self.api_base, "search", "--exclude-country", ""],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_with_cn.returncode, 0, proc_with_cn.stderr)
+            self.assertIn("110", proc_with_cn.stdout)
 
             # Non-5090 --gpu is rejected
             proc_bad_gpu = subprocess.run(
@@ -1081,6 +1111,10 @@ class VastOrchestratorTests(unittest.TestCase):
             self.assertIn("HF_TOKEN=", env_text)
             self.assertNotIn("VAST_API_KEY", env_text)
             self.assertNotIn("DEEPSEEK_API_KEY", env_text)
+
+            # Remote launch command sources /etc/profile.d/xspace-env.sh for non-login SSH shells
+            launched_cmd = (remote_root / "launched.txt").read_text(encoding="utf-8")
+            self.assertIn("/etc/profile.d/xspace-env.sh", launched_cmd)
 
             # Both runs synced and instance destroyed + verified absent
             self.assertTrue((out_dir / "muse-nvfp4-v4-abcdef1" / "meta.json").is_file())
