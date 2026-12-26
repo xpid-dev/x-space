@@ -65,7 +65,8 @@ rm -rf \
 	/workspace/.harness/qa-report.json \
 	/workspace/.harness/remediation-brief.md \
 	/workspace/.harness/qa-probe \
-	/workspace/.harness/qa-scratch
+	/workspace/.harness/qa-scratch \
+	/workspace/.harness/scratch
 
 # Parse policy.workflow and policy.runtimeProbe flags.
 WF_JSON="$(node -e '
