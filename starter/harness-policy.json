@@ -133,7 +133,7 @@
 				"include": ["src/**/*.ts", "src/**/*.svelte"],
 				"exclude": ["src/lib/components/ui/**", "**/*.test.*", "**/*.spec.*"],
 				"codePatterns": [":\\s*any\\b", "\\bas\\s+any\\b"],
-				"rawPatterns": ["@ts-ignore\\b", "biome-ignore\\b"],
+				"rawPatterns": ["@ts-ignore\\b", "biome-ignore\\b", "eslint-disable\\b"],
 				"initialMax": 0
 			},
 			{
