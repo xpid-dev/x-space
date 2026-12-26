@@ -3436,5 +3436,138 @@ await test("distilled typescript-craft and svelte5-shadcn skills are compact, pi
 	assert.match(runMilestone, /\/workspace\/\.pi\/skills/, "run-milestone.sh should pass /workspace/.pi/skills when present");
 });
 
+// ---------------------------------------------------------------------------
+// role-guard.ts — strict nested schemas (VCRAFT-ROLE-001) & command blocking
+// ---------------------------------------------------------------------------
+
+await test("role-guard validates code-review-v1 and qa-v1 strict schemas, head_sha, verdict consistency, inconclusive, and forbidden commands", async () => {
+	const { default: roleGuard } = await import(`${EXTENSIONS_DIR}role-guard.ts`);
+	const saved = {
+		HARNESS_ROLE: process.env.HARNESS_ROLE,
+		HARNESS_ROLE_WRITE_ALLOWLIST: process.env.HARNESS_ROLE_WRITE_ALLOWLIST,
+		HARNESS_ROLE_REQUIRED_ARTIFACT: process.env.HARNESS_ROLE_REQUIRED_ARTIFACT,
+		HARNESS_ROLE_ARTIFACT_SCHEMA: process.env.HARNESS_ROLE_ARTIFACT_SCHEMA,
+		HARNESS_ROLE_FORBID_COMMANDS: process.env.HARNESS_ROLE_FORBID_COMMANDS,
+		HARNESS_ROLE_MAX_CONTINUATIONS: process.env.HARNESS_ROLE_MAX_CONTINUATIONS,
+	};
+	const restore = () => {
+		for (const [k, v] of Object.entries(saved)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, "README.md"), "# test\n");
+		execFileSync("git", ["init", "-b", "main"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "user.name", "Test"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "user.email", "t@example.com"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "commit.gpgsign", "false"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["add", "README.md"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["commit", "-m", "init"], { cwd: dir, stdio: "ignore" });
+		const headSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+		const wrongSha = "0".repeat(40);
+
+		try {
+			// --- code-review-v1 + forbidCommands ---
+			process.env.HARNESS_ROLE = "code-review";
+			process.env.HARNESS_ROLE_WRITE_ALLOWLIST = ".harness/review.json";
+			process.env.HARNESS_ROLE_REQUIRED_ARTIFACT = ".harness/review.json";
+			process.env.HARNESS_ROLE_ARTIFACT_SCHEMA = "code-review-v1";
+			process.env.HARNESS_ROLE_FORBID_COMMANDS = JSON.stringify(["\\bplaywright\\b", "\\bvite\\s+preview\\b"]);
+			process.env.HARNESS_ROLE_MAX_CONTINUATIONS = "10";
+
+			const { pi, handlers } = createMockPi();
+			roleGuard(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			// Forbidden command blocked
+			const blockedCmd = await fire(handlers, "tool_call", { toolName: "bash", input: { command: "npx playwright test" } }, ctx);
+			assert.equal(blockedCmd?.block, true);
+			assert.match(blockedCmd?.reason ?? "", /role policy/i);
+			const allowedCmd = await fire(handlers, "tool_call", { toolName: "bash", input: { command: "npm test" } }, ctx);
+			assert.equal(allowedCmd?.block, undefined);
+
+			const reviewPath = join(dir, ".harness/review.json");
+			const settle = () => fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+
+			// Extra top-level property rejected
+			writeFileSync(reviewPath, JSON.stringify({
+				schema_version: 1, role: "code_review", head_sha: headSha, verdict: "approve",
+				summary: "ok", findings: [], coverage: { examined: ["diff"], not_examined: [] }, extra: true,
+			}));
+			let res = await settle();
+			assert.equal(res?.continue, true, "extra property must fail");
+
+			// Stale head_sha rejected
+			writeFileSync(reviewPath, JSON.stringify({
+				schema_version: 1, role: "code_review", head_sha: wrongSha, verdict: "approve",
+				summary: "ok", findings: [], coverage: { examined: ["diff"], not_examined: [] },
+			}));
+			res = await settle();
+			assert.equal(res?.continue, true, "stale head_sha must fail");
+
+			// Missing nested field rejected
+			writeFileSync(reviewPath, JSON.stringify({
+				schema_version: 1, role: "code_review", head_sha: headSha, verdict: "changes_requested",
+				summary: "bad", findings: [{ id: "REV-1", severity: "blocking", category: "correctness", location: "a.ts:1", description: "bug" }],
+				coverage: { examined: ["diff"], not_examined: [] },
+			}));
+			res = await settle();
+			assert.equal(res?.continue, true, "missing finding.evidence must fail");
+
+			// Verdict mismatch rejected
+			writeFileSync(reviewPath, JSON.stringify({
+				schema_version: 1, role: "code_review", head_sha: headSha, verdict: "approve",
+				summary: "mismatch", findings: [{ id: "REV-1", severity: "blocking", category: "correctness", location: "a.ts:1", description: "bug", evidence: "x" }],
+				coverage: { examined: ["diff"], not_examined: [] },
+			}));
+			res = await settle();
+			assert.equal(res?.continue, true, "approve with blocking finding must fail");
+
+			// Valid inconclusive accepted
+			writeFileSync(reviewPath, JSON.stringify({
+				schema_version: 1, role: "code_review", head_sha: headSha, verdict: "inconclusive",
+				summary: "missing evidence", findings: [], coverage: { examined: [], not_examined: ["runtime"] },
+			}));
+			res = await settle();
+			assert.equal(res, undefined, "valid inconclusive review must pass");
+
+			// --- qa-v1 ---
+			process.env.HARNESS_ROLE = "qa";
+			process.env.HARNESS_ROLE_WRITE_ALLOWLIST = ".harness/qa-report.json";
+			process.env.HARNESS_ROLE_REQUIRED_ARTIFACT = ".harness/qa-report.json";
+			process.env.HARNESS_ROLE_ARTIFACT_SCHEMA = "qa-v1";
+			process.env.HARNESS_ROLE_FORBID_COMMANDS = "[]";
+
+			const qaPath = join(dir, ".harness/qa-report.json");
+			writeFileSync(qaPath, JSON.stringify({
+				schema_version: 1, role: "exploratory_qa", head_sha: headSha, verdict: "fail",
+				summary: "found defect",
+				defects: [{ id: "QA-1", severity: "blocking", viewport: "mobile", symptom: "clipped", steps_to_reproduce: ["open"], expected: "fit", observed: "cut", evidence: "shot.png" }],
+				coverage: { examined: ["mobile"], not_examined: ["screen reader"] },
+				artifacts: [".harness/qa-report.json"],
+			}));
+			res = await settle();
+			assert.equal(res, undefined, "valid qa-v1 report must pass");
+
+			// Reject legacy camelCase stepsToReproduce under strict qa-v1
+			writeFileSync(qaPath, JSON.stringify({
+				schema_version: 1, role: "exploratory_qa", head_sha: headSha, verdict: "fail",
+				summary: "found defect",
+				defects: [{ id: "QA-1", severity: "blocking", symptom: "clipped", stepsToReproduce: ["open"], expected: "fit", observed: "cut", evidence: "shot.png" }],
+				coverage: { examined: ["mobile"], not_examined: [] },
+				artifacts: [],
+			}));
+			res = await settle();
+			assert.equal(res?.continue, true, "legacy stepsToReproduce must fail strict qa-v1");
+		} finally {
+			restore();
+		}
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

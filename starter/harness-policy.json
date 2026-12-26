@@ -196,7 +196,12 @@
 	},
 	"workflow": {
 		"rfcReview": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
-		"codeReview": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"codeReview": {
+			"enabled": true,
+			"timeoutSeconds": 10800,
+			"idleTimeoutSeconds": 1800,
+			"forbidCommandPatterns": ["\\bplaywright\\b", "\\btest:e2e\\b", "\\bvite\\s+preview\\b"]
+		},
 		"qa": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
 		"remediation": {
 			"enabled": true,
