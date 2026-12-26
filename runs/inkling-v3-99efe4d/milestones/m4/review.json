@@ -1,0 +1,46 @@
+{
+  "verdict": "changes_requested",
+  "summary": "Milestone 4 remediation (sim liquidation semantics, mobile tile fit, persistence, SFX, inspector) is verified sound — the REV-1/REV-2 sim fixes are correct, 191/191 unit tests pass, and the reload-resume round-trip works — but ONE new keyboard-flow defect survives: entering a stale Resume dialog over the Setup screen leaves the pre-existing Enter-to-start shortcut live, so pressing Enter on the dialog's default-focused 'Start new game' button silently auto-starts an unconfigured default match instead of landing on Setup.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "blocking",
+      "category": "correctness",
+      "location": "src/lib/components/setup-screen.svelte:54-56",
+      "description": "The Setup screen's unconditional window-level Enter shortcut fires while the forced-choice Resume dialog is open over the Setup screen (the dialog is not in any dialogOpen/pendingSave guard, and its focused button is never an HTMLInputElement). Verified in a live build (vite preview + headless Chromium): reload mid-match, Resume dialog opens, default focus lands on the FIRST focusable button — 'Start new game' (data-testid=resume-abandon-button), keyboard Enter → abandonSave() runs, then the window keydown handler starts a FRESH unconfigured 2-player match (empty names/colors/modifiers, crypto seed, seed badge absent because abandonSave nulled the seed after startGame set it). The user silently skips Setup — the exact flow the dialog's two choices exist to protect — while the stale save is discarded. Root causes are twofold: (a) startGame() in src/lib/stores/game.svelte.ts never clears pendingSave (so a stale forced dialog can also linger over a fresh board), and (b) setup-screen.svelte's onKeydown has no pendingSave guard. The 'Resume match' path accidentally lands on the right state (startGame then resumeGame overwrite), which is why this survives mouse-driven testing — it is keyboard-only and invisible to the existing e2e specs.",
+      "evidence": "Empirical Repro in live build (seed 42, reload): 'after Enter: { playingBoard: true, setupScreen: false, dialogVisible: false, seedBadge: null, saveKey: gone }' — fresh match running with no badge and no user setup; Enter on resume-confirm focus: { board: true, badge: 'seed 42', save: present } (accidentally correct). setup-screen.svelte: 'if (event.key === \"Enter\" && !(event.target instanceof HTMLInputElement)) startMatch();' with no pendingSave check; game.svelte.ts startGame (line ~145) writes pendingSave nowhere and leaves it untouched."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/save.ts:218",
+      "description": "isGameState bounds winnerIndex but never rejects a payload whose match is already settled. #persist() never writes winner-set saves (a finished match clears the save), but a hand-crafted/legacy payload would reach the Resume dialog and resumeGame() would restore a settled match, re-running a match whose dialogs the store would replay against a winner-set state. A one-line guard ('value.winnerIndex === null && ...') makes the contract explicit. Carry-over from round 1.",
+      "evidence": "save.ts:218 'if (value.winnerIndex !== null && !isIntIn(value.winnerIndex, 0, playerCount - 1)) return false;' — only bounds-check, never rejects a set winner; resume-dialog.svelte hides the 'to move' note but still offers Resume."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/board-tiles.spec.ts:83-87",
+      "description": "Mobile legibility floor was weakened from 8px to 5.4px with no per-tile-tier assertion: the e2e now requires >= 5.4px for every name, the architecture test pins >= 5px for tiers, and space-tile.svelte renders 'Transmission' at 5.44px. The 8px-floor intent is undocumented in the DESIGN-BRIEF/handoff; a regression to 5.4px-or-below would pass silently. Recommend documenting the floor as a deliberate, single-word-only exception and re-asserting >= 6.4px for every tile that is not the Transmission outlier. Carry-over from round 1.",
+      "evidence": "diff of board-tiles.spec.ts replaced '>= 8' with '>= 5.4' plus a wordCount guard; mobile-tile-fit.architecture.test.ts pins >= 5px; space-tile.svelte NAME_FIT_TIERS 'fit-xxs' → 5.44px."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:92",
+      "description": "escalationMultiplier comment says 'from round 21, +25% per 2 rounds', but round 21 returns 1 and the first +25% step lands at round 22 (round <= 20 → 1; steps = floor((round - 20) / 2)). The visible help text says 'past Round 20, rents escalate +25% every 2 rounds', which is the accurate phrasing. Align the code comment (and/or the help copy) to avoid a reader/editor misreading the rule. Carry-over from round 1.",
+      "evidence": "economy.ts:92 vs escalationMultiplier implementation — round 21 → 1, round 22 → 1.25; escalation.test.ts pins round 22 → 1.25."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/components/board/mover.ts:37-44",
+      "description": "The no-op branch still contains a dead comment-only if-block, and scheduleSteps() fires one setTimeout per path cell with no cancellation guard across match-set transitions (an AudioContext blip may fire after the match resets or the tab loses focus). Low impact (bounded delays, silent after mute), but the dead branch invites a reader to assume feedback it never gives. Carry-over from round 1.",
+      "evidence": "mover.ts: '// Tiny feedback blips even for 1-cell moves? No — keep quiet.' inside an empty if-block; scheduleSteps() uses setTimeout without a token/destroy path."
+    }
+  ]
+}

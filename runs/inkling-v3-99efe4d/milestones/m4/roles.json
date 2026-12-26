@@ -1,0 +1,92 @@
+{
+  "workflow": {
+    "rfcReview": true,
+    "rfcTimeout": 10800,
+    "rfcIdleTimeout": 1800,
+    "codeReview": true,
+    "codeReviewTimeout": 10800,
+    "codeReviewIdleTimeout": 1800,
+    "qa": true,
+    "qaTimeout": 10800,
+    "qaIdleTimeout": 1800,
+    "remediation": true,
+    "remediationTimeout": 10800,
+    "remediationIdleTimeout": 1800,
+    "maxRounds": 2,
+    "hasProbe": true,
+    "orphanPatterns": [
+      "vite preview"
+    ]
+  },
+  "skipRoles": false,
+  "remediationRoundsRun": 2,
+  "blockingBefore": {
+    "blockingReview": 0,
+    "blockingQa": 1,
+    "probeHard": 0,
+    "total": 1
+  },
+  "blockingAfter": {
+    "blockingReview": 1,
+    "blockingQa": 0,
+    "probeHard": 0,
+    "total": 1
+  },
+  "sessions": [
+    {
+      "role": "rfc",
+      "exitCode": 0,
+      "session": "m4-rfc.jsonl"
+    },
+    {
+      "role": "rfc-review",
+      "exitCode": 0,
+      "session": "m4-rfc-review.jsonl"
+    },
+    {
+      "role": "build",
+      "exitCode": 0,
+      "session": "m4.jsonl"
+    },
+    {
+      "role": "code-review",
+      "exitCode": 0,
+      "session": "m4-review.jsonl"
+    },
+    {
+      "role": "qa",
+      "exitCode": 0,
+      "session": "m4-qa.jsonl"
+    },
+    {
+      "role": "remediate",
+      "exitCode": 0,
+      "session": "m4-fix-1.jsonl"
+    },
+    {
+      "role": "code-review",
+      "exitCode": 0,
+      "session": "m4-review-r1.jsonl"
+    },
+    {
+      "role": "qa",
+      "exitCode": 0,
+      "session": "m4-qa-r1.jsonl"
+    },
+    {
+      "role": "remediate",
+      "exitCode": 0,
+      "session": "m4-fix-2.jsonl"
+    },
+    {
+      "role": "code-review",
+      "exitCode": 0,
+      "session": "m4-review-r2.jsonl"
+    },
+    {
+      "role": "qa",
+      "exitCode": 0,
+      "session": "m4-qa-r2.jsonl"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 2 genuinely closes both round-1 blocking findings: the center HUD is now built on shadcn Card/CardContent/Button/Badge (with a permanent source-guard test and defects.json entry), and the mobile (<=560px) tile legibility floor is genuinely raised — names un-rotated at >=8px, tags/hints/index at >=7px, with raised architecture + E2E guards that now pass in-browser (mobile-chromium board-tiles spec green) and render a readable 28-tile board at 390x844; residual cosmetic tightness (2-line corner-wormhole names, ~7.7px tag lines) is suggestion-level.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/app.css:551-556",
+      "description": "Mobile name tier floor is exactly 8px (micro/md/sm = 0.5rem at -0.12em letter-spacing), so the worst names (Wormhole Alpha/Beta corner names, the two SUBSPACE TRANSMISSION tiles) render at the floor and wrap to 2-3 lines on ~45px-wide cells. Filmstrip mobile-04-start-match.png confirms most names are readable while the corner-wormhole names and the yellow SUBSPACE TRANSMISSION tiles are the least clean — tight with ~4-6px gap to the HUD and tags at ~7.7px semi-legible. Floors are met by construction, not by comfort margin; the DESIGN-BRIEF 'clearly readable' margin is thin.",
+      "evidence": "src/app.css mobile media block: .tile-name--lg { 0.55rem; } / .tile-name--md,.tile-name--sm { 0.5rem; -0.12em; } / .tile-name--micro { 0.5rem; -0.05em; }; tests/e2e/board-tiles.spec.ts asserts >=8px (passes); .harness/qa-probe/filmstrip/mobile-04-start-match.png shows the two yellow SUBSPACE TRANSMISSION tiles wrapping to 2-3 lines and WORMHOLE ALPHA/BETA names on two lines against tile edges; .tile-index 0.48rem/tag 0.5rem/tag--long 0.48rem."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/board-tiles.spec.ts:79-83",
+      "description": "The 'spillX' guard is structurally vacuous: .tile-name is width:100% with overflow-wrap:anywhere in the mobile media block, so its scrollWidth always equals clientWidth and spillX is always 0 regardless of content. spillY is now meaningful (name is flex:1 1 auto with min-height:0 inside an overflow:hidden tile, so a too-tall name squeezes and its scrollHeight exceeds clientHeight). Only the spillX assertion is dead weight.",
+      "evidence": "tests/e2e/board-tiles.spec.ts: name.scrollWidth - name.clientWidth is captured and asserted <=0.5; src/app.css .tile-name { width:100%; overflow-wrap:anywhere; overflow:visible; } — no horizontal spill can exist by construction; spillY via the flex-shrink + overflow:hidden chain is the load-bearing assertion."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/app.css:862",
+      "description": "Activity log is display:none on mobile (<=560px) — active player, dice, controls remain visible, but the activity log (which DESIGN-BRIEF §3 lists as part of the center command HUD) never renders at 390x844, and the log has no fallback compact form. Carried over unchanged from round 1 (REV-3).",
+      "evidence": "src/app.css: '@media (max-width: 560px) { .hud-log { display: none; } ... }' (lines 861-864); .hud-log remains in the DOM but is never visible; desktop/tablet render it fine."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/center-hud.svelte:39",
+      "description": "Trapped chip reads 'Black Hole — turn {blackHoleTurns + 1} survived' — at trap time (blackHoleTurns === 0) it shows 'turn 1 survived' although zero trapped turns have been survived; the count disagrees with the engine/log semantics. Carried over from round 1 (REV-4).",
+      "evidence": "center-hud.svelte:39: '<span>Black Hole — turn {player.blackHoleTurns + 1} survived</span>'; engine sets blackHoleTurns = 0 on trap (game.ts rollDiceAndMove) and increments only on non-doubles rolls (game.ts rollTrapped)."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/setup-screen.svelte:19-24",
+      "description": "Window-level Enter keydown calls startMatch() even when focus is on a count-card or the START MATCH button, so Enter can double-fire startGame (window handler + native button click). Benign today (startGame is idempotent — pure createGame + phase transition) but misfires if focus is ever on another control; a target guard or keyup handler is the cleaner fix. Carried over from round 1 (REV-5).",
+      "evidence": "setup-screen.svelte: '<svelte:window onkeydown={onKeydown} />' + '<button class=\"count-card\" ... onclick={() => (selected = opt.count)}>' + '<button class=\"start-button\" ... onclick={startMatch}>'."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/game.ts:10",
+      "description": "AUTO_PAUSE_TURN remains a misleading name — it is the blackHoleTurns >= 2 threshold for the 3rd-trapped-turn auto-pay, not a time delay or a pause duration. Carried over from round 1 (REV-6).",
+      "evidence": "game.ts:10: '/** On the 3rd trapped roll (blackHoleTurns >= 2), an affordable player is auto-relieved of the Black Hole (if affordable). */ export const AUTO_PAUSE_TURN = 2;' — consumed in rollTrapped only as a threshold."
+    }
+  ]
+}

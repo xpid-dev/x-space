@@ -1,0 +1,82 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 6 (graphics) remediation round 2 verified: Enhanced Visuals renders and toggles mid-game cleanly across desktop/tablet/mobile (canvas tears down/remounts, no errors), Classic HUD fallback works, reduced-motion kill-switch forces Classic and hides the starfield, and no blocking user-visible defects remain — only cosmetic/UX polish notes.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Setup screen CTA below the fold — user must scroll to reach START MATCH",
+      "stepsToReproduce": [
+        "Open the app at 390x844",
+        "Inspect the setup screen"
+      ],
+      "expected": "START MATCH is visible without scrolling (sticky/bottom CTA or compact layout)",
+      "observed": "Content height 1577px vs 844px viewport; START MATCH, HOW TO PLAY and footer sit below the fold; full-page captures (filmstrip/mobile-00-initial.png, mobile-06) confirm. 3-player view grows to 1816px.",
+      "evidence": "filmstrip/mobile-00-initial.png + mobile-06 screenshots (full-page, 390x1577/1816px); mobile subagent review"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Enhanced starfield only visible as a hard-edged rectangular patch in the board's top-left gap",
+      "stepsToReproduce": [
+        "Start a match (Enhanced Visuals default)",
+        "Look at the board backdrop"
+      ],
+      "expected": "Starfield/nebula glow reads as a full-bleed backdrop behind the board",
+      "observed": "Canvas is hidden behind opaque tile backgrounds; stars/nebula show only in the corner gap as a visually segmented rectangle (desktop enhanced-desktop.png, tablet-04, mobile-04).",
+      "evidence": ".harness/qa-scratch/enhanced-desktop.png, enhanced-tablet.png, enhanced-mobile.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "In-game board tile text renders tiny (~6-7px) with awkward label wraps (e.g. 'SUBS PACE/TRAMSMISION', 'PU LTO')",
+      "stepsToReproduce": [
+        "Start a match at 390x844 (classic or enhanced)",
+        "Scan the board tiles"
+      ],
+      "expected": "Tile index numbers and strategy labels remain legible at mobile width",
+      "observed": "Tile text ~6-7px via clamp(0.5rem,1.15vw,0.78rem); some quadrants wrap into unreadable fragments; right-edge badges/indices sit flush to the viewport edge.",
+      "evidence": ".harness/qa-scratch/classic-mobile.png / enhanced-mobile.png (subagent review)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Header title/seed-badge border proximity — captured screenshots show the title's tail ('Y') partly under the dashed seed badge and the 'MISSION CONTROL' subtitle wrapping to two lines",
+      "stepsToReproduce": [
+        "Start a match at 768x1024",
+        "Note the header strip"
+      ],
+      "expected": "Brand block and seed badge sit with a clean gap and single-line subtitle",
+      "observed": "Captured classic-tablet.png: badge drawn over the title tail; brand-name nowrap with min-width:0 squeezes the subtitle to two lines. Live DOM geometry (geometry script) reports a ~12px gap (brand right=163, badge left=175) — so the effect is at most a border-line overlap of the badge with the title's descender area, low-confidence.",
+      "evidence": ".harness/qa-scratch/classic-tablet.png; header-measure.mjs / header-measure2.mjs output"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "4-player card blurb reads 'Every seat taken' even when 2 or 3 players are active",
+      "stepsToReproduce": [
+        "On the setup screen, compare the 2/3/4 player cards"
+      ],
+      "expected": "Card captions describe the 1/2/3/4-player pacing consistently",
+      "observed": "'4 PLAYERS' card is labeled 'Every seat taken' — static copy that reads as a real-time seat-count status (tablet subagent noted it alongside 'Balanced pacing' as inconsistent).",
+      "evidence": "filmstrip/desktop-06-1-2-3-3-players-balanced-pac.png; src/lib/components/setup-screen.svelte line 14-17"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "3-player layout is asymmetric: seat grid is two columns, P3 sits alone in the second row, leaving the right half empty with a lopsided vertical rhythm",
+      "stepsToReproduce": [
+        "Select '3 PLAYERS' on the setup screen"
+      ],
+      "expected": "Seat grid balances 3 cards (e.g. 3-col row or staggered layout)",
+      "observed": "P1/P2 in row 1 left column block, P3 alone in row 2 left; right side empty (desktop-06).",
+      "evidence": "filmstrip/desktop-06-1-2-3-3-players-balanced-pac.png"
+    }
+  ]
+}

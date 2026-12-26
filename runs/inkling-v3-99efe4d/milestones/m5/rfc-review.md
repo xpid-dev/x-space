@@ -1,0 +1,22 @@
+# RFC Review — Milestone 5 (Enhanced Graphics)
+
+## Blocking Concerns
+
+1. **Vortex selector is dead code + misses card-driven Black Hole arrivals.** The RFC keys the vortex on `move.trapped || (final pos === 14 && warped-landed)`. Trapping is only possible when *not* warped (`game.ts:213` — `!travel.warped && travel.pos === BLACK_HOLE_INDEX`), and warp destinations are 7 or 21 — so `warped-landed at 14` can never be true. Worse, `effectsForMove` operates purely on `move`, but the baseline mover's own black-hole rumble (`mover.ts:73`) uses the *post-animation final position* (`finalPosition`, which card effects can move into 14, e.g. Black Hole cards in `cards.ts`). The enhanced vortex must key off the same post-settle final position (pass it in like the mover does), not just the move record, or it silently misses card-driven traps and double-counts.
+
+2. **Duplicated mulberry32 in `starfield.ts`.** The RFC says "replicate tiny mulberry32 to keep boundary clean." The engine already exports a pure `mulberry32`/`createRng` (`src/lib/engine/rng.ts:13`) and view→engine imports are explicitly allowed (engine never imports view). A private copy duplicates canonical logic and can drift from the seed seam. Import `mulberry32`/`createRng` from `$lib/engine/rng` instead.
+
+3. **Reduced-motion precedence must be single-sourced, and the mover must not gain an independent `enhanced` bypass.** The store computes `effectiveMode = mode === "enhanced" && !reducedMotion`, which is correct — but the RFC leaves the mover contract ambiguous ("optional `enhanced` flag"). The board must compute the enhanced flag from the *effective* mode once (and pass it down), never from the raw persisted toggle. If `enhanced` is passed straight from the toggle, the kill-switch only holds because the baseline mover checks `prefersReducedMotion()` per call — the enhanced stepwise path would need to keep that same check. Pin it: enhanced = effective-enhanced at the call site; the enhanced mover still honors `prefersReducedMotion()` internally.
+
+4. **Vortex/effects must fire for instant no-op moves, not only after the animator runs.** Trapped-stay moves (`game.ts:~320`, `path: [startPos]`, `roll > 0`) settle instantly (`steps <= 1` → `animateMover` returns immediately) and the landing resolver returns "none" — the `animatedMove` path must dispatch `fireEffects` off the move key itself, not from the mover's `finally` block, or the vortex never fires and the `+200 CR` badge never appears on no-op moves.
+
+## Advisory Notes
+
+- **Persistent-corruption contract**: `readGraphicsMode` should match `save.ts`'s pattern exactly — on any validation failure, clear the key (`space-monopoly:graphics-mode`) and return null, not just return null. Unspecified in the RFC.
+- **Starfield untestable teardown**: "exactly one rAF per mount / cancel on unmount" has no seam. Suggest a small controller (`mount()` / `destroy()` returning a cancel + a counter) so unit tests can assert cancellation; in E2E, pin `visibilitychange` with an `Object.defineProperty`-based seam rather than relying on real tab switching (Playwright can't emulate it).
+- **Canvas layer**: specify `pointer-events: none` and a back layer (below tiles, above nothing) — otherwise the absolute canvas can swallow clicks and paint over HUD. Also cap star count / `devicePixelRatio` (e.g. ≤ 2) for the mobile 60 FPS guardrail; the spec's performance claim is untestable in E2E, so make "lightweight" a structural property.
+- **Effects vs. baseline SFX**: warp flash/vortex/badge are additive visuals; do not re-fire the existing warp/black-hole/credit SFX from `effects.ts` (mover already does). Keep a single SFX owner.
+- **Mobile header crowding**: two toggles in the header (sound + graphics) on 390px — verify against the ≥44px touch-target floor, reuse the mute-toggle arch-test pattern.
+- **File-size ratchet**: `mover.ts` (202 lines) + `board.svelte` (381) + new `graphics.css` must stay under 474 lines/file — consider splitting the enhanced stepping into its own module and keeping `effects.ts` thin.
+- **E2E wiring**: assert the warp effect via a data-testid on the seeder, and keep the reduced-motion suite and the enhanced warp suite in separate projects/contexts so reduced-motion emulation cannot leak into enhanced assertions.
+- **Effect cadence**: key effects by `move` identity (as specified) — don't fire from `gameState.lastMove` reactivity alone, which can double-fire across `$effect` re-runs.

@@ -1,0 +1,551 @@
+{
+  "generatedAt": "2026-12-25T12:17:40.253Z",
+  "baseUrl": "http://127.0.0.1:37133/",
+  "minTouchTargetPx": 44,
+  "maxActionsPerViewport": 6,
+  "serverReady": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "scrollWidth": 1440,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Mute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-01-mute-sound.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "Unmute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-02-unmute-sound.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "Switch to Classic HUD",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-03-switch-to-classic-hud.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Switch to Enhanced Visuals",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-04-switch-to-enhanced-visuals.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "1 2 2 PLAYERS Quick · tight focus",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "1 2 3 3 PLAYERS Balanced pacing",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-06-1-2-3-3-players-balanced-pac.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 643,
+        "audit": {
+          "viewportWidth": 1440,
+          "viewportHeight": 900,
+          "scrollWidth": 1440,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/desktop-00-initial.png",
+        "filmstrip/desktop-01-mute-sound.png",
+        "filmstrip/desktop-02-unmute-sound.png",
+        "filmstrip/desktop-03-switch-to-classic-hud.png",
+        "filmstrip/desktop-04-switch-to-enhanced-visuals.png",
+        "filmstrip/desktop-06-1-2-3-3-players-balanced-pac.png"
+      ]
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 768,
+        "viewportHeight": 1024,
+        "scrollWidth": 768,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Mute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-01-mute-sound.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "Unmute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-02-unmute-sound.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "Switch to Classic HUD",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-03-switch-to-classic-hud.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Switch to Enhanced Visuals",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-04-switch-to-enhanced-visuals.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "1 2 2 PLAYERS Quick · tight focus",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "1 2 3 3 PLAYERS Balanced pacing",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-06-1-2-3-3-players-balanced-pac.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 643,
+        "audit": {
+          "viewportWidth": 768,
+          "viewportHeight": 1024,
+          "scrollWidth": 768,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/tablet-00-initial.png",
+        "filmstrip/tablet-01-mute-sound.png",
+        "filmstrip/tablet-02-unmute-sound.png",
+        "filmstrip/tablet-03-switch-to-classic-hud.png",
+        "filmstrip/tablet-04-switch-to-enhanced-visuals.png",
+        "filmstrip/tablet-06-1-2-3-3-players-balanced-pac.png"
+      ]
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "initialAudit": {
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "scrollWidth": 390,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "Mute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-01-mute-sound.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "Unmute sound",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-02-unmute-sound.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "Switch to Classic HUD",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-03-switch-to-classic-hud.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Switch to Enhanced Visuals",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-04-switch-to-enhanced-visuals.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "1 2 2 PLAYERS Quick · tight focus",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "1 2 3 3 PLAYERS Balanced pacing",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-06-1-2-3-3-players-balanced-pac.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 634,
+        "audit": {
+          "viewportWidth": 390,
+          "viewportHeight": 844,
+          "scrollWidth": 390,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/mobile-00-initial.png",
+        "filmstrip/mobile-01-mute-sound.png",
+        "filmstrip/mobile-02-unmute-sound.png",
+        "filmstrip/mobile-03-switch-to-classic-hud.png",
+        "filmstrip/mobile-04-switch-to-enhanced-visuals.png",
+        "filmstrip/mobile-06-1-2-3-3-players-balanced-pac.png"
+      ]
+    }
+  },
+  "summary": {
+    "hardFailures": 0,
+    "advisories": 3,
+    "counts": {
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "horizontalOverflowCount": 0,
+      "clickBlockedCount": 0,
+      "offscreenControlCount": 0,
+      "clippedCount": 0,
+      "overlapCount": 0,
+      "undersizedTouchCount": 0,
+      "deadControlCount": 3,
+      "blankCanvasCount": 0
+    },
+    "perViewport": {
+      "desktop": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 6,
+        "reloadOk": true
+      },
+      "tablet": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 6,
+        "reloadOk": true
+      },
+      "mobile": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 6,
+        "reloadOk": true
+      }
+    }
+  }
+}

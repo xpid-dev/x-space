@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T06:10:21.900Z",
+  "churn": {
+    "base": "bdcf15032a02f470a6a9cee137a6f8d42da9a935",
+    "head": "e0ae5bb2c198d7eb2b7b1e9d912fa36d8127acb7",
+    "filesChanged": 40,
+    "linesAdded": 3465,
+    "linesRemoved": 414,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/styles/board-inspector.css",
+        "added": 295,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulate.ts",
+        "added": 273,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/save.ts",
+        "added": 270,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 245,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 143,
+        "removed": 82
+      },
+      {
+        "path": "src/styles/board-tiles.css",
+        "added": 52,
+        "removed": 173
+      },
+      {
+        "path": "src/lib/components/board/mover.ts",
+        "added": 202,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/save.test.ts",
+        "added": 202,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/property-inspector.svelte",
+        "added": 194,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulate.test.ts",
+        "added": 178,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/rent-table.ts",
+        "added": 163,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/board.svelte",
+        "added": 33,
+        "removed": 115
+      },
+      {
+        "path": "src/lib/components/board/space-tile.svelte",
+        "added": 112,
+        "removed": 24
+      },
+      {
+        "path": "src/lib/components/board/mobile-tile-fit.architecture.test.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/board-shell.css",
+        "added": 101,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 90,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/escalation.test.ts",
+        "added": 76,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/landing.ts",
+        "added": 75,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/board-ownership.css",
+        "added": 67,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/dialogs/resume-dialog.svelte",
+        "added": 65,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 96,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

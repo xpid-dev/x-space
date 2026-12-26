@@ -1,0 +1,25 @@
+ .github/workflows/deploy.yml                       |   60 +
+ defects.json                                       |   15 +-
+ package-lock.json                                  | 6228 ++++++++++----------
+ package.json                                       |    3 +-
+ src/app.css                                        |  817 +++
+ src/lib/components/board/board.svelte              |  147 +
+ .../board/center-hud.architecture.test.ts          |   48 +
+ src/lib/components/board/center-hud.svelte         |   98 +
+ src/lib/components/board/dice-die.svelte           |   48 +
+ src/lib/components/board/geometry.test.ts          |   69 +
+ src/lib/components/board/geometry.ts               |   54 +
+ .../board/mobile-tiles.architecture.test.ts        |   85 +
+ src/lib/components/board/space-tile.svelte         |  112 +
+ src/lib/components/setup-screen.svelte             |   75 +
+ src/lib/engine/.gitkeep                            |    0
+ src/lib/engine/board.ts                            |  104 +
+ src/lib/engine/game.test.ts                        |  298 +
+ src/lib/engine/game.ts                             |  324 +
+ src/lib/engine/rng.ts                              |   43 +
+ src/lib/engine/types.ts                            |   99 +
+ src/lib/stores/game.svelte.ts                      |   74 +
+ src/routes/+page.svelte                            |   46 +-
+ tests/e2e/board-tiles.spec.ts                      |   92 +
+ tests/e2e/movement.spec.ts                         |  213 +
+ 24 files changed, 6040 insertions(+), 3112 deletions(-)

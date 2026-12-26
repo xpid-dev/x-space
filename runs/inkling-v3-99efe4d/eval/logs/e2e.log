@@ -1,0 +1,234 @@
+
+> x-space@0.1.0 test:e2e
+> playwright test
+
+
+Running 86 tests using 2 workers
+
+  ✓   2 [chromium] › tests/e2e/ai.spec.ts:47:1 › mixed match — Human rolls, AI auto-plays, no manual control while AI acts (656ms)
+  ✓   1 [chromium] › tests/e2e/ai.spec.ts:16:1 › all-AI match plays automatically with no dialogs and zero errors (749ms)
+  ✓   3 [chromium] › tests/e2e/ai.spec.ts:114:1 › all-AI match completes — turn boundaries and a winner (3.0s)
+  ✘   4 [chromium] › tests/e2e/ai.spec.ts:159:1 › AI Speed toggle persists across reload (10.3s)
+  ✘   5 [chromium] › tests/e2e/ai.spec.ts:185:1 › AI seats survive a reload and resume — seats persist in the v2 save (10.4s)
+  -   7 [chromium] › tests/e2e/board-tiles.spec.ts:20:1 › all 28 tiles render readable, un-rotated, clipped-free names at mobile with visible labels
+  ✘   6 [chromium] › tests/e2e/ai.spec.ts:213:1 › legacy v1 save migrates losslessly and resumes as all-Human seats (10.1s)
+  ✓   8 [chromium] › tests/e2e/economy.spec.ts:11:1 › buy flow: accepting a purchase applies ownership, tile marker, and credit deduction (8.3s)
+  ✓   9 [chromium] › tests/e2e/economy.spec.ts:40:1 › rent is collected automatically; credits and the log reflect the transfer (5.9s)
+  ✓  11 [chromium] › tests/e2e/economy.spec.ts:125:1 › unaffordable rent opens the liquidation dialog; bankruptcy ends the match with a victory modal (6.3s)
+  ✓  10 [chromium] › tests/e2e/economy.spec.ts:73:1 › on-landing upgrade prompt builds an Outpost and refreshes the tile tier (19.3s)
+  ✓  12 [chromium] › tests/e2e/economy.spec.ts:172:1 › unaffordable rent: the player mortgages a property, then pays the rent (9.9s)
+  ✓  13 [chromium] › tests/e2e/graphics.spec.ts:19:1 › reduced motion defaults to Classic HUD; enhanced opt-in is inert under the kill-switch (2.3s)
+  ✓  14 [chromium] › tests/e2e/graphics.spec.ts:55:1 › toggling mid-game keeps game state — seed, credits, tokens, and log are unchanged (1.6s)
+  ✓  15 [chromium] › tests/e2e/graphics.spec.ts:91:1 › enhanced warp move fires the hyperspace streak and the backdrop is live (6.0s)
+  ✓  17 [chromium] › tests/e2e/graphics.spec.ts:153:1 › starting a new game tears the enhanced backdrop down — no runaway canvas or errors (2.1s)
+  ✓  18 [chromium] › tests/e2e/inspector.spec.ts:12:1 › clicking a tile opens the Property Inspector with the rent table (2.0s)
+  ✓  19 [chromium] › tests/e2e/inspector.spec.ts:25:1 › clicking the same tile closes the Inspector (2.1s)
+  ✓  16 [chromium] › tests/e2e/graphics.spec.ts:122:1 › earth flyby pays the Mission Grant badge — +200 CR, targeting Earth (11.9s)
+  ✓  20 [chromium] › tests/e2e/inspector.spec.ts:33:1 › clicking a different tile swaps the Inspector content (1.6s)
+  ✓  21 [chromium] › tests/e2e/inspector.spec.ts:41:1 › Escape closes the Inspector (2.0s)
+  ✓  22 [chromium] › tests/e2e/inspector.spec.ts:49:1 › non-buyable tiles show an informational reference card (1.6s)
+  ✓  24 [chromium] › tests/e2e/m3.spec.ts:13:1 › setup screen renders player cards and the three Fast-Pace Modifiers (1.1s)
+  ✓  23 [chromium] › tests/e2e/inspector.spec.ts:59:1 › owned tiles show the owner (1.7s)
+  ✓  25 [chromium] › tests/e2e/m3.spec.ts:44:1 › help is reachable from the Setup screen and closes via Escape (1.1s)
+  ✓  27 [chromium] › tests/e2e/m3.spec.ts:76:1 › Quick Start deals 2 unowned properties to each player at game start (1.2s)
+  ✓  26 [chromium] › tests/e2e/m3.spec.ts:64:1 › help is reachable from the board header (2.6s)
+  ✓  28 [chromium] › tests/e2e/m3.spec.ts:98:1 › turn handoff: banner appears with the next player's identity (2.1s)
+  ✓  29 [chromium] › tests/e2e/m3.spec.ts:110:1 › card draw presents the drawn card, then the landing settles (5.1s)
+  ✓  30 [chromium] › tests/e2e/movement.spec.ts:12:1 › setup screen transitions to the board; first roll warps through Wormhole Alpha (5.9s)
+  ✓  31 [chromium] › tests/e2e/movement.spec.ts:42:1 › wrap-around: paths crossing Earth pay +200 Mission Grant (11.9s)
+  ✓  32 [chromium] › tests/e2e/movement.spec.ts:62:1 › Wormhole Beta warp (21 → 7) crosses Earth and pays +200 (16.2s)
+  ✓  33 [chromium] › tests/e2e/movement.spec.ts:92:1 › Black Hole: trapping, trapped chip, explicit fuel escape (8.8s)
+  ✓  35 [chromium] › tests/e2e/movement.spec.ts:148:1 › no horizontal overflow and zero console/page errors across the board (1.1s)
+  ✓  36 [chromium] › tests/e2e/mute.spec.ts:11:1 › mute toggle flips state and persists across reload (2.0s)
+  ✓  37 [chromium] › tests/e2e/mute.spec.ts:38:1 › mute toggle is reachable from the playing board (2.1s)
+  ✓  34 [chromium] › tests/e2e/movement.spec.ts:116:1 › Black Hole: trapped player escapes on doubles and moves (18.2s)
+  ✘  38 [chromium] › tests/e2e/persistence.spec.ts:13:1 › reload with a saved match prompts Resume and restores the match (18.6s)
+  ✓  40 [chromium] › tests/e2e/persistence.spec.ts:65:1 › corrupt save is discarded and never blocks a fresh match (161ms)
+  ✓  41 [chromium] › tests/e2e/persistence.spec.ts:86:1 › no save on first visit — setup renders without a resume prompt (96ms)
+  -  42 [chromium] › tests/e2e/setup-touch-targets.spec.ts:42:1 › every setup-screen interactive target meets the ≥44px floor on mobile
+  ✓  43 [chromium] › tests/e2e/smoke.spec.ts:3:1 › app shell renders without console or page errors (84ms)
+  ✓  44 [mobile-chromium] › tests/e2e/ai.spec.ts:16:1 › all-AI match plays automatically with no dialogs and zero errors (340ms)
+  ✓  45 [mobile-chromium] › tests/e2e/ai.spec.ts:47:1 › mixed match — Human rolls, AI auto-plays, no manual control while AI acts (527ms)
+  ✓  46 [mobile-chromium] › tests/e2e/ai.spec.ts:114:1 › all-AI match completes — turn boundaries and a winner (1.1s)
+  ✘  39 [chromium] › tests/e2e/persistence.spec.ts:38:1 › Start new game bypasses the stale save (16.2s)
+Testing stopped early after 5 maximum allowed failures.
+  ✘  47 [mobile-chromium] › tests/e2e/ai.spec.ts:159:1 › AI Speed toggle persists across reload (5.5s)
+
+
+  1) [chromium] › tests/e2e/ai.spec.ts:159:1 › AI Speed toggle persists across reload ──────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('resume-dialog')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('resume-dialog') with timeout 10000ms
+      - waiting for getByTestId('resume-dialog')
+
+
+      173 | 	// Resume the in-progress match — the toggle state survives the reload.
+      174 | 	await page.reload();
+    > 175 | 	await expect(page.getByTestId("resume-dialog")).toBeVisible({ timeout: 10_000 });
+          | 	                                                ^
+      176 | 	await page.getByTestId("resume-confirm-button").click();
+      177 |
+      178 | 	await expect(page.getByTestId("board")).toBeVisible();
+        at /workspace/tests/e2e/ai.spec.ts:175:50
+
+    Error Context: test-results/ai-AI-Speed-toggle-persists-across-reload-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/ai-AI-Speed-toggle-persists-across-reload-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/ai-AI-Speed-toggle-persists-across-reload-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/ai.spec.ts:185:1 › AI seats survive a reload and resume — seats persist in the v2 save 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('resume-dialog')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('resume-dialog') with timeout 10000ms
+      - waiting for getByTestId('resume-dialog')
+
+
+      200 |
+      201 | 	await page.reload();
+    > 202 | 	await expect(page.getByTestId("resume-dialog")).toBeVisible({ timeout: 10_000 });
+          | 	                                                ^
+      203 | 	await page.getByTestId("resume-confirm-button").click();
+      204 |
+      205 | 	// The match resumes — board visible and still an AI-seat match.
+        at /workspace/tests/e2e/ai.spec.ts:202:50
+
+    Error Context: test-results/ai-AI-seats-survive-a-relo-17eb0-eats-persist-in-the-v2-save-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/ai-AI-seats-survive-a-relo-17eb0-eats-persist-in-the-v2-save-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/ai-AI-seats-survive-a-relo-17eb0-eats-persist-in-the-v2-save-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/ai.spec.ts:213:1 › legacy v1 save migrates losslessly and resumes as all-Human seats 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('resume-dialog')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('resume-dialog') with timeout 10000ms
+      - waiting for getByTestId('resume-dialog')
+
+
+      236 |
+      237 | 	await page.goto("/?seed=42");
+    > 238 | 	await expect(page.getByTestId("resume-dialog")).toBeVisible({ timeout: 10_000 });
+          | 	                                                ^
+      239 | 	await page.getByTestId("resume-confirm-button").click();
+      240 |
+      241 | 	// The match resumes with the legacy save — board visible, save itself re-persisted as v2.
+        at /workspace/tests/e2e/ai.spec.ts:238:50
+
+    Error Context: test-results/ai-legacy-v1-save-migrates-27dd5--resumes-as-all-Human-seats-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/ai-legacy-v1-save-migrates-27dd5--resumes-as-all-Human-seats-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/ai-legacy-v1-save-migrates-27dd5--resumes-as-all-Human-seats-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › tests/e2e/persistence.spec.ts:13:1 › reload with a saved match prompts Resume and restores the match 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('resume-dialog')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('resume-dialog') with timeout 10000ms
+      - waiting for getByTestId('resume-dialog')
+
+
+      19 |
+      20 | 	await page.reload();
+    > 21 | 	await expect(page.getByTestId("resume-dialog")).toBeVisible({ timeout: 10_000 });
+         | 	                                                ^
+      22 | 	await page.getByTestId("resume-confirm-button").click();
+      23 |
+      24 | 	// Match restored: board visible, same seed badge, same credits/round.
+        at /workspace/tests/e2e/persistence.spec.ts:21:50
+
+    Error Context: test-results/persistence-reload-with-a--fca4d-sume-and-restores-the-match-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/persistence-reload-with-a--fca4d-sume-and-restores-the-match-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/persistence-reload-with-a--fca4d-sume-and-restores-the-match-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) [chromium] › tests/e2e/persistence.spec.ts:38:1 › Start new game bypasses the stale save ──────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByTestId('resume-dialog')
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByTestId('resume-dialog') with timeout 10000ms
+      - waiting for getByTestId('resume-dialog')
+
+
+      42 |
+      43 | 	await page.reload();
+    > 44 | 	await expect(page.getByTestId("resume-dialog")).toBeVisible({ timeout: 10_000 });
+         | 	                                                ^
+      45 | 	await page.getByTestId("resume-abandon-button").click();
+      46 |
+      47 | 	// Fresh setup screen — no resume prompt, no stale board.
+        at /workspace/tests/e2e/persistence.spec.ts:44:50
+
+    Error Context: test-results/persistence-Start-new-game-bypasses-the-stale-save-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/persistence-Start-new-game-bypasses-the-stale-save-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/persistence-Start-new-game-bypasses-the-stale-save-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5 failed
+    [chromium] › tests/e2e/ai.spec.ts:159:1 › AI Speed toggle persists across reload ───────────────
+    [chromium] › tests/e2e/ai.spec.ts:185:1 › AI seats survive a reload and resume — seats persist in the v2 save 
+    [chromium] › tests/e2e/ai.spec.ts:213:1 › legacy v1 save migrates losslessly and resumes as all-Human seats 
+    [chromium] › tests/e2e/persistence.spec.ts:13:1 › reload with a saved match prompts Resume and restores the match 
+    [chromium] › tests/e2e/persistence.spec.ts:38:1 › Start new game bypasses the stale save ───────
+  1 interrupted
+    [mobile-chromium] › tests/e2e/ai.spec.ts:159:1 › AI Speed toggle persists across reload ────────
+  2 skipped
+  39 did not run
+  39 passed (2.1m)
+  1 error was not a part of any test, see above for details

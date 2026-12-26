@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T16:50:50.836Z",
+  "churn": {
+    "base": "617cf70922c53ad049428e7a44e93bb8dba7f669",
+    "head": "acf781bc6771f770288484734bf78d09f87c5066",
+    "filesChanged": 24,
+    "linesAdded": 6040,
+    "linesRemoved": 3112,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "package-lock.json",
+        "added": 3123,
+        "removed": 3105
+      },
+      {
+        "path": "src/app.css",
+        "added": 817,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 324,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 298,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 213,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/board.svelte",
+        "added": 147,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/space-tile.svelte",
+        "added": 112,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 104,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 99,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/center-hud.svelte",
+        "added": 98,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/board-tiles.spec.ts",
+        "added": 92,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/mobile-tiles.architecture.test.ts",
+        "added": 85,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup-screen.svelte",
+        "added": 75,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 74,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/geometry.test.ts",
+        "added": 69,
+        "removed": 0
+      },
+      {
+        "path": ".github/workflows/deploy.yml",
+        "added": 60,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/geometry.ts",
+        "added": 54,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/center-hud.architecture.test.ts",
+        "added": 48,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/dice-die.svelte",
+        "added": 48,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 41,
+        "removed": 5
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 45,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

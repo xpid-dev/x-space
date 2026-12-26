@@ -1,0 +1,56 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 2 (Core Economy & Upgrades) re-verified after remediation 1 across all three viewports: setup is first-screen, reload-safe, and no horizontal overflow; the 28-tile board fits inside the viewport with all tiles, corner-tile text and tokens contained at desktop/tablet/mobile; the Buy dialog opens (buy + pass), ownership chip appears, activity log grows, turn rotation works, and reduced-motion falls back to instant moves — no blocking defects; remaining items are minor polish.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Unselected player cards on the setup screen show a stray leading dot/artifact before the label (e.g. '· 2 PLAYERS', '· 3 PLAYERS') and the label sits left-shifted instead of centered like the selected card",
+      "stepsToReproduce": ["Load the app", "On the setup screen pick 3 players (or 4) so the 2-player card is unselected", "Inspect the unselected 2-player card"],
+      "expected": "Unselected cards show a clean, centered label with no stray leading dot (e.g. '2 PLAYERS')",
+      "observed": "Unselected card renders '· 2 PLAYERS' with left-shifted label styling",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-02-1-2-3-3-players-balanced-pac.png and tablet-03-1-2-3-4-4-players-every-seat.png"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Center HUD dice row shows two empty dark rounded squares with a '—' before the first roll, reading as unfinished/dead UI rather than a deliberate placeholder",
+      "stepsToReproduce": ["Load the app", "Select 4 players and start the match", "Look at the dice row in the center HUD before rolling"],
+      "expected": "An intentional placeholder (e.g. '?' / '—' hint or 'not rolled yet' affordance) inside the die squares",
+      "observed": "Two empty dark rounded squares with a dash glyph, no hint text",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-04-start-match.png, desktop and tablet '—' placeholders (same component)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Roll / End turn / New game buttons are exactly 44px tall (border-box) on the 390px viewport — the probe flags 3 undersized targets; effective tap area may slip below 44px with borders/padding",
+      "stepsToReproduce": ["Load the app at 390x844 (touch)", "Start a match", "Measure roll-button / end-turn-button / new-game-button heights"],
+      "expected": "Comfortable >=44px effective touch targets",
+      "observed": "Probe reported touch<44px=3 and 362x44 / 362x44 / 107x44 buttons; live measurement confirms 362x44 and 107x44 (exact 44px floor, probe threshold borderline)",
+      "evidence": ".harness/qa-probe/report.json (mobile step 4 undersizedTouchTargets) + .harness/qa-scratch/verify-m2.mjs output (rollBtn/endBtn 362x44)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Center play area under the HUD card is a large empty dark void (dead space) — the board+HUD fill the frame but the center reads sparse",
+      "stepsToReproduce": ["Load the app at 1440x900", "Start a 4-player match and observe the empty center void"],
+      "expected": "Center region has intentional ambient detail or a purposeful HUD/void treatment so it reads as designed",
+      "observed": "Large empty near-black expanse beneath the HUD card (desktop-04, HUD at top of center region)",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-start-match.png (desktop), and mobile center expanse"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "2-player setup card is misaligned in unselected states (stray leading dot + left-shifted label) — same component defect as the tablet-02/03 artifact; also observed on desktop",
+      "stepsToReproduce": ["Load the app", "Select 3 or 4 players", "Inspect unselected cards"],
+      "expected": "Consistent centered label and clean accent treatment on every player card",
+      "observed": "Selected card fills the width and centers its label; unselected cards show '· N PLAYERS' with offset label",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-1-2-3-3-players-balanced-pac.png, desktop-03-1-2-3-4-4-players-every-seat.png, tablet-02, tablet-03"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 verified: REV-1/QA-1 (duplicate-keyed activity log) and QA-2 (mobile corner-tile stack-up) are fixed with sound LogEntry-id contract and regression guards; remaining issues are non-blocking polish items (dead overlay-fade CSS, trapped-player liquidation path, undocumented bankruptcy creditor fallback) — no blocking defects found in the diff.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/styles/dialogs.css:3",
+      "description": "The overlay-fade motion language is still dead code: action-dialog-shell.svelte renders shadcn DialogContent without any action-dialog-overlay class, so .action-dialog-overlay and .action-dialog-overlay[data-state=closed] never match — the panel animates in/out but the overlay never fades, which the milestone spec calls out ('overlay fade + panel transition'). Unchanged from round 1.",
+      "evidence": "src/styles/dialogs.css:3 '.action-dialog-overlay { animation: dialog-overlay-in … }'; action-dialog-shell.svelte:33 passes class='action-dialog-content dialog-shell' only to DialogContent; grep for 'action-dialog-overlay' in src/ returns only CSS rules, never a component."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/game.ts (rollTrapped) + src/lib/components/hud/center-hud.svelte",
+      "description": "The spec ('If a player cannot afford rent or a fee, trigger a Liquidation / Bankruptcy state') is still implemented for rent only. A player trapped in the Black Hole who cannot afford the 150 CR fuel fee and never rolls doubles loops forever (roll → stay trapped → end turn → repeat): the only relief is the automatic 3rd-turn auto-pay (gated on affordable) and the explicit fuel button (disabled when unaffordable) — no liquidation path, no bankruptcy option. Unchanged from round 1.",
+      "evidence": "src/lib/engine/game.ts rollTrapped: auto-relief only when player.credits >= FUEL_COST; center-hud.svelte gates the fuel button on 'trapped && affordable'; board.svelte landing flow only resolves buy/upgrade/rent/unaffordable and never a trapped-fee outcome."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts selectCreditor",
+      "description": "When the landed-space owner is unavailable, the bankrupt-credit fallback credits an arbitrary active player instead of the owner of the space that produced the debt — e.g. after the liquidating player has mortgaged collateral, the creditor should remain the owner of the space that produced the debt. Hard to reach from the current UI, but the fallback is undocumented and would silently credit the wrong player if ever reached. Unchanged from round 1.",
+      "evidence": "economy.ts: 'const active = state.players.find((p) => p.id !== playerId && !p.bankrupt); return active ? active.id : null;'"
+    }
+  ]
+}

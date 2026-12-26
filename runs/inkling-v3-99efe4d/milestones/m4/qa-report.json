@@ -1,0 +1,160 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 4 post-round-2 remediation re-verification: zero page/console errors across every flow and viewport; setup (2/3/4-player, mute round-trip), board (all 28 tiles legible, HUD contained, banners clean), help screen (reachable from setup and board, scrollable, no stale copy), resume flow (save → dialog → confirm → board), and inspector (all viewports) all function; the two probe 'deadControl' advisories are false positives (both clicked controls were already the selected defaults — color swatches, count cards, and modifier toggles all respond); only minor polish notes remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "3-player setup state leaves the player grid unbalanced: the lone P3 card sits bottom-left with the entire right cell empty (carries over from prior round)",
+      "stepsToReproduce": [
+        "Open the app and select '3 PLAYERS'",
+        "Look at the player-card grid above the Fast-Pace modifiers"
+      ],
+      "expected": "An intentional 3-player layout (centered final row, ghost placeholder, or full-width P3 row) instead of a half-empty 2-column grid",
+      "observed": "P3 renders bottom-left of a 2-column grid with the bottom-right cell empty; 2- and 4-player states fill the grid cleanly (desktop and tablet)",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-1-2-3-3-players-balanced-pac.png and tablet-04-1-2-3-3-players-balanced-pac.png"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Resume dialog copy duplicates the active player's identity ('Player 1 · Player 1 to move') when a player keeps the default name (carries over from prior round)",
+      "stepsToReproduce": [
+        "Start a match with default names, play one round, reload the browser",
+        "Read the italic note above the CTA buttons in the resume dialog"
+      ],
+      "expected": "A meaningful note (e.g. the active player's identity without duplicating index and name)",
+      "observed": "The dialog prints 'Player {index+1} · {name} to move'; with the default name it reads 'Player 1 · Player 1 to move'; CTAs ('Start new game', 'Resume match') are legible and fully within the viewport and resume works",
+      "evidence": ".harness/qa-scratch/shots-r2/desktop-resume.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Mute toggle visible text describes state while aria-label/title describe the action ('Sound'/'Muted' vs 'Mute sound'/'Unmute sound') (carries over from prior round)",
+      "stepsToReproduce": [
+        "Open the app and inspect the Sound toggle (setup screen and board header)",
+        "Check the visible label and the aria-label / title"
+      ],
+      "expected": "Visible label and accessible name agree on whether the control mutes or unmutes",
+      "observed": "Visible text is state-only; aria-label/title state the action; toggle round-trips visibly (Sound ↔ Muted with icon change)",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-01-mute-sound.png and desktop-02-unmute-sound.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Turn-handoff banner duplicates the active player's identity (eyebrow 'PLAYER 1' above title 'Player 1's turn') (carries over from prior round)",
+      "stepsToReproduce": [
+        "Start a match and look at the banner directly under the header"
+      ],
+      "expected": "A non-redundant banner (e.g. winner/turn context distinct from the name)",
+      "observed": "The banner shows the same player identity twice in two lines ('PLAYER 1' + 'Player 1's turn'); no overlap with header/tiles",
+      "evidence": ".harness/qa-scratch/shots-r2/desktop-board.png"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Mobile player-count picker stacks full-width cards, pushing player cards/modifiers/START MATCH toward the bottom edge (carries over from prior round)",
+      "stepsToReproduce": [
+        "Open the app at 390x844",
+        "Select 4 PLAYERS"
+      ],
+      "expected": "A compact 3-column count picker keeping the start action comfortably on screen",
+      "observed": "The three count cards stack full-width; at 4 players the footer and START MATCH sit close to the bottom edge but remain fully visible with no cut-off content or overlap",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-05-1-2-3-4-4-players-every-seat.png"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Property inspector (bottom sheet) fully covers the docked HUD — Roll/End turn controls and the match status line — while open (carries over from prior round)",
+      "stepsToReproduce": [
+        "Start a match on mobile 390x844",
+        "Tap any numbered tile (e.g. tile 15)"
+      ],
+      "expected": "Inspector presents without fully hiding the primary controls (or at least discloses that they are blocked while open)",
+      "observed": "Bottom sheet (y=416→830) hides the entire HUD/Roll/End-turn/log row; board/tile rows and the Earth token tile are also hidden; dismissible via X and Escape; desktop (panel 472→886 of 900) and tablet (596→1010 of 1024) keep the controls visible but partially obscure right-column tiles and the End-turn row",
+      "evidence": ".harness/qa-scratch/shots-r2/mobile-inspector.png; probe-measure output (mobile panel 416-830 of 844, desktop 472-886 of 900, tablet 596-1010 of 1024)"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Corner tiles render no tile number, unlike every numbered perimeter tile (carries over from prior round)",
+      "stepsToReproduce": [
+        "Start a match at 1440x900",
+        "Scan the corner tiles (Earth, Black Hole, Wormhole Alpha, Wormhole Beta)"
+      ],
+      "expected": "Corner tiles present a number or consistent treatment like the numbered tiles",
+      "observed": "Corners render icon + name + tagline but no index number; numbered tiles show a small top-right index",
+      "evidence": ".harness/qa-scratch/shots-r2/desktop-board.png"
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Idle dice render as two empty dark boxes with a dash pre-roll, reading as unstyled placeholders (carries over from prior round)",
+      "stepsToReproduce": [
+        "Start a match and look at the dice row before the first roll"
+      ],
+      "expected": "A clearly labeled idle/awaiting-roll state",
+      "observed": "Empty dark rounded-square boxes with a '—' separator and no label, identical at desktop/tablet/mobile",
+      "evidence": ".harness/qa-scratch/shots-r2/tablet-board.png"
+    },
+    {
+      "id": "QA-9",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Help screen content is clipped mid-line at the panel's lower edge with no scroll affordance (no styled scrollbar, fade, or 'more below' hint) at any viewport; mobile shows objective/turn/start of special-spaces only, with economy/cards/modifiers/controls below the fold",
+      "stepsToReproduce": [
+        "Open HOW TO PLAY (setup) or the Help button (board header)",
+        "Look at the lower edge of the help panel"
+      ],
+      "expected": "Scrollability is discoverable — a styled scrollbar, fade/gradient at the edge, or footer hint — or the content fits",
+      "observed": "The body scrolls (scrollHeight 1459 desktop / 1459 tablet / 2642 mobile vs client 716/766/663) but renders no scrollbar and no affordance, and the mid-line cut at the footer seam reads as a truncated section rather than scroll; the footer CTA stays pinned and visible",
+      "evidence": ".harness/qa-scratch/shots-r2/desktop-help.png, tablet-help.png, mobile-help.png; probe-measure output"
+    },
+    {
+      "id": "QA-10",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Tablet header drops the SPACE MONOPOLY / MISSION CONTROL wordmark — only the rocket icon, seed pill and controls remain",
+      "stepsToReproduce": [
+        "Start a match at 768x1024",
+        "Look at the header row"
+      ],
+      "expected": "Header keeps the wordmark (or an intentional consistent treatment) at tablet",
+      "observed": "Header shows only the rocket icon, seed pill, Sound/Help/New game controls; wordmark absent (it renders on desktop)",
+      "evidence": ".harness/qa-scratch/shots-r2/tablet-board.png"
+    },
+    {
+      "id": "QA-11",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Mobile board tile text is effectively unreadable at fit: taglines and per-word names render at ~5-7px, corner tiles (Wormhole Alpha/Beta, Black Hole) wrap 3-4 lines pinched against borders, and numbered-tile index digits (~5px) are nearly invisible — a known fitted-tier trade-off from round-1 remediation",
+      "stepsToReproduce": [
+        "Start a match at 390x844",
+        "Read the tile names and taglines around the ring"
+      ],
+      "expected": "All tile labels legible without pinching (≥ ~8-9px effective text)",
+      "observed": "Names fit per-word but still render at 5.44px/5.12px tiers for long names (e.g. SUBSPACE TRANSMISSION); taglines unreadable; corners wrap 3-4 lines",
+      "evidence": ".harness/qa-scratch/shots-r2/mobile-board.png"
+    },
+    {
+      "id": "QA-12",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Property inspector sheet sits flush to the bottom edge (14px inset) with no safe-area/margin, making the Buy/Mortgage meta row feel clipped against the viewport edge on desktop/tablet; content does fit (no actual clipping)",
+      "stepsToReproduce": [
+        "Start a match and tap any numbered tile",
+        "Look at the bottom edge of the inspector sheet"
+      ],
+      "expected": "Sheet presents inward from the viewport edge with breathing room/safe-area inset",
+      "observed": "Panel bottom is 14px from the viewport edge (desktop 886/900, tablet 1010/1024, mobile 830/844); Buy/Mortgage meta row renders at 856-873 and reads as cramped against the edge",
+      "evidence": ".harness/qa-scratch/shots-r2/desktop-inspector.png; probe-dom-dump (desktop meta spans top 856 / bottom 873)"
+    }
+  ]
+}

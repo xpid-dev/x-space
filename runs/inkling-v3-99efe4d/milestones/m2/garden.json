@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-24T21:10:58.235Z",
+  "churn": {
+    "base": "acf781bc6771f770288484734bf78d09f87c5066",
+    "head": "e2e5ef8d4938abadba8ca74ab3f54c9966232187",
+    "filesChanged": 31,
+    "linesAdded": 3685,
+    "linesRemoved": 1002,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/app.css",
+        "added": 10,
+        "removed": 876
+      },
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 474,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 455,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/board.css",
+        "added": 413,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/hud.css",
+        "added": 273,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/dialogs.css",
+        "added": 257,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/board.svelte",
+        "added": 222,
+        "removed": 17
+      },
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 237,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup.css",
+        "added": 175,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 142,
+        "removed": 3
+      },
+      {
+        "path": "src/styles/tokens.css",
+        "added": 129,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/dialogs/liquidation-dialog.svelte",
+        "added": 115,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/helpers.ts",
+        "added": 99,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/dialogs/upgrade-dialog.svelte",
+        "added": 98,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/log.test.ts",
+        "added": 80,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/corner-tiles.architecture.test.ts",
+        "added": 77,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/center-hud.svelte",
+        "added": 40,
+        "removed": 21
+      },
+      {
+        "path": "src/lib/components/dialogs/buy-dialog.svelte",
+        "added": 61,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 46,
+        "removed": 14
+      },
+      {
+        "path": "src/lib/components/dialogs/victory-dialog.svelte",
+        "added": 58,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 62,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

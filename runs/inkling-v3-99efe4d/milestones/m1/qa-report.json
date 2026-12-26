@@ -1,0 +1,76 @@
+{
+  "verdict": "pass",
+  "summary": "Remediated Milestone 1 board is functionally sound across desktop/tablet/mobile: setup -> 2-4 player select -> start match -> roll -> animate -> settle all work with zero page errors and zero unscrollable overflow; only polish-level issues remain (idle dice placeholders, mobile mid-word tile-label wraps, tight edge-to-edge board margins, selection lost on reset).",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Center HUD dice zone renders as two empty rounded-square outlines with a dash between them before the first roll (a complete-feeling placeholder is missing)",
+      "stepsToReproduce": [
+        "Load the app",
+        "Select 2-4 players on the setup screen",
+        "Click START MATCH and observe the HUD before rolling"
+      ],
+      "expected": "A dice-result readout that is clearly distinguishable from a settled roll (e.g. a distinct idle placeholder with label) so the HUD does not read as unfinished on first paint",
+      "observed": "Two empty dark rounded rectangles with a '–' separator in place of dice faces (dice-die.svelte renders no pips at value 0); reads as broken/unfinished until the first roll",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-start-match.png, tablet-04-start-match.png, mobile-04-start-match.png; .harness/qa-scratch/check2.mjs (dice=['3','2'] only after roll; pips render post-roll)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Long card-space names wrap mid-word on narrow mobile tiles (e.g. 'SUBSPACE / TRANSMISS / ION', 'TRIANGULUM' bleeding toward the tile edge)",
+      "stepsToReproduce": [
+        "Load the app at 390x844",
+        "Select any player count and START MATCH",
+        "Inspect the left/right column tiles with long names (Subspace Transmission, Cosmic Anomaly, Triangulum/Pluto/Eris)"
+      ],
+      "expected": "Legible wrapping or concise typography for core space names (the brief floor explicitly lists Cosmic Anomaly and Subspace Transmission)",
+      "observed": "Names split across the tile with overflow-wrap:anywhere producing mid-word hyphen-less breaks; no clipping outside the tile (verified via live measurement), but the word-break is visible and ugly",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-04-start-match.png; live DOM measurement (.harness/qa-scratch/check4.mjs — no child/tile overflow, tiles inside viewport)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Board runs flush to the viewport edges with near-zero breathing room (~1.6px margin, ~3px strip below the bottom row) and the Earth token cluster (9.9px tokens) sits directly against the tile bottom and screen bottom",
+      "stepsToReproduce": [
+        "Load the app at 390x844",
+        "Select 4 players and START MATCH",
+        "Inspect the Earth tile and bottom row against the screen's bottom edge"
+      ],
+      "expected": "A visible margin around the board and enough clearance between the 2x2 token cluster and the tile/viewport edge so the four ships read clearly",
+      "observed": "Board spans x=0..390 (rightmost tile edge 388.2); bottom row bottom edge at y=841 of 844; Earth token grid bottom at 838 (grid 20.8x20.8, tokens 9.9px)",
+      "evidence": ".harness/qa-scratch/check3.mjs and check.mjs; .harness/qa-probe/filmstrip/mobile-04-start-match.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "New-game return does not preserve the previously selected player count (selection resets to 2-player default)",
+      "stepsToReproduce": [
+        "Load the app",
+        "Click the 4-player card ('Every seat taken')",
+        "Click START MATCH",
+        "Click the header 'New game' button"
+      ],
+      "expected": "Setup screen keeps the last-chosen player count (returning to a consistent, previously confirmed choice)",
+      "observed": "Setup screen re-renders with 2 PLAYERS pre-selected and highlighted, discarding the 4-player choice made before starting the match",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-new-game.png vs desktop-03-1-2-3-4-4-players-every-seat.png (same pattern on tablet/mobile)"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Header 'New game' button is only 32px tall (below the 44px minimum-target floor)",
+      "stepsToReproduce": [
+        "Load the app at 1440x900",
+        "Click START MATCH and inspect the header's New game button"
+      ],
+      "expected": "A primary-control height that matches the 44px touch/target floor used by the HUD Roll/End turn buttons",
+      "observed": "New game: 107.4x32px on desktop (44px on mobile/tablet)",
+      "evidence": ".harness/qa-scratch/check2.mjs, check.mjs (desktop buttons.newGame.h = 32)"
+    }
+  ]
+}

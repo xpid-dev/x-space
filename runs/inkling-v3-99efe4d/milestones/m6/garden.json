@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T12:43:24.504Z",
+  "churn": {
+    "base": "3e3fe3edac38deb144efa8953377ab9505a84eb6",
+    "head": "8312f613c8b23a966219c9b3c596d050710e5938",
+    "filesChanged": 27,
+    "linesAdded": 2533,
+    "linesRemoved": 83,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 451,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 385,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/ai.spec.ts",
+        "added": 250,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/ai-controller.svelte.ts",
+        "added": 194,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/ai-controller.test.ts",
+        "added": 131,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/save.test.ts",
+        "added": 114,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/engine/ai-blackhole-escape.test.ts",
+        "added": 102,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulate.test.ts",
+        "added": 100,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup-players.css",
+        "added": 82,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/save.ts",
+        "added": 72,
+        "removed": 7
+      },
+      {
+        "path": "src/lib/stores/ai-speed.svelte.ts",
+        "added": 77,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup-screen.svelte",
+        "added": 70,
+        "removed": 6
+      },
+      {
+        "path": "src/lib/stores/ai-speed.ts",
+        "added": 74,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai-test-helpers.ts",
+        "added": 61,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 53,
+        "removed": 6
+      },
+      {
+        "path": "scratch/debug-star.mjs",
+        "added": 35,
+        "removed": 22
+      },
+      {
+        "path": "scratch/diag-canvas.mjs",
+        "added": 34,
+        "removed": 23
+      },
+      {
+        "path": "src/lib/stores/ai-speed.test.ts",
+        "added": 45,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/graphics.css",
+        "added": 42,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup.css",
+        "added": 27,
+        "removed": 9
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 120,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

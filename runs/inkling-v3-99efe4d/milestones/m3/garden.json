@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T01:39:02.281Z",
+  "churn": {
+    "base": "e2e5ef8d4938abadba8ca74ab3f54c9966232187",
+    "head": "bdcf15032a02f470a6a9cee137a6f8d42da9a935",
+    "filesChanged": 40,
+    "linesAdded": 3628,
+    "linesRemoved": 122,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/cards.test.ts",
+        "added": 345,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 328,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/card-defs.ts",
+        "added": 279,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/modifiers.test.ts",
+        "added": 270,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 152,
+        "removed": 62
+      },
+      {
+        "path": "src/styles/help.css",
+        "added": 208,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/help-screen.svelte",
+        "added": 176,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup-players.css",
+        "added": 150,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/setup-screen.svelte",
+        "added": 138,
+        "removed": 6
+      },
+      {
+        "path": "src/styles/setup-modifiers.css",
+        "added": 141,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/m3.spec.ts",
+        "added": 139,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/game.svelte.ts",
+        "added": 119,
+        "removed": 11
+      },
+      {
+        "path": "src/lib/components/board/board.svelte",
+        "added": 116,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/components/setup-screen.architecture.test.ts",
+        "added": 111,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/banner.css",
+        "added": 109,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/player-meta.ts",
+        "added": 104,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/takeover.ts",
+        "added": 80,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/movement.ts",
+        "added": 68,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/dialogs/takeover-dialog.svelte",
+        "added": 67,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 64,
+        "removed": 2
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 78,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

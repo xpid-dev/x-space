@@ -1,0 +1,162 @@
+
+> x-space@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/workspace[39m
+
+[90mstdout[2m | src/lib/engine/simulate.test.ts[2m > [22m[2mbalance simulation — standard matches (modifiers OFF)[2m > [22m[2m30 seeded 2-player matches finish cleanly by elimination
+[22m[39m2-player: mean rounds 49.3, worst 87
+
+[90mstdout[2m | src/lib/engine/simulate.test.ts[2m > [22m[2mbalance simulation — standard matches (modifiers OFF)[2m > [22m[2m30 seeded 4-player matches finish cleanly by elimination
+[22m[39m4-player: mean rounds 79.0, worst 225
+
+ [32m✓[39m src/lib/engine/simulate.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/starfield.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+ [32m✓[39m src/lib/stores/ai-controller.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/lib/engine/cards.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/economy.test.ts [2m([22m[2m43 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/log.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/components/setup-screen.architecture.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m src/lib/engine/ai.test.ts [2m([22m[2m25 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [31m❯[39m src/lib/stores/save.test.ts [2m([22m[2m25 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 8[2mms[22m[39m
+[31m     [31m×[31m a valid payload survives the write→load cycle[39m[32m 3[2mms[22m[39m
+     [32m✓[39m a missing key loads as null[32m 0[2mms[22m[39m
+     [32m✓[39m wrong saveVersion is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m wrong state.version is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m wrong number of players is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m out-of-bounds position is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m ownership with an out-of-range index is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m ownership with out-of-range outposts is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m wrong currentPlayerIndex is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m bad log entry is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m bad rngState value is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m bad savedAt (NaN) is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m bad playerColors (wrong length) is rejected[32m 0[2mms[22m[39m
+     [32m✓[39m clearSave removes the key[32m 0[2mms[22m[39m
+[31m     [31m×[31m accepts a payload with empty view meta (legacy shape)[39m[32m 1[2mms[22m[39m
+     [32m✓[39m getState/restore reproduce the exact same draw sequence[32m 0[2mms[22m[39m
+     [32m✓[39m restored streams stay independent of each other[32m 0[2mms[22m[39m
+[31m     [31m×[31m a valid v1 fixture migrates losslessly (all seats Human)[39m[32m 0[2mms[22m[39m
+     [32m✓[39m migrateV1Payload preserves the payload end-to-end[32m 0[2mms[22m[39m
+     [32m✓[39m v1 with mismatched meta length is rejected + cleared[32m 0[2mms[22m[39m
+     [32m✓[39m v1 with corrupt state is rejected + cleared[32m 0[2mms[22m[39m
+     [32m✓[39m a corrupt v2 payload is NOT migrated as v1 (version-anchored)[32m 0[2mms[22m[39m
+     [32m✓[39m v2 with missing seats is rejected + cleared[32m 0[2mms[22m[39m
+     [32m✓[39m v2 with a wrong-length seats array is rejected + cleared[32m 0[2mms[22m[39m
+     [32m✓[39m v2 with an unknown AI profile is rejected + cleared[32m 0[2mms[22m[39m
+ [31m❯[39m src/lib/engine/game.test.ts [2m([22m[2m29 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 9[2mms[22m[39m
+[31m     [31m×[31m creates a 2-player game with everyone on Earth[39m[32m 4[2mms[22m[39m
+     [32m✓[39m creates a 2-player game[32m 0[2mms[22m[39m
+     [32m✓[39m creates a 3-player game[32m 0[2mms[22m[39m
+     [32m✓[39m creates a 4-player game[32m 0[2mms[22m[39m
+     [32m✓[39m rejects unsupported player counts[32m 0[2mms[22m[39m
+     [32m✓[39m advances two players and wraps[32m 0[2mms[22m[39m
+     [32m✓[39m advances three players and wraps[32m 0[2mms[22m[39m
+     [32m✓[39m advances four players and wraps[32m 0[2mms[22m[39m
+     [32m✓[39m rolls 2d6 and advances the active player clockwise[32m 0[2mms[22m[39m
+     [32m✓[39m wraps around from space 26 → 2 and pays Earth credits once[32m 0[2mms[22m[39m
+     [32m✓[39m pays Earth credits when landing exactly on Earth (space 0)[32m 0[2mms[22m[39m
+     [32m✓[39m never exposes the engine mutating the input state[32m 0[2mms[22m[39m
+     [32m✓[39m warps forward 14 spaces from Wormhole Alpha (7 → 21) with no Earth credit[32m 0[2mms[22m[39m
+     [32m✓[39m warps forward 14 spaces from Wormhole Beta (21 → 7) and collects +200 Earth[32m 0[2mms[22m[39m
+     [32m✓[39m the warp never re-traps: warped players stay out of the Black Hole[32m 0[2mms[22m[39m
+     [32m✓[39m traps a player that lands on 14[32m 0[2mms[22m[39m
+     [32m✓[39m stays trapped on non-doubles and grows blackHoleTurns[32m 0[2mms[22m[39m
+     [32m✓[39m releases on doubles escape and moves the player[32m 0[2mms[22m[39m
+     [32m✓[39m auto-pays fuel on the 3rd trapped turn when affordable[32m 0[2mms[22m[39m
+     [32m✓[39m stays trapped on the 3rd trapped turn when unaffordable[32m 0[2mms[22m[39m
+     [32m✓[39m pays fuel and frees the trapped active player (no movement)[32m 0[2mms[22m[39m
+     [32m✓[39m is a no-op for untrapped players[32m 0[2mms[22m[39m
+     [32m✓[39m is a no-op when the player can't afford the fuel[32m 0[2mms[22m[39m
+     [32m✓[39m never mutates the input state[32m 0[2mms[22m[39m
+     [32m✓[39m mulberry32 is deterministic[32m 0[2mms[22m[39m
+     [32m✓[39m caps the log at 12 entries[32m 0[2mms[22m[39m
+     [32m✓[39m only the active player moves[32m 0[2mms[22m[39m
+     [32m✓[39m moves exactly the active player across player rotation[32m 0[2mms[22m[39m
+     [32m✓[39m matches BOARD_SIZE for wraparound math (28 spaces)[32m 0[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/geometry.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/engine/modifiers.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/mobile-tile-fit.architecture.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/engine/ai-blackhole-escape.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/corner-tiles.architecture.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/mobile-tiles.architecture.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/star-loop.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/capabilities.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/effects.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/graphics/mode.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/center-hud.architecture.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/engine/escalation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/components/board/hud-log.architecture.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+ [32m✓[39m src/lib/stores/ai-speed.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/lib/engine/game.test.ts[2m > [22mcreateGame[2m > [22mcreates a 2-player game with everyone on Earth
+[31m[1mAssertionError[22m: expected 4 to be 3 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 3[39m
+[31m+ 4[39m
+
+[36m [2m❯[22m src/lib/engine/game.test.ts:[2m63:25[22m[39m
+    [90m 61|[39m   [35mconst[39m state [33m=[39m [34mcreateGame[39m([34m2[39m)[33m;[39m
+    [90m 62|[39m   // M3 bumps the schema: version 3 adds cards (decks/lastCard), round…
+    [90m 63|[39m   [34mexpect[39m(state[33m.[39mversion)[33m.[39m[34mtoBe[39m([34m3[39m)[33m;[39m
+    [90m   |[39m                         [31m^[39m
+    [90m 64|[39m   [34mexpect[39m(state[33m.[39mplayers)[33m.[39m[34mtoHaveLength[39m([34m2[39m)[33m;[39m
+    [90m 65|[39m   [35mfor[39m ([35mconst[39m p [35mof[39m state[33m.[39mplayers) {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/lib/stores/save.test.ts[2m > [22mwriteSave / loadSave round-trip[2m > [22ma valid payload survives the write→load cycle
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/lib/stores/save.test.ts:[2m76:22[22m[39m
+    [90m 74|[39m   [34mwriteSave[39m(payload[33m,[39m storage)[33m;[39m
+    [90m 75|[39m   [35mconst[39m loaded [33m=[39m [34mloadSave[39m(storage)[33m;[39m
+    [90m 76|[39m   [34mexpect[39m(loaded)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()[33m;[39m
+    [90m   |[39m                      [31m^[39m
+    [90m 77|[39m   [34mexpect[39m(loaded)[33m.[39m[34mtoEqual[39m(payload)[33m;[39m
+    [90m 78|[39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/lib/stores/save.test.ts[2m > [22misValidPayload[2m > [22maccepts a payload with empty view meta (legacy shape)
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/lib/stores/save.test.ts:[2m191:35[22m[39m
+    [90m189|[39m  [34mtest[39m([32m"accepts a payload with empty view meta (legacy shape)"[39m[33m,[39m () [33m=>[39m {
+    [90m190|[39m   [35mconst[39m payload [33m=[39m [34mmakePayload[39m({ playerColors[33m:[39m [][33m,[39m playerIcons[33m:[39m [] })[33m;[39m
+    [90m191|[39m   [34mexpect[39m([34misValidPayload[39m(payload))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   |[39m                                   [31m^[39m
+    [90m192|[39m  })[33m;[39m
+    [90m193|[39m })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/lib/stores/save.test.ts[2m > [22mv1 → v2 migration[2m > [22ma valid v1 fixture migrates losslessly (all seats Human)
+[31m[1mAssertionError[22m: expected null not to be null[39m
+[36m [2m❯[22m src/lib/stores/save.test.ts:[2m236:22[22m[39m
+    [90m234|[39m   storage[33m.[39m[34msetItem[39m([33mSAVE_KEY[39m[33m,[39m [33mJSON[39m[33m.[39m[34mstringify[39m(v1))[33m;[39m
+    [90m235|[39m   [35mconst[39m loaded [33m=[39m [34mloadSave[39m(storage)[33m;[39m
+    [90m236|[39m   [34mexpect[39m(loaded)[33m.[39mnot[33m.[39m[34mtoBeNull[39m()[33m;[39m
+    [90m   |[39m                      [31m^[39m
+    [90m237|[39m   [34mexpect[39m(loaded[33m?.[39msaveVersion)[33m.[39m[34mtoBe[39m([34m2[39m)[33m;[39m
+    [90m238|[39m   // No progress lost — seed, RNG counters, state and meta are preserv…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m22 passed[39m[22m[90m (24)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m282 passed[39m[22m[90m (286)[39m
+[2m   Start at [22m 02:07:10
+[2m   Duration [22m 1.21s[2m (transform 604ms, setup 0ms, import 923ms, tests 340ms, environment 4ms)[22m
+

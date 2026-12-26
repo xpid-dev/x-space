@@ -1,0 +1,105 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 3 post-remediation round 1: the blocking mobile touch-target defect (QA-1) is resolved — setup-screen targets are all >=45px and the runtime probe reports touch<44px=0 with zero page/console/overflow/blocked-click failures — and the M3 flow still verifies end-to-end (Quick Start via the switch deals to both players, turn banner shows, board settles, roll works, zero errors), but the START MATCH CTA still sits below the fold (worst on mobile), mobile board tiles still split mid-word with \"Subspace Transmission\" names clipped, and minor polish items (help-panel affordance, duplicate-color guard, 3-player grid balance, 43–32px HUD targets, sector-color legend) remain open — all classified minor.",
+  "defects": [
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "START MATCH CTA is still below the fold at 390x844 — full setup (2 cards, 3 modifiers) must be scrolled past before the primary action is reachable (start-button spans y=1254–1309 vs 844px viewport; doc scrollHeight 1472). Remediation grew the targets from ~21–35px to 45px hit boxes, which pushed the CTA further down.",
+      "stepsToReproduce": [
+        "Open the built app at 390x844 (touch emulation)",
+        "Read the Setup screen as a player starting a match"
+      ],
+      "expected": "Primary start button reachable without scrolling past the entire form (sticky CTA bar, or a form compressed so the CTA is visible)",
+      "observed": "start-button bottom edge lands at ~1309px (qa7/qa14 measurement); the How-to-play link (~y=1331) and footer are even lower. Desktop (1440x900) shows the marginal case: CTA at y=918–973, ~18px below the fold. Tablet (768x1024) is clean: CTA at y=895–949, fully above the fold.",
+      "evidence": ".harness/qa-scratch/qa7-mobile-setup.mjs output (mobile: 0 undersized targets, scrollHeight 1474, startBtn bottom 1313), .harness/qa-scratch/qa14-startpos.mjs output (desktop 973 / tablet 949 / mobile 1309), .harness/qa-probe/filmstrip/mobile-00-initial.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Board tile names still split mid-word at ~8px with no hyphenation (\"SOMBRER/O\", \"WORMHOL/E BETA\", \"WHIRLPO/OL\", \"ANDROME/DA\", \"TRIANGUL/UM\", \"TRANSMIS/SION\"), and on the two \"Subspace Transmission\" tiles (indexes 11 and 25) the \"SUBSPACE\" line is clipped entirely — only \"E / TRANSMIS / SION\" remains visible, because the 63px tile overflows/hides the taller centered content.",
+      "stepsToReproduce": [
+        "Start a match at 390x844",
+        "Read the board tiles — especially the corner/row tiles with long names"
+      ],
+      "expected": "Names break cleanly (hyphenation, soft-break, or truncation) and nothing is visually hidden — consistent with the M1 mobile-tile legibility floor",
+      "observed": "Mid-word splits confirmed via live measurement and screenshot inspection (28 tiles, no tile off-screen; 47x63px tiles, 8–8.64px type). Fresh captures in .harness/qa-scratch/shots/mobile-board-fresh.png; desktop (1440x900) names wrap at spaces cleanly (\"WORMHOLE BETA\", \"SUBSPACE TRANSMISSION\", \"TRIANGULUM\").",
+      "evidence": ".harness/qa-scratch/shots/mobile-board-fresh.png + independent visual review of every ambiguous tile; board.css mobile .tile-name override (overflow-wrap: break-word + hyphens: auto + overflow-wrap: anywhere) defeating the base rule; desktop-board-fresh.png clean"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Help panel has no visible scrollbar, fade, or edge affordance — body hard-cuts text at both the top and bottom edges while scrolled (e.g. \"…lowest player / (maintenance)…\" clipped mid-line near the pinned header, and \"…Hostile Takeover…\" cut at the boundary near the footer). 7 sections present; no mask/scrollbar/hint styling found in help.css or help-screen.svelte.",
+      "stepsToReproduce": [
+        "Open Help from the Setup screen (HOW TO PLAY) or the board header",
+        "Scroll the panel body — content continues below the fold with no indication"
+      ],
+      "expected": "A visible scroll affordance (styled scrollbar, fade mask, scroll-hint) so users can tell the body scrolls and how much content continues",
+      "observed": "help-body (scrollHeight 1413 vs clientHeight 716 desktop; 2264 vs 663 mobile) overflows with no scrollbar styling, no maskImage, no hint; first visible line is sliced mid-glyph at top edge and content is cut at the bottom edge; header/footer stay pinned (good) but sit flush against hard-clipped content.",
+      "evidence": ".harness/qa-scratch/qa10-help.mjs output (desktop body 702x717, scrollHeight 1413, overflowY=auto, hasMaskImage=none, scrollbarWidth=auto) + .harness/qa-scratch/shots/help-1440-scrolled.png and help-390-scrolled.png + independent visual review"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Modifier rows are not clickable — clicking the row's icon/text area leaves data-state='unchecked'; only the switch toggle flips state (same for the 3 modifier rows; row box 328.8x66.3px on mobile).",
+      "stepsToReproduce": [
+        "On the Setup screen, click the 'Quick Start' row text or icon area"
+      ],
+      "expected": "Clicking anywhere on the row (or a hover affordance) toggles the switch",
+      "observed": "Row click leaves the quickstart-toggle at unchecked; only the switch itself toggles (verified on desktop and mobile).",
+      "evidence": ".harness/qa-scratch/qa8-checks.mjs output (before: unchecked -> row click -> unchecked) and .harness/qa-scratch/qa4.mjs output (row click -> unchecked; switch click -> checked)"
+    },
+    {
+      "id": "QA-6",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "No duplicate-color/icon guard — players can end up with identical colors (P1 re-selected to yellow while P2 is already yellow; P1 re-selected to green while another seat holds green) and no warning, badge, or conflict state appears anywhere.",
+      "stepsToReproduce": [
+        "Select 2+ players, then pick the same color or icon for two players"
+      ],
+      "expected": "Pickers prevent or warn about collisions, or at least do not silently allow indistinguishable identities",
+      "observed": "P1 swatch selected yellow (data-state/aria-pressed=true) duplicating P2; P1 swatch selected green duplicating the seat holding green — no indicator (no conflict/duplicate/warn/unavailable code found in src/). Selected-swatch highlight itself (white ring + glow) renders clearly.",
+      "evidence": ".harness/qa-scratch/qa9b-dup.mjs output (slot 0/1 selected indices; dup pick left aria-pressed=true, no conflict text), desktop-05/06 + tablet-05/06 + mobile-05/06 filmstrip shots"
+    },
+    {
+      "id": "QA-7",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "3-player selection leaves the P3 card in the left column of a hard-coded 2-column grid with the entire right cell empty (~250px blank on tablet; blank right half on desktop).",
+      "stepsToReproduce": [
+        "On the Setup screen, select 3 players"
+      ],
+      "expected": "The 3-card grid is balanced (full-width/centered/span behavior for the odd card)",
+      "observed": "tablet-02: P3 card left-anchored, right cell empty, P3 ~250px; desktop-02: same gap left of the full-width FAST-PACE MODIFIERS section. 4-player grid is a clean 2x2 on both viewports; mobile stacks cards full-width and is fine.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-1-2-3-3-players-balanced-pac.png and tablet-02 + independent visual review of both"
+    },
+    {
+      "id": "QA-8",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "No legend for the two tile color semantics (sector-type bar vs owner chip/tile border) — multi-hue bars can be misread as ownership, and neither the board nor the Help screen explains the difference.",
+      "stepsToReproduce": [
+        "Start a Quick Start game at game start and read the tiles"
+      ],
+      "expected": "A legend or help note clarifies that the bar is category color and the chip/border is ownership",
+      "observed": "grep -ri \"legend|sector|category\" src/ docs/ returns nothing; the Help screen covers objective/economy/cards/modifiers/controls but never the bar-vs-chip color semantics.",
+      "evidence": ".harness/qa-scratch/shots/desktop-board-fresh.png + grep output"
+    },
+    {
+      "id": "QA-9",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "In-game HUD buttons are under the 44px floor: desktop Help 71x32 and New game 106x32 (hud.css min-height: 32px), and Roll/End turn/Help/New game are ~43px on both mobile and desktop (just under the 44px floor).",
+      "stepsToReproduce": [
+        "Start a match on desktop or mobile and inspect the HUD control sizes"
+      ],
+      "expected": "Every interactive target meets the >=44px touch-target floor",
+      "observed": "desktop: Help 71x32, New game 106x32, Roll 390x43, End turn 108x43. Mobile: Roll 358x43, End turn 358x43, Help 71x43, New game 106x43 (sub-pixel rounding; ~43px, i.e. 1px under). No blocked clicks; targets are reachable and functional.",
+      "evidence": ".harness/qa-scratch/qa12-hud.mjs and qa6.mjs output (43px mobile / 32px desktop)"
+    }
+  ]
+}

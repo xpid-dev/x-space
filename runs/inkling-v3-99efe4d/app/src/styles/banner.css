@@ -1,0 +1,109 @@
+/* ===== Turn-handoff banner — reserved inline strip (never overlaps tiles) ==== */
+
+.turn-banner-wrap {
+	flex: none;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	overflow: hidden;
+	max-height: 0;
+	opacity: 0;
+	pointer-events: none;
+	transition:
+		max-height 0.32s cubic-bezier(0.22, 0.9, 0.3, 1),
+		opacity 0.24s ease;
+}
+
+.turn-banner-wrap[data-showing="true"] {
+	max-height: 4.4rem;
+	opacity: 1;
+}
+
+.turn-banner-wrap[data-leaving="true"] {
+	max-height: 0;
+	opacity: 0;
+	transition:
+		max-height 0.26s ease,
+		opacity 0.22s ease;
+}
+
+.turn-banner {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	margin: 0.35rem 0.5rem;
+	padding: 0.45rem 0.95rem 0.45rem 0.5rem;
+	border-radius: 999px;
+	background: oklch(0.2 0.035 260 / 0.88);
+	border: 1px solid oklch(0.4 0.05 250 / 0.6);
+	box-shadow:
+		0 14px 38px -12px rgba(0, 0, 0, 0.65),
+		0 0 22px -8px rgba(125, 211, 252, 0.4);
+	backdrop-filter: blur(10px);
+	max-width: min(94vw, 34rem);
+}
+
+.turn-banner-dot {
+	--banner-color: #22d3ee;
+	flex: none;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 999px;
+	background: var(--banner-color);
+	color: #07131c;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-shadow: 0 0 14px var(--banner-color);
+}
+
+.turn-banner-text {
+	display: flex;
+	flex-direction: column;
+	line-height: 1.15;
+	text-align: left;
+	min-width: 0;
+}
+
+.turn-banner-label {
+	margin: 0;
+	font-size: 0.56rem;
+	font-weight: 800;
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	color: oklch(0.66 0.055 230);
+}
+
+.turn-banner-name {
+	margin: 0;
+	font-size: 0.82rem;
+	font-weight: 800;
+	color: oklch(0.94 0.015 240);
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 16rem;
+}
+
+.turn-banner-round {
+	flex: none;
+	font-size: 0.62rem;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: oklch(0.78 0.1 220);
+	background: oklch(0.26 0.05 255 / 0.8);
+	border: 1px solid oklch(0.36 0.05 250 / 0.6);
+	padding: 0.3rem 0.6rem;
+	border-radius: 999px;
+}
+
+@media (max-width: 420px) {
+	.turn-banner {
+		gap: 0.4rem;
+		padding: 0.35rem 0.7rem 0.35rem 0.35rem;
+		margin: 0.3rem 0.3rem;
+	}
+	.turn-banner-name { font-size: 0.74rem; max-width: 8.5rem; }
+}

@@ -1,0 +1,356 @@
+/* ===== Action dialogs ==== */
+
+.action-dialog-overlay {
+	animation: dialog-overlay-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.action-dialog-content {
+	animation: dialog-content-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.action-dialog-overlay[data-state="closed"] {
+	animation: dialog-overlay-out 0.18s ease-in both;
+}
+
+.action-dialog-content[data-state="closed"] {
+	animation: dialog-content-out 0.22s ease-in both;
+}
+
+@keyframes dialog-overlay-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes dialog-overlay-out {
+	from { opacity: 1; }
+	to { opacity: 0; }
+}
+
+@keyframes dialog-content-in {
+	from { opacity: 0; scale: 0.93; filter: blur(6px); }
+	to { opacity: 1; scale: 1; filter: blur(0); }
+}
+
+@keyframes dialog-content-out {
+	from { opacity: 1; scale: 1; filter: blur(0); }
+	to { opacity: 0; scale: 0.95; filter: blur(4px); }
+}
+
+/* ===== Dialog surfaces (shared) ==== */
+
+.hud-winner-chip {
+	border-color: oklch(0.55 0.18 220 / 0.55);
+	background: oklch(0.24 0.09 220 / 0.72);
+	color: #7dd3fc;
+}
+
+.hud-bankrupt-chip {
+	border-color: oklch(0.55 0.18 32 / 0.55);
+	background: oklch(0.22 0.09 25 / 0.72);
+	color: #fda4af;
+}
+
+.dialog-shell {
+	border-radius: 1.05rem;
+	border: 1px solid oklch(0.38 0.05 255 / 0.7);
+	background:
+		linear-gradient(165deg, oklch(0.24 0.04 262 / 0.97), oklch(0.13 0.025 265 / 0.98));
+	box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.85), 0 0 60px -20px rgba(56, 189, 248, 0.2), inset 0 1px 0 oklch(0.36 0.04 258 / 0.5);
+	backdrop-filter: blur(18px);
+	max-height: min(32rem, 88dvh);
+	overflow-y: auto;
+}
+
+.dialog-eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.6rem;
+	letter-spacing: 0.24em;
+	text-transform: uppercase;
+	color: oklch(0.74 0.1 220);
+	font-weight: 700;
+}
+
+.dialog-title {
+	margin: 0;
+	font-size: 1.35rem;
+	font-weight: 800;
+	letter-spacing: -0.015em;
+	line-height: 1.15;
+}
+
+.dialog-subtitle {
+	margin: 0;
+	font-size: 0.78rem;
+	line-height: 1.5;
+	color: oklch(0.72 0.03 240);
+}
+
+.dialog-stat-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.65rem;
+	border-radius: 0.6rem;
+	border: 1px solid oklch(0.32 0.04 255 / 0.6);
+	background: oklch(0.17 0.025 262 / 0.6);
+	font-size: 0.72rem;
+	color: oklch(0.72 0.03 240);
+}
+
+.dialog-stat-row strong { color: oklch(0.95 0.012 240); font-weight: 700; }
+
+.dialog-stat-label { color: oklch(0.62 0.03 240); font-size: 0.72rem; font-weight: 600; }
+
+.dialog-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	justify-content: flex-end;
+}
+
+.dialog-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	min-height: 44px;
+	padding: 0.5rem 1.05rem;
+	border-radius: 0.6rem;
+	font-size: 0.78rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	cursor: pointer;
+	transition: transform 0.12s ease, filter 0.12s ease, opacity 0.12s ease;
+}
+
+.dialog-btn:active:not(:disabled) { transform: scale(0.97); }
+
+.dialog-btn:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.dialog-btn-primary {
+	background: linear-gradient(180deg, #38bdf8, #0284c7);
+	color: #07131c;
+	border: 1px solid oklch(0.78 0.18 225 / 0.7);
+	box-shadow: 0 6px 22px -6px rgba(56, 189, 248, 0.6);
+}
+
+.dialog-btn-secondary {
+	background: oklch(0.22 0.03 260 / 0.85);
+	color: oklch(0.85 0.02 245);
+	border: 1px solid oklch(0.34 0.035 255 / 0.7);
+}
+
+.dialog-btn-danger {
+	background: linear-gradient(180deg, #f43f5e, #be123c);
+	color: #fff1f2;
+	border: 1px solid oklch(0.7 0.18 25 / 0.65);
+	box-shadow: 0 6px 22px -6px rgba(244, 63, 94, 0.55);
+}
+
+.dialog-btn-ghost {
+	background: transparent;
+	color: oklch(0.68 0.03 240);
+	border: 1px solid transparent;
+}
+
+.dialog-btn-ghost:hover:not(:disabled) { color: oklch(0.9 0.03 240); background: oklch(0.24 0.03 260 / 0.6); }
+
+.dialog-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	max-height: 11rem;
+	overflow-y: auto;
+	padding-right: 0.15rem;
+}
+
+.dialog-list-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+	padding: 0.45rem 0.55rem;
+	border-radius: 0.55rem;
+	border: 1px solid oklch(0.3 0.03 255 / 0.6);
+	background: oklch(0.16 0.025 262 / 0.7);
+	font-size: 0.72rem;
+}
+
+.dialog-list-item-name { font-weight: 700; color: oklch(0.9 0.012 240); }
+
+.dialog-list-item-meta { font-size: 0.64rem; color: oklch(0.62 0.03 240); }
+
+.dialog-empty-note {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.7rem;
+	color: oklch(0.62 0.03 240);
+	margin: 0;
+}
+
+.dialog-list-item-text { display: flex; flex-direction: column; gap: 0.12rem; }
+
+.dialog-list-item-actions { display: flex; gap: 0.35rem; align-items: center; flex-shrink: 0; }
+
+.dialog-btn-sm { min-height: 32px; padding: 0.35rem 0.55rem; font-size: 0.64rem; }
+
+/* Victory modal */
+.victory-shell {
+	text-align: center;
+	gap: 0.9rem;
+	padding: clamp(1.4rem, 4vw, 2.4rem);
+}
+
+.victory-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	padding: 0.4rem 0.85rem;
+	border-radius: 999px;
+	border: 1px solid oklch(0.6 0.16 80 / 0.6);
+	background: oklch(0.2 0.09 70 / 0.7);
+	color: #fde68a;
+	font-size: 0.68rem;
+	font-weight: 800;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+}
+
+.victory-name {
+	font-size: clamp(1.8rem, 6vw, 2.6rem);
+	font-weight: 900;
+	letter-spacing: -0.02em;
+	line-height: 1.05;
+	margin: 0;
+}
+
+.victory-stats {
+	display: flex;
+	justify-content: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.victory-stat {
+	min-width: 6rem;
+	padding: 0.5rem 0.8rem;
+	border-radius: 0.6rem;
+	border: 1px solid oklch(0.3 0.03 255 / 0.6);
+	background: oklch(0.17 0.025 262 / 0.6);
+}
+
+.victory-stat strong { display: block; font-size: 1.05rem; font-weight: 800; color: oklch(0.95 0.012 240); }
+
+.victory-stat span { font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: oklch(0.62 0.03 240); }
+
+.victory-buttons { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
+
+@media (max-width: 560px) {
+	.victory-name { font-size: 1.55rem; }
+	.victory-shell { gap: 0.65rem; padding: 1.1rem; }
+}
+
+/* ===== Cosmic Anomaly / Subspace Transmission card dialog ==== */
+
+.card-dialog {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.65rem;
+	text-align: center;
+	padding: 0.35rem 0.25rem 0.1rem;
+}
+
+.card-icon-disc {
+	width: 5.1rem;
+	height: 5.1rem;
+	border-radius: 1.1rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(150deg, oklch(0.3 0.12 292), oklch(0.17 0.08 330 / 0.9));
+	border: 1px solid oklch(0.55 0.13 300 / 0.5);
+	box-shadow:
+		0 0 30px -6px oklch(0.7 0.18 300 / 0.5),
+		inset 0 1px 0 rgba(255, 255, 255, 0.16);
+	color: #f0abfc;
+}
+
+.card-dialog[data-deck="transmission"] .card-icon-disc {
+	background: linear-gradient(150deg, oklch(0.26 0.1 210), oklch(0.15 0.07 240 / 0.9));
+	border-color: oklch(0.55 0.13 210 / 0.5);
+	box-shadow:
+		0 0 30px -6px oklch(0.7 0.16 210 / 0.5),
+		inset 0 1px 0 rgba(255, 255, 255, 0.16);
+	color: #67e8f9;
+}
+
+.card-effect-summary {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 700;
+	color: oklch(0.93 0.02 245);
+	line-height: 1.4;
+	letter-spacing: 0.01em;
+	max-width: 18rem;
+}
+
+.card-flavor {
+	margin: 0;
+	font-size: 0.76rem;
+	color: oklch(0.66 0.03 245);
+	line-height: 1.45;
+	max-width: 19rem;
+}
+
+
+/* ===== Resume dialog ===== */
+
+.resume-shell { display: flex; flex-direction: column; gap: 0.9rem; padding: 0.35rem 0.25rem 0.15rem; }
+
+.resume-meta {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.45rem;
+	justify-content: center;
+}
+
+.resume-stat {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.74rem;
+	font-weight: 600;
+	color: oklch(0.88 0.02 250);
+	padding: 0.32rem 0.62rem;
+	border-radius: 999px;
+	background: oklch(0.2 0.03 260 / 0.7);
+	border: 1px solid oklch(0.32 0.04 255 / 0.6);
+}
+
+.resume-stat--muted { color: oklch(0.68 0.02 250); }
+
+.resume-note {
+	margin: 0;
+	text-align: center;
+	font-size: 0.76rem;
+	color: oklch(0.7 0.02 245);
+	font-style: italic;
+}
+
+.resume-buttons {
+	display: flex;
+	align-items: stretch;
+	justify-content: center;
+	gap: 0.6rem;
+}
+
+@media (max-width: 420px) {
+	.resume-buttons { flex-direction: column; }
+}

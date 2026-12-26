@@ -1,0 +1,9 @@
+{
+  "probes": [
+    {
+      "name": "runtime",
+      "exitCode": 0,
+      "durationSeconds": 21
+    }
+  ]
+}

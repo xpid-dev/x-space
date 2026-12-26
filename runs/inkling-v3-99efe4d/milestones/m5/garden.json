@@ -1,0 +1,95 @@
+{
+  "generatedAt": "2026-12-25T07:19:23.532Z",
+  "churn": {
+    "base": "e0ae5bb2c198d7eb2b7b1e9d912fa36d8127acb7",
+    "head": "e0ae5bb2c198d7eb2b7b1e9d912fa36d8127acb7",
+    "filesChanged": 9,
+    "linesAdded": 118,
+    "linesRemoved": 16,
+    "binaryFiles": 0,
+    "untracked": [
+      "scratch/",
+      "src/lib/components/board/effects.test.ts",
+      "src/lib/components/board/effects.ts",
+      "src/lib/components/board/starfield.svelte",
+      "src/lib/components/graphics-toggle.svelte",
+      "src/lib/graphics/",
+      "src/lib/stores/graphics.svelte.ts",
+      "src/styles/graphics.css",
+      "tests/e2e/graphics.spec.ts"
+    ],
+    "topFiles": [
+      {
+        "path": "src/lib/components/board/mover.ts",
+        "added": 51,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/components/board/board.svelte",
+        "added": 34,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/setup-screen.architecture.test.ts",
+        "added": 16,
+        "removed": 0
+      },
+      {
+        "path": "src/styles/setup.css",
+        "added": 6,
+        "removed": 3
+      },
+      {
+        "path": "src/lib/components/setup-screen.svelte",
+        "added": 3,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/board/read-app-css.ts",
+        "added": 3,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/help-screen.svelte",
+        "added": 2,
+        "removed": 1
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 2,
+        "removed": 0
+      },
+      {
+        "path": "src/app.css",
+        "added": 1,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 102,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

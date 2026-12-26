@@ -1,0 +1,70 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 3 re-audit after remediation round 1: the QA-1 touch-target floor is genuinely fixed and verified (setup-screen architecture test + mobile-chromium e2e measurement both pass; 153 unit tests green), decks/modifiers/help faithfully implement the spec with honest, deterministic tests, and no blocking defects remain — 8 non-blocking suggestions stand, including the persisted stale victory copy, the un-reset Escape Thrusters on bankruptcy, the circular economy↔takeover import, the dead cards.ts re-export, the help-overlay focus gap, the inherited End-Turn-during-animation race (now load-bearing for the card flow), the stray Enter-to-start foot-gun, and the two unaddressed minor mobile QA items (CTA below the fold / help-panel scroll affordance).",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/board/center-hud.svelte:25",
+      "description": "End Turn is enabled while the mover is still animating — canEndTurn only checks controlsLocked, not settling/animatingPlayerId. If a player ends the turn mid-animation, the settle effect fires on animation end (settled transition) and resolves the previous mover's landing against the NEW currentPlayerIndex: an unowned landing opens Buy for the wrong player, an opponent's property auto-pays rent to the new player's wrong position (payRent targets the new active player), and a hostile-takeover offer would target the wrong player — the M3 card-dialog flow inherits the same race (post-settle card dialog attributes to the mover while the next player holds the screen).",
+      "evidence": "center-hud.svelte:25 canEndTurn = !controlsLocked && ... (no settling/animatingPlayerId gate); board.svelte settle effect reads gameStore.currentPlayerIndex at settle time and calls settleLanding(); store settleLanding (game.svelte.ts:177) derives the active player via state.currentPlayerIndex and auto-pays rent in the rent branch. Inherited from M1/M2 (also rated suggestion in round 1), but M3's card dialog + hotseat handoff make it load-bearing."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/dialogs/victory-dialog.svelte:28",
+      "description": "The victory dialog always describes the win as 'Only one survivor remains across the board.' That is accurate for bankruptcy wins but false when the match ends via the Turn Limit modifier (multiple active players remain; the winner is the highest net-worth player). The Help screen correctly describes the turn-limit rule, so only the payoff screen copy is stale.",
+      "evidence": "description=\"Only one survivor remains across the board.\" (victory-dialog.svelte:28) vs the Turn Limit rule in docs/4-milestone-twists.md and src/lib/engine/game.ts endTurn (winner chosen by net worth when round > TURN_LIMIT_ROUNDS)."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:414",
+      "description": "declareBankruptcy never clears the bankrupt player's held Escape Thrusters (escapeThrusters is left at whatever it was). cards.ts and the M3 handoff both document the invariant as 'lost if the holder goes bankrupt' — it is neither enforced nor written in the bankruptcy transition. Behaviorally unusable (bankrupt players cannot use thrusters and the match is over), but the documented invariant is unmet and no test pins it.",
+      "evidence": "economy.ts:414: return { ...p, bankrupt: true, credits: 0, inBlackHole: false, blackHoleTurns: 0 }; (no escapeThrusters reset); cards.ts:13: 'it grants a free Black Hole exit to the holder and is removed from the cycle permanently (lost if the holder goes bankrupt)'; .harness/handoff.md: 'Escape Thrusters never discarded (held permanently; lost only on bankruptcy)'."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/economy.ts:460",
+      "description": "Circular module import: economy.ts re-exports netWorth/TAKEOVER_MULTIPLIER/takeoverPrice/takeoverProperty from ./takeover, while takeover.ts imports buyPrice/isBuyable/outpostCost/starbaseCost/withLog from ./economy. It evaluates cleanly today (no top-level value dependency; function declarations hoist), but it blurs the module boundary and makes future refactors fragile.",
+      "evidence": "economy.ts:460: export { netWorth, TAKEOVER_MULTIPLIER, takeoverPrice, takeoverProperty } from \"./takeover\"; takeover.ts:11: import { buyPrice, isBuyable, outpostCost, starbaseCost, withLog } from \"./economy\";"
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/cards.ts:328",
+      "description": "Dead re-export: cards.ts re-exports BOARD and BOARD_INDEX_MAP under an 'Internal' section with no consumer — grep of src/ and tests/ shows no import of BOARD/BOARD_INDEX_MAP from ./cards anywhere. Either delete it or document what consumes it.",
+      "evidence": "cards.ts:326-328: '/* ── Internal ── */ export { BOARD, BOARD_INDEX_MAP };' (no matching consumer in src/ or tests/)"
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/components/help-screen.svelte:50",
+      "description": "The Help overlay renders role='dialog' aria-modal='true' tabindex='-1' but never focuses on open and has no focus trap — keyboard focus is left behind in the board/dialog while a modal trap is in effect. Escape and click-outside work, but an initial focus (on the close button or the panel) and a return-focus-on-close would make it genuinely modal for keyboard users.",
+      "evidence": "help-screen.svelte:45-50: <div class=\"help-overlay\" role=\"dialog\" aria-modal=\"true\" tabindex=\"-1\" onclick=... onkeydown=...> with no focus handling anywhere in the file; the component uses <svelte:window onkeydown> for Escape and no focus management effect."
+    },
+    {
+      "id": "REV-7",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/setup-screen.svelte:54",
+      "description": "The window-level Enter handler starts the match for any non-input target — including buttons with focus (a color swatch, an icon swatch, a count card, a modifier switch). Pressing Enter while interacting with a setup control both toggles it (the button's own click fires) and starts the match, so a fast typist can kick off a match while adjusting identities. Guarding against interactive non-input elements (and/or any clickable target) would keep the shortcut to blank areas and inputs.",
+      "evidence": "setup-screen.svelte:54: if (event.key === \"Enter\" && !(event.target instanceof HTMLInputElement)) startMatch(); — no exclusion for buttons/links."
+    },
+    {
+      "id": "REV-8",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": ".harness/qa-report.json QA-2 / QA-4",
+      "description": "Two minor mobile QA items from the M3 report remain unaddressed after round 1 (only the blocking QA-1 floor was fixed): the START MATCH CTA still sits below the fold on 390x844 (now likely worse — the 44px floor enlarged the form), and the Help panel has no visible scroll affordance (no scrollbar styling, fade mask or scroll-hint; sections 4-7 cut off mid-line at the top edge when scrolled). Both were minor, but the CTA is the primary action of the first screen.",
+      "evidence": ".harness/qa-report.json: QA-2 observed start-button bottom ~1210px vs 844px viewport (doc scrollHeight=1360); QA-4 observed no scrollbar styling in help.css (.help-body has no scrollbar/mask/hint rules) and scrolled body text cut mid-line. Not regression-blocking, but both affect the first-screen UX."
+    }
+  ]
+}

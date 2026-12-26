@@ -1,0 +1,27 @@
+ scratch/debug-star.mjs                             |  40 +++++
+ scratch/diag-canvas.mjs                            |  34 ++++
+ src/app.css                                        |   1 +
+ src/lib/components/board/board.svelte              |  35 +++-
+ src/lib/components/board/effects.test.ts           |  81 +++++++++
+ src/lib/components/board/effects.ts                | 153 ++++++++++++++++
+ src/lib/components/board/mover.ts                  |  61 +++++--
+ src/lib/components/board/read-app-css.ts           |   3 +
+ src/lib/components/board/starfield.svelte          | 196 +++++++++++++++++++++
+ src/lib/components/graphics-toggle.svelte          |  41 +++++
+ src/lib/components/help-screen.svelte              |   3 +-
+ .../components/setup-screen.architecture.test.ts   |  16 ++
+ src/lib/components/setup-screen.svelte             |   4 +-
+ src/lib/graphics/capabilities.test.ts              |  70 ++++++++
+ src/lib/graphics/capabilities.ts                   |  93 ++++++++++
+ src/lib/graphics/mode.test.ts                      |  59 +++++++
+ src/lib/graphics/mode.ts                           |  78 ++++++++
+ src/lib/graphics/star-loop.test.ts                 | 161 +++++++++++++++++
+ src/lib/graphics/star-loop.ts                      | 111 ++++++++++++
+ src/lib/graphics/starfield.test.ts                 |  81 +++++++++
+ src/lib/graphics/starfield.ts                      | 118 +++++++++++++
+ src/lib/stores/graphics.svelte.ts                  |  80 +++++++++
+ src/routes/+page.svelte                            |   2 +
+ src/styles/graphics.css                            | 176 ++++++++++++++++++
+ src/styles/setup.css                               |   9 +-
+ tests/e2e/graphics.spec.ts                         | 157 +++++++++++++++++
+ 26 files changed, 1847 insertions(+), 16 deletions(-)

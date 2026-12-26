@@ -1,0 +1,54 @@
+{
+  "verdict": "approve",
+  "summary": "Round-2 re-audit: the blocking REV-1/QA-1 livelock is fixed — the controller self-schedules one action per tick with no synchronous state reads, the +page effect re-arms only on phase/seat-kind boundaries, a per-turn action cap backstops the loop, and the round-1 remediation (rev-9 unaffordable Black Hole bail-out) is verified by new unit + e2e coverage; the all-AI and mixed turn-completion criteria in the e2e suite are now race-free via MutationObserver instrumentation. Unit tests (286/286), architecture boundaries, ratchet, and lint (0 warnings) are green; sims for seeds 7/13/19 finish cleanly with a winner and no stall. No blocking findings remain — the outstanding items are doc/defensive/test-hygiene suggestions.",
+  "findings": [
+    {
+      "id": "REV-1",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/ai.ts:180-185",
+      "description": "The decision-tree doc comment ('Fuel-escape moves (roll 0) settle instantly — no dialog, straight to end turn') and the anchored roll-0 branch contradict the actual flow in both settleAiTurn (ai.ts:431-451) and the view controller (ai-controller.svelte.ts:128-132): after a payFuel transition, the engine forges a NEW synthetic roll-0 lastMove, the memory stays anchored to the stale trapped move, isAnchored goes false, the memory resets to fresh, and the AI re-rolls on the same turn — which mirrors the human flow (free player rolls again) but means the roll-0/endTurn branch is only reachable with a crafted anchored state (as in the unit test), never from the app's own sequence. Either anchor the memory to the post-fuel roll-0 move and end the turn immediately, or update the comment and tests to document the re-roll behavior.",
+      "evidence": "ai.ts decideAiAction: `if (move.roll === 0) return { type: \"endTurn\" }` guarded by `isAnchored` — only reachable with an anchored roll-0 move; settleAiTurn never re-anchors after payFuel (switch has no payFuel case → default), and ai-controller.svelte.ts 'payFuel' case also never re-anchors (no anchorAiMemory call) — so the next tick schedules a fresh memory and rolls."
+    },
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/engine/ai.ts:431-451 (settleAiTurn loop)",
+      "description": "settleAiTurn has no rejection handling for its write transitions (buy/upgrade/takeover/thrusters/payFuel/sellUpgrades/mortgage/bankrupt): if the engine rejects an action (no state change), the memory is left unchanged and the same action repeats until the 64-iteration diagnostic guard trips and the turn reports guardTripped=true — a stall, not a clean bail-out. This is unreachable in practice (decideAiAction gates every write to conditions that guarantee engine success), but the view-layer controller handles the same case explicitly via #endInvalid/#dispatch, and the asymmetry between the two is undocumented. Add rejection-aware memory updates or a clean endTurn bail-out for parity with the controller.",
+      "evidence": "settleAiTurn switch only records declines for skipBuy/skipUpgrade/skipTakeover/settle — buy/upgrade/takeover/thrusters/payFuel/sellUpgrades/mortgage fall through to `default: break;` with no state-change verification, so a rejected transition loops to the guard (guardTripped=true at 64 iterations)."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": "src/lib/engine/ai.ts:427 + src/lib/engine/simulate.ts:113 + src/lib/stores/ai-controller.svelte.ts:40",
+      "description": "Guard-constant drift persists: settleAiTurn documents/defaults 64 iterations (ai.ts:427, comment at ~394-409), the sim passes 96 explicitly (simulate.ts:113), and the controller defines a third constant MAX_TURN_ACTIONS=96. Consolidate into one shared constant (or one default) with the two callers reading it — the comment trail remains ambiguous about which bound governs the AI turn.",
+      "evidence": "ai.ts: 'The 64-iteration guard' doc + `maxIterations = 64` default; simulate.ts: `settleAiTurn(..., 96)`; ai-controller.svelte.ts: `const MAX_TURN_ACTIONS = 96`."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts (missing New-Game-mid-AI-turn case)",
+      "description": "The round-1 New-Game-mid-AI-turn finding (REV-4) is still uncovered: no e2e (or unit) exercises starting a New Game while an AI turn is in flight and asserting the controller halts with zero console/page errors. The implementation is correct by construction (phase effect → aiController.stop() → generation bump → pending timer self-invalidates; the ai-controller.test.ts afterEach also stops the controller), but a regression would slip through the suite. Add one test asserting that New Game mid-AI-turn stops the loop and produces no errors.",
+      "evidence": "No 'new-game' + AI path in tests/e2e/ai.spec.ts; the only New Game click in the e2e suite is in graphics.spec.ts (backdrop teardown). Cleanup verified statically: +page.svelte effect reads (phase, activeSeatKind) and calls aiController.stop(); the generation guard in ai-controller.svelte.ts self-invalidates a pending timer after stop()."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts:78-82 (mixed test dialog dismissal)",
+      "description": "The mixed test dismisses only a visible buy dialog before handing off; any other landing dialog (card dialog, upgrade dialog, takeover/liquidation) would stall the test by leaving end-turn disabled rather than dismissing gracefully — the shared helper dismissOnLandingDialogs covers buy/upgrade/card. For the pinned seed 19 the human's first roll resolves to an unowned galaxy buy (replay: move.to=3, decision=buy, lastCard=null), so no dialog leak exists today, but the asymmetric coverage is a silent-hang risk on future seed/modifier changes — use dismissOnLandingDialogs (or assert buy-dialog only with seed-19 diagnostics).",
+      "evidence": "ai.spec.ts mixed test: `if (await buyDialog.isVisible().catch(() => false)) { buy-pass-button.click() }` — no upgrade/card handling; helpers.ts dismissOnLandingDialogs handles exactly buy/upgrade/card."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/ai-controller.svelte.ts:131-132",
+      "description": "The 'settle' case records memory.rentPaid = (outcome === 'paid') and does not end the loop on an engine-rejected settle — the next tick re-decides 'paid' → settle → same outcome, spinning until the 96-action cap trips (console.warn + stop, match frozen on the AI seat) rather than a clean endTurn bail-out. Unreachable in practice (decideLanding predicts payRent's exact guards — same state read, same player, same creditor — so settleRent cannot fail after a 'paid' prediction), but parity with the write-transition #endInvalid bail-out is a one-line fix and removes the latent freeze.",
+      "evidence": "ai-controller.svelte.ts settle case: `const outcome = gameStore.settleLanding(false); this.#memory.rentPaid = outcome === 'paid'; break;` — no #endInvalid/endTurn path for the unpaid outcome; loop continues per the cap check."
+    }
+  ]
+}
