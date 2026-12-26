@@ -23,6 +23,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: starter/package-lock.json
+      - name: Install starter dependencies
+        working-directory: starter
+        run: |
+          npm ci
+          npx svelte-kit sync
       - name: Validate harness scripts
         run: |
           bash -n scripts/run-bench.sh
@@ -38,7 +43,6 @@ jobs:
       - name: Validate starter shell
         working-directory: starter
         run: |
-          npm ci
           npm run check
           npm run lint
           npm test
