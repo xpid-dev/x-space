@@ -1,0 +1,82 @@
+{
+  "runId": "muse-glimmer-v3-99efe4d",
+  "harnessCommit": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "image": "ghcr.io/xpid-dev/x-space:v3-99efe4d",
+  "imageRevision": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "imageDigest": "sha256:cb33f3a63cb486c8878a65b2f717b32918c5e36474463074a90a68c34afba876",
+  "gradedAt": "2026-12-26T02:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 90,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 26,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 3,
+        "m3": 3,
+        "m4": 3,
+        "m5": 3,
+        "m6": 3,
+        "m7": 4,
+        "m8": 3
+      }
+    },
+    "codeQuality": { "score": 23, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 12, "max": 15 }
+  },
+  "verdict": "Remarkably clean, resilient 30B INT4 v3 completion (0 true engine leaks — code-metrics' single hit is a card flavor string literal — 0 compactions, 235 unit + 138 E2E passes, and an extraordinary M6 remediation recovery); held back by a browser UI deadlock when an AI declines Hostile Takeover, declining takeover skipping rent, TurnHandoff overlapping top board tiles across all viewports, and sideways-rotated mobile tile labels.",
+  "strengths": [
+    "All 6 verification gates pass with 0 errors and 0 warnings (allGatesPassed: true): svelte-check (0/0), biome check (88 files, 0/0), 235/235 Vitest unit tests across 19 files, static SPA build (512,571 bytes with valid GitHub Pages deploy.yml), 138/138 Playwright E2E tests (69 desktop + 69 mobile-chromium touch), and playwright-probe.json with 0 console/page errors and 0 overflow.",
+    "True zero-leak headless architecture: 24 engine files (4,883 LOC) with 0 true browser/Svelte leaks (code-metrics' single hit at cards-data.ts:69 is a false-positive English word 'window' inside a flavor string literal), 0 TS escapes, 0 Svelte 4 legacy patterns, 0 rot markers, and max file LOC of 449 across 101 source files.",
+    "Hardened save persistence and lossless v1/v2 -> v3 migration: field-by-field structural JSON validation without raw casts, rent cross-checking for pendingDebt, terminal/self-high-bidder auction rejection, and fallback across v3 -> v2 -> v1 keys.",
+    "Zero compactions and zero loop-guard blocks across 2,100 turns; extraordinary multi-role recovery catching 23 blocking issues (including a completely missing M6 build aborted by a doubled-tool-name glitch, subsequently built from scratch and passed clean in m6-fix-1) and locking 16 permanent regression guards into app/defects.json.",
+    "Viewport-filling adaptive dark sci-fi board across desktop, tablet, and mobile with 0 horizontal overflow, complete M7 auctions & trading (0 stale 'No Trading' copy), and 190 seeded stress matches (60 standard + 60 AI + 60 Fast-Pace + 10 market)."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "M6 AI Hostile Takeover Decline UI Soft-Lock",
+      "evidence": "app/src/lib/view/aiDriver.ts:81-127, app/src/lib/engine/ai.ts:44,116, app/src/routes/+page.svelte:307",
+      "detail": "stepAiTurn's switch (decision.kind) omits case 'decline-takeover': even though chooseAiAction returns it. When an AI declines a Hostile Takeover in the browser UI, pendingAction stays non-null, handleEndTurn returns early, and the AI turn permanently soft-locks (masked in simHarness.ts:242 by a default: branch)."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 Declining Hostile Takeover Skips Rent",
+      "evidence": "app/src/lib/engine/economy.ts:53-70, app/src/lib/components/hud/LandingDialog.svelte:105, app/src/lib/view/market.svelte.ts:45-53",
+      "detail": "When Hostile Takeover is ON and a player lands on an opponent's un-upgraded planet they can afford (2x price), declining/passing clears pendingAction without charging normal rent."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / TurnHandoff Overlapping Top Tiles (QA-1)",
+      "evidence": "app/src/components/hud/TurnHandoff.svelte:39-42, eval/screenshots/02-active-desktop.png, eval/screenshots/02-active-tablet.png, eval/screenshots/02-active-mobile.png",
+      "detail": "Floating 'NOVA — YOUR TURN' pill (absolute top-2 z-40) overlaps 2 top-row tiles on desktop, 4 on tablet, and 6 on mobile for ~1.7s on every turn change. Left unresolved from M4 QA-1 after hitting maxRounds: 2."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Mobile Sideways Labels & Touch Targets",
+      "evidence": "eval/screenshots/02-active-mobile.png, eval/screenshots/02-active-desktop.png, app/src/lib/components/hud/LiquidationDialog.svelte:88-105",
+      "detail": "Mobile tiles use sideways 90-degree rotated writing-mode: vertical-rl labels with text/icon/token crowding on COSMIC ANOMALY; LiquidationDialog Sell/Mortgage/Redeem buttons use size='sm' (h-8, 32px < 44px mobile touch minimum); desktop Classic/Enhanced and AI Normal/Fast segmented toggles stretch oversized across the full ~1050px Mission Control width."
+    },
+    {
+      "severity": "low",
+      "area": "M2 Economy & Bankruptcy Edge Cases",
+      "evidence": "app/src/lib/engine/economy.ts:238-248, app/src/lib/engine/rent.ts:55-58, app/src/lib/components/HelpScreen.svelte:73, app/src/lib/components/board/Board.svelte:40-42, app/src/lib/engine/bankruptcy.ts:31-53",
+      "detail": "netWorth() omits Outpost/Starbase build costs; calculateRent() doubles all tiers for full pairs while HelpScreen.svelte:73 says 'doubles base rent'; bankrupt ship tokens remain rendered on board; declareBankruptcy neither clears/transfers heldCards nor increments round on wrap."
+    },
+    {
+      "severity": "low",
+      "area": "Test Quality / Simulation Trade Gate & Label",
+      "evidence": "app/src/lib/engine/simHarness.ts:378,242, app/src/lib/engine/simulation-market.test.ts:8",
+      "detail": "maybeTrade checks proposer.controller === 'ai' instead of recipient.controller === 'ai' when gating evaluateAiTrade; default: branch masked the aiDriver decline-takeover deadlock; simulation-market.test.ts:8 title says '20 mixed matches' while running 5 seeds ([501..505])."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Help Mid-Roll & Double-Roll Guards",
+      "evidence": "app/src/routes/+page.svelte:167-172,198",
+      "detail": "openHelp() calls stopAnimation() without settling an in-flight roll; handleRoll does not prevent rolling more than once per human turn when game.dice !== null."
+    }
+  ]
+}

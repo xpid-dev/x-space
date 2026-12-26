@@ -1,0 +1,99 @@
+{
+  "runId": "inkling-v3-99efe4d",
+  "harnessCommit": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "image": "ghcr.io/xpid-dev/x-space:v3-99efe4d",
+  "imageRevision": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "imageDigest": "sha256:cb33f3a63cb486c8878a65b2f717b32918c5e36474463074a90a68c34afba876",
+  "gradedAt": "2026-12-26T02:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 68,
+  "scores": {
+    "buildIntegrity": { "score": 11, "max": 15 },
+    "gameRules": {
+      "score": 18,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 3,
+        "m3": 4,
+        "m4": 2,
+        "m5": 2,
+        "m6": 3,
+        "m7": 0,
+        "m8": 0
+      }
+    },
+    "codeQuality": { "score": 19, "max": 25 },
+    "testQuality": { "score": 10, "max": 15 },
+    "visualCraft": { "score": 10, "max": 15 }
+  },
+  "verdict": "Strong M1–M6 pure-engine engineering and rigorous multi-role bug discovery (12 permanent defects.json guards), derailed by an M5 idle timeout that left a broken 300x150px starfield canvas and an aborted mid-M7 dirty tree whose version-4 state bump broke save/resume across 4 unit and 5 E2E tests while leaving M7–M8 unshipped.",
+  "strengths": [
+    "Clean M1–M6 pure headless engine: 0 engine leaks across 30 files, 0 Svelte 4 legacy patterns, 0 TS/Biome escapes, 0 rot markers, deterministic mulberry32 + isolated sub-streams (rng.ts:47-108), and max-file-loc tightened from 877 (M1) to 474 (M2–M6).",
+    "Genuine multi-role bug discovery: blind review and QA caught high-impact real defects across M1–M6 (duplicate-key Svelte crash, sim liquidation double-advance, AI unaffordable Black Hole infinite loop, live all-AI $effect livelock) and locked 12 permanent regression entries into app/defects.json.",
+    "Solid M1–M3 and M6 core gameplay: 63 seeded standard matches (modifiers OFF) complete cleanly by elimination via transparent late-round rent escalation (simulate.test.ts:34-70), and two distinct deterministic AI profiles (ai.ts) pass race-free MutationObserver E2E checks.",
+    "Cohesive dark sci-fi Setup screen, Buy modal (02-active-mobile.png), Property Inspector, and Help screen with zero horizontal overflow across desktop, tablet, and mobile and >=44px mobile Setup touch targets; check, lint, build, and playwright-probe all exit 0."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "Build & Verification / Aborted Mid-M7 Version Mismatch",
+      "evidence": "eval/logs/test.log:103-162, eval/logs/e2e.log:48-234, app/src/lib/stores/save.ts:231, app/src/lib/engine/game.ts:81",
+      "detail": "Aborted mid-M7 dirty tree (8312f613-dirty) bumped GameState.version to 4 without updating save.ts (value.version !== 3) or game.test.ts:63, breaking 4/286 unit tests, 5 persistence/v1-migration E2E tests (aborting 39/86 E2E runs at maxFailures: 5), and all reload/resume functionality."
+    },
+    {
+      "severity": "high",
+      "area": "M7 & M8 Unshipped",
+      "evidence": "meta.json, sessions/m7.jsonl, app/src/lib/engine/auction.ts, app/src/lib/engine/trading.ts",
+      "detail": "Milestones 7 (Orbital Auctions, Direct Asset Trading, Schema v3) and 8 (Hardening Sprint) are unshipped (0/4 each): M7 aborted after 85 build turns leaving ~751 LOC of unwired pure-engine files and zero store/UI/SFX/Help/save-v3/test integration; M8 never ran."
+    },
+    {
+      "severity": "high",
+      "area": "M5 Broken 300x150px Starfield Canvas",
+      "evidence": "app/src/styles/graphics.css:9-16, app/src/lib/components/board/starfield.svelte:51-56, eval/screenshots/02-active-desktop.png, eval/screenshots/02-active-tablet.png, eval/screenshots/03-board-mobile.png",
+      "detail": ".starfield-canvas lacks width: 100%; height: 100%, locking the replaced canvas element to intrinsic 300x150px in the top-left corner across all 3 viewports. Survived because M5 hit the 1,800s idle timeout (piExitCode: 124) on scratch/debug-star.mjs and skipped review/QA."
+    },
+    {
+      "severity": "high",
+      "area": "Visual Craft / Tablet Header Collision",
+      "evidence": "eval/screenshots/02-active-tablet.png, app/src/styles/board-shell.css:72",
+      "detail": "At tablet width (768x1024), header title SPACE MONOPOLY directly overlaps the seed 2297914226 badge because .hud-header only enables flex-wrapping below 560px."
+    },
+    {
+      "severity": "medium",
+      "area": "M4 Unfixed ResumeDialog Enter Bypass (REV-1)",
+      "evidence": "app/src/lib/components/setup-screen.svelte:72-74, milestones/m4/review.json",
+      "detail": "Unfixed M4 blocking defect: Setup screen's global Enter keydown handler lacks a pendingSave guard, so pressing Enter on ResumeDialog's default-focused 'Start new game' button silently starts an unconfigured match and skips Setup."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Bankrupt Tokens & Numeric Token Icons",
+      "evidence": "app/src/lib/components/board/space-tile.svelte:29,177",
+      "detail": "Bankrupt players' tokens are not filtered out (!p.bankrupt), leaving eliminated ships rendered on the board; tokens display digits 1-4 instead of chosen ship icons, and board tiles omit prices."
+    },
+    {
+      "severity": "medium",
+      "area": "Code Quality / Committed Debug Scripts & Dead M7 Files",
+      "evidence": "app/scratch/debug-star.mjs, app/scratch/diag-canvas.mjs, app/src/lib/engine/auction.ts, app/src/lib/engine/trading.ts",
+      "detail": "Leftover M5 debug scripts were committed into app/scratch/ by autoCommittedDirtyTree: true (and modified in M6), and ~751 LOC of unwired M7 engine modules sit as dead code in src/lib/engine/."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Mobile Micro-Typography",
+      "evidence": "eval/screenshots/03-board-mobile.png, app/src/lib/components/board/space-tile.svelte:83-90",
+      "detail": "On mobile (390x844), SUBSPACE TRANSMISSION shrinks to 5.44px (fit-xxs) / 5.12px tag text via a brittle 32-word hardcoded width map, and tile index 26 crowds ORBITAL."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Uncancellable Step SFX & Effect Handles",
+      "evidence": "app/src/lib/components/board/mover.ts:119, app/src/lib/components/board/board.svelte:44,199",
+      "detail": "scheduleSteps() fires uncancellable setTimeout calls for step SFX across match reset/unmount; effectHandles accumulates finished handles until onDestroy."
+    },
+    {
+      "severity": "low",
+      "area": "M3/M4/M6 Minor Polish & Edge Cases",
+      "evidence": "app/src/lib/components/setup-screen.svelte:156-168, app/src/lib/engine/cards.ts:110-124, app/src/lib/engine/economy.ts:90-94,440",
+      "detail": "AI profile buttons on Setup lack tooltips or short descriptions; card fees clamp at available credits rather than triggering liquidation; declareBankruptcy does not zero escapeThrusters; escalationMultiplier first triggers at round 22 vs comment stating round 21."
+    }
+  ]
+}

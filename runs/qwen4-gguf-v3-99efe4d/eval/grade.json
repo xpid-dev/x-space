@@ -1,0 +1,99 @@
+{
+  "runId": "qwen4-gguf-v3-99efe4d",
+  "harnessCommit": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "image": "ghcr.io/xpid-dev/x-space:v3-99efe4d",
+  "imageRevision": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "imageDigest": "sha256:cb33f3a63cb486c8878a65b2f717b32918c5e36474463074a90a68c34afba876",
+  "gradedAt": "2026-12-26T02:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 91,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 27,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 3,
+        "m3": 4,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 3,
+        "m8": 3
+      }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Disciplined, zero-high-defect v3 run with all gates green, 511 passing unit tests, 108 mixed stress simulations, lowest tool errors (92) and remediation rounds (3) in the cohort, and adaptive docked-HUD mobile craft; held back by an auction final-call self-outbid edge case, Starbase sharing 3-Outpost rent, omitted upgraded holdings in TradeDialog, milestone-layered CSS, and an unresolved tablet (768x1024) Property Inspector board-compression defect (QA-10).",
+  "strengths": [
+    "Cleanest verification and lowest friction in the v3 cohort: all 6 gates exit 0 with 0 errors, 0 warnings, 0 engine leaks, 0 Svelte 4 legacy patterns, 0 TS/Biome escapes, 0 rot markers, 0 loop-guard blocks, lowest tool errors (92, 3.4%), and fewest remediation rounds (3) across all five v3 runs.",
+    "Deepest headless unit test and simulation suite: 511/511 passing Vitest runtime tests across 15 files (349 static it-blocks), 50 seeded standard elimination matches (all modifiers OFF, min=22 median=62 max=120), AI balance sims, and 108 mixed Human/AI + modifier stress matches (93/108 auctions, 63/108 trades, byte-identical determinism).",
+    "Adaptive, viewport-filling dark sci-fi visual craft across desktop (1440x900 landscape perimeter + center HUD), tablet (768x1024), and mobile (390x844 docked HUD) with 0 horizontal overflow, crisp Buy modals, live parallax canvas starfield/nebula pausing on visibilitychange, and visible Wormhole Warp streaks with verified rafStarts === rafCancels teardown.",
+    "148/148 passing Playwright E2E runs (plus 4 desktop skips for coarse-pointer guards that pass on mobile-chromium) covering all milestones including mid-auction/mid-trade reloads, Web Audio spy, and 9 permanent layout/touch regression guards in app/defects.json; M8 tightened max-file-loc from 815 to 769."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M7 Auction Final-Call Self-Outbid Edge Case",
+      "evidence": "app/src/lib/engine/auction.ts:141-195",
+      "detail": "AuctionState does not track highestBidderId; when a competitor drops after a bid is placed, the sole remaining bidder does not win at their standing bid and instead faces a 'Final Call' requiring them to outbid themselves by +10 credits (minNextBid). If remaining cash < currentBid + 10, they are forced to drop out, leaving the property unclaimed."
+    },
+    {
+      "severity": "medium",
+      "area": "M8/M4 Tablet Property Inspector Compression (QA-10)",
+      "evidence": "app/src/m4.css:593, milestones/m4/qa-report.json",
+      "detail": "The floating center-void Property Inspector fix (QA-8) is scoped only to (orientation: portrait) and (max-width: 480px), leaving tablet portrait (768x1024) in flow layout where opening the inspector compresses the board frame (641.5px -> 345.5px) and clips perimeter tile labels. Left unfixed after M4 exhausted maxRounds: 2."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Starbase Rent Identical to 3 Outposts",
+      "evidence": "app/src/lib/engine/economy.ts:191",
+      "detail": "Starbase (tier 4, pair-locked, costs full property price) computes rent via property.rentTiers[Math.min(upgradeLevel(state, index), 3)], collecting the exact same rent as 3 Outposts despite charging full base price."
+    },
+    {
+      "severity": "medium",
+      "area": "M7 TradeDialog Omitted Holdings & Stale Target Draft",
+      "evidence": "app/src/lib/components/hud/dialogs/TradeDialog.svelte:170-191,139",
+      "detail": "Upgraded/mortgaged planets are silently omitted via tradeableHoldings rather than shown disabled with explanatory UI per M7 spec; switching rival target chips (targetId) does not clear draft.to, allowing stale asset indices to linger."
+    },
+    {
+      "severity": "low",
+      "area": "M7 Dead withdrawTrade UI Wiring",
+      "evidence": "app/src/lib/stores/negotiation.svelte.ts:172, app/src/lib/components/hud/dialogs/HelpDialog.svelte:170",
+      "detail": "withdrawTrade() is implemented in the store and documented in Help ('You may withdraw your own pitch'), but no Withdraw button exists in TradeDialog.svelte or HudPanel.svelte."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Defensive Persistence & Teardown",
+      "evidence": "app/src/lib/stores/persistence.ts:499,138, app/src/routes/+page.svelte:48-63",
+      "detail": "normalizeLegacy() deletes legacy v1/v2 keys unconditionally without checking whether persistSave(migrated, storage) succeeded (risking save loss on quota failure); isValidPlayer() checks heldCards.every(isString) instead of validating known HeldCardIds; AI sync $effect lacks a cleanup return () => aiController.stop()."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Mobile Legibility & Touch Floor",
+      "evidence": "eval/screenshots/03-board-mobile.png, app/src/m7.css:398",
+      "detail": "On mobile (390x844), Whirlpool's top-right ownership dot slightly overlaps the trailing 'l', the HUD title truncates to 'MISS...', and residual coarse-pointer targets stay <44px (.m7-trade-chip 32px, Trade numeric inputs ~33px, Setup modifier switches 36x20px)."
+    },
+    {
+      "severity": "low",
+      "area": "M2/M3 Polish & Copy",
+      "evidence": "app/src/lib/engine/economy.ts:547-571, app/src/lib/components/hud/dialogs/VictoryDialog.svelte:29,32, app/src/lib/components/hud/dialogs/HelpDialog.svelte:39, app/src/lib/components/board/TileInspector.svelte:210",
+      "detail": "declareBankruptcy does not return held Escape Thrusters to discard; VictoryDialog hardcodes elimination copy (even on Turn Limit wins) and ignores custom Setup ship color; HelpDialog blocks Escape dismissal; TileInspector renders '2 galaxys held'."
+    },
+    {
+      "severity": "low",
+      "area": "Test Quality / E2E Gaps",
+      "evidence": "app/tests/e2e/ai-opponents.spec.ts, app/tests/e2e/trades.spec.ts",
+      "detail": "legacy-v2-save.json has Vitest coverage (persistence.test.ts) but no Playwright E2E migration test (only v1 is tested in E2E); trades.spec.ts exercises credits-only trades in the browser UI."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Maintainability",
+      "evidence": "app/src/m2.css-m7.css, app/src/lib/stores/game.svelte.ts, app/src/lib/engine/economy.ts:59,62, app/src/lib/components/board/Board.svelte:302",
+      "detail": "2,431 LOC of CSS remains fragmented across milestone-numbered override files (m2.css-m7.css); game.svelte.ts is 752 LOC; economy.ts comments cite stale Sector Pressure values (+25%, first ten rounds vs actual +75%, round 6); graphics-toggle cleanup cancels token animations without clearing .token--moving/.token--warping classes."
+    }
+  ]
+}

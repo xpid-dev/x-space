@@ -1,0 +1,88 @@
+{
+  "runId": "qwen4-q3k-v3-99efe4d",
+  "harnessCommit": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "image": "ghcr.io/xpid-dev/x-space:v3-99efe4d",
+  "imageRevision": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "imageDigest": "sha256:cb33f3a63cb486c8878a65b2f717b32918c5e36474463074a90a68c34afba876",
+  "gradedAt": "2026-12-26T02:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 90,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 26,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 4,
+        "m3": 3,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 2,
+        "m8": 3
+      }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Impressively strong Q3_K 8-milestone execution matching Q4_K_XL closely across all 6 green gates (300 unit tests, 160 desktop+mobile E2E tests, self-hosted fonts, 15 permanent defects.json guards); held 1 point behind Q4_K_XL by a high-severity Escape Thrusters deletion bug in executeTrade, a premature zero-bid auction close, Gravity Surge awarding +200 CR on Black Hole pull, unwired EffectsLayer teardown, and missing multi-player HUD roster.",
+  "strengths": [
+    "All 6 deterministic gates pass with 0 errors and 0 warnings (allGatesPassed: true): svelte-check (0/0), biome check (87 files, 0/0), 300/300 Vitest unit tests across 20 files, static SPA build (840,118 bytes bundling offline self-hosted @fontsource/orbitron and @fontsource/roboto-condensed fonts), 160/160 Playwright E2E tests (80 specs x desktop + mobile-chromium), and playwright-probe.json with 0 console/page errors and 0 overflow.",
+    "Zero engine leaks, zero Svelte 4 legacy patterns, zero TypeScript/Biome escapes, and zero rot markers (TODO/FIXME/HACK/XXX) across 17,330 source LOC (109 files).",
+    "Exemplary multi-role remediation and self-hardening discipline: 7/8 milestones caught real blocking bugs (dice %-padding collapse, DPR1 tablet/mobile tile garble, duplicate hull colors, AI profile chip overflow, Earth grant net-of-rent regression, Help Sector Pressure copy drift, unbounded AI auction bidding), resolved every single one in 1 remediation round, and locked 15 permanent regression guards into app/defects.json.",
+    "Thorough simulation and cross-viewport E2E suites: 100 standard balance matches (modifiers OFF), 90 AI matches, and 128 M8 mixed stress matches with replay digest checks and live negotiation telemetry (auctions=31, trades=350), plus 160 passing desktop+mobile E2E runs with zero blind sleeps.",
+    "High-craft dark sci-fi visual execution with self-hosted Orbitron/Roboto Condensed typography, full-bleed adaptive viewport-filling perimeter across desktop/tablet/mobile, auto-swapping unique hull colors with claimed-by badges, and container-query-driven legibility floors."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "M7 Trade Escape Thrusters Deletion Bug",
+      "evidence": "app/src/lib/engine/trade.ts:140-163, app/src/lib/engine/trade.test.ts:152",
+      "detail": "executeTrade removes traded Escape Thrusters from proposer.keptCards into moved[] (lines 141-149) but never appends moved to recipient.keptCards (lines 158-160 only update credits), silently deleting traded Escape Thrusters. trade.test.ts:152 only asserted players[0].keptCards, missing the bug."
+    },
+    {
+      "severity": "medium",
+      "area": "M7 Premature Zero-Bid Auction Close",
+      "evidence": "app/src/lib/engine/auction.ts:144-156",
+      "detail": "dropBidder immediately closes the auction as unowned when eligible.length <= 1 even if highBidderId === null, preventing the sole remaining eligible bidder (e.g., a passer in a 2-player game who could not afford list price) from ever placing an opening bid."
+    },
+    {
+      "severity": "medium",
+      "area": "M8/M5 Unwired EffectsLayer Teardown & Replay Bug",
+      "evidence": "app/src/lib/components/board/EffectsLayer.svelte:44,49-55",
+      "detail": "teardown() is dead code never wired into $effect cleanup or onDestroy to cancel live WAAPI effect animations on unmount, and let seenNonce = -1 is instance-scoped rather than <script module>, causing Enhanced Visuals toggle off->on to replay the last move's visual effects."
+    },
+    {
+      "severity": "low",
+      "area": "M3 Turn Limit Bankrupt Tie & Gravity Surge Payout",
+      "evidence": "app/src/lib/engine/game.ts:258-266,313-318",
+      "detail": "Turn Limit winner selection scans all state.players without skipping p.bankrupt (letting a bankrupt P0 win a 0-worth tie); Gravity Surge move-to(14) from Space 18 wraps clockwise through moveShip and awards +200 CR Earth Mission Grant while pulling the ship into the Black Hole."
+    },
+    {
+      "severity": "low",
+      "area": "M4 Inspector Rent & Duplicate Sector Pressure Log",
+      "evidence": "app/src/lib/components/hud/PropertyInspector.svelte:139, app/src/lib/stores/game.svelte.ts:386",
+      "detail": "PropertyInspector calls computeRent(ownership, index) without passing game.state?.round, displaying un-escalated base rent during Sector Pressure rounds (round >= 10); round-10 escalation log line fires on every turn of round 10 instead of once."
+    },
+    {
+      "severity": "low",
+      "area": "M7 TradeDialog & Dead Code",
+      "evidence": "app/src/lib/components/hud/TradeDialog.svelte:53,201-216, app/src/lib/stores/game-seams.ts:20, app/src/lib/stores/log.ts:37",
+      "detail": "Proposer's upgraded/mortgaged worlds are omitted rather than shown disabled/explained like the rival's list; switching recipientId does not clear requestedWorlds; Escape Thrusters are one-way (proposer -> recipient); openForm(), parseDiceFaces/parseCardIds exports, and else if (after.blackHoleTurns > 0) are dead/unreachable."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / HUD Roster & Mobile Details",
+      "evidence": "app/src/lib/components/hud/Hud.svelte, app/src/lib/components/board/Board.svelte:20-28, app/src/lib/components/board/Tile.svelte, app/src/app.css:339-347",
+      "detail": "Center HUD displays only the active player with no persistent multi-player balance/status roster; bankrupt ship tokens remain visible on board unchanged; mortgaged tiles lack a board visual marker; mobile tiles hide prices/subtitles at 7.5px type; 3-4p Setup CTA sits below the fold with no scroll affordance."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Resource Teardown",
+      "evidence": "app/src/lib/components/board/Token.svelte:210-232, app/src/lib/audio/sfx.ts:251-253, app/src/lib/stores/graphics.svelte.ts:138",
+      "detail": "Token.svelte $effect lacks unmount cleanup (cancelChain()); sfx.reset() drops context without calling context.close(); graphics.svelte.ts drops the watchReducedMotion unsubscribe handle."
+    }
+  ]
+}
