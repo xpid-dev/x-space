@@ -78,6 +78,7 @@ Works with **Podman**, **Docker**, and **Apple Containers**.
 | --- | --- |
 | [Play gallery](https://xpid-dev.github.io/x-space/) | All runs, playable in the browser |
 | [docs/RUNNING.md](docs/RUNNING.md) | Running the benchmark: setup, options, grading, gallery publishing |
+| [docs/VAST.md](docs/VAST.md) | Running multi-model/quant sweeps on Vast.ai GPUs (`x-space-vast`) |
 | [docs/RUN-ANATOMY.md](docs/RUN-ANATOMY.md) | What a run produces: code, evidence, transcripts, git history |
 | [docs/VERSIONING.md](docs/VERSIONING.md) | Baselines, image publishing, and run traceability |
 | [eval/RUBRIC.md](eval/RUBRIC.md) | The 100-point grading rubric |

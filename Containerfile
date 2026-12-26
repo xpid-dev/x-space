@@ -79,7 +79,7 @@ RUN rm -rf \
       /opt/starter/static/version.json \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs /opt/bench-scripts/run-vast-suite.py \
     && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
     && ln -sf /opt/bench-scripts/check-arch-boundaries.mjs /usr/local/bin/check-arch-boundaries.mjs \
     && ln -sf /opt/bench-scripts/check-ratchet.mjs /usr/local/bin/check-ratchet.mjs \
@@ -95,6 +95,7 @@ ENV HARNESS_SCRIPTS=/opt/bench-scripts \
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
 ARG BENCH_VERSION=v4
 ARG HARNESS_SHA=uncommitted
+RUN printf '{"benchVersion":"%s","imageRevision":"%s","variant":"standard"}\n' "${BENCH_VERSION}" "${HARNESS_SHA}" > /opt/bench-image-meta.json
 LABEL org.opencontainers.image.title="x-space" \
       org.opencontainers.image.version="${BENCH_VERSION}" \
       org.opencontainers.image.revision="${HARNESS_SHA}"

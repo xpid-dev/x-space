@@ -7,6 +7,7 @@ grade the run, and publish it to the play gallery.
 - **Grading rubric:** [eval/RUBRIC.md](../eval/RUBRIC.md)
 - **What a run produces:** [RUN-ANATOMY.md](RUN-ANATOMY.md)
 - **Baselines & traceability:** [VERSIONING.md](VERSIONING.md)
+- **Vast.ai GPU sweeps:** [VAST.md](VAST.md)
 
 ---
 

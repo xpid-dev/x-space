@@ -1,7 +1,10 @@
-# Local model configs (may contain private endpoints or keys)
+# Local model & Vast.ai suite configs (may contain private endpoints or keys)
 models.json
 *.models.json
 !models.example.json
+vast-suite.json
+*.vast-suite.json
+!vast-suite.example.json
 .env
 .env.*
 !.env.example

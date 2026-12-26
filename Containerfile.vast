@@ -1,0 +1,163 @@
+# Self-contained Vast.ai CUDA 13 benchmark container for x-space on RTX 5090.
+# Bundles Basalt (Blackwell sm_120 inference engine), Hugging Face CLI (`hf`),
+# Node.js 24, Pi, Svelte MCP, LSP servers, Playwright Chromium, Impeccable,
+# OpenSSH + rsync (for Vast.ai runtype: "ssh"), and baked
+# /opt/{starter,docs,pi-config,bench-scripts} so a single rented RTX 5090
+# container can download and benchmark a list of `.basalt` packs without DinD.
+FROM node:24-bookworm-slim AS node-runtime
+
+ARG CUDA_TAG=13.0.2
+FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PI_OFFLINE=1 \
+    IMPECCABLE_BIN=/usr/local/bin/impeccable-engine \
+    BENCH_RUNTIME=local \
+    npm_config_update_notifier=false
+
+# Install harness tools, FFmpeg runtime libs (for Basalt vision/video), and Vast.ai SSH/transfer tooling
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git \
+      curl \
+      ca-certificates \
+      tini \
+      python3 \
+      jq \
+      procps \
+      ripgrep \
+      fonts-liberation \
+      fonts-dejavu-core \
+      openssh-server \
+      rsync \
+      zstd \
+      xz-utils \
+      sudo \
+      libavcodec60 \
+      libavformat60 \
+      libavutil58 \
+      libswscale7 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/sshd /root/.ssh /var/lib/xspace/output /var/lib/xspace/cache /opt/basalt \
+    && chmod 0700 /root/.ssh
+
+# Install uv for reproducible Python environment setup
+RUN curl -fsSL https://astral.sh/uv/install.sh \
+      | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh \
+    && uv --version
+
+# Install pinned Basalt prebuilt linux-x64 release archive into /opt/basalt.
+# Keep the binary at /opt/basalt/bin/basalt (do not symlink into /usr/local/bin):
+# Basalt resolves its install root, data/profiles, and .venv relative to its binary path.
+ARG BASALT_VERSION=v0.11.0
+RUN set -euo pipefail; \
+    curl -fsSL "https://github.com/jesdga95/basalt/releases/download/${BASALT_VERSION}/basalt-${BASALT_VERSION}-linux-x64.tar.gz" \
+      | tar -xz --strip-components=1 -C /opt/basalt; \
+    test -x /opt/basalt/bin/basalt; \
+    test -f /opt/basalt/pyproject.toml; \
+    cd /opt/basalt; \
+    UV_PYTHON=/usr/bin/python3 UV_PYTHON_PREFERENCE=only-system UV_PYTHON_DOWNLOADS=never uv sync --frozen; \
+    /opt/basalt/bin/basalt --version; \
+    /opt/basalt/.venv/bin/python -c "import serve.doctor"
+
+# Install Hugging Face CLI in an isolated venv for downloading .basalt packs
+RUN uv venv /opt/hf-cli --python /usr/bin/python3 \
+    && uv pip install --python /opt/hf-cli/bin/python huggingface-hub \
+    && ln -sf /opt/hf-cli/bin/hf /usr/local/bin/hf \
+    && hf --help >/dev/null
+
+# Copy Node.js 24 runtime and npm/npx from official node image
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node-runtime /usr/local/include/node /usr/local/include/node
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node --version \
+    && npm --version
+
+# Pinned Pi coding agent, official Svelte MCP server, and LSP servers
+ARG PI_VERSION=1.10.0
+ARG SVELTE_MCP_VERSION=0.1.31
+ARG VTSLS_VERSION=0.3.0
+ARG SVELTE_LS_VERSION=0.19.3
+RUN npm install -g \
+      @earendil-works/pi-coding-agent@${PI_VERSION} \
+      @sveltejs/mcp@${SVELTE_MCP_VERSION} \
+      @vtsls/language-server@${VTSLS_VERSION} \
+      svelte-language-server@${SVELTE_LS_VERSION} \
+    && pi --version \
+    && command -v svelte-mcp \
+    && command -v vtsls \
+    && command -v svelteserver
+
+# Pre-install locked starter dependencies and version-matched Playwright Chromium
+WORKDIR /opt/starter-deps
+COPY starter/package.json starter/package-lock.json ./
+RUN apt-get update \
+    && npm ci \
+    && ./node_modules/.bin/playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/* \
+    && chmod -R a+rX /opt/starter-deps /ms-playwright
+
+RUN CHROME_BIN="$(ls /ms-playwright/chromium-*/chrome-linux*/chrome | head -n 1)" \
+    && ln -sf "$CHROME_BIN" /usr/local/bin/chromium-playwright
+ENV IMPECCABLE_BROWSER=/usr/local/bin/chromium-playwright
+
+# Bake repo-local Pi config, skills, prompts, and extensions into the image
+COPY pi-config/ /opt/pi-config/
+RUN chmod -R a+rX /opt/pi-config \
+    && chmod +x /opt/pi-config/skills/impeccable/scripts/impeccable
+
+# Pre-download and SHA256-verify the pinned Impeccable engine binary at build time
+RUN IMPECCABLE_HOME=/opt/impeccable \
+    IMPECCABLE_BIN="" \
+    /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe \
+    && VERSION="$(tr -d ' \t\r\n' < /opt/pi-config/skills/impeccable/scripts/VERSION)" \
+    && cp "/opt/impeccable/bin/${VERSION}/impeccable" /usr/local/bin/impeccable-engine \
+    && chmod 0755 /usr/local/bin/impeccable-engine \
+    && rm -rf /opt/impeccable \
+    && /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+
+# Bake clean starter template, docs, and evidence/runner scripts
+COPY starter/ /opt/starter/
+COPY docs/ /opt/docs/
+COPY scripts/ /opt/bench-scripts/
+RUN rm -rf \
+      /opt/starter/node_modules \
+      /opt/starter/.svelte-kit \
+      /opt/starter/build \
+      /opt/starter/test-results \
+      /opt/starter/playwright-report \
+      /opt/starter/.impeccable \
+      /opt/starter/static/version.json \
+    && (rmdir /opt/starter/static 2>/dev/null || true) \
+    && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs /opt/bench-scripts/run-vast-suite.py \
+    && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
+    && ln -sf /opt/bench-scripts/check-arch-boundaries.mjs /usr/local/bin/check-arch-boundaries.mjs \
+    && ln -sf /opt/bench-scripts/check-ratchet.mjs /usr/local/bin/check-ratchet.mjs \
+    && ln -sf /opt/bench-scripts/probe-runtime-ux.mjs /usr/local/bin/probe-runtime-ux.mjs \
+    && ln -sf /opt/bench-scripts/collect-garden.mjs /usr/local/bin/collect-garden.mjs \
+    && ln -sf /opt/bench-scripts/run-probes.sh /usr/local/bin/run-probes.sh \
+    && ln -sf /opt/bench-scripts/run-milestone.sh /usr/local/bin/run-milestone.sh \
+    && ln -sf /opt/bench-scripts/run-with-watchdog.mjs /usr/local/bin/run-with-watchdog.mjs \
+    && ln -sf /opt/bench-scripts/run-vast-suite.py /usr/local/bin/run-vast-suite.py
+
+ENV HARNESS_SCRIPTS=/opt/bench-scripts \
+    PATH="/opt/bench-scripts:/opt/basalt/bin:/usr/local/bin:${PATH}"
+
+# Traceability metadata & labels placed at the end so commit-SHA updates never bust cache
+ARG BENCH_VERSION=v4
+ARG HARNESS_SHA=uncommitted
+ARG BASALT_VERSION=v0.11.0
+ARG CUDA_TAG=13.0.2
+RUN python3 -c 'import json, sys; print(json.dumps({"benchVersion": sys.argv[1], "imageRevision": sys.argv[2], "variant": "vast-cuda", "engine": "basalt", "basaltVersion": sys.argv[3], "cudaTag": sys.argv[4]}))' \
+      "${BENCH_VERSION}" "${HARNESS_SHA}" "${BASALT_VERSION}" "${CUDA_TAG}" > /opt/bench-image-meta.json
+LABEL org.opencontainers.image.title="x-space-vast" \
+      org.opencontainers.image.version="${BENCH_VERSION}" \
+      org.opencontainers.image.revision="${HARNESS_SHA}"
+
+HEALTHCHECK NONE
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bash"]

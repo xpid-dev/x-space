@@ -1,0 +1,160 @@
+name: Publish Vast.ai CUDA Image
+
+on:
+  push:
+    branches: [main]
+    tags: ["bench/*", "v*"]
+  workflow_dispatch:
+    inputs:
+      basalt_version:
+        description: "Basalt release tag (linux-x64 prebuilt archive)"
+        required: false
+        default: "v0.11.0"
+        type: string
+      cuda_tag:
+        description: "NVIDIA CUDA runtime image tag"
+        required: false
+        default: "13.0.2"
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/xpid-dev/x-space-vast
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: starter/package-lock.json
+      - name: Validate harness and Vast runner scripts
+        run: |
+          bash -n scripts/run-bench.sh
+          bash -n scripts/run-milestone.sh
+          bash -n scripts/collect-evidence.sh
+          bash -n scripts/run-probes.sh
+          python3 -m py_compile scripts/analyze_evidence.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
+          python3 scripts/test-vast-runner.py
+          node scripts/test-harness-extensions.mjs
+
+  build-and-publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+      - id: meta
+        run: |
+          VER="$(tr -d ' \t\r\n' < BENCH_VERSION)"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=${VER}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.vast
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          build-args: |
+            BENCH_VERSION=${{ steps.meta.outputs.version }}
+            HARNESS_SHA=${{ github.sha }}
+            BASALT_VERSION=${{ inputs.basalt_version || 'v0.11.0' }}
+            CUDA_TAG=${{ inputs.cuda_tag || '13.0.2' }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.sha_tag }}
+          labels: |
+            org.opencontainers.image.title=x-space-vast
+            org.opencontainers.image.source=https://github.com/xpid-dev/x-space
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Check anonymous pullability
+        run: |
+          tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space-vast:pull" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
+          code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${tok}" \
+            -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+            "https://ghcr.io/v2/xpid-dev/x-space-vast/manifests/${{ steps.meta.outputs.sha_tag }}")"
+          echo "Anonymous manifest GET HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::warning::Package is not publicly pullable yet (HTTP ${code}). Set ghcr.io/xpid-dev/x-space-vast visibility to Public in GitHub Package settings."
+          fi
+
+  smoke-test:
+    needs: build-and-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Smoke-test x-space-vast image (CPU-only)
+        run: |
+          IMG="${IMAGE_NAME}:${{ needs.build-and-publish.outputs.sha_tag }}"
+          docker pull "${IMG}"
+          REV="$(docker image inspect "${IMG}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          test "${REV}" = "${GITHUB_SHA}"
+          docker run --rm -e EXPECTED_VER="${{ needs.build-and-publish.outputs.version }}" -e EXPECTED_SHA="${GITHUB_SHA}" "${IMG}" bash -lc '
+            set -euo pipefail
+            test "$(uname -m)" = "x86_64"
+            command -v basalt
+            basalt --version
+            /opt/basalt/.venv/bin/python -c "import serve.doctor"
+            command -v hf
+            hf --help >/dev/null
+            node --version
+            npm --version
+            pi --version
+            command -v svelte-mcp
+            command -v vtsls
+            command -v svelteserver
+            command -v sshd
+            command -v rsync
+            test -x "$IMPECCABLE_BROWSER"
+            /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+            test -f /opt/starter/package.json
+            test ! -e /opt/starter/node_modules
+            test -f /opt/docs/1-overview.md
+            test -f /opt/bench-image-meta.json
+            test ! -e /opt/pi-config/extensions/web-search.ts
+            python3 -c '\''
+import json, os
+meta = json.load(open("/opt/bench-image-meta.json", encoding="utf-8"))
+assert meta["benchVersion"] == os.environ["EXPECTED_VER"], meta
+assert meta["imageRevision"] == os.environ["EXPECTED_SHA"], meta
+assert meta["variant"] == "vast-cuda", meta
+assert meta["engine"] == "basalt", meta
+'\''
+            python3 /opt/bench-scripts/run-vast-suite.py --help >/dev/null
+            bash /opt/bench-scripts/run-bench.sh --help | grep -q "local"
+          '

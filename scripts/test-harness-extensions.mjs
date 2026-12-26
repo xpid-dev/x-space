@@ -3433,7 +3433,7 @@ await test("distilled typescript-craft and svelte5-shadcn skills are compact, pi
 		assert.match(text, /will\/docs\.wiki@b2810de/, `${skillPath} missing docs.wiki provenance pin`);
 	}
 	const runMilestone = readFileSync(join(SCRIPTS_DIR, "run-milestone.sh"), "utf8");
-	assert.match(runMilestone, /\/workspace\/\.pi\/skills/, "run-milestone.sh should pass /workspace/.pi/skills when present");
+	assert.match(runMilestone, /(\$\{?WORKSPACE_DIR\}?|\/workspace)\/\.pi\/skills/, "run-milestone.sh should pass /workspace/.pi/skills when present");
 });
 
 // ---------------------------------------------------------------------------

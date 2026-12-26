@@ -3,7 +3,8 @@
 #
 # Launches a fresh container and fresh Pi session for each milestone,
 # mounting the same workspace so each milestone inspects and extends prior work.
-# Supports Podman, Docker, and Apple Containers (`container` CLI on macOS).
+# Supports Podman, Docker, Apple Containers (`container` CLI on macOS), and
+# in-container `local` execution (used by the self-contained Vast.ai image).
 set -euo pipefail
 
 SCRIPT_PATH="${BASH_SOURCE[0]:-}"
@@ -29,6 +30,7 @@ else
 fi
 IMAGE="${BENCH_IMAGE:-ghcr.io/xpid-dev/x-space:${BENCH_VERSION}}"
 RUNTIME="${BENCH_RUNTIME:-auto}"
+OPT_DIR="${BENCH_OPT_DIR:-/opt}"
 PODMAN_NETWORK="${BENCH_PODMAN_NETWORK:-host}"
 APPLE_MEMORY="${BENCH_CONTAINER_MEMORY:-4g}"
 APPLE_CPUS="${BENCH_CONTAINER_CPUS:-4}"
@@ -71,7 +73,7 @@ Required:
 
 Options:
   --image <ref>         Container image (default: ghcr.io/xpid-dev/x-space:${BENCH_VERSION})
-  --runtime <name>      Container CLI: auto|podman|docker|container (default: auto)
+  --runtime <name>      Container CLI: auto|podman|docker|container|local (default: auto)
   --pull                Pull latest image tag before starting
   --provider <name>     Provider name in models.json (auto-detected if single)
   --model-id <id>       Model ID in models.json (auto-detected if single)
@@ -141,8 +143,10 @@ case "$RUNTIME" in
 			exit 1
 		fi
 		;;
+	local)
+		;;
 	*)
-		echo "Error: unsupported --runtime '$RUNTIME' (use auto, podman, docker, or container)." >&2
+		echo "Error: unsupported --runtime '$RUNTIME' (use auto, podman, docker, container, or local)." >&2
 		exit 2
 		;;
 esac
@@ -224,13 +228,57 @@ pull_image() {
 	fi
 }
 
-if [ "$FORCE_PULL" -eq 1 ] || ! image_present; then
-	pull_image
-fi
+# Pull / inspect image (or read baked metadata in --runtime local mode)
+if [ "$RUNTIME" = "local" ]; then
+	for req_path in \
+		"${OPT_DIR}/starter" \
+		"${OPT_DIR}/docs" \
+		"${OPT_DIR}/pi-config/AGENTS.md" \
+		"${OPT_DIR}/bench-scripts/run-milestone.sh" \
+		"${OPT_DIR}/bench-scripts/collect-evidence.sh"; do
+		if [ ! -e "$req_path" ]; then
+			echo "Error: --runtime local requires baked harness asset at ${req_path}" >&2
+			exit 1
+		fi
+	done
+	LOCAL_META_FILE="${OPT_DIR}/bench-image-meta.json"
+	INSPECT_PARSED="$(python3 - "$LOCAL_META_FILE" "${BENCH_IMAGE:-}" "${BENCH_IMAGE_DIGEST:-}" <<'PYEOF'
+import json, sys
+from pathlib import Path
 
-# Inspect image digest, version, and OCI revision across podman, docker, and Apple container
-INSPECT_JSON="$("$RUNTIME" image inspect "$IMAGE" </dev/null)"
-INSPECT_PARSED="$(python3 - "$INSPECT_JSON" <<'PYEOF'
+meta_path = Path(sys.argv[1])
+env_image = sys.argv[2]
+env_digest = sys.argv[3]
+meta = {}
+if meta_path.is_file():
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception:
+        meta = {}
+version = str(meta.get("benchVersion") or "unknown")
+revision = str(meta.get("imageRevision") or "unknown")
+digest = str(env_digest or meta.get("imageDigest") or "unknown")
+image = str(env_image or meta.get("image") or f"local:{version}")
+print(json.dumps({
+    "digest": digest,
+    "revision": revision,
+    "version": version,
+    "image": image,
+}))
+PYEOF
+)"
+	IMAGE_DIGEST="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["digest"])' "$INSPECT_PARSED")"
+	IMAGE_REVISION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["revision"])' "$INSPECT_PARSED")"
+	IMAGE_VERSION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$INSPECT_PARSED")"
+	IMAGE="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["image"])' "$INSPECT_PARSED")"
+else
+	if [ "$FORCE_PULL" -eq 1 ] || ! image_present; then
+		pull_image
+	fi
+
+	# Inspect image digest, version, and OCI revision across podman, docker, and Apple container
+	INSPECT_JSON="$("$RUNTIME" image inspect "$IMAGE" </dev/null)"
+	INSPECT_PARSED="$(python3 - "$INSPECT_JSON" <<'PYEOF'
 import json, sys
 
 data = json.loads(sys.argv[1])
@@ -277,16 +325,17 @@ print(json.dumps({
 }))
 PYEOF
 )"
-IMAGE_DIGEST="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["digest"])' "$INSPECT_PARSED")"
-IMAGE_REVISION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["revision"])' "$INSPECT_PARSED")"
-IMAGE_VERSION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$INSPECT_PARSED")"
+	IMAGE_DIGEST="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["digest"])' "$INSPECT_PARSED")"
+	IMAGE_REVISION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["revision"])' "$INSPECT_PARSED")"
+	IMAGE_VERSION="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["version"])' "$INSPECT_PARSED")"
+fi
 
 # Resolve harness provenance. The container image is the harness: its baked
 # org.opencontainers.image.revision label is the code that actually runs, so
 # it is the authoritative harnessCommit. The local git checkout (when present)
 # is recorded as worktreeCommit for reference, and --strict cross-checks that
 # the image was built from exactly that HEAD.
-HARNESS_PATHS=(BENCH_VERSION Containerfile docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml)
+HARNESS_PATHS=(BENCH_VERSION Containerfile Containerfile.vast docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml .github/workflows/publish-vast-image.yml)
 WORKTREE_COMMIT="unknown"
 WORKTREE_COMMIT_SHORT="unknown"
 WORKTREE_DIRTY="true"
@@ -375,6 +424,7 @@ done
 ENV_PASS_ARGS=()
 ADD_HOST_ARGS=()
 EXTRA_HOSTS_LINES=""
+LOCAL_MODEL_API_KEY_PLACEHOLDER=0
 if [ -n "$MODELS_FILE" ]; then
 	PARSED="$(python3 - "$MODELS_FILE" "$PROVIDER" "$MODEL_ID" <<'PYEOF'
 import ipaddress, json, re, socket, sys
@@ -451,6 +501,7 @@ PYEOF
 			# Non-secret literal placeholder for unauthenticated local servers.
 			echo "Note: MODEL_API_KEY is unset; passing placeholder 'local' for unauthenticated local servers."
 			ENV_PASS_ARGS+=(-e "MODEL_API_KEY=local")
+			LOCAL_MODEL_API_KEY_PLACEHOLDER=1
 		else
 			echo "Warning: models.json references \${${varname}}, which is not set in your environment." >&2
 		fi
@@ -471,25 +522,31 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 
 	mkdir -p "$RUN_DIR/app" "$RUN_DIR/sessions" "$RUN_DIR/milestones" "$RUN_DIR/eval"
 
-	# Assemble clean starter workspace from the image, so the run executes
-	# exactly the harness code baked into the container (recorded as
-	# harnessCommit), never the local working tree.
-	"$RUNTIME" run --rm \
-		${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
-		"${IMAGE}" \
-		bash -lc '
-			set -euo pipefail
-			if [ ! -d /opt/starter ] || [ ! -d /opt/docs ] || [ ! -f /opt/pi-config/AGENTS.md ]; then
-				echo "Error: container image does not include baked /opt/starter, /opt/docs, and /opt/pi-config/AGENTS.md." >&2
-				echo "Pull the matching image (see docs/VERSIONING.md)." >&2
-				exit 1
-			fi
-			mkdir -p /tmp/seed
-			cp -a /opt/starter/. /tmp/seed/
-			cp -a /opt/docs /tmp/seed/docs
-			cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
-			tar -C /tmp/seed -cf - .
-		' </dev/null | tar -C "$RUN_DIR/app" -xf -
+	# Assemble clean starter workspace from baked assets, so the run executes
+	# exactly the harness code baked into the image (recorded as harnessCommit),
+	# never the local working tree.
+	if [ "$RUNTIME" = "local" ]; then
+		cp -a "${OPT_DIR}/starter/." "$RUN_DIR/app/"
+		cp -a "${OPT_DIR}/docs" "$RUN_DIR/app/docs"
+		cp "${OPT_DIR}/pi-config/AGENTS.md" "$RUN_DIR/app/AGENTS.md"
+	else
+		"$RUNTIME" run --rm \
+			${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
+			"${IMAGE}" \
+			bash -lc '
+				set -euo pipefail
+				if [ ! -d /opt/starter ] || [ ! -d /opt/docs ] || [ ! -f /opt/pi-config/AGENTS.md ]; then
+					echo "Error: container image does not include baked /opt/starter, /opt/docs, and /opt/pi-config/AGENTS.md." >&2
+					echo "Pull the matching image (see docs/VERSIONING.md)." >&2
+					exit 1
+				fi
+				mkdir -p /tmp/seed
+				cp -a /opt/starter/. /tmp/seed/
+				cp -a /opt/docs /tmp/seed/docs
+				cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
+				tar -C /tmp/seed -cf - .
+			' </dev/null | tar -C "$RUN_DIR/app" -xf -
+	fi
 
 	# Initialize isolated git repository inside the run workspace
 	git -C "$RUN_DIR/app" init -b main --quiet
@@ -518,16 +575,17 @@ for p in (data.get("providers") or {}).values():
 Path(sys.argv[2]).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PYEOF
 
-	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" "$SKIP_ROLES" "$RUN_DIR/app" <<'PYEOF'
+	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" "$SKIP_ROLES" "$RUN_DIR/app" "$OPT_DIR" <<'PYEOF'
 import hashlib, json, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 app_dir = Path(sys.argv[18])
+opt_dir = Path(sys.argv[19])
 policy_path = app_dir / "harness-policy.json"
 policy_sha256 = hashlib.sha256(policy_path.read_bytes()).hexdigest() if policy_path.is_file() else None
 docs_wiki_revision = None
-for skill_dir in [app_dir / ".pi" / "skills", Path("/opt/pi-config/skills")]:
+for skill_dir in [app_dir / ".pi" / "skills", opt_dir / "pi-config" / "skills"]:
     if not skill_dir.is_dir():
         continue
     for md in sorted(skill_dir.rglob("SKILL.md")):
@@ -604,26 +662,47 @@ run_milestone() {
 	start_epoch="$(date +%s)"
 	pi_rc=0
 
-	# Fresh ephemeral container + fresh Pi session for this milestone
-	"$RUNTIME" run --rm \
-		${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
-		${ADD_HOST_ARGS[@]+"${ADD_HOST_ARGS[@]}"} \
-		${ENV_PASS_ARGS[@]+"${ENV_PASS_ARGS[@]}"} \
-		${WEB_SEARCH_ENV_ARGS[@]+"${WEB_SEARCH_ENV_ARGS[@]}"} \
-		-e BENCH_MILESTONE="${m}" \
-		-e BENCH_PROVIDER="${PROVIDER}" \
-		-e BENCH_MODEL_ID="${MODEL_ID}" \
-		-e BENCH_THINKING="${THINKING}" \
-		-e BENCH_TIMEOUT="${TIMEOUT_SECS}" \
-		-e BENCH_IDLE_TIMEOUT="${IDLE_TIMEOUT_SECS}" \
-		-e BENCH_SKIP_ROLES="${SKIP_ROLES:-0}" \
-		-e BENCH_EXTRA_HOSTS="${EXTRA_HOSTS_LINES}" \
-		-v "${RUN_DIR}/app:/workspace:rw" \
-		-v "${MODELS_MOUNT_DIR}:/run/models:ro" \
-		-v "${RUN_DIR}/sessions:/sessions:rw" \
-		-v "${m_dir}:/milestone-out:rw" \
-		"${IMAGE}" \
-		bash /opt/bench-scripts/run-milestone.sh </dev/null || pi_rc=$?
+	if [ "$RUNTIME" = "local" ]; then
+		local local_env=(
+			"BENCH_WORKSPACE_DIR=${RUN_DIR}/app"
+			"BENCH_SESSIONS_DIR=${RUN_DIR}/sessions"
+			"BENCH_MILESTONE_OUT=${m_dir}"
+			"BENCH_MODELS_JSON=${MODELS_MOUNT_DIR}/models.json"
+			"BENCH_OPT_DIR=${OPT_DIR}"
+			"BENCH_MILESTONE=${m}"
+			"BENCH_PROVIDER=${PROVIDER}"
+			"BENCH_MODEL_ID=${MODEL_ID}"
+			"BENCH_THINKING=${THINKING}"
+			"BENCH_TIMEOUT=${TIMEOUT_SECS}"
+			"BENCH_IDLE_TIMEOUT=${IDLE_TIMEOUT_SECS}"
+			"BENCH_SKIP_ROLES=${SKIP_ROLES:-0}"
+		)
+		if [ "$LOCAL_MODEL_API_KEY_PLACEHOLDER" -eq 1 ]; then
+			local_env+=("MODEL_API_KEY=local")
+		fi
+		env "${local_env[@]}" bash "${OPT_DIR}/bench-scripts/run-milestone.sh" </dev/null || pi_rc=$?
+	else
+		# Fresh ephemeral container + fresh Pi session for this milestone
+		"$RUNTIME" run --rm \
+			${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
+			${ADD_HOST_ARGS[@]+"${ADD_HOST_ARGS[@]}"} \
+			${ENV_PASS_ARGS[@]+"${ENV_PASS_ARGS[@]}"} \
+			${WEB_SEARCH_ENV_ARGS[@]+"${WEB_SEARCH_ENV_ARGS[@]}"} \
+			-e BENCH_MILESTONE="${m}" \
+			-e BENCH_PROVIDER="${PROVIDER}" \
+			-e BENCH_MODEL_ID="${MODEL_ID}" \
+			-e BENCH_THINKING="${THINKING}" \
+			-e BENCH_TIMEOUT="${TIMEOUT_SECS}" \
+			-e BENCH_IDLE_TIMEOUT="${IDLE_TIMEOUT_SECS}" \
+			-e BENCH_SKIP_ROLES="${SKIP_ROLES:-0}" \
+			-e BENCH_EXTRA_HOSTS="${EXTRA_HOSTS_LINES}" \
+			-v "${RUN_DIR}/app:/workspace:rw" \
+			-v "${MODELS_MOUNT_DIR}:/run/models:ro" \
+			-v "${RUN_DIR}/sessions:/sessions:rw" \
+			-v "${m_dir}:/milestone-out:rw" \
+			"${IMAGE}" \
+			bash /opt/bench-scripts/run-milestone.sh </dev/null || pi_rc=$?
+	fi
 
 	end_epoch="$(date +%s)"
 	duration="$((end_epoch - start_epoch))"
@@ -706,22 +785,32 @@ if [ -d "$RUN_DIR/app/.git" ] && [ -n "$(git -C "$RUN_DIR/app" status --porcelai
 		echo "WARNING: $RUN_DIR/app has uncommitted dirty changes; evaluating dirty tree (pass --reset-dirty with --eval-only to evaluate the last clean milestone)." >&2
 	fi
 fi
-"$RUNTIME" run --rm \
-	${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
-	-v "${RUN_DIR}/app:/workspace:rw" \
-	-v "${RUN_DIR}/sessions:/sessions:ro" \
-	-v "${RUN_DIR}/eval:/eval-out:rw" \
-	"${IMAGE}" \
-	bash -lc '
-		set -euo pipefail
-		if [ ! -f /opt/bench-scripts/collect-evidence.sh ]; then
-			echo "Error: /opt/bench-scripts/collect-evidence.sh missing in image. Pull the matching image (--pull)." >&2
-			exit 1
-		fi
-		export HOME=/tmp/bench-home
-		mkdir -p "$HOME"
-		bash /opt/bench-scripts/collect-evidence.sh /workspace /sessions /eval-out
-	' </dev/null
+if [ "$RUNTIME" = "local" ]; then
+	eval_home="$(mktemp -d "${TMPDIR:-/tmp}/xspace-eval.XXXXXX")"
+	eval_rc=0
+	HOME="$eval_home" BENCH_OPT_DIR="$OPT_DIR" bash "${OPT_DIR}/bench-scripts/collect-evidence.sh" "$RUN_DIR/app" "$RUN_DIR/sessions" "$RUN_DIR/eval" </dev/null || eval_rc=$?
+	rm -rf "$eval_home"
+	if [ "$eval_rc" -ne 0 ]; then
+		exit "$eval_rc"
+	fi
+else
+	"$RUNTIME" run --rm \
+		${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
+		-v "${RUN_DIR}/app:/workspace:rw" \
+		-v "${RUN_DIR}/sessions:/sessions:ro" \
+		-v "${RUN_DIR}/eval:/eval-out:rw" \
+		"${IMAGE}" \
+		bash -lc '
+			set -euo pipefail
+			if [ ! -f /opt/bench-scripts/collect-evidence.sh ]; then
+				echo "Error: /opt/bench-scripts/collect-evidence.sh missing in image. Pull the matching image (--pull)." >&2
+				exit 1
+			fi
+			export HOME=/tmp/bench-home
+			mkdir -p "$HOME"
+			bash /opt/bench-scripts/collect-evidence.sh /workspace /sessions /eval-out
+		' </dev/null
+fi
 
 # Clean up container symlink
 if [ -L "$RUN_DIR/app/node_modules" ]; then

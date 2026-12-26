@@ -3,6 +3,8 @@ runs
 .tmp
 models.json
 *.models.json
+vast-suite.json
+*.vast-suite.json
 starter/node_modules
 starter/.svelte-kit
 starter/build
