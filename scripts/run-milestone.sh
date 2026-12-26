@@ -348,6 +348,16 @@ if (probe) {
         probeHard.push(`blocked click [${vp}] on "${s.label}": ${s.clickBlocked}`);
       }
     }
+    for (const flow of data?.flows || []) {
+      for (const s of flow?.steps || []) {
+        if (s?.audit?.horizontalOverflow) {
+          probeHard.push(`horizontal overflow [${vp}] in flow "${flow.name}" after "${s.label}"`);
+        }
+        if (s?.clickBlocked) {
+          probeHard.push(`blocked click [${vp}] in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`);
+        }
+      }
+    }
   }
 }
 

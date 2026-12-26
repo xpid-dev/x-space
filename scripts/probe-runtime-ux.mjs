@@ -120,17 +120,26 @@ export function summarizeProbeReport(report) {
 	let undersizedTouchCount = 0;
 	let deadControlCount = 0;
 	let blankCanvasCount = 0;
+	let collapsedCanvasCount = 0;
 
 	const perViewport = {};
 	const viewports = report.viewports && typeof report.viewports === "object" ? report.viewports : {};
 
 	for (const [name, vp] of Object.entries(viewports)) {
 		const audits = [];
+		const flowSteps = [];
 		if (vp.initialAudit) audits.push(vp.initialAudit);
 		for (const step of vp.steps ?? []) {
 			if (step.audit) audits.push(step.audit);
 			if (step.clickBlocked) clickBlockedCount += 1;
 			if (step.deadControl) deadControlCount += 1;
+		}
+		for (const flow of vp.flows ?? []) {
+			for (const step of flow.steps ?? []) {
+				flowSteps.push(step);
+				if (step.audit) audits.push(step.audit);
+				if (step.clickBlocked) clickBlockedCount += 1;
+			}
 		}
 		if (vp.reload?.audit) audits.push(vp.reload.audit);
 
@@ -140,7 +149,10 @@ export function summarizeProbeReport(report) {
 		let vpOverlap = 0;
 		let vpTouch = 0;
 		let vpBlankCanvas = 0;
-		const vpBlocked = (vp.steps ?? []).filter((s) => s.clickBlocked).length;
+		let vpCollapsedCanvas = 0;
+		const vpBlocked =
+			(vp.steps ?? []).filter((s) => s.clickBlocked).length +
+			flowSteps.filter((s) => s.clickBlocked).length;
 		const vpDead = (vp.steps ?? []).filter((s) => s.deadControl).length;
 
 		for (const audit of audits) {
@@ -153,6 +165,10 @@ export function summarizeProbeReport(report) {
 				vpBlankCanvas,
 				(audit.canvasHealth ?? []).filter((c) => c.isBlank).length,
 			);
+			vpCollapsedCanvas = Math.max(
+				vpCollapsedCanvas,
+				(audit.canvasHealth ?? []).filter((c) => c.isCollapsed).length,
+			);
 		}
 
 		horizontalOverflowCount += vpOverflow;
@@ -161,6 +177,7 @@ export function summarizeProbeReport(report) {
 		overlapCount += vpOverlap;
 		undersizedTouchCount += vpTouch;
 		blankCanvasCount += vpBlankCanvas;
+		collapsedCanvasCount += vpCollapsedCanvas;
 
 		perViewport[name] = {
 			horizontalOverflowChecks: vpOverflow,
@@ -171,6 +188,7 @@ export function summarizeProbeReport(report) {
 			maxOverlappingControls: vpOverlap,
 			maxUndersizedTouchTargets: vpTouch,
 			maxBlankCanvases: vpBlankCanvas,
+			maxCollapsedCanvases: vpCollapsedCanvas,
 			filmstripCount: (vp.filmstrip ?? []).length,
 			reloadOk: vp.reload?.ok !== false,
 		};
@@ -183,7 +201,8 @@ export function summarizeProbeReport(report) {
 		overlapCount +
 		undersizedTouchCount +
 		deadControlCount +
-		blankCanvasCount;
+		blankCanvasCount +
+		collapsedCanvasCount;
 
 	return {
 		hardFailures,
@@ -199,6 +218,7 @@ export function summarizeProbeReport(report) {
 			undersizedTouchCount,
 			deadControlCount,
 			blankCanvasCount,
+			collapsedCanvasCount,
 		},
 		perViewport,
 	};
@@ -214,7 +234,7 @@ export function formatProbeSummaryMd(report) {
 		"# Runtime UX Probe Summary",
 		"",
 		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount})`,
-		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount})`,
+		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount}, collapsedCanvas=${c.collapsedCanvasCount ?? 0})`,
 		"",
 	];
 
@@ -239,13 +259,26 @@ export function formatProbeSummaryMd(report) {
 		const stats = summary.perViewport?.[name] ?? {};
 		lines.push(
 			`### ${name} (${vp.width}x${vp.height}${vp.touch ? ", touch" : ""})`,
-			`- Overflow hits: ${stats.horizontalOverflowChecks ?? 0}, blocked clicks: ${stats.clickBlocked ?? 0}, dead controls: ${stats.deadControls ?? 0}, clipped: ${stats.maxClippedElements ?? 0}, overlaps: ${stats.maxOverlappingControls ?? 0}, undersized touch: ${stats.maxUndersizedTouchTargets ?? 0}, blank canvas: ${stats.maxBlankCanvases ?? 0}, reload OK: ${stats.reloadOk}`,
+			`- Overflow hits: ${stats.horizontalOverflowChecks ?? 0}, blocked clicks: ${stats.clickBlocked ?? 0}, dead controls: ${stats.deadControls ?? 0}, clipped: ${stats.maxClippedElements ?? 0}, overlaps: ${stats.maxOverlappingControls ?? 0}, undersized touch: ${stats.maxUndersizedTouchTargets ?? 0}, blank canvas: ${stats.maxBlankCanvases ?? 0}, collapsed canvas: ${stats.maxCollapsedCanvases ?? 0}, reload OK: ${stats.reloadOk}`,
 		);
 
 		const notes = [];
 		for (const step of vp.steps ?? []) {
 			if (step.clickBlocked) notes.push(`  - clickBlocked on "${step.label}": ${step.clickBlocked}`);
 			if (step.deadControl) notes.push(`  - deadControl on "${step.label}" (no visible/DOM change)`);
+		}
+		for (const flow of vp.flows ?? []) {
+			for (const step of flow.steps ?? []) {
+				if (step.clickBlocked) {
+					notes.push(`  - flow "${flow.name}" clickBlocked on "${step.label}": ${step.clickBlocked}`);
+				}
+				const collapsed = (step.audit?.canvasHealth ?? []).find((ch) => ch.isCollapsed);
+				if (collapsed) {
+					notes.push(
+						`  - flow "${flow.name}" collapsed canvas (${collapsed.rectW}x${collapsed.rectH}px in ${collapsed.parentW}x${collapsed.parentH}px)`,
+					);
+				}
+			}
 		}
 		const initial = vp.initialAudit;
 		if (initial?.clippedElements?.length) {
@@ -397,11 +430,24 @@ async function runSpatialAudit(page, { isTouch, minTouchTargetPx }) {
 			for (const canvas of document.querySelectorAll("canvas")) {
 				const rect = canvas.getBoundingClientRect();
 				if (rect.width < 32 || rect.height < 32) continue;
+				const parentRect = canvas.parentElement?.getBoundingClientRect();
+				const rectW = Math.round(rect.width);
+				const rectH = Math.round(rect.height);
+				const parentW = parentRect ? Math.round(parentRect.width) : 0;
+				const parentH = parentRect ? Math.round(parentRect.height) : 0;
+				const isCollapsed =
+					rectW <= 305 &&
+					rectH <= 155 &&
+					parentRect !== undefined &&
+					(parentRect.width >= rect.width * 1.8 || parentRect.height >= rect.height * 1.8);
 				const entry = {
 					width: canvas.width,
 					height: canvas.height,
-					rectW: Math.round(rect.width),
-					rectH: Math.round(rect.height),
+					rectW,
+					rectH,
+					parentW,
+					parentH,
+					isCollapsed,
 					isBlank: false,
 					readable: true,
 				};
@@ -537,6 +583,18 @@ async function pickNextControl(page, clickedSignatures) {
 			}
 			const r = el.getBoundingClientRect();
 			if (r.width <= 1 || r.height <= 1) continue;
+			// Skip already-active toggles/radios/tabs so exploratory clicks do not
+			// burn step budget or emit false-positive deadControl advisories.
+			const dataState = el.getAttribute("data-state") ?? "";
+			if (
+				el.getAttribute("aria-pressed") === "true" ||
+				el.getAttribute("aria-checked") === "true" ||
+				el.getAttribute("aria-selected") === "true" ||
+				dataState === "active" ||
+				dataState === "on"
+			) {
+				continue;
+			}
 			const label = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
 				.trim()
 				.replace(/\s+/g, " ")
@@ -549,6 +607,132 @@ async function pickNextControl(page, clickedSignatures) {
 		candidates.sort((a, b) => Number(b.inDialog) - Number(a.inDialog));
 		return candidates[0] ?? null;
 	}, [...clickedSignatures]);
+}
+
+export function parseProbeFlows(rawFlows) {
+	if (!Array.isArray(rawFlows)) return [];
+	const flows = [];
+	for (const raw of rawFlows) {
+		if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+		const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "";
+		if (!name || !Array.isArray(raw.steps) || raw.steps.length === 0) continue;
+		const steps = [];
+		for (const rawStep of raw.steps) {
+			if (!rawStep || typeof rawStep !== "object" || Array.isArray(rawStep)) continue;
+			const clickSelector =
+				typeof rawStep.clickSelector === "string" && rawStep.clickSelector.trim()
+					? rawStep.clickSelector.trim()
+					: null;
+			const clickText =
+				typeof rawStep.clickText === "string" && rawStep.clickText.trim()
+					? rawStep.clickText.trim()
+					: null;
+			if (!clickSelector && !clickText) continue;
+			const excludeText =
+				typeof rawStep.excludeText === "string" && rawStep.excludeText.trim()
+					? rawStep.excludeText.trim()
+					: null;
+			const waitForSelector =
+				typeof rawStep.waitForSelector === "string" && rawStep.waitForSelector.trim()
+					? rawStep.waitForSelector.trim()
+					: null;
+			steps.push({
+				clickSelector,
+				clickText,
+				excludeText,
+				waitForSelector,
+				audit: rawStep.audit !== false,
+			});
+		}
+		if (steps.length > 0) flows.push({ name, steps });
+	}
+	return flows;
+}
+
+async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, filmstripDir, filmstrip }) {
+	const results = [];
+	for (const flow of flows) {
+		const flowSteps = [];
+		await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 20_000 });
+		await waitForDomSettle(page);
+		for (let i = 0; i < flow.steps.length; i += 1) {
+			const step = flow.steps[i];
+			let clickBlocked = null;
+			let label = step.clickSelector || step.clickText || `step-${i + 1}`;
+			let matched = false;
+			if (step.clickSelector) {
+				const loc = page.locator(step.clickSelector).first();
+				if (await loc.isVisible().catch(() => false)) {
+					matched = true;
+					try {
+						await loc.click({ timeout: 5000 });
+					} catch (err) {
+						clickBlocked = String(err?.message ?? err).split("\n")[0].slice(0, 160);
+					}
+				}
+			} else if (step.clickText) {
+				const found = await page.evaluate(
+					({ pattern, exclude }) => {
+						const re = new RegExp(pattern, "i");
+						const exRe = exclude ? new RegExp(exclude, "i") : null;
+						const els = Array.from(document.querySelectorAll('button, [role="button"], a[href]'));
+						for (let idx = 0; idx < els.length; idx += 1) {
+							const el = els[idx];
+							if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+							const st = window.getComputedStyle(el);
+							if (st.display === "none" || st.visibility === "hidden" || Number.parseFloat(st.opacity) === 0) {
+								continue;
+							}
+							const r = el.getBoundingClientRect();
+							if (r.width <= 1 || r.height <= 1) continue;
+							const text = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
+								.trim()
+								.replace(/\s+/g, " ");
+							if (exRe && exRe.test(text)) continue;
+							if (re.test(text)) return { index: idx, label: text.slice(0, 60) };
+						}
+						return null;
+					},
+					{ pattern: step.clickText, exclude: step.excludeText },
+				);
+				if (found) {
+					matched = true;
+					label = found.label;
+					const loc = page.locator('button, [role="button"], a[href]').nth(found.index);
+					try {
+						await loc.click({ timeout: 5000 });
+					} catch (err) {
+						clickBlocked = String(err?.message ?? err).split("\n")[0].slice(0, 160);
+					}
+				}
+			}
+			if (matched && step.waitForSelector) {
+				await page
+					.locator(step.waitForSelector)
+					.first()
+					.waitFor({ state: "visible", timeout: 5000 })
+					.catch(() => {});
+			}
+			await waitForDomSettle(page);
+			let screenshot = null;
+			let audit = null;
+			if (matched) {
+				const shotName = `${slugify(vp.name)}-flow-${slugify(flow.name)}-${String(i + 1).padStart(2, "0")}.png`;
+				await page.screenshot({ path: join(filmstripDir, shotName), fullPage: true });
+				screenshot = `filmstrip/${shotName}`;
+				filmstrip.push(screenshot);
+				if (step.audit) {
+					audit = await runSpatialAudit(page, {
+						isTouch: vp.touch,
+						minTouchTargetPx,
+					});
+				}
+			}
+			flowSteps.push({ step: i + 1, label, matched, clickBlocked, screenshot, audit });
+		}
+		results.push({ name: flow.name, steps: flowSteps });
+	}
+	return results;
 }
 
 function parseArgs(argv) {
@@ -664,6 +848,7 @@ async function main(argv) {
 	);
 	const filmstripDir = join(outDir, "filmstrip");
 	mkdirSync(filmstripDir, { recursive: true });
+	const flows = parseProbeFlows(cfg.flows);
 
 	const viewports =
 		Array.isArray(cfg.viewports) && cfg.viewports.length > 0
@@ -844,12 +1029,25 @@ async function main(argv) {
 					};
 				}
 
+				const declaredFlows =
+					flows.length > 0
+						? await runDeclaredFlows(page, {
+								baseUrl,
+								flows,
+								vp,
+								minTouchTargetPx,
+								filmstripDir,
+								filmstrip,
+							})
+						: [];
+
 				report.viewports[vp.name] = {
 					width: vp.width,
 					height: vp.height,
 					touch: vp.touch,
 					initialAudit,
 					steps,
+					flows: declaredFlows,
 					reload,
 					filmstrip,
 				};

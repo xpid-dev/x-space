@@ -172,6 +172,22 @@
 		],
 		"minTouchTargetPx": 44,
 		"maxActionsPerViewport": 6,
+		"flows": [
+			{
+				"name": "active-board",
+				"steps": [
+					{
+						"clickText": "\\b(start|launch|begin)\\b",
+						"excludeText": "\\b(how to|help|rules|guide)\\b",
+						"audit": true
+					},
+					{
+						"clickText": "\\broll\\b",
+						"audit": true
+					}
+				]
+			}
+		],
 		"outDir": ".harness/qa-probe",
 		"timeoutSeconds": 180
 	},
