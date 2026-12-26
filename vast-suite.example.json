@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "backend": "basalt",
+    "port": 8001,
+    "thinking": "high",
+    "fromMilestone": 1,
+    "toMilestone": 8,
+    "timeoutSeconds": 10800,
+    "idleTimeoutSeconds": 1800,
+    "skipRoles": false,
+    "continueOnError": false,
+    "keepWork": false,
+    "cleanupModelCache": true,
+    "startupTimeoutSeconds": 1800,
+    "downloadTimeoutSeconds": 3600,
+    "basaltEngine": {
+      "kv": "int8",
+      "max-context": 262144,
+      "vision": "dynamic",
+      "reasoning-budget-tokens": 24576
+    },
+    "modelConfig": {
+      "providerName": "basalt",
+      "reasoning": true,
+      "input": ["text", "image"],
+      "contextWindow": 262144,
+      "maxTokens": 32768
+    }
+  },
+  "runs": [
+    {
+      "name": "muse-glimmer-1.5-nvfp4",
+      "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+      "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+      "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt"
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt"
+    }
+  ]
+}

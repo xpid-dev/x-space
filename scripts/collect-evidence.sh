@@ -11,8 +11,9 @@ SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "${EVAL_OUT}/logs" "${EVAL_OUT}/screenshots"
 
 # Ensure node_modules is available from pre-baked starter deps if missing
-if [ ! -e "${WORKSPACE}/node_modules" ] && [ -d /opt/starter-deps/node_modules ]; then
-	ln -s /opt/starter-deps/node_modules "${WORKSPACE}/node_modules"
+OPT_DIR="${BENCH_OPT_DIR:-/opt}"
+if [ ! -e "${WORKSPACE}/node_modules" ] && [ -d "${OPT_DIR}/starter-deps/node_modules" ]; then
+	ln -s "${OPT_DIR}/starter-deps/node_modules" "${WORKSPACE}/node_modules"
 fi
 
 cd "${WORKSPACE}"

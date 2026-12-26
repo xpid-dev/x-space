@@ -8,6 +8,9 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
 
 - `Containerfile` — benchmark image (Pi, Svelte MCP, Playwright, impeccable
   engine); everything version-locked at build time
+- `Containerfile.vast` — self-contained `linux/amd64` Vast.ai CUDA image
+  (`llama-server` + harness + SSH/rsync) for running model/quant suites via
+  `scripts/run-vast-suite.py` and `scripts/vast-run.py` (see `docs/VAST.md`)
 - `pi-config/` — Pi config baked into the image (settings, MCP servers,
   milestone prompts, skills, loop-guard and web-search extensions). Its
   `AGENTS.md` is for the evaluated agent inside the container, not for agents

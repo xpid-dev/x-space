@@ -29,7 +29,8 @@ jobs:
           bash -n scripts/run-milestone.sh
           bash -n scripts/collect-evidence.sh
           bash -n scripts/run-probes.sh
-          python3 -m py_compile scripts/analyze_evidence.py
+          python3 -m py_compile scripts/analyze_evidence.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
+          python3 scripts/test-vast-runner.py
           node scripts/test-harness-extensions.mjs
           PATH="$PWD/scripts:$PATH" check-test-determinism.mjs starter
           PATH="$PWD/scripts:$PATH" check-arch-boundaries.mjs starter
