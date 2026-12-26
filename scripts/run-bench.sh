@@ -51,6 +51,7 @@ IDLE_TIMEOUT_SECS=1800
 FORCE=0
 KEEP_WORK=0
 EVAL_ONLY=0
+RESET_DIRTY=0
 CONTINUE_ON_PI_ERROR=0
 STRICT=0
 FORCE_PULL=0
@@ -86,6 +87,7 @@ Options:
   --keep-work           Keep app/.git and build artifacts (skip git-checkin cleanup)
   --continue-on-error   Continue to later milestones even if Pi exits non-zero / times out
   --eval-only           Skip milestones and run evidence collection on --run-dir
+  --reset-dirty         With --eval-only, discard uncommitted changes in app/ before evaluating
   -h, --help            Show this help
 EOF
 }
@@ -112,6 +114,7 @@ while [ $# -gt 0 ]; do
 		--keep-work) KEEP_WORK=1; shift ;;
 		--continue-on-error) CONTINUE_ON_PI_ERROR=1; shift ;;
 		--eval-only) EVAL_ONLY=1; shift ;;
+		--reset-dirty) RESET_DIRTY=1; shift ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
 	esac
@@ -154,6 +157,12 @@ done
 
 if [ -z "$RUN_DIR" ] && [ -z "$RUN_NAME" ]; then
 	echo "Error: --name or --run-dir is required." >&2
+	usage >&2
+	exit 2
+fi
+
+if [ "$RESET_DIRTY" -eq 1 ] && [ "$EVAL_ONLY" -eq 0 ]; then
+	echo "Error: --reset-dirty requires --eval-only." >&2
 	usage >&2
 	exit 2
 fi
@@ -671,6 +680,15 @@ fi
 echo "================================================================"
 echo "Collecting deterministic evaluation evidence..."
 echo "================================================================"
+if [ -d "$RUN_DIR/app/.git" ] && [ -n "$(git -C "$RUN_DIR/app" status --porcelain)" ]; then
+	if [ "$RESET_DIRTY" -eq 1 ]; then
+		echo "Resetting uncommitted dirty changes in $RUN_DIR/app before evaluation..." >&2
+		git -C "$RUN_DIR/app" checkout -- .
+		git -C "$RUN_DIR/app" clean -fd
+	else
+		echo "WARNING: $RUN_DIR/app has uncommitted dirty changes; evaluating dirty tree (pass --reset-dirty with --eval-only to evaluate the last clean milestone)." >&2
+	fi
+fi
 "$RUNTIME" run --rm \
 	${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
 	-v "${RUN_DIR}/app:/workspace:rw" \

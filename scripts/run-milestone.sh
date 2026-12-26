@@ -90,6 +90,7 @@ const orphanPatterns = Array.isArray(p?.completion?.orphanProcessPatterns)
   ? p.completion.orphanProcessPatterns.filter((x) => typeof x === "string" && x.trim() !== "")
   : ["vite preview"];
 const hasProbe = Boolean(p && typeof p.runtimeProbe === "object" && p.runtimeProbe && p.runtimeProbe.serveCommand);
+const continueRolesOnTimeout = Boolean(wf && wf.continueRolesOnTimeout !== false);
 console.log(JSON.stringify({
   rfcReview: enabled(wf && wf.rfcReview),
   rfcTimeout: timeoutOf(wf && wf.rfcReview, 10800),
@@ -104,6 +105,7 @@ console.log(JSON.stringify({
   remediationTimeout: timeoutOf(rem, 10800),
   remediationIdleTimeout: idleOf(rem, 1800),
   maxRounds: remMax,
+  continueRolesOnTimeout,
   hasProbe,
   orphanPatterns
 }));
@@ -126,6 +128,7 @@ WF_REM="$(get_wf remediation)"
 WF_REM_TIMEOUT="$(get_wf remediationTimeout)"
 WF_REM_IDLE="$(get_wf remediationIdleTimeout)"
 WF_MAX_ROUNDS="$(get_wf maxRounds)"
+WF_CONTINUE_ON_TIMEOUT="$(get_wf continueRolesOnTimeout)"
 WF_PROBE="$(get_wf hasProbe)"
 
 if [ "$SKIP_ROLES" = "1" ]; then
@@ -422,12 +425,44 @@ run_builder_session "m${BENCH_MILESTONE}" "$MILESTONE_PROMPT" "Execute Milestone
 echo "${PI_RC}" > /milestone-out/pi-exit-code.txt
 record_role "build" "$PI_RC" "m${BENCH_MILESTONE}.jsonl"
 
+# Detect zero-diff Builder exit so silent tool failures (e.g. broken tool names)
+# are surfaced immediately in roles.json and logs.
+BUILDER_HEAD="$(git -C /workspace rev-parse HEAD 2>/dev/null || true)"
+BUILDER_DIRTY="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
+BUILDER_ZERO_DIFF="false"
+if [ "$PI_RC" -eq 0 ] && [ -n "$BASE_COMMIT" ] && [ "$BUILDER_HEAD" = "$BASE_COMMIT" ] && [ -z "$BUILDER_DIRTY" ]; then
+	BUILDER_ZERO_DIFF="true"
+	echo "WARNING: Milestone ${BENCH_MILESTONE} Builder exited 0 with zero workspace changes." >&2
+fi
+
 # 3. Post-build Runtime Probe, Blind Code Review, Exploratory QA, and Remediation Loop
 BLOCKING_BEFORE="null"
 BLOCKING_AFTER="null"
+TOTAL_BLOCKING=-1
 REM_ROUNDS_RUN=0
+RUN_ROLES_AFTER_BUILDER="false"
+RECOVERED_FROM_TIMEOUT="false"
 
-if [ "$PI_RC" -eq 0 ] && { [ "$WF_REVIEW" = "true" ] || [ "$WF_QA" = "true" ] || [ "$WF_PROBE" = "true" ]; }; then
+if { [ "$WF_REVIEW" = "true" ] || [ "$WF_QA" = "true" ] || [ "$WF_PROBE" = "true" ]; }; then
+	if [ "$PI_RC" -eq 0 ]; then
+		RUN_ROLES_AFTER_BUILDER="true"
+	elif [ "$PI_RC" -eq 124 ] && [ "$WF_CONTINUE_ON_TIMEOUT" = "true" ]; then
+		HAS_CHANGES="false"
+		if [ -n "$BUILDER_DIRTY" ] || { [ -n "$BASE_COMMIT" ] && [ "$BUILDER_HEAD" != "$BASE_COMMIT" ]; }; then
+			HAS_CHANGES="true"
+		fi
+		if [ "$HAS_CHANGES" = "true" ]; then
+			PRE_CHECK_RC=0; timeout 300s npm run check > /milestone-out/timeout-recovery-check.log 2>&1 || PRE_CHECK_RC=$?
+			PRE_BUILD_RC=0; timeout 300s npm run build > /milestone-out/timeout-recovery-build.log 2>&1 || PRE_BUILD_RC=$?
+			if [ "$PRE_CHECK_RC" -eq 0 ] && [ "$PRE_BUILD_RC" -eq 0 ]; then
+				echo "NOTE: Milestone ${BENCH_MILESTONE} Builder timed out (124) with buildable changes; running post-build roles for recovery." >&2
+				RUN_ROLES_AFTER_BUILDER="true"
+			fi
+		fi
+	fi
+fi
+
+if [ "$RUN_ROLES_AFTER_BUILDER" = "true" ]; then
 	MILESTONE_SPEC="$(cat "$MILESTONE_PROMPT" 2>/dev/null || true)"
 
 	if [ "$WF_PROBE" = "true" ] && [ -f /opt/bench-scripts/probe-runtime-ux.mjs ]; then
@@ -522,10 +557,19 @@ LINT_RC=0;  timeout 600s npm run lint  > /milestone-out/lint.log  2>&1 || LINT_R
 TEST_RC=0;  timeout 600s npm test      > /milestone-out/test.log  2>&1 || TEST_RC=$?
 BUILD_RC=0; timeout 600s npm run build > /milestone-out/build.log 2>&1 || BUILD_RC=$?
 
+EFFECTIVE_RC="$PI_RC"
+if [ "$PI_RC" -eq 124 ] && [ "$RUN_ROLES_AFTER_BUILDER" = "true" ] && [ "$TOTAL_BLOCKING" -eq 0 ] \
+	&& [ "$CHECK_RC" -eq 0 ] && [ "$LINT_RC" -eq 0 ] && [ "$TEST_RC" -eq 0 ] && [ "$BUILD_RC" -eq 0 ]; then
+	RECOVERED_FROM_TIMEOUT="true"
+	EFFECTIVE_RC=0
+	echo "NOTE: Milestone ${BENCH_MILESTONE} recovered cleanly from Builder timeout (124) after post-build roles passed." >&2
+fi
+
 cat > /milestone-out/checks.json <<JSON
 {
   "milestone": ${BENCH_MILESTONE},
-  "piExitCode": ${PI_RC},
+  "piExitCode": ${EFFECTIVE_RC},
+  "builderExitCode": ${PI_RC},
   "check": ${CHECK_RC},
   "lint": ${LINT_RC},
   "test": ${TEST_RC},
@@ -534,7 +578,7 @@ cat > /milestone-out/checks.json <<JSON
 JSON
 
 # 7. Tighten monotonic quality ratchet when milestone is green
-if [ "$PI_RC" -eq 0 ] && [ "$CHECK_RC" -eq 0 ] && [ "$LINT_RC" -eq 0 ] && [ "$TEST_RC" -eq 0 ] && [ "$BUILD_RC" -eq 0 ]; then
+if [ "$EFFECTIVE_RC" -eq 0 ] && [ "$CHECK_RC" -eq 0 ] && [ "$LINT_RC" -eq 0 ] && [ "$TEST_RC" -eq 0 ] && [ "$BUILD_RC" -eq 0 ]; then
 	if [ -f /opt/bench-scripts/check-ratchet.mjs ]; then
 		node /opt/bench-scripts/check-ratchet.mjs update /workspace > /milestone-out/ratchet-update.log 2>&1 || true
 		if [ -f /workspace/.harness/ratchet-baseline.json ]; then
@@ -551,12 +595,15 @@ const sessions = lines.map((l) => JSON.parse(l));
 const summary = {
   workflow: JSON.parse(process.argv[2]),
   skipRoles: process.argv[3] === "1",
+  builderExitCode: Number(process.argv[7]),
+  builderZeroDiff: process.argv[8] === "true",
+  recoveredFromTimeout: process.argv[9] === "true",
   remediationRoundsRun: Number(process.argv[4]),
   blockingBefore: JSON.parse(process.argv[5]),
   blockingAfter: JSON.parse(process.argv[6]),
   sessions,
 };
 fs.writeFileSync("/milestone-out/roles.json", JSON.stringify(summary, null, 2) + "\n", "utf8");
-' "$ROLES_LOG_FILE" "$WF_JSON" "$SKIP_ROLES" "$REM_ROUNDS_RUN" "$BLOCKING_BEFORE" "$BLOCKING_AFTER"
+' "$ROLES_LOG_FILE" "$WF_JSON" "$SKIP_ROLES" "$REM_ROUNDS_RUN" "$BLOCKING_BEFORE" "$BLOCKING_AFTER" "$PI_RC" "$BUILDER_ZERO_DIFF" "$RECOVERED_FROM_TIMEOUT"
 
-exit "${PI_RC}"
+exit "${EFFECTIVE_RC}"

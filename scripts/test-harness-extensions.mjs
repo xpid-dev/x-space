@@ -2725,5 +2725,21 @@ await test("bash-guard enforces default/max timeouts and appends timeout recover
 	});
 });
 
+await test("run-bench.sh documents --reset-dirty and requires --eval-only", async () => {
+	const help = spawnSync("bash", [join(SCRIPTS_DIR, "run-bench.sh"), "--help"], {
+		encoding: "utf8",
+	});
+	assert.equal(help.status, 0, help.stderr);
+	assert.match(help.stdout, /--reset-dirty/);
+
+	const bad = spawnSync(
+		"bash",
+		[join(SCRIPTS_DIR, "run-bench.sh"), "--run-dir", "/tmp/unused", "--reset-dirty"],
+		{ encoding: "utf8" },
+	);
+	assert.equal(bad.status, 2);
+	assert.match(bad.stderr, /--reset-dirty requires --eval-only/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
