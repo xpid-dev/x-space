@@ -255,8 +255,10 @@ passing `HARNESS_WORKSPACE` and `HARNESS_PROBE_OUT`.
 
 ### `.harness/` workspace directory
 
-Runtime logs, flags, and `handoff.md` live under `.harness/` (gitignored).
-`scripts/run-bench.sh` clears per-milestone flags/logs before each milestone
-while preserving `.harness/handoff.md`, surfaces `settle-flagged.json`,
-`boundary.log`, `handoff.md`, `garden.json`, and `evidence/` into
-`milestones/mN/`, and strips `.harness/` before finalizing `runs/<run>/app/`.
+Runtime logs, flags, temporary workspace scratch scripts (`.harness/scratch/`),
+and `handoff.md` live under `.harness/` (gitignored and excluded from linters).
+`scripts/run-milestone.sh` clears per-milestone flags/logs and `.harness/scratch/`
+before each milestone while preserving `.harness/handoff.md`, surfaces
+`settle-flagged.json`, `boundary.log`, `handoff.md`, `garden.json`, and
+`evidence/` into `milestones/mN/`, and strips `.harness/` before finalizing
+`runs/<run>/app/`.
