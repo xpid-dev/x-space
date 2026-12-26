@@ -3569,5 +3569,68 @@ await test("role-guard validates code-review-v1 and qa-v1 strict schemas, head_s
 	});
 });
 
+// ---------------------------------------------------------------------------
+// probe-runtime-ux.mjs — axe-core accessibility & dialog Escape summary
+// ---------------------------------------------------------------------------
+
+await test("probe-runtime-ux aggregates axe-core violations in signal vs blocking mode and formats dialog Escape blocks", async () => {
+	const { summarizeProbeReport, formatProbeSummaryMd } = await import(RUNTIME_PROBE_SCRIPT);
+	const baseViewports = {
+		desktop: {
+			width: 1440,
+			height: 900,
+			touch: false,
+			initialAudit: {
+				horizontalOverflow: false,
+				a11yViolations: [
+					{ id: "button-name", impact: "critical", help: "Buttons must have discernible text", nodesCount: 2, sampleTargets: ["button.icon"] },
+				],
+			},
+			steps: [],
+			flows: [
+				{
+					name: "help-modal",
+					dialogEscapeCheck: { hadOpenDialog: true, dismissed: false },
+					steps: [
+						{
+							step: 1,
+							label: "Help",
+							matched: true,
+							clickBlocked: null,
+							audit: {
+								horizontalOverflow: false,
+								a11yViolations: [
+									{ id: "button-name", impact: "critical", help: "Buttons must have discernible text", nodesCount: 1, sampleTargets: ["button.x"] },
+								],
+							},
+						},
+					],
+				},
+			],
+			reload: { ok: true, audit: { horizontalOverflow: false } },
+			filmstrip: [],
+		},
+	};
+
+	const signalReport = { accessibilityMode: "signal", pageErrors: [], consoleErrors: [], viewports: baseViewports };
+	const sigSum = summarizeProbeReport(signalReport);
+	assert.equal(sigSum.hardFailures, 0, "signal mode should not make a11y violations hard failures");
+	assert.equal(sigSum.a11yViolationCount, 1);
+	assert.equal(sigSum.a11yRuleCounts["button-name"], 3);
+	assert.equal(sigSum.dialogEscapeBlockedCount, 1);
+	assert.equal(sigSum.advisories, 2);
+
+	const md = formatProbeSummaryMd({ ...signalReport, summary: sigSum });
+	assert.match(md, /## Accessibility \(axe-core, mode=signal\)/);
+	assert.match(md, /`button-name`: 3 node\(s\)/);
+	assert.match(md, /Dialog Escape blocked: 1 flow\(s\)/);
+
+	const blockingReport = { accessibilityMode: "blocking", pageErrors: [], consoleErrors: [], viewports: baseViewports };
+	const blkSum = summarizeProbeReport(blockingReport);
+	assert.equal(blkSum.a11yBlocking, 1);
+	assert.equal(blkSum.hardFailures, 1);
+	assert.equal(blkSum.advisories, 1, "only dialogEscapeBlocked remains advisory when a11y is blocking");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

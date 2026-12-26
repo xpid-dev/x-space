@@ -104,6 +104,74 @@ function loadChromium(workspace) {
 	);
 }
 
+function loadAxeSource(workspace) {
+	const candidates = [
+		resolve(workspace, "node_modules/axe-core/axe.min.js"),
+		"/opt/starter-deps/node_modules/axe-core/axe.min.js",
+	];
+	for (const candidate of candidates) {
+		try {
+			return readFileSync(candidate, "utf8");
+		} catch {
+			// try next
+		}
+	}
+	return null;
+}
+
+function parseAccessibilityConfig(raw) {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return {
+			enabled: false,
+			impactLevels: ["critical", "serious"],
+			mode: "signal",
+			checkDialogEscape: false,
+		};
+	}
+	const enabled = Boolean(raw.enabled);
+	const impactLevels = Array.isArray(raw.impactLevels)
+		? raw.impactLevels.filter((x) => typeof x === "string" && x.trim() !== "")
+		: ["critical", "serious"];
+	const mode = raw.mode === "blocking" ? "blocking" : "signal";
+	const checkDialogEscape = Boolean(raw.checkDialogEscape);
+	return {
+		enabled,
+		impactLevels: impactLevels.length > 0 ? impactLevels : ["critical", "serious"],
+		mode,
+		checkDialogEscape,
+	};
+}
+
+async function runAxeAudit(page, axeSource, impactLevels) {
+	if (!axeSource) return [];
+	try {
+		const hasAxe = await page.evaluate(() => Boolean(window.axe));
+		if (!hasAxe) {
+			await page.addScriptTag({ content: axeSource });
+		}
+		return await page.evaluate(async (impacts) => {
+			if (!window.axe || typeof window.axe.run !== "function") return [];
+			const allowed = new Set(impacts);
+			const res = await window.axe.run(document, { resultTypes: ["violations"] });
+			return (res.violations || [])
+				.filter((v) => !v.impact || allowed.has(v.impact))
+				.slice(0, 25)
+				.map((v) => ({
+					id: v.id,
+					impact: v.impact || "unknown",
+					help: String(v.help || "").slice(0, 120),
+					nodesCount: Array.isArray(v.nodes) ? v.nodes.length : 0,
+					sampleTargets: (v.nodes || [])
+						.slice(0, 3)
+						.map((n) => (Array.isArray(n.target) ? n.target.join(" ") : String(n.target || "")))
+						.filter(Boolean),
+				}));
+		}, impactLevels);
+	} catch {
+		return [];
+	}
+}
+
 /**
  * Pure summary aggregator over raw probe data. Separates hard runtime/layout
  * failures from advisory UX warnings so callers and QA roles can triage cleanly.
@@ -121,6 +189,10 @@ export function summarizeProbeReport(report) {
 	let deadControlCount = 0;
 	let blankCanvasCount = 0;
 	let collapsedCanvasCount = 0;
+	let a11yViolationCount = 0;
+	let dialogEscapeBlockedCount = 0;
+	const a11yRuleCounts = {};
+	const accessibilityMode = report.accessibilityMode === "blocking" ? "blocking" : "signal";
 
 	const perViewport = {};
 	const viewports = report.viewports && typeof report.viewports === "object" ? report.viewports : {};
@@ -128,6 +200,7 @@ export function summarizeProbeReport(report) {
 	for (const [name, vp] of Object.entries(viewports)) {
 		const audits = [];
 		const flowSteps = [];
+		let vpDialogEscBlocked = 0;
 		if (vp.initialAudit) audits.push(vp.initialAudit);
 		for (const step of vp.steps ?? []) {
 			if (step.audit) audits.push(step.audit);
@@ -135,6 +208,9 @@ export function summarizeProbeReport(report) {
 			if (step.deadControl) deadControlCount += 1;
 		}
 		for (const flow of vp.flows ?? []) {
+			if (flow.dialogEscapeCheck?.hadOpenDialog && flow.dialogEscapeCheck.dismissed === false) {
+				vpDialogEscBlocked += 1;
+			}
 			for (const step of flow.steps ?? []) {
 				flowSteps.push(step);
 				if (step.audit) audits.push(step.audit);
@@ -150,6 +226,7 @@ export function summarizeProbeReport(report) {
 		let vpTouch = 0;
 		let vpBlankCanvas = 0;
 		let vpCollapsedCanvas = 0;
+		const vpA11yRules = new Set();
 		const vpBlocked =
 			(vp.steps ?? []).filter((s) => s.clickBlocked).length +
 			flowSteps.filter((s) => s.clickBlocked).length;
@@ -169,8 +246,14 @@ export function summarizeProbeReport(report) {
 				vpCollapsedCanvas,
 				(audit.canvasHealth ?? []).filter((c) => c.isCollapsed).length,
 			);
+			for (const v of audit.a11yViolations ?? []) {
+				if (!v || !v.id) continue;
+				vpA11yRules.add(v.id);
+				a11yRuleCounts[v.id] = (a11yRuleCounts[v.id] ?? 0) + (Number(v.nodesCount) || 1);
+			}
 		}
 
+		const vpA11yCount = vpA11yRules.size;
 		horizontalOverflowCount += vpOverflow;
 		offscreenControlCount += vpOffscreen;
 		clippedCount += vpClipped;
@@ -178,6 +261,8 @@ export function summarizeProbeReport(report) {
 		undersizedTouchCount += vpTouch;
 		blankCanvasCount += vpBlankCanvas;
 		collapsedCanvasCount += vpCollapsedCanvas;
+		a11yViolationCount += vpA11yCount;
+		dialogEscapeBlockedCount += vpDialogEscBlocked;
 
 		perViewport[name] = {
 			horizontalOverflowChecks: vpOverflow,
@@ -189,12 +274,16 @@ export function summarizeProbeReport(report) {
 			maxUndersizedTouchTargets: vpTouch,
 			maxBlankCanvases: vpBlankCanvas,
 			maxCollapsedCanvases: vpCollapsedCanvas,
+			a11yRules: vpA11yCount,
+			dialogEscapeBlocked: vpDialogEscBlocked,
 			filmstripCount: (vp.filmstrip ?? []).length,
 			reloadOk: vp.reload?.ok !== false,
 		};
 	}
 
-	const hardFailures = pageErrors + consoleErrors + horizontalOverflowCount + clickBlockedCount;
+	const a11yBlocking = accessibilityMode === "blocking" ? a11yViolationCount : 0;
+	const hardFailures =
+		pageErrors + consoleErrors + horizontalOverflowCount + clickBlockedCount + a11yBlocking;
 	const advisories =
 		offscreenControlCount +
 		clippedCount +
@@ -202,11 +291,17 @@ export function summarizeProbeReport(report) {
 		undersizedTouchCount +
 		deadControlCount +
 		blankCanvasCount +
-		collapsedCanvasCount;
+		collapsedCanvasCount +
+		(accessibilityMode === "blocking" ? 0 : a11yViolationCount) +
+		dialogEscapeBlockedCount;
 
 	return {
 		hardFailures,
 		advisories,
+		a11yViolationCount,
+		a11yRuleCounts,
+		a11yBlocking,
+		dialogEscapeBlockedCount,
 		counts: {
 			pageErrors,
 			consoleErrors,
@@ -219,6 +314,8 @@ export function summarizeProbeReport(report) {
 			deadControlCount,
 			blankCanvasCount,
 			collapsedCanvasCount,
+			a11yViolationCount,
+			dialogEscapeBlockedCount,
 		},
 		perViewport,
 	};
@@ -233,8 +330,8 @@ export function formatProbeSummaryMd(report) {
 	const lines = [
 		"# Runtime UX Probe Summary",
 		"",
-		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount})`,
-		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount}, collapsedCanvas=${c.collapsedCanvasCount ?? 0})`,
+		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount}${summary.a11yBlocking ? `, a11yBlocking=${summary.a11yBlocking}` : ""})`,
+		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount}, collapsedCanvas=${c.collapsedCanvasCount ?? 0}, a11y=${c.a11yViolationCount ?? 0}, dialogEscapeBlocked=${c.dialogEscapeBlockedCount ?? 0})`,
 		"",
 	];
 
@@ -250,6 +347,25 @@ export function formatProbeSummaryMd(report) {
 		lines.push("## Console Errors");
 		for (const e of report.consoleErrors.slice(0, 8)) {
 			lines.push(`- [${e.viewport}] ${e.text}`);
+		}
+		lines.push("");
+	}
+
+	if ((summary.a11yViolationCount ?? 0) > 0 || (summary.dialogEscapeBlockedCount ?? 0) > 0) {
+		lines.push(`## Accessibility (axe-core, mode=${report.accessibilityMode ?? "signal"})`);
+		for (const [ruleId, count] of Object.entries(summary.a11yRuleCounts ?? {}).slice(0, 10)) {
+			lines.push(`- \`${ruleId}\`: ${count} node(s)`);
+		}
+		if ((summary.dialogEscapeBlockedCount ?? 0) > 0) {
+			lines.push(`- Dialog Escape blocked: ${summary.dialogEscapeBlockedCount} flow(s)`);
+		}
+		lines.push("");
+	}
+
+	if (report.warnings?.length) {
+		lines.push("## Probe Warnings");
+		for (const w of report.warnings.slice(0, 6)) {
+			lines.push(`- ${w}`);
 		}
 		lines.push("");
 	}
@@ -649,7 +765,7 @@ export function parseProbeFlows(rawFlows) {
 	return flows;
 }
 
-async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, filmstripDir, filmstrip }) {
+async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, filmstripDir, filmstrip, axeSource, accessibility }) {
 	const results = [];
 	for (const flow of flows) {
 		const flowSteps = [];
@@ -726,11 +842,34 @@ async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, fi
 						isTouch: vp.touch,
 						minTouchTargetPx,
 					});
+					if (accessibility?.enabled && axeSource) {
+						audit.a11yViolations = await runAxeAudit(page, axeSource, accessibility.impactLevels);
+					}
 				}
 			}
 			flowSteps.push({ step: i + 1, label, matched, clickBlocked, screenshot, audit });
 		}
-		results.push({ name: flow.name, steps: flowSteps });
+		let dialogEscapeCheck = null;
+		if (accessibility?.checkDialogEscape) {
+			const hasOpenDialog = await page
+				.locator('[role="dialog"]')
+				.first()
+				.isVisible()
+				.catch(() => false);
+			if (hasOpenDialog) {
+				await page.keyboard.press("Escape").catch(() => {});
+				await page.waitForTimeout(150);
+				const stillOpen = await page
+					.locator('[role="dialog"]')
+					.first()
+					.isVisible()
+					.catch(() => false);
+				dialogEscapeCheck = { hadOpenDialog: true, dismissed: !stillOpen };
+			} else {
+				dialogEscapeCheck = { hadOpenDialog: false, dismissed: null };
+			}
+		}
+		results.push({ name: flow.name, steps: flowSteps, dialogEscapeCheck });
 	}
 	return results;
 }
@@ -849,6 +988,12 @@ async function main(argv) {
 	const filmstripDir = join(outDir, "filmstrip");
 	mkdirSync(filmstripDir, { recursive: true });
 	const flows = parseProbeFlows(cfg.flows);
+	const accessibility = parseAccessibilityConfig(cfg.accessibility);
+	const axeSource = accessibility.enabled ? loadAxeSource(workspace) : null;
+	const probeWarnings = [];
+	if (accessibility.enabled && !axeSource) {
+		probeWarnings.push("axe-core is unavailable in node_modules or /opt/starter-deps; skipping a11y audit.");
+	}
 
 	const viewports =
 		Array.isArray(cfg.viewports) && cfg.viewports.length > 0
@@ -909,9 +1054,11 @@ async function main(argv) {
 		baseUrl,
 		minTouchTargetPx,
 		maxActionsPerViewport: maxActions,
+		accessibilityMode: accessibility.mode,
 		serverReady: false,
 		pageErrors: [],
 		consoleErrors: [],
+		warnings: probeWarnings,
 		viewports: {},
 	};
 
@@ -959,6 +1106,9 @@ async function main(argv) {
 					isTouch: vp.touch,
 					minTouchTargetPx,
 				});
+				if (accessibility.enabled && axeSource) {
+					initialAudit.a11yViolations = await runAxeAudit(page, axeSource, accessibility.impactLevels);
+				}
 
 				for (let stepNum = 1; stepNum <= maxActions; stepNum += 1) {
 					const target = await pickNextControl(page, clicked);
@@ -1038,6 +1188,8 @@ async function main(argv) {
 								minTouchTargetPx,
 								filmstripDir,
 								filmstrip,
+								axeSource,
+								accessibility,
 							})
 						: [];
 

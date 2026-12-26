@@ -383,6 +383,16 @@ if (probe) {
         if (s?.clickBlocked) {
           probeHard.push(`blocked click [${vp}] in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`);
         }
+        if (probe.accessibilityMode === "blocking") {
+          for (const v of s?.audit?.a11yViolations || []) {
+            probeHard.push(`a11y [${vp}] in flow "${flow.name}" (${v.id}): ${v.help || ""}`);
+          }
+        }
+      }
+    }
+    if (probe.accessibilityMode === "blocking") {
+      for (const v of data?.initialAudit?.a11yViolations || []) {
+        probeHard.push(`a11y [${vp}] on initial load (${v.id}): ${v.help || ""}`);
       }
     }
   }
@@ -634,6 +644,16 @@ if (probe) {
       for (const s of flow?.steps || []) {
         if (s?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: `horizontal overflow in flow "${flow.name}" after "${s.label}"`, evidence: "" });
         if (s?.clickBlocked) items.push({ milestone, source: "runtime-probe", id: "BLOCKED_CLICK", location: vp, description: `blocked click in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`, evidence: "" });
+        if (probe.accessibilityMode === "blocking") {
+          for (const v of s?.audit?.a11yViolations || []) {
+            items.push({ milestone, source: "runtime-probe", id: `A11Y_${v.id}`, location: vp, description: v.help || v.id, evidence: `flow ${flow.name}` });
+          }
+        }
+      }
+    }
+    if (probe.accessibilityMode === "blocking") {
+      for (const v of data?.initialAudit?.a11yViolations || []) {
+        items.push({ milestone, source: "runtime-probe", id: `A11Y_${v.id}`, location: vp, description: v.help || v.id, evidence: "initial load" });
       }
     }
   }
