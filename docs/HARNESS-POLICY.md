@@ -233,7 +233,12 @@ using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
    re-verifies before finalizing the milestone.
 
 Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number }`
-(plus `maxRounds` on `remediation`). By default, role and Builder sessions run
+(plus `maxRounds` on `remediation`). `workflow.continueRolesOnTimeout` (boolean,
+default `true`) allows post-build roles and remediation to run when Builder exits
+`124` (timeout) with buildable workspace changes; if blocking issues reach `0`
+and final checks pass, `roles.json` records `recoveredFromTimeout: true` and
+the milestone succeeds cleanly. Builder exits of `0` with zero workspace diff
+are flagged via `builderZeroDiff: true`. By default, role and Builder sessions run
 under `scripts/run-with-watchdog.mjs` with a large hard wall-clock ceiling
 (`timeoutSeconds`: `10800` / 3h) and an activity-based idle timeout
 (`idleTimeoutSeconds`: `1800` / 30m) watching the session transcript and output
