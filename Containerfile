@@ -22,14 +22,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
-# Pinned Pi coding agent + official Svelte MCP server
+# Pinned Pi coding agent, official Svelte MCP server, and LSP servers
 ARG PI_VERSION=1.10.0
 ARG SVELTE_MCP_VERSION=0.1.31
+ARG VTSLS_VERSION=0.3.0
+ARG SVELTE_LS_VERSION=0.19.3
 RUN npm install -g \
       @earendil-works/pi-coding-agent@${PI_VERSION} \
       @sveltejs/mcp@${SVELTE_MCP_VERSION} \
+      @vtsls/language-server@${VTSLS_VERSION} \
+      svelte-language-server@${SVELTE_LS_VERSION} \
     && pi --version \
-    && command -v svelte-mcp
+    && command -v svelte-mcp \
+    && command -v vtsls \
+    && command -v svelteserver
 
 # Pre-install locked starter dependencies and version-matched Playwright Chromium
 WORKDIR /opt/starter-deps

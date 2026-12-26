@@ -13,6 +13,7 @@ You are building **Space Monopoly**, a fast-paced 2–4 player hotseat static Sv
    - Board components in `src/lib/components/board/` and HUD components in `src/lib/components/hud/`.
 4. **Use your tools cleanly:**
    - Run the **Svelte MCP** tools (`svelte-autofixer`, `get-documentation`, `list-sections`) proactively on new or non-trivial `.svelte` components and whenever checking Svelte 5 / SvelteKit patterns.
+   - Use the **LSP** tools (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) to check types, exports, call sites, and file outlines instead of grepping `node_modules` or guessing library signatures.
    - Use the **engineering** and **impeccable** skills for engineering rigor and dark sci-fi visual craft.
    - Prefer `read` + surgical `edit` (with `edits` as a JSON array of objects) over rewriting entire files or patching via Python/heredocs in `bash`.
    - **Offload isolated work with `run_subagent`:** For tasks that do not need full conversation history — inspecting screenshots/PNGs against `docs/DESIGN-BRIEF.md`, running noisy test/E2E commands and triaging failures or traces, or reading multiple files / running `web_search` to answer one focused question — call `run_subagent` (`mode: "readonly"`) so raw logs and PNG bytes stay out of your main context.

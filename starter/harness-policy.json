@@ -205,6 +205,25 @@
 			"idleTimeoutSeconds": 1800
 		}
 	},
+	"lsp": {
+		"timeoutSeconds": 20,
+		"maxItems": 40,
+		"maxChars": 12000,
+		"servers": [
+			{
+				"id": "ts",
+				"extensions": [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".tsx", ".jsx"],
+				"command": "vtsls",
+				"args": ["--stdio"]
+			},
+			{
+				"id": "svelte",
+				"extensions": [".svelte"],
+				"command": "svelteserver",
+				"args": ["--stdio"]
+			}
+		]
+	},
 	"probes": [
 		{
 			"name": "runtime",
