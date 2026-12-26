@@ -1,0 +1,218 @@
+/* ===== Milestone 5 — Optional Enhanced Graphics =====
+   Backdrop canvas, enhanced mover, event effects, and the Graphics Mode toggle.
+   All motion here is JS-gated (WAAPI/canvas) or neutralized by the global
+   reduced-motion rule in tokens.css — the kill-switch lives in the store.
+*/
+
+/* ── Enhanced backdrop canvas (behind tiles, above the board background) ── */
+
+.starfield-canvas {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	display: block;
+	pointer-events: none;
+	border-radius: 0.9rem;
+}
+
+/* Enhanced owns its own frame treatment — the radar grid / inset vignette
+   are the Classic HUD's look and go quiet. */
+.board.board--enhanced::before,
+.board.board--enhanced::after {
+	display: none;
+}
+
+/* ── Enhanced mover ── */
+
+.mover--enhanced {
+	box-shadow:
+		0 0 30px 8px color-mix(in srgb, var(--mover-color, #7dd3fc) 75%, transparent),
+		0 0 10px 3px var(--mover-color, #7dd3fc),
+		0 0 70px 18px color-mix(in srgb, var(--mover-color, #7dd3fc) 26%, transparent);
+	animation: mover-halo-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes mover-halo-pulse {
+	0%, 100% { filter: brightness(1) saturate(1); }
+	50% { filter: brightness(1.4) saturate(1.3); }
+}
+
+/* ── Per-cell trail dots (Enhanced tile-by-tile stepping) ── */
+
+.trail-dot {
+	position: absolute;
+	z-index: 1;
+	width: 0.9rem;
+	height: 0.9rem;
+	border-radius: 999px;
+	background: radial-gradient(circle, #ffffff 0%, var(--trail-color, #7dd3fc) 48%, transparent 74%);
+	pointer-events: none;
+	opacity: 0;
+	transform: translate(-50%, -50%);
+}
+
+/* ── Event effects ── */
+
+/* Wormhole Warp — a full-board hyperspace streak veil */
+.fx-warp-flash {
+	position: absolute;
+	inset: 0;
+	z-index: 20;
+	border-radius: 0.9rem;
+	pointer-events: none;
+	opacity: 0;
+	background:
+		radial-gradient(130% 100% at 50% 50%, transparent 34%, rgba(196, 181, 253, 0.32) 64%, rgba(196, 181, 253, 0.6) 100%),
+		repeating-linear-gradient(105deg, transparent 0 14px, rgba(216, 180, 254, 0.16) 14px 16px);
+	mix-blend-mode: screen;
+}
+
+/* Black Hole Pull — a swirling vortex ring at the Event Horizon */
+.fx-vortex {
+	position: absolute;
+	z-index: 20;
+	width: clamp(2.8rem, 30%, 4.4rem);
+	height: clamp(2.8rem, 30%, 4.4rem);
+	border-radius: 999px;
+	pointer-events: none;
+	opacity: 0;
+	background: conic-gradient(
+		from 0deg,
+		transparent 0deg,
+		rgba(251, 113, 133, 0.95) 42deg,
+		rgba(254, 205, 211, 0.55) 96deg,
+		transparent 168deg,
+		transparent 258deg,
+		rgba(168, 85, 247, 0.6) 318deg,
+		transparent 360deg
+	);
+	-webkit-mask: radial-gradient(circle, transparent 0 26%, #000 34% 62%, transparent 70%);
+	mask: radial-gradient(circle, transparent 0 26%, #000 34% 62%, transparent 70%);
+	filter: drop-shadow(0 0 12px rgba(251, 113, 133, 0.55));
+}
+
+/* Earth Flyby — floating Mission Grant badge */
+.fx-earth-badge {
+	position: absolute;
+	z-index: 21;
+	pointer-events: none;
+	white-space: nowrap;
+	padding: 0.3rem 0.75rem;
+	border-radius: 999px;
+	font-size: 0.7rem;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	color: #052e16;
+	background: linear-gradient(135deg, #d1fae5 0%, #4ade80 100%);
+	box-shadow:
+		0 0 20px rgba(74, 222, 128, 0.6),
+		inset 0 1px 0 rgba(255, 255, 255, 0.55);
+	opacity: 0;
+}
+
+/* ── Graphics Mode toggle ── */
+
+.graphics-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.9rem;
+	min-width: 2.9rem;
+	padding: 0 0.7rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.3 0.035 255 / 0.6);
+	background: oklch(0.2 0.03 260 / 0.6);
+	color: oklch(0.78 0.02 250);
+	font-size: 0.68rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	cursor: pointer;
+	transition: border-color 140ms ease, color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.graphics-toggle:hover {
+	border-color: oklch(0.42 0.06 225 / 0.7);
+	color: #e2f0ff;
+}
+
+.graphics-toggle[aria-pressed="true"] {
+	background: linear-gradient(155deg, oklch(0.27 0.07 288 / 0.7), oklch(0.19 0.05 285 / 0.6));
+	border-color: oklch(0.44 0.12 295 / 0.65);
+	color: #eadcff;
+	box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);
+}
+
+/* Stored enhanced but inert (reduced-motion kill-switch) — visibly requested-but-off. */
+.graphics-toggle[data-active="false"] {
+	border-style: dashed;
+	border-color: oklch(0.38 0.05 255 / 0.7);
+	color: oklch(0.6 0.03 250);
+	box-shadow: none;
+}
+
+.graphics-toggle[data-active="false"][aria-pressed="true"] {
+	color: oklch(0.76 0.1 300);
+}
+
+.graphics-toggle:focus-visible {
+	outline: 2px solid var(--ring, #38bdf8);
+	outline-offset: 2px;
+}
+
+.graphics-toggle--compact {
+	min-height: 2.9rem;
+	min-width: 2.9rem;
+	padding: 0 0.65rem;
+}
+
+@media (max-width: 560px) {
+	/* Keep the label short on phones; the ≥44px floor is unchanged. */
+	.graphics-toggle-label { display: none; }
+	.graphics-toggle { min-width: 2.9rem; padding: 0 0.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mover--enhanced { animation: none; }
+}
+
+/* ── AI Speed toggle — mirrors the graphics-toggle look, but "normal" is a
+   neutral state (never dashed/off) ── */
+.ai-speed-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 2.9rem;
+	min-width: 2.9rem;
+	padding: 0 0.7rem;
+	border-radius: 0.5rem;
+	border: 1px solid oklch(0.3 0.035 255 / 0.6);
+	background: oklch(0.2 0.03 260 / 0.6);
+	color: oklch(0.78 0.02 250);
+	font-size: 0.68rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	cursor: pointer;
+	transition: border-color 140ms ease, color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.ai-speed-toggle:hover {
+	border-color: oklch(0.42 0.06 225 / 0.7);
+	color: #e2f0ff;
+}
+
+.ai-speed-toggle[aria-pressed="true"] {
+	background: linear-gradient(155deg, oklch(0.27 0.07 195 / 0.7), oklch(0.19 0.05 230 / 0.6));
+	border-color: oklch(0.44 0.12 205 / 0.65);
+	color: #d6f4ff;
+	box-shadow: 0 0 18px rgba(34, 211, 238, 0.3);
+}
+
+.ai-speed-toggle:focus-visible {
+	outline: 2px solid var(--ring, #38bdf8);
+	outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+	.ai-speed-toggle-label { display: none; }
+	.ai-speed-toggle { min-width: 2.9rem; padding: 0 0.6rem; }
+}

@@ -1,0 +1,22 @@
+/* Barrel stylesheet — imports the per-concern stylesheets in cascade order.
+ * The import graph: tailwind → tokens (base/theme/atmosphere/motion) →
+ * setup (shell, players, modifiers) → board (shell, tiles, ownership,
+ * mobile legibility, inspector) → hud → dialogs.
+ * Edit the concern file you need, not this one.
+ */
+
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/setup.css";
+@import "./styles/setup-players.css";
+@import "./styles/setup-modifiers.css";
+@import "./styles/board-shell.css";
+@import "./styles/board-tiles.css";
+@import "./styles/board-ownership.css";
+@import "./styles/board-mobile.css";
+@import "./styles/board-inspector.css";
+@import "./styles/hud.css";
+@import "./styles/dialogs.css";
+@import "./styles/help.css";
+@import "./styles/banner.css";
+@import "./styles/graphics.css";

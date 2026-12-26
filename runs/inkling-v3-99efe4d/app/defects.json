@@ -1,0 +1,74 @@
+[
+	{
+		"id": "rev-1-shadcn-hud",
+		"summary": "Milestone 1 center HUD must build on the pre-installed shadcn-svelte Card/Button/Badge primitives (not raw custom CSS controls)",
+		"check": "npx vitest run src/lib/components/board/center-hud.architecture.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-2-mobile-tile-legibility",
+		"summary": "Mobile (≤560px) tiles must render names un-rotated at a legible size with tag/index/hint labels visible and no clipping",
+		"check": "npx vitest run src/lib/components/board/mobile-tiles.architecture.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-3-log-unique-ids",
+		"summary": "Activity log entries are content strings that repeat within the bounded window; the HUD must key its list on a monotonic unique entry id (never on the text) so Svelte never throws each_key_duplicate",
+		"check": "npx vitest run src/lib/engine/log.test.ts src/lib/components/board/hud-log.architecture.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-4-mobile-corner-layout",
+		"summary": "Mobile (≤560px) corner tiles must keep the glyph in flow above the name, reserve room for the absolute token cluster, never ride the tile border, and avoid invalid :global() selectors in plain CSS",
+		"check": "npx vitest run src/lib/components/board/corner-tiles.architecture.test.ts",
+		"found": "qa"
+	},
+	{
+		"id": "qa-1-setup-touch-targets",
+		"summary": "Setup-screen interactive targets must expose a ≥44px touch-target box on mobile (name inputs, color swatches, icon swatches, Fast-Pace modifier switches, help link) — small visual glyphs are fine when the hit area meets the floor",
+		"check": "npx vitest run src/lib/components/setup-screen.architecture.test.ts",
+		"found": "qa"
+	},
+	{
+		"id": "qa-2-mobile-tile-fit",
+		"summary": "Mobile (≤560px) tiles must fit long words (Andromeda, Whirlpool, Sombrero, Wormhole, Triangulum, Transmission) without mid-word breaks or clipping: names wrap at word boundaries at a fitted size, the single-word tag (Transmission) shrinks to fit, phantom bottom padding on tag/hint is reserved only for token-bearing tiles, and the Earth hint stays in flow",
+		"check": "npx vitest run src/lib/components/board/mobile-tile-fit.architecture.test.ts src/lib/components/board/mobile-tiles.architecture.test.ts src/lib/components/board/corner-tiles.architecture.test.ts",
+		"found": "qa"
+	},
+	{
+		"id": "rev-5-sim-bankruptcy-skips-next-player",
+		"summary": "Headless sim: when liquidation declares the active player bankrupt, the engine already advances currentPlayerIndex past the bankrupt player — the sim must not call endTurn afterward (that skipped the next active player for the rest of the match)",
+		"check": "npx vitest run src/lib/engine/simulate.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-6-sim-spurious-bankruptcy-after-rent-payment",
+		"summary": "Headless sim: liquidation must track whether the rent payment succeeded — re-reading the rent table after a successful payment is stale and spuriously declares the active player bankrupt when post-payment credits fall below the original rent",
+		"check": "npx vitest run src/lib/engine/simulate.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-7-ai-rent-settle-once",
+		"summary": "AI seats must settle rent exactly once per landing — the decision memory's rentPaid flag guards the 'paid' branch, and the AI controller must never endTurn after an engine-advanced bankruptcy (REV-1)",
+		"check": "npx vitest run src/lib/engine/ai.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-8-migration-version-anchored",
+		"summary": "Save migration must require saveVersion === 1 — a corrupt v2 payload must never fall through to the v1 path and be accepted/migrated",
+		"check": "npx vitest run src/lib/stores/save.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-9-ai-blackhole-unaffordable-loops-forever",
+		"summary": "AI seats trapped in the Black Hole with no Escape Thrusters and fewer credits than FUEL_COST must end the turn (mirroring the human End-turn bail-out) instead of rolling forever — decideAiAction must return endTurn on the 3rd+ trapped turn and settleAiTurn must terminate without the diagnostic guard",
+		"check": "npx vitest run src/lib/engine/ai.test.ts src/lib/engine/ai-blackhole-escape.test.ts",
+		"found": "codeReview"
+	},
+	{
+		"id": "rev-10-ai-controller-turn-completion",
+		"summary": "AI Pilot seats must complete a turn in the real app: the +page.svelte $effect must not re-run on every store commit and re-start the loop (it read (phase, activeSeatKind) only, and the controller's start() synchronously scheduled state reads, so every transition re-ran the effect, stop() reset the decision memory, and the same seat re-rolled forever); the controller must self-schedule one action per tick and bail on the per-turn action cap",
+		"check": "npx playwright test tests/e2e/ai.spec.ts --project=chromium",
+		"found": "codeReview"
+	}
+]
