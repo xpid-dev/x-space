@@ -199,6 +199,8 @@ export function evaluateMetric({ metric, current, baselineValue }) {
 	const hasBaseline = typeof baselineValue === "number" && Number.isFinite(baselineValue);
 	const hasInitial = typeof metric.initialMax === "number" && Number.isFinite(metric.initialMax);
 	const hasSoftFloor = typeof metric.softFloor === "number" && Number.isFinite(metric.softFloor);
+	const hasHardMax = typeof metric.hardMax === "number" && Number.isFinite(metric.hardMax);
+	const hasHardMin = typeof metric.hardMin === "number" && Number.isFinite(metric.hardMin);
 
 	let allowed = null;
 	if (direction === "lte") {
@@ -206,6 +208,9 @@ export function evaluateMetric({ metric, current, baselineValue }) {
 			allowed = hasSoftFloor ? Math.max(baselineValue, metric.softFloor) : baselineValue;
 		} else if (hasInitial) {
 			allowed = hasSoftFloor ? Math.max(metric.initialMax, metric.softFloor) : metric.initialMax;
+		}
+		if (hasHardMax) {
+			allowed = allowed === null ? metric.hardMax : Math.min(allowed, metric.hardMax);
 		}
 		const ok = allowed === null || current <= allowed;
 		return { id: metric.id, direction, current, allowed, ok };
@@ -217,6 +222,9 @@ export function evaluateMetric({ metric, current, baselineValue }) {
 	} else if (hasInitial) {
 		allowed = hasSoftFloor ? Math.min(metric.initialMax, metric.softFloor) : metric.initialMax;
 	}
+	if (hasHardMin) {
+		allowed = allowed === null ? metric.hardMin : Math.max(allowed, metric.hardMin);
+	}
 	const ok = allowed === null || current >= allowed;
 	return { id: metric.id, direction, current, allowed, ok };
 }
@@ -225,13 +233,17 @@ export function computeNextBaselineValue({ metric, current, priorValue }) {
 	const direction = metric.direction === "gte" ? "gte" : "lte";
 	const hasPrior = typeof priorValue === "number" && Number.isFinite(priorValue);
 	const hasInitial = typeof metric.initialMax === "number" && Number.isFinite(metric.initialMax);
+	const hasHardMax = typeof metric.hardMax === "number" && Number.isFinite(metric.hardMax);
+	const hasHardMin = typeof metric.hardMin === "number" && Number.isFinite(metric.hardMin);
 
 	if (direction === "lte") {
-		if (hasPrior) return Math.min(priorValue, current);
-		return hasInitial ? Math.min(current, metric.initialMax) : current;
+		let next = hasPrior ? Math.min(priorValue, current) : hasInitial ? Math.min(current, metric.initialMax) : current;
+		if (hasHardMax) next = Math.min(next, metric.hardMax);
+		return next;
 	}
-	if (hasPrior) return Math.max(priorValue, current);
-	return hasInitial ? Math.max(current, metric.initialMax) : current;
+	let next = hasPrior ? Math.max(priorValue, current) : hasInitial ? Math.max(current, metric.initialMax) : current;
+	if (hasHardMin) next = Math.max(next, metric.hardMin);
+	return next;
 }
 
 function loadBaseline(fullPath) {

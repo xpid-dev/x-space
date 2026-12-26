@@ -200,7 +200,10 @@ Consumed by `scripts/check-ratchet.mjs` (`check` / `update`),
 entry). Metrics can only stay the same or improve over time.
 
 Fields: `baselinePath` (`.harness/ratchet-baseline.json`) and `metrics`
-(`{id, kind, direction?, initialMax?, softFloor?, include?, exclude?, codePatterns?, rawPatterns?, patterns?, stripComments?, command?, regex?, group?, missingValue?, timeoutSeconds?}[]`).
+(`{id, kind, direction?, initialMax?, softFloor?, hardMax?, hardMin?, include?, exclude?, codePatterns?, rawPatterns?, patterns?, stripComments?, command?, regex?, group?, missingValue?, timeoutSeconds?}[]`).
+`hardMax` (for `direction: "lte"`) and `hardMin` (for `direction: "gte"`) cap
+both the evaluated ceiling and stored baseline so an oversized initial file
+cannot grandfather a permanently lax limit above `hardMax`.
 Supported `kind` values: `code-pattern-count`, `max-file-lines`,
 `command-number-match`.
 

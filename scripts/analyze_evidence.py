@@ -320,6 +320,13 @@ def empty_test_runs() -> dict[str, int]:
     return {k: 0 for k in TEST_RUN_KEYS}
 
 
+BOUNDARY_FLAG_KEYS = ("total", "sourceMutation", "rawToolchain", "maskedPipe", "verifyChurn")
+
+
+def empty_boundary_flags() -> dict[str, int]:
+    return {k: 0 for k in BOUNDARY_FLAG_KEYS}
+
+
 def finalize_time_breakdown(raw: dict[str, float]) -> dict[str, float]:
     rounded = {k: round(float(raw.get(k, 0.0)), 1) for k in TIME_BUCKET_KEYS}
     rounded["totalTrackedSeconds"] = round(sum(rounded[k] for k in TIME_BUCKET_KEYS), 1)
@@ -344,6 +351,7 @@ def analyze_session(session_file: Path) -> dict:
     gaps: list[dict] = []
     time_breakdown = empty_time_breakdown()
     test_runs = empty_test_runs()
+    boundary_flags = empty_boundary_flags()
     call_buckets: dict[str, str] = {}
     last_assistant_bucket = "otherToolSeconds"
 
@@ -436,6 +444,18 @@ def analyze_session(session_file: Path) -> dict:
             content = json.dumps(msg.get("content") or "")
             if "Loop guard:" in content:
                 loop_guard_blocks += 1
+            if "[harness boundary]" in content:
+                for line in content.split("\\n"):
+                    if "[harness boundary]" in line:
+                        boundary_flags["total"] += 1
+                        if "mutated source file" in line:
+                            boundary_flags["sourceMutation"] += 1
+                        if "raw toolchain run" in line:
+                            boundary_flags["rawToolchain"] += 1
+                        if "piped without" in line:
+                            boundary_flags["maskedPipe"] += 1
+                        if "without a commit" in line:
+                            boundary_flags["verifyChurn"] += 1
 
     gaps.sort(key=lambda g: g["seconds"], reverse=True)
     max_gap = gaps[0]["seconds"] if gaps else 0.0
@@ -455,6 +475,7 @@ def analyze_session(session_file: Path) -> dict:
         "topGaps": gaps[:5],
         "timeBreakdown": finalize_time_breakdown(time_breakdown),
         "testRuns": test_runs,
+        "boundaryFlags": boundary_flags,
         "tokens": {
             "input": input_tokens,
             "output": output_tokens,
@@ -487,6 +508,7 @@ def analyze_sessions(sessions_dir: Path) -> dict:
     role_totals: dict[str, dict] = {}
     totals_time = empty_time_breakdown()
     totals_runs = empty_test_runs()
+    totals_boundary = empty_boundary_flags()
     totals = {
         "assistantTurns": 0,
         "totalToolCalls": 0,
@@ -521,6 +543,8 @@ def analyze_sessions(sessions_dir: Path) -> dict:
                 totals_time[bk] += stats["timeBreakdown"][bk]
             for rk in TEST_RUN_KEYS:
                 totals_runs[rk] += stats["testRuns"][rk]
+            for bf in BOUNDARY_FLAG_KEYS:
+                totals_boundary[bf] += stats["boundaryFlags"][bf]
 
             role = infer_role(key)
             rt = role_totals.setdefault(
@@ -546,6 +570,7 @@ def analyze_sessions(sessions_dir: Path) -> dict:
 
     totals["timeBreakdown"] = finalize_time_breakdown(totals_time)
     totals["testRuns"] = totals_runs
+    totals["boundaryFlags"] = totals_boundary
     for rt in role_totals.values():
         rt["timeBreakdown"] = finalize_time_breakdown(rt["timeBreakdown"])
 
