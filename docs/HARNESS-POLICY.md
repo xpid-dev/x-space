@@ -43,6 +43,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation (created/modified), raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
+| `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
 | `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, logs to `.harness/subagents/`) | — |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
@@ -54,6 +55,22 @@ rules live in the declared policy.*
 | `scripts/run-probes.sh` | Objective post-milestone probe runner and artifact bundler (runs in workspace cwd) | `probes` |
 
 ## Sections
+
+### `shell` — default per-command `bash` timeout
+
+Consumed by `pi-config/extensions/bash-guard.ts` in both Builder and read-only
+role sessions. Active even when `harness-policy.json` or `shell` is absent so
+every session gets hang protection below the session idle watchdog.
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | boolean | `true` | Set `false` to disable timeout injection and recovery hints. |
+| `defaultTimeoutSeconds` | number | `600` | Injected when a `bash` call omits `timeout` or supplies a non-positive/non-finite value (min `10`). |
+| `maxTimeoutSeconds` | number | `1200` | Upper bound enforced on explicit `bash` timeouts (always `>= defaultTimeoutSeconds`). |
+
+When a `bash` tool call errors with a timeout message, `bash-guard` appends a
+recovery hint reminding the agent to detach spawned servers, close inherited
+stdio pipes, and kill child process groups before exiting.
 
 ### `verification` — fast post-edit check feedback
 

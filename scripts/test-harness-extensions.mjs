@@ -2624,5 +2624,106 @@ await test("run-bench.sh forwards models.json secrets by reference, never in con
 	assert.match(script, /WEB_SEARCH_ENV_ARGS\+=\(-e DEEPSEEK_API_KEY\)/);
 });
 
+await test("bash-guard enforces default/max timeouts and appends timeout recovery hint", async () => {
+	const { default: bashGuard } = await import(`${EXTENSIONS_DIR}bash-guard.ts`);
+
+	// Default behavior without harness-policy.json (active for read-only roles too).
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		bashGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const missing = { command: "echo hi" };
+		await fire(handlers, "tool_call", { toolName: "bash", input: missing }, ctx);
+		assert.equal(missing.timeout, 600);
+
+		const zero = { command: "echo hi", timeout: 0 };
+		await fire(handlers, "tool_call", { toolName: "bash", input: zero }, ctx);
+		assert.equal(zero.timeout, 600);
+
+		const negative = { command: "echo hi", timeout: -5 };
+		await fire(handlers, "tool_call", { toolName: "bash", input: negative }, ctx);
+		assert.equal(negative.timeout, 600);
+
+		const valid = { command: "echo hi", timeout: 120 };
+		await fire(handlers, "tool_call", { toolName: "bash", input: valid }, ctx);
+		assert.equal(valid.timeout, 120);
+
+		const excessive = { command: "echo hi", timeout: 5000 };
+		await fire(handlers, "tool_call", { toolName: "bash", input: excessive }, ctx);
+		assert.equal(excessive.timeout, 1200);
+
+		// Timeout error appends recovery hint; non-timeout error stays untouched.
+		const timeoutRes = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				isError: true,
+				content: [{ type: "text", text: "Command timed out after 600 seconds" }],
+			},
+			ctx,
+		);
+		assert.ok(timeoutRes);
+		const joined = timeoutRes.content.map((c) => c.text).join("\n");
+		assert.match(joined, /\[harness shell\] Command timed out\./);
+		assert.match(joined, /detached: true/);
+
+		const normalErr = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				isError: true,
+				content: [{ type: "text", text: "exit code 1" }],
+			},
+			ctx,
+		);
+		assert.equal(normalErr, undefined);
+	});
+
+	// Policy override values and explicit disable.
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, { shell: { defaultTimeoutSeconds: 90, maxTimeoutSeconds: 180 } });
+		const { pi, handlers } = createMockPi();
+		bashGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const missing = { command: "echo hi" };
+		await fire(handlers, "tool_call", { toolName: "bash", input: missing }, ctx);
+		assert.equal(missing.timeout, 90);
+
+		const tooBig = { command: "echo hi", timeout: 999 };
+		await fire(handlers, "tool_call", { toolName: "bash", input: tooBig }, ctx);
+		assert.equal(tooBig.timeout, 180);
+	});
+
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, { shell: { enabled: false } });
+		const { pi, handlers } = createMockPi();
+		bashGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const missing = { command: "echo hi" };
+		await fire(handlers, "tool_call", { toolName: "bash", input: missing }, ctx);
+		assert.equal(missing.timeout, undefined);
+
+		const timeoutRes = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				isError: true,
+				content: [{ type: "text", text: "Command timed out after 600 seconds" }],
+			},
+			ctx,
+		);
+		assert.equal(timeoutRes, undefined);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -259,7 +259,7 @@ run_readonly_role() {
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
-		--no-extensions -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/role-guard.ts "${extra_exts[@]}" \
+		--no-extensions -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/bash-guard.ts -e /tmp/pi-agent/extensions/role-guard.ts "${extra_exts[@]}" \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \
@@ -291,7 +291,7 @@ run_builder_session() {
 		--agent-dir /tmp/pi-agent \
 		--approve \
 		--no-skills --skill /tmp/pi-agent/skills \
-		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
+		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/bash-guard.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \

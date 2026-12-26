@@ -1,4 +1,8 @@
 {
+	"shell": {
+		"defaultTimeoutSeconds": 600,
+		"maxTimeoutSeconds": 1200
+	},
 	"verification": {
 		"command": "npm run lint",
 		"trigger": "turn_end",
