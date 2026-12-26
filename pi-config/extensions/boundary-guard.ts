@@ -18,6 +18,7 @@
  *
  * Flagging appends a warning to the tool result and writes to `logPath`.
  */
+import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -25,6 +26,7 @@ import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./
 import { clipLine, snapshotMatchingFiles } from "./lib/verification.ts";
 
 const DEFAULT_MAX_FLAGS = 5;
+const DEFAULT_MAX_VERIFY_WITHOUT_COMMIT = 3;
 const MAX_LOGGED_COMMAND_CHARS = 300;
 const FALLBACK_CALL_KEY = "__default__";
 
@@ -41,8 +43,22 @@ interface BoundaryConfig {
 	verifyCommand: string | undefined;
 	bypassPatterns: { pattern: RegExp; source: string }[];
 	allowMutatingPatterns: RegExp[];
+	maxVerifyWithoutCommit: number;
 	maxFlags: number;
 	logPath: string;
+}
+
+function readHeadSha(cwd: string): string | undefined {
+	try {
+		const out = execFileSync("git", ["rev-parse", "HEAD"], {
+			cwd,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		return out || undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 function splitCommandSegments(command: string): string[] {
@@ -80,6 +96,8 @@ export default function (pi: ExtensionAPI) {
 	let cached: BoundaryConfig | undefined;
 	let disabledReason: string | undefined;
 	const preSnapshots = new Map<string, Map<string, string>>();
+	let verifyCountSinceCommit = 0;
+	let lastHeadSha: string | undefined;
 
 	function getConfig(cwd: string): BoundaryConfig | undefined {
 		if (cached) return cached;
@@ -123,6 +141,10 @@ export default function (pi: ExtensionAPI) {
 			verifyCommand: getString(section, "verifyCommand"),
 			bypassPatterns,
 			allowMutatingPatterns,
+			maxVerifyWithoutCommit: Math.max(
+				0,
+				Math.floor(getNumber(section, "maxVerifyWithoutCommit", DEFAULT_MAX_VERIFY_WITHOUT_COMMIT)),
+			),
 			maxFlags: getNumber(section, "maxFlags", DEFAULT_MAX_FLAGS),
 			logPath: getString(section, "logPath") ?? ".harness/boundary.log",
 		};
@@ -178,8 +200,10 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
-	pi.on("session_start", async () => {
+	pi.on("session_start", async (_event, ctx: ExtensionContext) => {
 		preSnapshots.clear();
+		verifyCountSinceCommit = 0;
+		lastHeadSha = readHeadSha(ctx.cwd);
 	});
 
 	pi.on("session_shutdown", async () => {
@@ -238,6 +262,28 @@ export default function (pi: ExtensionAPI) {
 				`[harness boundary] \`${maskedCmd}\` was piped without \`set -o pipefail\`, ` +
 					`which masks its exit code. Run \`${maskedCmd}\` bare so failures stay visible.`,
 			);
+		}
+
+		const verifyCmd = config.verifyCommand;
+		if (verifyCmd && config.maxVerifyWithoutCommit > 0) {
+			const invokesVerify = splitCommandSegments(command).some((segment) =>
+				splitPipelineStages(segment).some((stage) => stage.includes(verifyCmd)),
+			);
+			if (invokesVerify) {
+				const headSha = readHeadSha(ctx.cwd);
+				if (headSha !== lastHeadSha) {
+					verifyCountSinceCommit = 0;
+					lastHeadSha = headSha;
+				}
+				verifyCountSinceCommit += 1;
+				if (verifyCountSinceCommit >= config.maxVerifyWithoutCommit) {
+					flags.push(
+						`[harness boundary] \`${verifyCmd}\` has been run ` +
+							`${verifyCountSinceCommit} times without a commit. Iterate with targeted ` +
+							`tests or fast verification and reserve full verification for one final pass before committing.`,
+					);
+				}
+			}
 		}
 
 		if (flags.length === 0) return undefined;

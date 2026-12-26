@@ -2934,5 +2934,130 @@ await test("capture_screenshots.mjs excludes help buttons and prefers start/laun
 	);
 });
 
+await test("boundary-guard nudges on repeated verifyCommand without commit and resets on new commit", async () => {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+
+	await withWorkspace(async (dir) => {
+		execFileSync("git", ["init", "-q"], { cwd: dir });
+		execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: dir });
+		execFileSync("git", ["config", "user.name", "Test"], { cwd: dir });
+		execFileSync("git", ["config", "commit.gpgsign", "false"], { cwd: dir });
+		writeFileSync(join(dir, "a.txt"), "1\n");
+		execFileSync("git", ["add", "a.txt"], { cwd: dir });
+		execFileSync("git", ["commit", "-q", "-m", "init"], { cwd: dir });
+		writePolicy(dir, {
+			boundary: {
+				sourceGlobs: ["src/**"],
+				verifyCommand: "npm run verify",
+				maxVerifyWithoutCommit: 3,
+			},
+		});
+
+		const { pi, handlers } = createMockPi();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const runVerify = () =>
+			fire(
+				handlers,
+				"tool_result",
+				{
+					toolName: "bash",
+					toolCallId: "v",
+					input: { command: "npm run verify" },
+					content: [{ type: "text", text: "ok" }],
+				},
+				ctx,
+			);
+
+		assert.equal(await runVerify(), undefined);
+		assert.equal(await runVerify(), undefined);
+		const third = await runVerify();
+		assert.ok(third);
+		assert.match(third.content.map((c) => c.text).join("\n"), /3 times without a commit/);
+
+		// New commit resets the counter.
+		writeFileSync(join(dir, "a.txt"), "2\n");
+		execFileSync("git", ["add", "a.txt"], { cwd: dir });
+		execFileSync("git", ["commit", "-q", "-m", "second"], { cwd: dir });
+		assert.equal(await runVerify(), undefined);
+		assert.equal(await runVerify(), undefined);
+		const thirdAfter = await runVerify();
+		assert.ok(thirdAfter);
+		assert.match(thirdAfter.content.map((c) => c.text).join("\n"), /3 times without a commit/);
+	});
+
+	// maxVerifyWithoutCommit: 0 disables the nudge.
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			boundary: {
+				sourceGlobs: ["src/**"],
+				verifyCommand: "npm run verify",
+				maxVerifyWithoutCommit: 0,
+			},
+		});
+		const { pi, handlers } = createMockPi();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		for (let i = 0; i < 4; i += 1) {
+			const res = await fire(
+				handlers,
+				"tool_result",
+				{
+					toolName: "bash",
+					toolCallId: `d-${i}`,
+					input: { command: "npm run verify" },
+					content: [{ type: "text", text: "ok" }],
+				},
+				ctx,
+			);
+			assert.equal(res, undefined);
+		}
+	});
+});
+
+await test("loop-guard nudges after 3 consecutive unknown-tool errors and resets on success", async () => {
+	const { default: loopGuard } = await import(`${EXTENSIONS_DIR}loop-guard.ts`);
+
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		loopGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const badCall = (name) =>
+			fire(
+				handlers,
+				"tool_result",
+				{
+					toolName: name,
+					isError: true,
+					content: [{ type: "text", text: `Tool ${name} not found` }],
+				},
+				ctx,
+			);
+
+		assert.equal(await badCall("bash.bash"), undefined);
+		assert.equal(await badCall("bash.bash"), undefined);
+		const third = await badCall("read.read");
+		assert.ok(third);
+		const txt = third.content.map((c) => c.text).join("\n");
+		assert.match(txt, /3 consecutive unknown-tool error\(s\)/);
+		assert.match(txt, /read\.read/);
+
+		// Valid tool result resets counter.
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", isError: false, content: [{ type: "text", text: "ok" }] },
+			ctx,
+		);
+		assert.equal(await badCall("bash.bash"), undefined);
+		assert.equal(await badCall("bash.bash"), undefined);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

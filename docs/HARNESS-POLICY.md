@@ -42,7 +42,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing (deduplicated on burst edits), in-run test-determinism, optional targeted test runs | `verification`, `tests` |
 | `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation (created/modified), raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
-| `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, and 3-error edit nudges | — |
+| `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, 3-error edit nudges, and 3-error unknown-tool recovery hints | — |
 | `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
 | `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, logs to `.harness/subagents/`) | — |
@@ -140,6 +140,7 @@ shell bypasses on `bash` tool calls:
 | `verifyCommand` | string | none | Blessed full verify command; checked for masked pipes. |
 | `bypassPatterns` | string[] (regex) | none | Raw-toolchain patterns to flag per command segment. |
 | `allowMutatingPatterns` | string[] (regex) | built-in formatter/git-restore defaults | Commands permitted to touch `sourceGlobs` directly. |
+| `maxVerifyWithoutCommit` | number | `3` | Nudges when `verifyCommand` runs this many times without a new commit (`0` disables). |
 | `maxFlags` | number | `5` | Cap on flags appended to one tool result. |
 | `logPath` | string | `.harness/boundary.log` | Append-only flag log. |
 
