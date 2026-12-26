@@ -2741,5 +2741,81 @@ await test("run-bench.sh documents --reset-dirty and requires --eval-only", asyn
 	assert.match(bad.stderr, /--reset-dirty requires --eval-only/);
 });
 
+await test("probe-runtime-ux parses flows, aggregates flow audits and collapsedCanvas, and formats summary", async () => {
+	const { formatProbeSummaryMd, parseProbeFlows, summarizeProbeReport } = await import(
+		RUNTIME_PROBE_SCRIPT
+	);
+
+	const flows = parseProbeFlows([
+		{
+			name: "active-board",
+			steps: [
+				{ clickText: "\\bstart\\b", excludeText: "\\bhelp\\b", audit: true },
+				{ clickSelector: "[data-testid='roll']", audit: false },
+				{}, // ignored invalid step
+			],
+		},
+		{ name: "", steps: [{ clickText: "x" }] }, // ignored invalid flow
+	]);
+	assert.equal(flows.length, 1);
+	assert.equal(flows[0].name, "active-board");
+	assert.equal(flows[0].steps.length, 2);
+	assert.equal(flows[0].steps[0].excludeText, "\\bhelp\\b");
+	assert.equal(flows[0].steps[1].audit, false);
+
+	const report = {
+		minTouchTargetPx: 44,
+		pageErrors: [],
+		consoleErrors: [],
+		viewports: {
+			desktop: {
+				width: 1440,
+				height: 900,
+				touch: false,
+				initialAudit: { horizontalOverflow: false, canvasHealth: [] },
+				steps: [],
+				flows: [
+					{
+						name: "active-board",
+						steps: [
+							{
+								step: 1,
+								label: "START MISSION",
+								clickBlocked: null,
+								audit: {
+									horizontalOverflow: true,
+									canvasHealth: [
+										{
+											rectW: 300,
+											rectH: 150,
+											parentW: 900,
+											parentH: 700,
+											isCollapsed: true,
+											isBlank: false,
+										},
+									],
+								},
+							},
+						],
+					},
+				],
+				reload: { ok: true, audit: { horizontalOverflow: false } },
+				filmstrip: [],
+			},
+		},
+	};
+
+	const summary = summarizeProbeReport(report);
+	assert.equal(summary.counts.horizontalOverflowCount, 1);
+	assert.equal(summary.counts.collapsedCanvasCount, 1);
+	assert.equal(summary.hardFailures, 1);
+	assert.equal(summary.advisories, 1);
+	assert.equal(summary.perViewport.desktop.maxCollapsedCanvases, 1);
+
+	const md = formatProbeSummaryMd({ ...report, summary });
+	assert.match(md, /collapsedCanvas=1/);
+	assert.match(md, /flow "active-board" collapsed canvas \(300x150px in 900x700px\)/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

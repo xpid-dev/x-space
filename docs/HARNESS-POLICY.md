@@ -209,12 +209,17 @@ Consumed by `scripts/probe-runtime-ux.mjs` and `scripts/run-milestone.sh`.
 Boots the app on an ephemeral localhost port (preserving inherited `PATH` and
 killing the process group on exit), audits horizontal overflow, clipped text,
 offscreen/overlapping controls, touch targets on touch viewports, and canvas
-pixel liveness across multi-step interaction filmstrips and reload checks.
-Emits `report.json` and `summary.md`.
+health (`isBlank` and `isCollapsed` intrinsic-default `<=305x155` canvases inside
+larger containers) across multi-step exploratory filmstrips (skipping
+already-active toggles/radios/tabs to avoid false-positive `deadControl`
+advisories), optional policy-declared `flows`, and reload checks. Emits
+`report.json` and `summary.md`.
 
 Fields: `buildCommand`, `serveCommand` (supports `{port}`), `readyPath` (`"/"`),
 `viewports`, `minTouchTargetPx` (`44`), `maxActionsPerViewport` (`6`),
-`outDir` (`.harness/qa-probe`), `timeoutSeconds` (`180`).
+`flows` (`{ name, steps: { clickSelector?, clickText?, excludeText?, waitForSelector?, audit? }[] }[]`),
+`entryButtonPattern`, `entryButtonExcludePattern`, `outDir` (`.harness/qa-probe`),
+`timeoutSeconds` (`180`).
 
 ### `workflow` — per-milestone multi-role engineering loop
 
