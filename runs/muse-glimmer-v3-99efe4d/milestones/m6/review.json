@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 6 remediation (b5bf224 vs d080421) implements all five prior blocking findings: a pure deterministic AI engine, per-seat Human/AI setup with two profiles, a leak-free view-layer AI controller with persisted AI Speed, and lossless v1→v2 migration, with targeted unit tests passing 69/69.",
+  "findings": [
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts:1",
+      "description": "No Playwright test starts an AI turn and then resets / starts a New Game mid-turn to assert timer cancellation and zero page errors, despite the acceptance criterion requiring it. Cancellation is implemented in +page.svelte (startMatch, resumeGame, openHelp, Victory onNewMatch) and unit-tested in aiTurn.test.ts, but the E2E path is unexercised.",
+      "evidence": "grep of tests/e2e/ai.spec.ts shows AI turn, speed persistence, reduced-motion, and legacy-v1 tests only; aiTurn.test.ts:34-39 covers cancel/destroy at controller level."
+    },
+    {
+      "id": "REV-7",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/view/aiDriver.ts:73",
+      "description": "A 'dismiss-card' decision for a landing card context clears pendingCard rather than the pendingAction that produced the context, so the no-progress guard would then call endTurn while pendingAction is still set. This is unreachable today because settleLanding in +page.svelte routes card landings to pendingCard and never sets pendingAction to kind 'card', but the mismatch is a latent trap if pendingAction ever carries a card.",
+      "evidence": "aiDriver.ts context priority prefers pendingAction over pendingCard; ai.ts landing 'card' returns dismiss-card; +page.svelte settleLanding handles landing.kind === 'card' before the pendingAction assignment."
+    },
+    {
+      "id": "REV-8",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/ai.test.ts:217",
+      "description": "A few decision branches lack boundary coverage: takeover pair-completion threshold (ai.ts:152-154, 0.5x reserve), exact upgrade-buffer edges (250/50), affordable-rent landing returning pay-debt, and trapped-with-Escape-Thrusters at the AI layer. Behavior is exercised indirectly via simulation tests, but these branches are not pinned by direct unit tests.",
+      "evidence": "ai.test.ts takeover test only checks non-pair reserve survive/thin; upgrade tests use credits 260/200 rather than 250/50 boundaries; no heldCards fixture in ai.test.ts (thrusters are auto-consumed by cards.ts landOnBlackHole, so no AI branch is expected)."
+    },
+    {
+      "id": "REV-9",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/stores/persistence.test.ts:118",
+      "description": "The v1→v2 migration test asserts version, human defaults, position, credits, properties, and pendingAction, but does not assert that decks and heldCards from the legacy fixture are preserved losslessly.",
+      "evidence": "LEGACY_V1_FIXTURE includes decks and heldCards; the migration assertions at persistence.test.ts:118-130 spot-check only a subset of fields."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "verdict": "approve",
+  "summary": "Milestone 4 remediation round 2 fixes both prior blocking defects (grid placement now on the PopoverTrigger grid-item button; save effect gated on !busy) and the targeted E2E pins pass on desktop and mobile; only two pre-existing suggestion-level items remain.",
+  "findings": [
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/simulation.test.ts:127-151",
+      "description": "Carried over from prior review (not blocking): the simulation suite runs 25 seeds per player count (50 total, meeting the spec's '50+ seeded games' only by combining both tests) under a 2-player test title claiming '50 seeded 2-player matches', and the round bound asserts maxRounds <= 120 although the adjacent comment states the 10-20 minute target as <= 60 rounds. Tighten the assertion to the documented target or re-derive a defensible bound, and fix the test title/count.",
+      "evidence": "simulation.test.ts: `for (let seed = 1; seed <= 25; seed++)` and `for (let seed = 101; seed <= 125; seed++)`; comment '// 10-20 minute human match at ~15s/turn ≈ ≤ 60 rounds worst case' followed by `expect(maxRounds).toBeLessThanOrEqual(120)` in both tests."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/stores/persistence.ts:161-180",
+      "description": "Carried over from prior review (not blocking): pending-action validation is weaker than pending-debt validation — upgrade/upgrade-locked/takeover costs, takeover ownerId/price (engine requires 2x base price), and whether the pending belongs to the current player at their current position are not cross-checked against the engine, unlike buy (price === space.price) and pendingDebt (amount === calculateRent). Engine guards in the +page handlers prevent stranding, but a tampered save can restore a dialog showing a wrong cost/price. Recommend re-deriving pendings via computeLanding or validating cost/price/owner at parse time.",
+      "evidence": "parsePendingAction accepts `isInt(raw.cost, 0)` / `isInt(raw.price, 0)` for upgrade/takeover with no comparison to upgradeCost or 2 * space.price, and never checks raw.spaceIndex against the current player's position; contrast parsePendingDebt's `raw.amount !== calculateRent(game, raw.spaceIndex)` rejection at persistence.ts:246."
+    }
+  ]
+}

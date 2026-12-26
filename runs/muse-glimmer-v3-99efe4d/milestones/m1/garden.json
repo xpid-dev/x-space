@@ -1,0 +1,110 @@
+{
+  "generatedAt": "2026-12-25T14:32:28.888Z",
+  "churn": {
+    "base": "709f6be9c5f0e87bd75cd67057f7bf91a06dc77f",
+    "head": "2031a77767086851cdb4cb49d99a8b04533a3cc9",
+    "filesChanged": 14,
+    "linesAdded": 1549,
+    "linesRemoved": 7,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 286,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 237,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 171,
+        "removed": 6
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 167,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/CenterHud.svelte",
+        "added": 139,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 97,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 96,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 89,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/SetupScreen.svelte",
+        "added": 76,
+        "removed": 0
+      },
+      {
+        "path": ".github/workflows/deploy.yml",
+        "added": 50,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 46,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/geometry.ts",
+        "added": 44,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/geometry.test.ts",
+        "added": 39,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 12,
+        "removed": 1
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 41,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T21:55:21.503Z",
+  "churn": {
+    "base": "d080421b7ee0479ff9871d0de8f88eee6bf4d212",
+    "head": "b5bf224e088304e952c5a3e9af2a846508b5a2db",
+    "filesChanged": 24,
+    "linesAdded": 1907,
+    "linesRemoved": 181,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/ai.test.ts",
+        "added": 330,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 222,
+        "removed": 67
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 237,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/ai.spec.ts",
+        "added": 171,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 67,
+        "removed": 66
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 129,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/aiDriver.ts",
+        "added": 120,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 92,
+        "removed": 24
+      },
+      {
+        "path": "src/lib/engine/setup.test.ts",
+        "added": 78,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/engine/setup.ts",
+        "added": 59,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/view/aiSpeed.test.ts",
+        "added": 57,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/SetupScreen.svelte",
+        "added": 53,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/hud/AiSpeedToggle.svelte",
+        "added": 49,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/aiTurn.test.ts",
+        "added": 49,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/aiSession.svelte.ts",
+        "added": 47,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/aiTurn.svelte.ts",
+        "added": 41,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/aiSpeed.ts",
+        "added": 40,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 25,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/components/hud/CenterHud.svelte",
+        "added": 17,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/HelpScreen.svelte",
+        "added": 16,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 85,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

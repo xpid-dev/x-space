@@ -1,0 +1,58 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 5 remediation round 1 passes: the shared-canvas probe bug is fixed (fresh canvas per context mode, regression test green, Enhanced mode renders live with no errors), and the Setup filmstrip shows no overflow, clipping, or overlap at any viewport; remaining notes are pre-existing minor polish.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup allows two players to pick the same ship color with no warning or disabled state",
+      "stepsToReproduce": [
+        "Open Setup with 4 captains",
+        "Change Nova's color swatch to Pink (Vega's default)",
+        "Observe both players, then change Nova to Amber (Orion's default)"
+      ],
+      "expected": "Colors remain distinct per player, or a duplicate is warned about / blocked (players remain distinguishable by ship icon, and no spec requires unique colors)",
+      "observed": "Nova and Vega both render pink, then Nova and Orion both render amber; players remain distinguishable only by name and ship icon; Launch Match stays enabled",
+      "evidence": ".harness/qa-probe/filmstrip/{desktop,tablet,mobile}-05-pink.png and -06-amber.png; all three viewport subagent reviews"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Speed Modifier switches are undersized touch targets (~36x20px, below the 44px floor)",
+      "stepsToReproduce": [
+        "Open Setup at 390x844",
+        "Inspect the Quick Start, Turn Limit, and Hostile Takeover toggles"
+      ],
+      "expected": "Toggle targets at least 44px in each dimension, or the whole row acts as the hit target",
+      "observed": "Probe measured Quick Start, Turn Limit, and Hostile Takeover at 36x20px on mobile (all other controls measured OK); desktop/tablet audits found no undersized targets",
+      "evidence": ".harness/qa-probe/report.json mobile initialAudit/steps undersizedTouchTargets (3); .harness/qa-probe/summary.md"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Setup card leaves ~22-30% of the tablet viewport as empty black space below it",
+      "stepsToReproduce": [
+        "Open Setup at 768x1024"
+      ],
+      "expected": "Setup content vertically centered or distributed to fill the viewport",
+      "observed": "Card is top-aligned and ends at ~70-78% of viewport height in all five captures (least at 4 captains); no overflow or clipping",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-00-initial.png through tablet-06-amber.png (tablet subagent review)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Enhanced Visuals backdrop starfield is sparse and dim behind the board tiles",
+      "stepsToReproduce": [
+        "Launch a match with no stored graphics preference (defaults to Enhanced Visuals on a capable desktop)",
+        "Inspect the board before rolling"
+      ],
+      "expected": "A visible parallax starfield/nebula glow behind the board, per Milestone 5",
+      "observed": "Canvas paints (1,169,857 non-zero / 1,164,028 bright of 1,296,000 pixels at 1440x900, mode=enhanced, zero console/page errors) but only sparse dim dots are discernible through the board; nebula glow is not obvious",
+      "evidence": ".harness/qa-scratch/m5-probe.mjs run against vite preview after npm run build (2026-12-25 re-run); .harness/qa-scratch/enhanced-default.png"
+    }
+  ]
+}

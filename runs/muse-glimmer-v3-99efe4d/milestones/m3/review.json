@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 fixes both blocking findings (Help mortgaged-rent copy and setup-draft preservation across Help), verified by 94/94 unit tests and targeted E2E on both viewports; only previously-flagged non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:netWorth",
+      "description": "Turn Limit net worth counts only base price (mortgaged at half) and ignores development tiers, so building Outposts/Starbase does not affect Turn Limit ranking. This is a defensible documented default, but it is unstated in the milestone spec and Help only says 'property value'; consider either including tier value or stating base-price-only explicitly.",
+      "evidence": "netWorth adds space.price (or Math.round(price/2) when mortgaged) regardless of prop.tier; HelpScreen.svelte Turn Limit copy says 'credits + property value, mortgaged at half' without mentioning tiers."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:declareBankruptcy vs src/lib/engine/game.ts:endTurn",
+      "description": "endTurn increments round when the turn wraps past player 0, but declareBankruptcy advances to the next non-bankrupt player without incrementing round even when it wraps past player 0. A bankruptcy on the last turn of round 20 can therefore grant an extra partial round before turnLimitWinner triggers.",
+      "evidence": "endTurn: 'round: wrapped ? state.round + 1 : state.round' vs declareBankruptcy which sets currentPlayerIndex = nextNonBankruptIndex(...) with no round adjustment; no unit test covers the bankruptcy-wraps-past-player-0 round case."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/twists.spec.ts",
+      "description": "E2E coverage misses several Milestone 3 surfaces: no browser test for Hostile Takeover, Turn Limit victory, Subspace Transmission draw, or Escape Thrusters consumption; the test titled 'custom name and icon persist into the match' asserts only the name, not the icon. Unit tests cover these engine rules, so this is a coverage gap rather than a spec failure.",
+      "evidence": "tests/e2e/twists.spec.ts contains tests for name, Quick Start, anomaly dialog, Escape dismissal, handoff, Help, and the two remediation regressions only; 'custom name and icon persist' asserts getByText(/Zed · ¢1500 · #0/) with no ShipIcon/icon assertion."
+    }
+  ]
+}

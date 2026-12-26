@@ -1,0 +1,509 @@
+{
+  "generatedAt": "2026-12-25T14:23:23.999Z",
+  "baseUrl": "http://127.0.0.1:37519/",
+  "minTouchTargetPx": 44,
+  "maxActionsPerViewport": 6,
+  "serverReady": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 1440,
+        "viewportHeight": 900,
+        "scrollWidth": 1440,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-02-3.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-03-4.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Launch Match",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-04-launch-match.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Roll Dice",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-05-roll-dice.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 6,
+          "label": "End Turn",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/desktop-06-end-turn.png",
+          "audit": {
+            "viewportWidth": 1440,
+            "viewportHeight": 900,
+            "scrollWidth": 1440,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 294,
+        "audit": {
+          "viewportWidth": 1440,
+          "viewportHeight": 900,
+          "scrollWidth": 1440,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/desktop-00-initial.png",
+        "filmstrip/desktop-02-3.png",
+        "filmstrip/desktop-03-4.png",
+        "filmstrip/desktop-04-launch-match.png",
+        "filmstrip/desktop-05-roll-dice.png",
+        "filmstrip/desktop-06-end-turn.png"
+      ]
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "touch": false,
+      "initialAudit": {
+        "viewportWidth": 768,
+        "viewportHeight": 1024,
+        "scrollWidth": 768,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-02-3.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-03-4.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Launch Match",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-04-launch-match.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Roll Dice",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/tablet-05-roll-dice.png",
+          "audit": {
+            "viewportWidth": 768,
+            "viewportHeight": 1024,
+            "scrollWidth": 768,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 294,
+        "audit": {
+          "viewportWidth": 768,
+          "viewportHeight": 1024,
+          "scrollWidth": 768,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/tablet-00-initial.png",
+        "filmstrip/tablet-02-3.png",
+        "filmstrip/tablet-03-4.png",
+        "filmstrip/tablet-04-launch-match.png",
+        "filmstrip/tablet-05-roll-dice.png"
+      ]
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "touch": true,
+      "initialAudit": {
+        "viewportWidth": 390,
+        "viewportHeight": 844,
+        "scrollWidth": 390,
+        "horizontalOverflow": false,
+        "clippedElements": [],
+        "offscreenControls": [],
+        "overlappingControls": [],
+        "undersizedTouchTargets": [],
+        "canvasHealth": []
+      },
+      "steps": [
+        {
+          "step": 1,
+          "label": "2",
+          "inDialog": false,
+          "changed": false,
+          "deadControl": true,
+          "clickBlocked": null,
+          "screenshot": null,
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 2,
+          "label": "3",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-02-3.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 3,
+          "label": "4",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-03-4.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 4,
+          "label": "Launch Match",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-04-launch-match.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        },
+        {
+          "step": 5,
+          "label": "Roll Dice",
+          "inDialog": false,
+          "changed": true,
+          "deadControl": false,
+          "clickBlocked": null,
+          "screenshot": "filmstrip/mobile-05-roll-dice.png",
+          "audit": {
+            "viewportWidth": 390,
+            "viewportHeight": 844,
+            "scrollWidth": 390,
+            "horizontalOverflow": false,
+            "clippedElements": [],
+            "offscreenControls": [],
+            "overlappingControls": [],
+            "undersizedTouchTargets": [],
+            "canvasHealth": []
+          }
+        }
+      ],
+      "reload": {
+        "ok": true,
+        "error": null,
+        "bodyTextLength": 294,
+        "audit": {
+          "viewportWidth": 390,
+          "viewportHeight": 844,
+          "scrollWidth": 390,
+          "horizontalOverflow": false,
+          "clippedElements": [],
+          "offscreenControls": [],
+          "overlappingControls": [],
+          "undersizedTouchTargets": [],
+          "canvasHealth": []
+        }
+      },
+      "filmstrip": [
+        "filmstrip/mobile-00-initial.png",
+        "filmstrip/mobile-02-3.png",
+        "filmstrip/mobile-03-4.png",
+        "filmstrip/mobile-04-launch-match.png",
+        "filmstrip/mobile-05-roll-dice.png"
+      ]
+    }
+  },
+  "summary": {
+    "hardFailures": 0,
+    "advisories": 3,
+    "counts": {
+      "pageErrors": 0,
+      "consoleErrors": 0,
+      "horizontalOverflowCount": 0,
+      "clickBlockedCount": 0,
+      "offscreenControlCount": 0,
+      "clippedCount": 0,
+      "overlapCount": 0,
+      "undersizedTouchCount": 0,
+      "deadControlCount": 3,
+      "blankCanvasCount": 0
+    },
+    "perViewport": {
+      "desktop": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 6,
+        "reloadOk": true
+      },
+      "tablet": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      },
+      "mobile": {
+        "horizontalOverflowChecks": 0,
+        "clickBlocked": 0,
+        "deadControls": 1,
+        "maxOffscreenControls": 0,
+        "maxClippedElements": 0,
+        "maxOverlappingControls": 0,
+        "maxUndersizedTouchTargets": 0,
+        "maxBlankCanvases": 0,
+        "filmstripCount": 5,
+        "reloadOk": true
+      }
+    }
+  }
+}

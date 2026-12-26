@@ -1,0 +1,47 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 6 remediation verified: per-seat Human/AI Pilot setup with Conservative/Aggressive profiles, autonomous AI turns, persisted AI Speed, lossless v1-to-v2 migration, and Help AI content all work across desktop, tablet, and mobile, with only minor copy and touch-target polish remaining.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Setup copy is still hotseat-only even when AI seats are configured, misleading solo and all-AI players",
+      "stepsToReproduce": [
+        "Load the Setup screen on any viewport",
+        "Set one seat to AI Pilot (or configure an all-AI match)",
+        "Read the header eyebrow and the footer hint"
+      ],
+      "expected": "Header/footer copy reflects that seats may be Human or AI Pilot, or updates when AI seats are present",
+      "observed": "Header still reads 'HOTSEAT · 28 SPACES' and the footer still reads 'Pass one device between players.' in every filmstrip frame, including the AI Pilot frames, even though mixed and all-AI play is now supported.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-ai-pilot-for-player-1.png, tablet-05-ai-pilot-for-player-1.png, mobile-05-ai-pilot-for-player-1.png; live mobile check on current build still showed hotseat-only footer after selecting AI Pilot and Aggressive"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Fast-Pace Modifier switches are undersized touch targets (36x20px) on mobile, below the 44px floor",
+      "stepsToReproduce": [
+        "Open Setup on a 390x844 touch device",
+        "Inspect the Quick Start, Turn Limit, and Hostile Takeover switches on the right of each modifier row"
+      ],
+      "expected": "Interactive targets on mobile are at least 44x44px per docs/DESIGN-BRIEF.md",
+      "observed": "The switches render at 36x20px in every mobile filmstrip frame. They remain tappable (the surrounding label row is taller and the probe recorded zero blocked clicks), so this is a polish/accessibility gap rather than a blocking flow failure.",
+      "evidence": ".harness/qa-probe/summary.md and report.json (mobile undersizedTouchTargets=3, all 36x20px); .harness/qa-probe/filmstrip/mobile-00-initial.png"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "When Player 1 is set to AI Pilot on mobile, the seat header gains a redundant AI Pilot pill and the Ship row appears shifted right compared with other seats",
+      "stepsToReproduce": [
+        "Open Setup on a 390x844 device, select 4 captains",
+        "Set Player 1 to AI Pilot",
+        "Compare Player 1's header row and Ship row with the other three seats"
+      ],
+      "expected": "The AI seat card should look consistent with the other seats apart from the profile picker",
+      "observed": "A second '🤖 AI Pilot' pill appears beside the name/color pills, duplicating the Human/AI segmented control below, and the Ship row is visibly indented to the right relative to the other seats. No overlap or clipping was observed and all controls remained usable.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-05-ai-pilot-for-player-1.png"
+    }
+  ]
+}

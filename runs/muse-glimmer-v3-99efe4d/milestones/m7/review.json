@@ -1,0 +1,38 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 genuinely fixes both blocking defects — pending trades are structurally rebuilt and range-checked and pending auctions reject current-bidder==high-bidder and terminal states, with parseSave guarded — and the valuation/pendingMarket extractions introduce no regressions (221 unit tests pass); only the four pre-existing non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/auction.ts:112",
+      "description": "Engine bid floor is only currentBid + 1, while the UI/AI use auctionIncrement (max(10, 10%)). A direct engine caller can grind 1-credit increments, contradicting the stated increment rule; termination still holds (bounded by credits) so this is a spec-fidelity gap, not a deadlock. Unchanged by remediation round 1.",
+      "evidence": "placeAuctionBid: `const floor = auction.currentBid === 0 ? openingBid(auction.listPrice) : auction.currentBid + 1;` whereas AuctionDialog nextBid and chooseAuctionBid use `currentBid + auctionIncrement(currentBid)`; no unit test pins engine-level increment enforcement."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/ai.spec.ts:69",
+      "description": "E2E migration coverage exercises only the v1 fixture (asserting the next save is v3 and the v1 key is gone); there is no Playwright test seeding an x-space:save:v2 fixture and asserting lossless v2 -> v3 resume. v2 -> v3 is covered only by Vitest, despite the milestone requiring both migrations verified in Vitest and Playwright E2E. Unchanged by remediation round 1.",
+      "evidence": "grep for save:v2 / PREVIOUS_SAVE in tests/ returns nothing; only src/lib/stores/persistence.test.ts writes x-space:save:v2 (including a corrupt 'z' fallback case)."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/simulation.test.ts:396",
+      "description": "The trade simulation is a single hand-built exchange plus one upgraded-planet rejection, not a seeded multi-match exercise of random trade attempts across Human/AI mixes asserting credit conservation / no negative balances. Auction simulation is genuinely seeded; trade coverage is much thinner than the milestone's 'zero crashes, deadlocks, negative balances' simulation claim. Unchanged by remediation round 1.",
+      "evidence": "simulation.test.ts 'trades execute atomically...' builds one fixed offer on createGame(2), executes it, then only re-checks validateTrade on an upgraded variant."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/components/hud/AuctionDialog.svelte:113",
+      "description": "Drop Out is disabled only for AI bidders, not when the current bidder is the high bidder; clicking it is a silent engine no-op, so the button advertises an action that cannot succeed in that state. Unreachable via the engine after remediation (parsePendingAuction rejects it on restore), so cosmetic only. Unchanged by remediation round 1.",
+      "evidence": "AuctionDialog: `<Button data-testid=\"auction-drop\" ... disabled={isAiBidder}>` with no highBidderId check, while dropOut in auction.ts rejects the high bidder and Market.handleAuctionDrop silently returns on !result.ok."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+ defects.json                                  |  10 ++
+ src/app.css                                   | 118 +++++++++++++
+ src/lib/components/board/Board.svelte         |  24 ++-
+ src/lib/components/board/SpaceBackdrop.svelte | 138 +++++++++++++++
+ src/lib/components/board/SpaceTile.svelte     |  42 ++++-
+ src/lib/components/hud/CenterHud.svelte       |  12 ++
+ src/lib/components/hud/GraphicsToggle.svelte  |  49 ++++++
+ src/lib/view/fx.svelte.ts                     |  70 ++++++++
+ src/lib/view/fx.test.ts                       |  65 +++++++
+ src/lib/view/fx.ts                            |  60 +++++++
+ src/lib/view/graphics.svelte.ts               |  81 +++++++++
+ src/lib/view/graphics.test.ts                 | 201 ++++++++++++++++++++++
+ src/lib/view/graphics.ts                      | 122 +++++++++++++
+ src/lib/view/starfield.test.ts                | 124 ++++++++++++++
+ src/lib/view/starfield.ts                     | 138 +++++++++++++++
+ src/routes/+page.svelte                       |  60 ++++---
+ tests/e2e/graphics.spec.ts                    | 235 ++++++++++++++++++++++++++
+ 17 files changed, 1518 insertions(+), 31 deletions(-)

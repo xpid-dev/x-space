@@ -1,0 +1,32 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation round 2 verified: eliminated players are skipped after bankruptcy (REV-6 regression test passes on both viewports), Buy/Pass, rent, upgrade, liquidation and Victory flows all pass 24/24 E2E plus 58/58 engine unit tests, and fresh filmstrips show all 28 tiles legible with zero overflow/errors — no blocking defects remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Center HUD leaves most of the center void empty and the activity log uses generic 'space N' entries",
+      "stepsToReproduce": [
+        "Launch a match and roll a few turns",
+        "Inspect the Mission Control center panel and activity log"
+      ],
+      "expected": "Center HUD is contained and useful in the center void, with a visibly scrollable activity log naming the landed space (Milestone 2 §5)",
+      "observed": "HUD content occupies only the top ~25-40% of the center panel with empty space below; early log entries read e.g. 'Landed on space 5.' instead of naming the property (e.g. Venus) and its price",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-launch-match.png, tablet-04-launch-match.png, mobile-04-launch-match.png, desktop-05-roll-dice.png, tablet-05-roll-dice.png (per-viewport batch reviews)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Buy/Pass dialog is not visible in probe roll-dice captures, which can look like a stalled turn",
+      "stepsToReproduce": [
+        "Launch a match and click Roll Dice",
+        "Inspect the board immediately after the click (before ship movement settles)"
+      ],
+      "expected": "Buy/Pass dialog appears once the ship lands on an unowned property",
+      "observed": "Probe captures taken mid-animation show no dialog with Roll Dice/End Turn dimmed or still enabled; this is a capture-timing artifact, not a defect — dialogs open only after the 180ms/step movement animation settles, and deterministic E2E confirms the dialog appears, Escape/overlay dismissal re-enables controls, and buying deducts the price. The leftover .harness/qa-probe/filmstrip/mobile-06-pass.png is a stale pre-remediation capture (older timestamp, clipped tile labels) and is not current-build evidence",
+      "evidence": "src/routes/+page.svelte handleRoll/settleLanding (dialogs only open once settled); npx playwright test tests/e2e/economy.spec.ts tests/e2e/mobile-legibility.spec.ts — 24 passed (chromium + mobile-chromium); probe report.json generated 2026-12-25T16:17:21Z with 0 page/console errors and 0 horizontal overflow"
+    }
+  ]
+}

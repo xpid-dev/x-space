@@ -1,0 +1,52 @@
+{
+  "sourceFiles": 101,
+  "sourceLoc": 11367,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 2,
+    "lib/components": 43,
+    "lib/engine": 24,
+    "lib/stores": 5,
+    "lib/utils.ts": 1,
+    "lib/view": 21,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 318,
+    "app.html": 12,
+    "lib/audio": 326,
+    "lib/components": 2613,
+    "lib/engine": 4883,
+    "lib/stores": 1056,
+    "lib/utils.ts": 6,
+    "lib/view": 1694,
+    "routes": 459
+  },
+  "engineLeaks": [
+    {
+      "file": "src/lib/engine/cards-data.ts",
+      "line": 69,
+      "kind": "browser global in engine"
+    }
+  ],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 19,
+  "unitTestCases": 229,
+  "e2eTestFiles": 14,
+  "e2eTestCases": 67,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 512571
+  }
+}

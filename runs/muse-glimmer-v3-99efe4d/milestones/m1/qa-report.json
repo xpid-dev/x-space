@@ -1,0 +1,68 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 1 re-verified after remediation round 1: setup is first, the 28-space board fills desktop/tablet/mobile with 2x2 token grids and a contained HUD, and movement, both wormholes, Black Hole trap/escape, turn rotation, and the new wrap-around 26->2 Earth-payout test all pass in the browser with zero console/page errors and no horizontal overflow.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Roll Dice and End Turn both appear dimmed/disabled, and the ship token sits on an intermediate tile while the HUD already shows the destination, for a short window right after rolling.",
+      "stepsToReproduce": [
+        "Load the app, choose 4 players, and click Launch Match.",
+        "Click Roll Dice and inspect the HUD immediately after the roll starts."
+      ],
+      "expected": "Controls remain usable, or any disabled state is clearly transient and brief, with token, highlight, and status in agreement once the roll settles.",
+      "observed": "The post-roll filmstrip frames (desktop-05, tablet-05, mobile-05) show both buttons dimmed and the token mid-step while the log/HUD already show the settled destination. Source confirms this is the intentional busy state during the 180ms-per-step animation (src/routes/+page.svelte, CenterHud.svelte disabled={busy}), and Playwright settled-position assertions pass (14/14 movement tests, desktop and mobile).",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-roll-dice.png; .harness/qa-probe/filmstrip/tablet-05-roll-dice.png; .harness/qa-probe/filmstrip/mobile-05-roll-dice.png; npx playwright test tests/e2e/movement.spec.ts: 14 passed"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Side-edge tile labels are rotated vertical and small in the narrow left/right tile columns at 390x844.",
+      "stepsToReproduce": [
+        "On a 390x844 viewport, launch a match and inspect the left/right edge tiles."
+      ],
+      "expected": "All 28 space names remain clearly legible on mobile.",
+      "observed": "All 28 tiles are present, unclipped, and untruncated per the probe audit and screenshot review, but side labels sit near the legibility floor in roughly 35px-wide columns.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-04-launch-match.png; .harness/qa-probe/filmstrip/mobile-05-roll-dice.png; probe report mobile: clipped=0, horizontalOverflow=false"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "The center Mission Control HUD leaves a large empty region below the player list and log.",
+      "stepsToReproduce": [
+        "Launch a match on desktop, tablet, or mobile and inspect the center HUD."
+      ],
+      "expected": "The HUD fills its reserved center region without conspicuous dead space.",
+      "observed": "No overlap or clipping; the HUD is contained and legible, but only the top portion contains dice, buttons, player chips, and log, with the remainder empty black space.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-04-launch-match.png; .harness/qa-probe/filmstrip/tablet-04-launch-match.png; .harness/qa-probe/filmstrip/mobile-04-launch-match.png"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "After End Turn, the new active player's panel still shows the previous player's landing text under 'Awaiting roll'.",
+      "stepsToReproduce": [
+        "Launch a 4-player match, roll dice, then click End Turn.",
+        "Inspect the new active player's HUD panel."
+      ],
+      "expected": "The active-player status reflects only the new player's current state.",
+      "observed": "desktop-06-end-turn.png shows Vega 'Awaiting roll' with Nova's stale 'Landed on space 3.' directly beneath it; the turn log and player chips correctly advance to Vega.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-06-end-turn.png"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Dice faces render as rows of dots rather than distinct pip layouts.",
+      "stepsToReproduce": [
+        "On mobile, launch a match and roll the dice."
+      ],
+      "expected": "Dice faces are visually distinct at a glance.",
+      "observed": "The faces show dot rows, but the numeric total and the mission log disambiguate the roll; the roll itself settles correctly.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-05-roll-dice.png; src/lib/components/hud/CenterHud.svelte dieFace()"
+    }
+  ]
+}

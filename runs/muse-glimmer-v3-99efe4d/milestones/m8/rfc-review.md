@@ -1,0 +1,17 @@
+# RFC Review — Milestone 8
+
+## Blocking Concerns
+
+- **Ratchet target is under-scoped.** Baseline is 286, but RFC's worst-file list omits `economy.test.ts` (376), `game.ts` (335), `ai.test.ts` (330), `setup.test.ts` (311), and `app.css` (318). Splitting only the six named files leaves `check-ratchet update` locking at 376, not 286. Enumerate every file >286, including tests and CSS.
+- **`+page.svelte` extraction is unspecified and risky.** RFC names plain `rollController.ts`/`dialogHost`, but the `market.svelte.ts` precedent is a `$state` class instantiated during setup, while `aiHost` (lines 85–93) references `handle*` functions defined later and the save `$effect` depends on `busy`/`pending*`. State whether this is a `.svelte.ts` class or a getter/setter factory like `resume.ts`, and preserve the `!busy` gate, `$bindable` setup draft, and `aiHost` ordering. `resumeGame()` (~line 134) and `openHelp()` (~line 165) never call `stopAnimation()` — a stale `animationTimer` can still `settleLanding` into a resumed/help state; "verify, don't assume" must mean fix this, not just audit it.
+- **Economy/card splits have no dependency order.** `calculateRent`/`computeLanding`/`declareBankruptcy` cross-reference via `ownsFullPair`, `guardCurrent`, `nextNonBankruptIndex`, and `netWorth`; `drawCard` needs `CARD_DECKS`, `cardById`, `shuffle`, and `landOnBlackHole` (used by `game.ts`). Re-exporting from `economy.ts`/`cards.ts` while submodules import back from the barrel creates cycles. Fix nesting and import direction (`players.ts` → valuation/guards → rent/bankruptcy) before coding; `players.ts` must import only `types.ts`.
+- **Persistence split is undersized as written.** Moving only `parsePlayer`/`parseGame` (~180 of 442 LOC) likely leaves `persistence.ts` >286 and risks breaking `parsePendingDebt`'s `calculateRent` dependency. Move the full parser family (mirroring the existing `pendingMarket.ts` precedent) or re-specify the cut, and keep public re-exports for `persistence.test.ts`.
+- **Audio teardown is undecided.** `sfx.ts` is a module singleton with no component owner or unmount hook; "suspend-vs-close on unmount" has nowhere to attach. Decide explicitly: verify single-instance only, and do not invent a close path that would break mute persistence or the next screen.
+- **Stress expansion is not just seed count.** Current `playMatch` never exercises trades (only a single fixture test) and `humanSettle` auctions only on buy failure. "120+ with forced pass→auction and valid/invalid trades, per-step invariants" needs a new trade-driving policy and invariant checker, plus chunking to drop all six `30_000` timeouts under the 5s `vite.config.ts` ceiling — not merely more seeds.
+- **Defect count is wrong.** `defects.json` has 15 entries, not 12. The "run every `checkCommand` verbatim" requirement is correct; fix the count so the Builder does not stop early.
+
+## Advisory Notes
+
+- Adding a full tablet Playwright project runs every spec at 768×1024 (not screenshot-only); state scope and budget, and use `reducedMotion: "reduce"` contexts rather than a separate project unless needed.
+- `vi.useFakeTimers` already exists in `aiTurn.test.ts`; component-level rAF/`ResizeObserver` teardown (SpaceBackdrop, TurnHandoff) cannot be proven with fake timers alone — prefer code inspection plus a component test or E2E unmount probe.
+- Split test files by sharing harnesses (`simHarness.ts`, `saveFixtures.ts`) only where fixtures are truly shared; otherwise duplication in tests is cheaper and less coupled than a new abstraction.

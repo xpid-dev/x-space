@@ -1,0 +1,15 @@
+ .github/workflows/deploy.yml              |  50 ++++++
+ defects.json                              |  13 +-
+ src/lib/components/SetupScreen.svelte     |  76 ++++++++
+ src/lib/components/board/Board.svelte     |  46 +++++
+ src/lib/components/board/SpaceTile.svelte |  89 ++++++++++
+ src/lib/components/board/geometry.test.ts |  39 ++++
+ src/lib/components/board/geometry.ts      |  44 +++++
+ src/lib/components/hud/CenterHud.svelte   | 139 +++++++++++++++
+ src/lib/engine/board.ts                   |  97 ++++++++++
+ src/lib/engine/game.test.ts               | 286 ++++++++++++++++++++++++++++++
+ src/lib/engine/game.ts                    | 237 +++++++++++++++++++++++++
+ src/lib/engine/types.ts                   |  96 ++++++++++
+ src/routes/+page.svelte                   | 177 +++++++++++++++++-
+ tests/e2e/movement.spec.ts                | 167 +++++++++++++++++
+ 14 files changed, 1549 insertions(+), 7 deletions(-)

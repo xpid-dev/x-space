@@ -1,0 +1,71 @@
+{
+  "verdict": "pass",
+  "summary": "Milestone 3 remediation round 1 verified: Help mortgaged-rent copy is corrected and Setup configuration now survives Help round-trips (4/4 targeted E2E pass on desktop and mobile, 0 probe hard failures); only the previously reported minor setup-overflow, touch-target, and duplicate-color polish issues remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "desktop",
+      "symptom": "Setup screen overflows the 1440x900 viewport at 3-4 players; primary actions fall below the fold",
+      "stepsToReproduce": [
+        "Open the app at 1440x900.",
+        "Click player count 3, then 4."
+      ],
+      "expected": "Launch Match and How to Play stay visible (or the primary CTA remains discoverable) as in the 2-player view.",
+      "observed": "At 3 players Launch Match sits at the very bottom edge and How to Play is below the fold; at 4 players Hostile Takeover, Launch Match, and How to Play are all clipped below the viewport. Content is reachable only by scrolling.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-02-3.png, desktop-03-4.png, desktop-05-pink.png, desktop-06-amber.png (subagent batch review); probe hard failures 0 but captures show actions below the fold."
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "At 4 players on tablet, How to Play is below the fold and Launch Match sits flush at the bottom edge",
+      "stepsToReproduce": [
+        "Open the app at 768x1024.",
+        "Click player count 4."
+      ],
+      "expected": "Launch Match and How to Play remain visible without scrolling, as at 2-3 players.",
+      "observed": "Launch Match is barely visible at the 1024px bottom edge; How to Play and the footer hint are entirely below the fold in all 4-player captures.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-03-4.png, tablet-05-pink.png, tablet-06-amber.png (subagent batch review)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "At 390x844 even the 2-player setup pushes modifiers, Launch Match, and Help below the fold; at 4 players the 4th player card is entirely off-screen",
+      "stepsToReproduce": [
+        "Open the app at 390x844.",
+        "Inspect without scrolling, then select 4 players."
+      ],
+      "expected": "All player cards, all three Fast-Pace Modifiers, and the start/Help actions are reachable in a compact first viewport or clearly scrollable form.",
+      "observed": "At 2 players only Quick Start and most of Turn Limit fit; Hostile Takeover, Launch Match, and Help are off-screen. At 3-4 players the last player card(s) are clipped or fully below the fold along with all modifiers and actions.",
+      "evidence": ".harness/qa-probe/filmstrip/mobile-00-initial.png, mobile-02-3.png, mobile-03-4.png (subagent batch review); probe audit shows no horizontal overflow, so this is vertical discoverability only."
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Fast-Pace Modifier switches are undersized touch targets (36x20px) on mobile",
+      "stepsToReproduce": [
+        "Open the app at 390x844 (touch).",
+        "Inspect the Quick Start / Turn Limit / Hostile Takeover switches."
+      ],
+      "expected": "Interactive touch targets are at least 44px (DESIGN-BRIEF §2 mobile floor).",
+      "observed": "All three modifier switches measure 36x20px in every mobile probe audit step.",
+      "evidence": ".harness/qa-probe/report.json mobile initialAudit and steps undersizedTouchTargets (Quick Start, Turn Limit, Hostile Takeover: 36x20); .harness/qa-probe/summary.md touch<44px=3"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Duplicate ship colors are allowed with no warning or visual distinction",
+      "stepsToReproduce": [
+        "On Setup, pick Pink for Player 1 (Nova), who by default is cyan.",
+        "Observe Player 2 (Vega), who is already pink by default."
+      ],
+      "expected": "Players sharing a screen stay visually distinct; duplicate colors are either prevented or flagged.",
+      "observed": "Nova and Vega both render pink (avatar, name badge, swatch ring); the same happens picking Amber for Nova while Orion is already amber. Names/icons still differ, but color-alone identification fails.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-pink.png, desktop-06-amber.png and the corresponding tablet/mobile captures (subagent batch reviews); color clicks themselves work correctly."
+    }
+  ]
+}

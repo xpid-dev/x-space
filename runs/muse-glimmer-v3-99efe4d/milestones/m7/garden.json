@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-26T00:23:19.232Z",
+  "churn": {
+    "base": "b5bf224e088304e952c5a3e9af2a846508b5a2db",
+    "head": "30acb82f5e184783b252491a2faa1c19480fb4f7",
+    "filesChanged": 34,
+    "linesAdded": 2322,
+    "linesRemoved": 148,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/view/market.svelte.ts",
+        "added": 235,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/TradeDialog.svelte",
+        "added": 228,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/trading.test.ts",
+        "added": 216,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 177,
+        "removed": 8
+      },
+      {
+        "path": "src/lib/engine/trading.ts",
+        "added": 183,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/auction.ts",
+        "added": 171,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/trading-auctions.spec.ts",
+        "added": 162,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/auction.test.ts",
+        "added": 151,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/pendingMarket.ts",
+        "added": 124,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/AuctionDialog.svelte",
+        "added": 119,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 78,
+        "removed": 41
+      },
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 115,
+        "removed": 2
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 26,
+        "removed": 29
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 51,
+        "removed": 1
+      },
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 42,
+        "removed": 8
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 31,
+        "removed": 18
+      },
+      {
+        "path": "src/lib/engine/valuation.ts",
+        "added": 37,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 30,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 8,
+        "removed": 20
+      },
+      {
+        "path": "tests/e2e/graphics.spec.ts",
+        "added": 19,
+        "removed": 4
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 95,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

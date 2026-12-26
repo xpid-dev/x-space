@@ -1,0 +1,162 @@
+[
+	{
+		"id": "REV-1",
+		"milestone": 1,
+		"class": "missing-e2e-coverage",
+		"summary": "No Playwright test exercised board wrap-around (26 -> 2) or the +200 Earth payout in the browser; the rule was covered only by unit tests.",
+		"regression": "tests/e2e/movement.spec.ts: wrap-around 26 \u2192 2 pays the +200 Earth payout (pins \u00a21500 at space 26, then asserts ship at 2, Mission Grant banner, mission-log line, and \u00a21700 badge)",
+		"check": "npm run build && npx playwright test tests/e2e/movement.spec.ts -g \"wrap-around\"",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/movement.spec.ts -g \"wrap-around\"",
+		"addedIn": "Milestone 1 remediation round 1"
+	},
+	{
+		"id": "REV-1-DIALOG",
+		"milestone": 2,
+		"class": "dialog-dismissal-desync",
+		"summary": "Action dialogs were bound one-way (open={...}) with no bind:open/onOpenChange, so Escape/overlay dismissal mutated only the dialog child's local state while the parent kept pendingAction/pendingDebt non-null, stranding Roll Dice and End Turn disabled.",
+		"regression": "LandingDialog keeps a controlled open={action !== null} and wires onOpenChange -> onDismiss (dismissal resolves as Pass/Skip); LiquidationDialog and VictoryDialog block chrome dismissal via escapeKeydownBehavior/interactOutsideBehavior='ignore' and resolve only through their action buttons. E2E pins Escape + overlay-click dismissal of a buy offer and Escape-ignored liquidation in tests/e2e/economy.spec.ts.",
+		"check": "npm run build && npx playwright test tests/e2e/economy.spec.ts -g \"Escape|overlay click\"",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/economy.spec.ts -g \"Escape|overlay click\"",
+		"addedIn": "Milestone 2 remediation round 1"
+	},
+	{
+		"id": "REV-2",
+		"milestone": 2,
+		"class": "galaxy-rent-cap",
+		"summary": "Galaxy rent was capped at the 3-Galaxy tier (Math.min(count, 3) over length-4 rentByCount arrays), so owning a 4th Galaxy paid exactly the same rent as owning 3.",
+		"regression": "All rentByCount arrays are length 5 with a distinct 4-Galaxy tier (Andromeda 400, Whirlpool 480, Sombrero 560, Triangulum 640) and calculateRent indexes by the full unmortgaged Galaxy count. Unit test 'scales Galaxy rent across 1-4 unmortgaged Galaxies' in src/lib/engine/economy.test.ts pins counts 1-4 and the mortgaged fall-back to the 3 tier.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"1\u20134 unmortgaged\"",
+		"checkCommand": "npx vitest run src/lib/engine/economy.test.ts -t \"1\u20134 unmortgaged\"",
+		"addedIn": "Milestone 2 remediation round 1"
+	},
+	{
+		"id": "QA-1",
+		"milestone": 2,
+		"class": "mobile-tile-legibility",
+		"summary": "Rotated side/top perimeter tile names and prices rendered at 8px on phones (vertical writing mode), truncating/cramping long names such as Subspace Transmission and Sombrero at 390x844.",
+		"regression": "SpaceTile renders phone names vertically (writing-mode) at length-based 9-11px, collapses empty token grids on phones, and shaves mobile padding/bar height so names wrap into columns instead of clipping; prices/rent/Draw render at 10px. tests/e2e/mobile-legibility.spec.ts audits all 28 tiles at 390x844: full name text, name font >= 9px, no scroll overflow on either axis, sub-line font >= 10px, no horizontal page overflow. Visually confirmed on a launched 390x844 board (all 28 names and prices legible).",
+		"check": "npm run build && npx playwright test tests/e2e/mobile-legibility.spec.ts",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/mobile-legibility.spec.ts",
+		"addedIn": "Milestone 2 remediation round 1"
+	},
+	{
+		"id": "REV-6",
+		"milestone": 2,
+		"class": "bankrupt-player-remains-active",
+		"summary": "After declareBankruptcy the view left currentPlayerIndex on the bankrupt debtor and cleared pendingDebt, so Roll Dice re-enabled and rollDiceAndMove (no bankrupt check) moved the eliminated ship \u2014 including collecting the +200 Earth payout \u2014 until End Turn was clicked. Only the 2-player case was masked, because winnerId then blocked Roll.",
+		"regression": "declareBankruptcy now advances currentPlayerIndex to the next non-bankrupt player (shared nextNonBankruptIndex helper, also used by endTurn) and clears dice; rollDiceAndMove throws RangeError before consuming the roller when the active player is bankrupt; handleRoll guards bankrupt actives. Unit tests pin the 3-player advance, skip-over-already-bankrupt, 2-player survivor landing, and the roll rejection; tests/e2e/economy.spec.ts 'bankruptcy skips the eliminated player' proves in the browser that Vega stays on #3 while Orion rolls and buys Mars.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"advances the turn|already-bankrupt|sole survivor\" && npm run build && npx playwright test tests/e2e/economy.spec.ts -g \"skips the eliminated player\"",
+		"checkCommand": "npx vitest run src/lib/engine/economy.test.ts -t \"advances the turn|already-bankrupt|sole survivor\" && npm run build && npx playwright test tests/e2e/economy.spec.ts -g \"skips the eliminated player\"",
+		"addedIn": "Milestone 2 remediation round 2"
+	},
+	{
+		"id": "REV-1-HELP-RENT",
+		"milestone": 3,
+		"class": "help-copy-rule-mismatch",
+		"summary": "Help claimed mortgaged properties 'still charge normal rent' on a Hostile Takeover landing, but calculateRent returns 0 when mortgaged and computeLanding returns {kind:'none'}.",
+		"regression": "HelpScreen now states Galaxies and upgraded properties charge normal rent while mortgaged properties charge no rent, and notes the takeover offer requires affording 2x price. tests/e2e/twists.spec.ts 'Help states mortgaged properties charge no rent' asserts the corrected copy and absence of the stale phrase.",
+		"check": "npm run build && npx playwright test tests/e2e/twists.spec.ts -g \"mortgaged properties charge no rent\"",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/twists.spec.ts -g \"mortgaged properties charge no rent\"",
+		"addedIn": "Milestone 3 remediation round 1"
+	},
+	{
+		"id": "QA-1-SETUP-STATE",
+		"milestone": 3,
+		"class": "setup-state-lost-on-help-remount",
+		"summary": "Opening Help from Setup unmounted SetupScreen, whose local $state (player count, names, colors, icons, modifiers) reset to 2-player defaults on return.",
+		"regression": "The setup draft (playerCount, configs, modifiers) is owned by +page.svelte $state and passed into SetupScreen via $bindable props, so remounting after Help restores it verbatim. tests/e2e/twists.spec.ts 'Setup configuration survives opening Help and returning' pins 4 players, custom names, color/icon selections, and a modifier through Help->Back and a 4-captain launch.",
+		"check": "npm run build && npx playwright test tests/e2e/twists.spec.ts -g \"Setup configuration survives\"",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/twists.spec.ts -g \"Setup configuration survives\"",
+		"addedIn": "Milestone 3 remediation round 1"
+	},
+	{
+		"id": "QA-1-SETUP-SCROLL",
+		"milestone": 4,
+		"class": "setup-scroll-trap",
+		"summary": "Setup (and Help) used <main class=\"h-dvh overflow-y-auto\">, trapping scroll inside the card: document.scrollHeight === innerHeight, window.scrollTo was a no-op, and Launch Match sat below the fold unreachable at 390x844 (2 and 4 players) and 1440x900 (4 players).",
+		"regression": "SetupScreen/HelpScreen now use min-h-dvh document-flow scrolling; player cards lay out sm:grid-cols-2 and Fast-Pace modifiers sm:grid-cols-3. tests/e2e/setup-scroll.spec.ts pins document scrollHeight > innerHeight (or fits), window.scrollTo bringing Launch Match into view and clickable, and Hostile Takeover reachable, for 2/3/4 players on desktop and mobile.",
+		"check": "npm run build && npx playwright test tests/e2e/setup-scroll.spec.ts",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/setup-scroll.spec.ts",
+		"addedIn": "Milestone 4 remediation round 1"
+	},
+	{
+		"id": "REV-1-BOARD-GEOMETRY",
+		"milestone": 4,
+		"class": "grid-placement-on-non-grid-item",
+		"summary": "SpaceTile applied the grid-column/grid-row placement style to the inner tile <div>, but the grid item is the <button> rendered by PopoverTrigger (FloatingLayerAnchor renders no element), so the 8\u00d78 board auto-placed tiles row-major in SPACES order instead of the perimeter ring from geometry.ts \u2014 Earth at top-left, interior cells filled under the HUD void.",
+		"regression": "The placement style (and min-w-0) now lives on the PopoverTrigger <button> itself; the inner div keeps h-full/w-full fill and only the owner box-shadow. tests/e2e/board-geometry.spec.ts pins every <button> carrying its 1-based placement, all 28 tile centres on the perimeter outside the HUD void, corner extremes, and monotonic ring order along each edge (desktop and mobile).",
+		"check": "npm run build && npx playwright test tests/e2e/board-geometry.spec.ts",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/board-geometry.spec.ts",
+		"addedIn": "Milestone 4 remediation round 2"
+	},
+	{
+		"id": "REV-2-MID-ANIMATION-SAVE",
+		"milestone": 4,
+		"class": "auto-save-before-landing-resolution",
+		"summary": "The save $effect was gated only on loaded && game, but handleRoll assigns the settled engine state before the ship animation runs and settleLanding sets pendingAction/pendingDebt/pendingCard only after it, so a refresh mid-animation restored a board with Roll enabled and the buy offer, unpaid rent, or card draw silently vanished.",
+		"regression": "The save $effect now also requires !busy, so only states after the animation settles and the landing resolves are persisted. A pure ?anim-ms= seam (parseStepDelay in src/lib/view/seams.ts, default 180ms) holds a roll deterministically mid-animation; tests/e2e/persistence.spec.ts 'reload mid-animation restores the pre-roll state' pins that the save still shows position 0 with no pending state and that reload+Resume lands on Earth with no dialog.",
+		"check": "npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"mid-animation\"",
+		"checkCommand": "npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"mid-animation\"",
+		"addedIn": "Milestone 4 remediation round 2"
+	},
+	{
+		"id": "REV-1-SHARED-CANVAS-PROBE",
+		"milestone": 5,
+		"class": "canvas-single-mode-binding",
+		"summary": "probeCapabilities() requested getContext('2d') then getContext('webgl2')/getContext('webgl') on the SAME canvas element; a canvas is bound to its first context mode per the HTML spec, so WebGL availability always reported false whenever 2D succeeded. The unit mock keyed getContext purely by argument, masking the bug.",
+		"regression": "probeCapabilities probes each context mode via a fresh createCanvas() call (hasContext helper, per-mode try/catch). src/lib/view/graphics.test.ts adds a singleModeCanvasFactory mock that binds each canvas to its first successful context mode and asserts webgl detection plus exact fresh-canvas call counts (2 for a webgl2 hit, 3 for the webgl2 to webgl fallback).",
+		"check": "npx vitest run src/lib/view/graphics.test.ts -t \"single-mode binding|falls back from webgl2\"",
+		"checkCommand": "npx vitest run src/lib/view/graphics.test.ts -t \"single-mode binding|falls back from webgl2\"",
+		"addedIn": "Milestone 5 remediation round 1"
+	},
+	{
+		"id": "REV-1-MISSING-AI",
+		"milestone": 6,
+		"class": "ai-opponents-unimplemented",
+		"summary": "Milestone 6 shipped with no src/lib/engine/ai.ts, no per-seat Human/AI setup, no AI turn controller, and no AI Speed control; AI Pilot turns were entirely unimplemented.",
+		"regression": "Pure chooseAiAction covers buy/pass, upgrades, escape, takeover, liquidation->bankrupt, cards and idle with profile divergence (src/lib/engine/ai.test.ts); AiTurnController single-timeout semantics (src/lib/view/aiTurn.test.ts); tests/e2e/ai.spec.ts drives a real AI turn via ?dice= and the Setup picker.",
+		"check": "npx vitest run src/lib/engine/ai.test.ts src/lib/view/aiTurn.test.ts && npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"AI Pilot takes a real turn|setup offers\"",
+		"checkCommand": "npx vitest run src/lib/engine/ai.test.ts src/lib/view/aiTurn.test.ts && npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"AI Pilot takes a real turn|setup offers\"",
+		"addedIn": "Milestone 6 remediation round 1"
+	},
+	{
+		"id": "REV-3-SAVE-V1-ONLY",
+		"milestone": 6,
+		"class": "save-schema-no-migration",
+		"summary": "SAVE_VERSION stayed 1 with parseSave rejecting any other version and loadSave deleting the key, so legacy v1 saves could never migrate to a schema carrying controller/profile data.",
+		"regression": "SAVE_VERSION=2 with LEGACY_SAVE_KEY dual-key loadSave (corrupt v2 never blocks valid legacy; legacy removed on migration/first v2 write); parsePlayer is lenient for v1 and strict for v2. Literal v1 fixture in src/lib/stores/persistence.test.ts and tests/e2e/ai.spec.ts 'legacy v1 save migrates'.",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts -t \"migration\" && npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"legacy v1 save migrates\"",
+		"checkCommand": "npx vitest run src/lib/stores/persistence.test.ts -t \"migration\" && npm run build && npx playwright test tests/e2e/ai.spec.ts -g \"legacy v1 save migrates\"",
+		"addedIn": "Milestone 6 remediation round 1"
+	},
+	{
+		"id": "M7-REV-1",
+		"milestone": 7,
+		"class": "unvalidated-pending-trade-crash",
+		"summary": "parsePendingTrade cast untrusted JSON to TradeOffer and validateTrade/checkBundle called spaceAt(index) with only an integer check, so a tampered pendingTrade (spaces:[999]) threw RangeError out of parseSave/loadSave instead of returning null and falling back.",
+		"regression": "validBundle and checkBundle now range-check indices against BOARD_SIZE, tradeValue skips out-of-range indices, parsePendingTrade rebuilds the offer structurally (range-checked bundles, try/catch) instead of casting, and parseSave guards the pending-market parsers with try/catch. Unit tests in trading.test.ts and persistence.test.ts plus tests/e2e/persistence.spec.ts 'corrupt pendingTrade space index falls back to Setup without crashing' pin it.",
+		"check": "npx vitest run src/lib/engine/trading.test.ts src/lib/stores/persistence.test.ts -t \"out-of-range\" && npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"corrupt pendingTrade\"",
+		"checkCommand": "npx vitest run src/lib/engine/trading.test.ts src/lib/stores/persistence.test.ts -t \"out-of-range\" && npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"corrupt pendingTrade\"",
+		"addedIn": "Milestone 7 remediation round 1"
+	},
+	{
+		"id": "M7-REV-2",
+		"milestone": 7,
+		"class": "restored-auction-current-is-high-bidder",
+		"summary": "parsePendingAuction never rejected participants[currentBidderIndex] === highBidderId, an unreachable state in which placeAuctionBid rejects as high bidder and dropOut rejects as high bidder while the dialog cannot be dismissed and Roll/End Turn stay blocked (AI pump also stalls).",
+		"regression": "parsePendingAuction rejects current-bidder == high-bidder and terminal (<=1 non-dropped) auctions; persistence.test.ts pins both via parsePendingAuction and parseSave, and tests/e2e/persistence.spec.ts 'restored auction with current bidder as high bidder is rejected, not soft-locked' pins the Setup fallback in the browser.",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts -t \"current bidder is the high bidder\" && npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"current bidder as high bidder\"",
+		"checkCommand": "npx vitest run src/lib/stores/persistence.test.ts -t \"current bidder is the high bidder\" && npm run build && npx playwright test tests/e2e/persistence.spec.ts -g \"current bidder as high bidder\"",
+		"addedIn": "Milestone 7 remediation round 1"
+	},
+	{
+		"id": "M8-REV-1",
+		"milestone": 8,
+		"class": "sim-harness-fast-pace-modifiers-uncovered",
+		"summary": "playMatch hardcoded quickStart:false/turnLimit:false with no modifier parameters and broke the match loop only on winnerId, so no stress match ever ran with Fast-Pace Modifiers enabled and a Turn-Limit match would spin to MAX_ROLLS because endTurn no-ops once turnLimitWinner is set. Quick Start free-property dealing was likewise never exercised under stress.",
+		"regression": "playMatch accepts a boolean (legacy Hostile Takeover) or Partial<GameModifiers>, records normalized modifiers and initialProperties in SimOutcome, and breaks on winnerId OR turnLimitWinner at loop top, after settle, and after endTurn. simulation.test.ts 'Fast-Pace Modifiers simulation' runs Quick Start (601-620), Turn Limit (701-720, asserting decided matches terminate at round 21), and all-modifier/Quick Start+Turn Limit combos (721-740) under per-step invariants.",
+		"check": "npx vitest run src/lib/engine/simulation.test.ts -t \"Fast-Pace Modifiers\"",
+		"checkCommand": "npx vitest run src/lib/engine/simulation.test.ts -t \"Fast-Pace Modifiers\"",
+		"addedIn": "Milestone 8 remediation round 1"
+	}
+]

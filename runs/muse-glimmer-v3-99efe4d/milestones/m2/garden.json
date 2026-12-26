@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T16:24:59.952Z",
+  "churn": {
+    "base": "2031a77767086851cdb4cb49d99a8b04533a3cc9",
+    "head": "075a386f4ae076d3ca6a989b126541cc946621e9",
+    "filesChanged": 20,
+    "linesAdded": 1847,
+    "linesRemoved": 61,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/economy.test.ts",
+        "added": 346,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 340,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/economy.spec.ts",
+        "added": 285,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 185,
+        "removed": 15
+      },
+      {
+        "path": "src/lib/components/hud/LiquidationDialog.svelte",
+        "added": 125,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/LandingDialog.svelte",
+        "added": 109,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 71,
+        "removed": 16
+      },
+      {
+        "path": "src/app.css",
+        "added": 65,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/mobile-legibility.spec.ts",
+        "added": 62,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/VictoryDialog.svelte",
+        "added": 60,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 46,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/engine/types.ts",
+        "added": 42,
+        "removed": 2
+      },
+      {
+        "path": "defects.json",
+        "added": 40,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/CenterHud.svelte",
+        "added": 18,
+        "removed": 12
+      },
+      {
+        "path": "tests/e2e/movement.spec.ts",
+        "added": 25,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.test.ts",
+        "added": 15,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 7,
+        "removed": 1
+      },
+      {
+        "path": "src/lib/engine/board.ts",
+        "added": 4,
+        "removed": 4
+      },
+      {
+        "path": "src/lib/components/ui/dialog/dialog-content.svelte",
+        "added": 1,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/ui/dialog/dialog-overlay.svelte",
+        "added": 1,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 46,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

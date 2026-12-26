@@ -1,0 +1,68 @@
+{
+  "verdict": "fail",
+  "summary": "Setup, persistence/resume, Property Inspector, mute, and modifier toggles all verify cleanly across viewports, but the turn-handoff banner covers the top row of board tiles on mobile (and by the same absolute positioning, other viewports) for ~2 seconds on every turn change, violating the 'never collide with board tiles' requirement.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "blocking",
+      "viewport": "mobile",
+      "symptom": "The 'NOVA — YOUR TURN / Round 1' handoff banner overlays the top row of board tiles, hiding the names/prices of Saturn, Titan, Cosmic Anomaly, Uranus and Neptune at the start of a turn.",
+      "stepsToReproduce": [
+        "Open the app at 390x844, Launch Match (2 players).",
+        "Observe the board during the opening turn-handoff banner (captured in .harness/qa-scratch/board-mobile.png)."
+      ],
+      "expected": "The turn-handoff banner is non-intrusive and never collides with or covers board tiles (docs/DESIGN-BRIEF.md §2/§3; .harness/handoff.md 'Zero Overlapping Chrome').",
+      "observed": "Banner is absolutely positioned at top-2 inside the h-dvh board <main> with no reserved space above the grid, so it sits directly over the top tile row; several top-edge tile names are illegible until it auto-dismisses after ~1.7s. It repeats on every turn change.",
+      "evidence": ".harness/qa-scratch/board-mobile.png (screenshot review); src/lib/components/hud/TurnHandoff.svelte:39-42 (absolute top-2), src/routes/+page.svelte:385-388 (banner inside h-dvh main), src/lib/components/board/Board.svelte:31 (grid h-full w-full, no top padding)"
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "Two captains can be given the identical ship color with no warning, making their avatars/badges/swatches indistinguishable except by name.",
+      "stepsToReproduce": [
+        "On Setup, set Player 1 (Nova, default Cyan) to Pink, or Player 1 to Amber.",
+        "Observe Player 2 (Vega, Pink) / Player 3 (Orion, Amber)."
+      ],
+      "expected": "Captains should remain visually distinguishable (or a duplicate-color guard/warning should appear).",
+      "observed": "In desktop-05-pink.png Nova and Vega are both pink; in desktop-06-amber.png Nova and Orion are both amber. Color changes themselves work and selected state is clear.",
+      "evidence": ".harness/qa-probe/filmstrip/desktop-05-pink.png, desktop-06-amber.png (also tablet/mobile equivalents)"
+    },
+    {
+      "id": "QA-3",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Fast-Pace Modifier switches render only 36x20px, below the 44px touch-target floor, even though the wrapping row is tappable.",
+      "stepsToReproduce": [
+        "On Setup at 390x844, inspect the Quick Start / Turn Limit / Hostile Takeover rows."
+      ],
+      "expected": "Toggle controls should meet the ≥44px touch-target floor visually as well as functionally.",
+      "observed": "The switch element itself is 36x20px, but the whole row is a min-h-11 label: tapping the row text verified toggling aria-checked false→true→false in .harness/qa-scratch/m4-verify.mjs, so the hit area is adequate despite the small visual switch.",
+      "evidence": ".harness/qa-probe/report.json mobile undersizedTouchTargets (3); m4-verify.mjs output; src/lib/components/SetupScreen.svelte:165 (label min-h-11)"
+    },
+    {
+      "id": "QA-4",
+      "severity": "minor",
+      "viewport": "tablet",
+      "symptom": "Setup screen leaves roughly 40% of the 1024px viewport as empty black space below the card.",
+      "stepsToReproduce": [
+        "Open the app at 768x1024 and view the Setup screen."
+      ],
+      "expected": "Layout should use the available viewport more fully / adaptive full-bleed per the design brief.",
+      "observed": "Content ends around 60% of viewport height with no overflow or clipping; purely a visual-balance nit.",
+      "evidence": ".harness/qa-probe/filmstrip/tablet-00-initial.png"
+    },
+    {
+      "id": "QA-5",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Center HUD card has a large empty lower area below the single log line on the board.",
+      "stepsToReproduce": [
+        "Launch a match at 390x844 and view the Mission Control center card."
+      ],
+      "expected": "Center HUD should not have a dead lower ~40% of the card.",
+      "observed": "HUD is correctly contained in the board's center void and fully legible; only vertical dead space below the log line.",
+      "evidence": ".harness/qa-scratch/board-mobile.png"
+    }
+  ]
+}

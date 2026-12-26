@@ -1,0 +1,21 @@
+ defects.json                                       |  40 +++
+ src/app.css                                        |  65 ++++
+ src/lib/components/board/Board.svelte              |   8 +-
+ src/lib/components/board/SpaceTile.svelte          |  87 +++++-
+ src/lib/components/hud/CenterHud.svelte            |  30 +-
+ src/lib/components/hud/LandingDialog.svelte        | 109 +++++++
+ src/lib/components/hud/LiquidationDialog.svelte    | 125 ++++++++
+ src/lib/components/hud/VictoryDialog.svelte        |  60 ++++
+ src/lib/components/ui/dialog/dialog-content.svelte |   1 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   1 +
+ src/lib/engine/board.ts                            |   8 +-
+ src/lib/engine/economy.test.ts                     | 346 +++++++++++++++++++++
+ src/lib/engine/economy.ts                          | 340 ++++++++++++++++++++
+ src/lib/engine/game.test.ts                        |  16 +-
+ src/lib/engine/game.ts                             |  56 +++-
+ src/lib/engine/types.ts                            |  44 ++-
+ src/routes/+page.svelte                            | 200 +++++++++++-
+ tests/e2e/economy.spec.ts                          | 285 +++++++++++++++++
+ tests/e2e/mobile-legibility.spec.ts                |  62 ++++
+ tests/e2e/movement.spec.ts                         |  25 ++
+ 20 files changed, 1847 insertions(+), 61 deletions(-)

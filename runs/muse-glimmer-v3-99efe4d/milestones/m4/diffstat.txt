@@ -1,0 +1,27 @@
+ defects.json                                      |  30 ++
+ src/app.css                                       |  38 +++
+ src/lib/audio/sfx.test.ts                         |  69 +++++
+ src/lib/audio/sfx.ts                              | 222 ++++++++++++++
+ src/lib/components/HelpScreen.svelte              |  14 +-
+ src/lib/components/SetupScreen.svelte             |  51 +++-
+ src/lib/components/board/Board.svelte             |   7 +-
+ src/lib/components/board/PropertyInspector.svelte | 135 +++++++++
+ src/lib/components/board/SpaceTile.svelte         |  48 ++-
+ src/lib/components/hud/CenterHud.svelte           |  41 ++-
+ src/lib/engine/economy.test.ts                    |  30 ++
+ src/lib/engine/economy.ts                         |  27 +-
+ src/lib/engine/simulation.test.ts                 | 154 ++++++++++
+ src/lib/stores/persistence.test.ts                | 151 ++++++++++
+ src/lib/stores/persistence.ts                     | 337 ++++++++++++++++++++++
+ src/lib/view/boardView.ts                         |  42 +++
+ src/lib/view/dice.test.ts                         |  22 ++
+ src/lib/view/dice.ts                              |  21 ++
+ src/lib/view/resume.ts                            |  46 +++
+ src/lib/view/seams.test.ts                        |  32 ++
+ src/lib/view/seams.ts                             |  63 ++++
+ src/routes/+page.svelte                           | 197 ++++++-------
+ tests/e2e/board-geometry.spec.ts                  | 111 +++++++
+ tests/e2e/inspector-audio.spec.ts                 |  80 +++++
+ tests/e2e/persistence.spec.ts                     |  95 ++++++
+ tests/e2e/setup-scroll.spec.ts                    |  56 ++++
+ 26 files changed, 1983 insertions(+), 136 deletions(-)

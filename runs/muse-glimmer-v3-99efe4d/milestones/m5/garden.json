@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-12-25T20:47:11.355Z",
+  "churn": {
+    "base": "165694de5a8235ebac006245ac04aac7636cc6bd",
+    "head": "d080421b7ee0479ff9871d0de8f88eee6bf4d212",
+    "filesChanged": 17,
+    "linesAdded": 1518,
+    "linesRemoved": 31,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "tests/e2e/graphics.spec.ts",
+        "added": 235,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/graphics.test.ts",
+        "added": 201,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceBackdrop.svelte",
+        "added": 138,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/starfield.ts",
+        "added": 138,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/starfield.test.ts",
+        "added": 124,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/graphics.ts",
+        "added": 122,
+        "removed": 0
+      },
+      {
+        "path": "src/app.css",
+        "added": 118,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/graphics.svelte.ts",
+        "added": 81,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/fx.svelte.ts",
+        "added": 70,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/fx.test.ts",
+        "added": 65,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/fx.ts",
+        "added": 60,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 33,
+        "removed": 27
+      },
+      {
+        "path": "src/lib/components/hud/GraphicsToggle.svelte",
+        "added": 49,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 40,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/components/board/Board.svelte",
+        "added": 22,
+        "removed": 2
+      },
+      {
+        "path": "src/lib/components/hud/CenterHud.svelte",
+        "added": 12,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 10,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 76,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

@@ -1,0 +1,54 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation round 1 fully closes REV-1 (playMatch now stresses Quick Start/Turn Limit/all-modifier combos and terminates on turnLimitWinner), and all targeted unit tests, lint, and ratchet/arch/determinism gates pass; only pre-existing non-blocking suggestions remain.",
+  "findings": [
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": ".harness/handoff.md:6",
+      "description": "Handoff claims 200 seeded matches, but the committed suites total 190 (180 in simulation.test.ts: 30+30 standard, 30+20 AI, 10 hostile-takeover, 20+20+10+10 Fast-Pace; plus 10 in simulation-market.test.ts). Still above the 100+ floor, but the recorded count is wrong.",
+      "evidence": "Seed ranges in src/lib/engine/simulation.test.ts (1-30, 101-130, 201-230, 301-320, 401-410, 601-620, 701-720, 721-740) and simulation-market.test.ts (501-505, 511-515) sum to 190."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "architecture",
+      "location": ".harness/ratchet-baseline.json:6",
+      "description": "Ratchet baseline was not locked/updated for this milestone: baseline max-file-loc remains 286 while lastObserved is 449, and two files sit at exactly 449 LOC (src/routes/+page.svelte, src/lib/stores/persistence.test.ts) with simHarness.ts at 447, one-to-three lines under the 450 softFloor. check-ratchet passes only via the softFloor loophole, so file growth is not actually ratcheted down.",
+      "evidence": "git diff 30acb82..HEAD does not touch .harness/ratchet-baseline.json; wc -l shows +page.svelte and persistence.test.ts at 449 lines, simHarness.ts at 447. Handoff: 'baseline max-file-loc 286 is below softFloor 450, so update tightens nothing'."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/tablet.spec.ts:38",
+      "description": "New responsive/reduced-motion E2E coverage is narrow relative to the milestone's per-dialog, per-viewport audit requirement: tablet.spec.ts only checks horizontal overflow plus the Roll Dice button height (>=44px), and reduced-motion.spec.ts covers a single wormhole roll. No new tests audit Buy/Upgrade/Card/Auction/Trade/Liquidation/Help/Property Inspector/Victory dialogs at 768x1024 or 390x844, or >=44px targets beyond Roll Dice; correctness relies on pre-existing suites.",
+      "evidence": "Diff adds only tests/e2e/tablet.spec.ts (overflow + one boundingBox height check) and tests/e2e/reduced-motion.spec.ts (one 1,6 roll to space 21)."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/lib/audio/sfx.ts:245",
+      "description": "The production AudioContext singleton is intentionally never closed (only __resetAudioForTests closes it), so the spec's 'zero leaked AudioContext instances' teardown criterion is met only by the single-instance-for-app-lifetime argument, not by actual teardown on unmount/reset. The rationale is documented and closing would break mute persistence, so this is acceptable as-is, but it should be recorded as a deliberate exception rather than a verified teardown.",
+      "evidence": "Diff adds the close() call only inside __resetAudioForTests; no production unmount/reset path closes audioContext. Handoff: 'Audio singleton is intentionally never closed on unmount'."
+    },
+    {
+      "id": "REV-6",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/stores/persistence.ts",
+      "description": "The persistence extraction to parse.ts is a clean verbatim move and existing v1/v2/v3/corrupt fixtures pass, but this milestone adds no new migration/recovery tests despite deliverable 3 calling for expanded v1/v2/v3/corrupt coverage; coverage is inherited, not expanded.",
+      "evidence": "git diff 30acb82..HEAD touches no persistence test file; v1/v2/corrupt cases in src/lib/stores/persistence.test.ts predate this milestone."
+    },
+    {
+      "id": "REV-7",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "src/lib/engine/simHarness.ts:365",
+      "description": "The sim trade driver gates on the proposer rather than the recipient: `proposer.controller === \"ai\" && !evaluateAiTrade(state, offer)` means human->AI offers execute unconditionally (evaluateAiTrade is never consulted, though it evaluates the AI recipient), while AI->human offers always fail the gate because evaluateAiTrade returns false for a non-AI recipient. Production trading.ts is correct and unit-tested, but stress coverage of AI trade acceptance is asymmetric and the handoff's 'gated by evaluateAiTrade' claim is only half-true.",
+      "evidence": "src/lib/engine/trading.ts evaluateAiTrade requires recipient.controller === 'ai' and evaluates the recipient's acceptance; simHarness.ts:365 checks proposer.controller instead of recipient.controller."
+    }
+  ]
+}

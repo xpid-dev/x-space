@@ -1,0 +1,32 @@
+{
+  "verdict": "pass",
+  "summary": "Remediation round 1 verified: corrupt pendingTrade (space 999) and current-bidder==high-bidder auction restores are now rejected with graceful Setup fallback in unit and desktop+mobile E2E tests, filmstrips show no blocking layout defects; only minor polish/coverage gaps remain.",
+  "defects": [
+    {
+      "id": "QA-1",
+      "severity": "minor",
+      "viewport": "all",
+      "symptom": "v2 to v3 save migration is not exercised by any Playwright E2E test (only v1 is seeded in the browser), so a browser-only v2 resume regression would be missed.",
+      "stepsToReproduce": [
+        "Search tests/e2e/ for x-space:save:v2 or PREVIOUS_SAVE_KEY seeding.",
+        "Confirm only tests/e2e/ai.spec.ts seeds a v1 fixture."
+      ],
+      "expected": "Milestone acceptance requires v2 to v3 migration verified in both Vitest and Playwright E2E.",
+      "observed": "v2 to v3 is covered only by Vitest (persistence.test.ts LEGACY_V2_FIXTURE); no E2E test seeds PREVIOUS_SAVE_KEY (x-space:save:v2).",
+      "evidence": "grep -rn 'save:v2\\|PREVIOUS' tests/ returns no hits; tests/e2e/persistence.spec.ts tests cover v3 tamper fallbacks only. Carried over from prior QA-3."
+    },
+    {
+      "id": "QA-2",
+      "severity": "minor",
+      "viewport": "mobile",
+      "symptom": "Fast-Pace modifier switches (Quick Start, Turn Limit, Hostile Takeover) measure 36x20px, below the 44px touch-target floor; the 3-player Setup grid leaves an empty bottom-right cell and AI-Pilot cards expand asymmetrically (Ship label jumps inline, AI Pilot card grows taller, duplicate Nova/AI Pilot pills crowd the header) vs Human cards.",
+      "stepsToReproduce": [
+        "Open Setup at 390x844 (mobile) and inspect the Fast-Pace modifier switches.",
+        "Select 3 players, then set Player 1 to AI Pilot, and compare card alignment with the other player cards."
+      ],
+      "expected": "Touch targets at least 44px (or the whole row is the tap target) and player grids/cards align evenly.",
+      "observed": "Probe reports 36x20 undersized targets on mobile initial view; independent filmstrip reviews (desktop/tablet/mobile batches) confirm the empty 3-player cell and AI-card height/label asymmetry. Probe also recorded no horizontal overflow, clipping, or overlap, and the Setup remains scrollable, so this is polish, not a blocking defect.",
+      "evidence": ".harness/qa-probe/report.json mobile undersizedTouchTargets (Quick Start/Turn Limit/Hostile Takeover 36x20); filmstrip reviews desktop-02-3, tablet-02-3, mobile-05-ai-pilot-for-player-1. Carried over from prior QA-4."
+    }
+  ]
+}

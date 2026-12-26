@@ -1,0 +1,25 @@
+ defects.json                                |  30 ++-
+ src/lib/components/HelpScreen.svelte        |  16 ++
+ src/lib/components/SetupScreen.svelte       |  54 ++++-
+ src/lib/components/hud/AiSpeedToggle.svelte |  49 +++++
+ src/lib/components/hud/CenterHud.svelte     |  18 +-
+ src/lib/engine/ai.test.ts                   | 330 ++++++++++++++++++++++++++++
+ src/lib/engine/ai.ts                        | 237 ++++++++++++++++++++
+ src/lib/engine/economy.ts                   |   2 +-
+ src/lib/engine/game.ts                      |   2 +
+ src/lib/engine/setup.test.ts                |  88 +++++++-
+ src/lib/engine/setup.ts                     |  64 +++++-
+ src/lib/engine/simulation.test.ts           | 289 ++++++++++++++++++------
+ src/lib/engine/types.ts                     |   4 +
+ src/lib/stores/persistence.test.ts          | 129 +++++++++++
+ src/lib/stores/persistence.ts               | 116 ++++++++--
+ src/lib/view/aiDriver.ts                    | 120 ++++++++++
+ src/lib/view/aiSession.svelte.ts            |  47 ++++
+ src/lib/view/aiSpeed.test.ts                |  57 +++++
+ src/lib/view/aiSpeed.ts                     |  40 ++++
+ src/lib/view/aiTurn.svelte.ts               |  41 ++++
+ src/lib/view/aiTurn.test.ts                 |  49 +++++
+ src/routes/+page.svelte                     | 133 +++++------
+ tests/e2e/ai.spec.ts                        | 171 ++++++++++++++
+ tests/e2e/persistence.spec.ts               |   2 +-
+ 24 files changed, 1907 insertions(+), 181 deletions(-)

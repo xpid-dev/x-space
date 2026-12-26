@@ -1,0 +1,20 @@
+ .harness/handoff.md                      |  14 +-
+ defects.json                             |  10 +
+ src/lib/audio/sfx.ts                     |   5 +
+ src/lib/engine/ai.ts                     |   5 +-
+ src/lib/engine/bankruptcy.ts             |  54 +++
+ src/lib/engine/cards-data.ts             | 259 +++++++++++++++
+ src/lib/engine/cards.ts                  | 268 +--------------
+ src/lib/engine/economy.ts                | 180 ++--------
+ src/lib/engine/game.ts                   |   7 +-
+ src/lib/engine/players.ts                |  30 ++
+ src/lib/engine/rent.ts                   |  84 +++++
+ src/lib/engine/simHarness.ts             | 447 +++++++++++++++++++++++++
+ src/lib/engine/simulation-market.test.ts |  87 +++++
+ src/lib/engine/simulation.test.ts        | 550 +++++++++----------------------
+ src/lib/stores/parse.ts                  | 255 ++++++++++++++
+ src/lib/stores/persistence.ts            | 260 +--------------
+ src/routes/+page.svelte                  |   2 +
+ tests/e2e/reduced-motion.spec.ts         |  26 ++
+ tests/e2e/tablet.spec.ts                 |  48 +++
+ 19 files changed, 1524 insertions(+), 1067 deletions(-)

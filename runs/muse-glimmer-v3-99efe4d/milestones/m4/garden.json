@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-25T19:51:06.650Z",
+  "churn": {
+    "base": "b51963772b1484ce4d8cc2c12237120ae04296e2",
+    "head": "165694de5a8235ebac006245ac04aac7636cc6bd",
+    "filesChanged": 26,
+    "linesAdded": 1983,
+    "linesRemoved": 136,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 337,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 222,
+        "removed": 0
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 99,
+        "removed": 98
+      },
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 154,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/persistence.test.ts",
+        "added": 151,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/board/PropertyInspector.svelte",
+        "added": 135,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/board-geometry.spec.ts",
+        "added": 111,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/persistence.spec.ts",
+        "added": 95,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/inspector-audio.spec.ts",
+        "added": 80,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/audio/sfx.test.ts",
+        "added": 69,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/seams.ts",
+        "added": 63,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/setup-scroll.spec.ts",
+        "added": 56,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/SetupScreen.svelte",
+        "added": 43,
+        "removed": 8
+      },
+      {
+        "path": "src/lib/components/board/SpaceTile.svelte",
+        "added": 38,
+        "removed": 10
+      },
+      {
+        "path": "src/lib/view/resume.ts",
+        "added": 46,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/boardView.ts",
+        "added": 42,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/components/hud/CenterHud.svelte",
+        "added": 35,
+        "removed": 6
+      },
+      {
+        "path": "src/app.css",
+        "added": 38,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/view/seams.test.ts",
+        "added": 32,
+        "removed": 0
+      },
+      {
+        "path": "defects.json",
+        "added": 30,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 66,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

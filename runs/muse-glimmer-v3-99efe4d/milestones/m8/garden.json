@@ -1,0 +1,135 @@
+{
+  "generatedAt": "2026-12-26T01:26:55.980Z",
+  "churn": {
+    "base": "30acb82f5e184783b252491a2faa1c19480fb4f7",
+    "head": "bd2409a674abc7eb6adfcb6d6405afb6de4d20f4",
+    "filesChanged": 19,
+    "linesAdded": 1524,
+    "linesRemoved": 1067,
+    "binaryFiles": 0,
+    "untracked": [],
+    "topFiles": [
+      {
+        "path": "src/lib/engine/simulation.test.ts",
+        "added": 162,
+        "removed": 388
+      },
+      {
+        "path": "src/lib/engine/simHarness.ts",
+        "added": 447,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/cards.ts",
+        "added": 10,
+        "removed": 258
+      },
+      {
+        "path": "src/lib/stores/persistence.ts",
+        "added": 14,
+        "removed": 246
+      },
+      {
+        "path": "src/lib/engine/cards-data.ts",
+        "added": 259,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/stores/parse.ts",
+        "added": 255,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/economy.ts",
+        "added": 22,
+        "removed": 158
+      },
+      {
+        "path": "src/lib/engine/simulation-market.test.ts",
+        "added": 87,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/rent.ts",
+        "added": 84,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/bankruptcy.ts",
+        "added": 54,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/tablet.spec.ts",
+        "added": 48,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/players.ts",
+        "added": 30,
+        "removed": 0
+      },
+      {
+        "path": "tests/e2e/reduced-motion.spec.ts",
+        "added": 26,
+        "removed": 0
+      },
+      {
+        "path": ".harness/handoff.md",
+        "added": 6,
+        "removed": 8
+      },
+      {
+        "path": "defects.json",
+        "added": 10,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/game.ts",
+        "added": 2,
+        "removed": 5
+      },
+      {
+        "path": "src/lib/audio/sfx.ts",
+        "added": 5,
+        "removed": 0
+      },
+      {
+        "path": "src/lib/engine/ai.ts",
+        "added": 1,
+        "removed": 4
+      },
+      {
+        "path": "src/routes/+page.svelte",
+        "added": 2,
+        "removed": 0
+      }
+    ]
+  },
+  "markers": {
+    "patterns": [
+      "TODO",
+      "FIXME",
+      "HACK",
+      "XXX"
+    ],
+    "filesScanned": 102,
+    "total": 0,
+    "baselineTotal": 0,
+    "delta": 0,
+    "byPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "deltaByPattern": {
+      "TODO": 0,
+      "FIXME": 0,
+      "HACK": 0,
+      "XXX": 0
+    },
+    "byFile": []
+  },
+  "metrics": []
+}

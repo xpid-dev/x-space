@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation R1 correctly fixes the shared-canvas probe (each context mode now probed on a fresh canvas via hasContext, with a single-mode-binding regression mock and exact call-count assertions); targeted unit tests pass (32/32) and no blocking defects remain in the Milestone 5 diff.",
+  "findings": [
+    {
+      "id": "REV-2",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/routes/+page.svelte:handleGraphicsMode",
+      "description": "Switching to Classic clears only warp/flyby flashes via fx.clearTransient(); the motion trail is left intact and reappears (still pulsing) when Enhanced is re-enabled, even though the current voyage may be long past. Clearing trail on a Classic toggle would be more symmetric.",
+      "evidence": "handleGraphicsMode calls `if (mode === \"classic\") fx.clearTransient();` and EffectsState.clearTransient() nulls warp/flyby only; trail is reset only in beginRoll()/reset()."
+    },
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/graphics.spec.ts",
+      "description": "No E2E covers the Beta-warp flyby badge (+400 CR on 21 -> 7, rendered on space 0); only the wrap-around +200 case is exercised end-to-end. The amount derivation is unit-tested in fx.test.ts, so this is a coverage gap, not a known defect.",
+      "evidence": "graphics.spec.ts has 'wrap-around through Earth shows the +200 CR flyby badge' but no warp 21->7 badge assertion; fx.test.ts pins fxFromResult earthPayout 400."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/view/graphics.ts:decideDefaultMode",
+      "description": "WebGL availability is probed and reported but deliberately does not gate the default mode (the enhanced layer is a 2D canvas). This is documented in the module header and is arguably more correct than a literal WebGL gate, but it is a deviation from the spec wording 'Detect ... WebGL availability ... to choose a sensible default.'",
+      "evidence": "decideDefaultMode gates only on reducedMotion, canvas2d, and hardwareConcurrency; header comment states WebGL is 'diagnostic only'."
+    }
+  ]
+}

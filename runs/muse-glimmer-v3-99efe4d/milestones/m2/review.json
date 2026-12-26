@@ -1,0 +1,30 @@
+{
+  "verdict": "approve",
+  "summary": "Remediation R2 fully fixes REV-6 (declareBankruptcy advances to the next non-bankrupt player, rollDiceAndMove rejects bankrupt actives, handleRoll guards) with unit and E2E regression coverage; 58 engine unit tests pass and no new blocking defects were found.",
+  "findings": [
+    {
+      "id": "REV-3",
+      "severity": "suggestion",
+      "category": "resilience",
+      "location": "src/routes/+page.svelte:58",
+      "description": "parseCredits validates only that the ?credits array has 2–4 non-negative integers, not that its length matches the selected playerCount, so startMatch can call createGame(3, [a, b]) and throw an uncaught RangeError, leaving the match unstarted. The comment claims malformed entries fall back to defaults.",
+      "evidence": "parseCredits checks `values.length < 2 || values.length > 4` only; game.ts resolveStartingCredits throws RangeError when array length != playerCount; startMatch calls createGame(playerCount as 2 | 3 | 4, parseCredits()) with no try/catch. Test-seam only; normal setup flow unaffected."
+    },
+    {
+      "id": "REV-4",
+      "severity": "suggestion",
+      "category": "tests",
+      "location": "tests/e2e/economy.spec.ts:1",
+      "description": "E2E coverage still misses several Milestone 2 rules that are only unit-tested: Starbase locked/unlocked dialogs, selling developments during liquidation, redeeming a mortgage, pair-doubling (System Bonus) rent in the browser, and Galaxy rent scaling in the browser.",
+      "evidence": "tests/e2e/economy.spec.ts has 11 tests covering buy/pass/unaffordable, auto rent, one Outpost build, mortgage liquidation, dismissal, and bankruptcy/victory; no test clicks a Starbase, Sell, or Redeem button or asserts data-tier=\"4\"."
+    },
+    {
+      "id": "REV-5",
+      "severity": "suggestion",
+      "category": "correctness",
+      "location": "src/lib/engine/economy.ts:122",
+      "description": "computeLanding returns { kind: 'none' } when the player cannot afford a buy or upgrade, so no Buy/Pass or upgrade prompt appears at all, even though the spec says landing on an unowned property prompts Buy/Pass and LandingDialog already contains disabled Buy/Build states for unaffordable offers.",
+      "evidence": "computeLanding: `player.credits >= space.price ? { kind: 'buy', ... } : { kind: 'none' }` (and analogous upgrade/upgrade-locked gates); LandingDialog disables Buy/Build with `disabled={!canAfford}`, which is unreachable given the engine gate. tests/e2e/economy.spec.ts codifies the behaviour ('unaffordable properties offer no buy prompt')."
+    }
+  ]
+}

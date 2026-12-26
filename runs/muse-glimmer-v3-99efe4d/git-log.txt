@@ -1,0 +1,630 @@
+commit bd2409a674abc7eb6adfcb6d6405afb6de4d20f4
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Sat Dec 26 01:13:00 2026 +0000
+
+    Fix M8 remediation REV-1: stress Fast-Pace Modifiers and terminate Turn Limit matches
+    
+    playMatch now accepts a boolean (legacy Hostile Takeover) or
+    Partial<GameModifiers> via normalizeModifiers, records normalized
+    modifiers and initialProperties in SimOutcome, and breaks on
+    winnerId OR turnLimitWinner (loop top, after settle, after endTurn)
+    instead of spinning to MAX_ROLLS once endTurn no-ops at round 21.
+    Adds 60 seeded matches: Quick Start 601-620, Turn Limit 701-720
+    (decided matches terminate at round 21), all-modifier 721-730,
+    Quick Start+Turn Limit 4p All-AI 731-740. Registers M8-REV-1
+    permanent check in defects.json; trims simHarness to 447 LOC.
+
+ .harness/handoff.md               |  5 ++-
+ defects.json                      | 10 +++++
+ src/lib/engine/simHarness.ts      | 78 ++++++++++++++++-----------------
+ src/lib/engine/simulation.test.ts | 91 +++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 142 insertions(+), 42 deletions(-)
+
+commit d1480baeda09863bda9bbc5ff918232f69f9dc78
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Sat Dec 26 00:49:15 2026 +0000
+
+    Milestone 8: decompose economy/cards/persistence, dedup player helpers, harden animation teardown, expand stress to 140 seeded matches
+    
+    - Extract engine/players.ts (withPlayer/activePlayer/nextNonBankruptIndex),
+      engine/rent.ts, engine/bankruptcy.ts; economy.ts 431->295 with re-exports
+    - Split cards.ts into cards-data.ts (decks) + cards.ts (draw logic)
+    - Split stores/persistence.ts into parse.ts (parsers) + persistence.ts (storage)
+    - Fix stale ship-animation interval surviving resumeGame/openHelp
+    - simHarness: per-step invariants, forced auctions, trade driver with
+      invalid-offer probes; 140 seeded matches in 10-seed tests (no 30s timeouts)
+    - New tablet (768x1024) and reduced-motion E2E specs
+    
+    check/lint/test/build/e2e/screenshot all pass; determinism, arch,
+    and ratchet gates exit 0; 229 unit + 138 E2E tests green
+
+ .harness/handoff.md                      |  13 +-
+ src/lib/audio/sfx.ts                     |   5 +
+ src/lib/engine/ai.ts                     |   5 +-
+ src/lib/engine/bankruptcy.ts             |  54 ++++
+ src/lib/engine/cards-data.ts             | 259 +++++++++++++++++
+ src/lib/engine/cards.ts                  | 268 +----------------
+ src/lib/engine/economy.ts                | 180 ++----------
+ src/lib/engine/game.ts                   |   7 +-
+ src/lib/engine/players.ts                |  30 ++
+ src/lib/engine/rent.ts                   |  84 ++++++
+ src/lib/engine/simHarness.ts             | 449 ++++++++++++++++++++++++++++
+ src/lib/engine/simulation-market.test.ts |  87 ++++++
+ src/lib/engine/simulation.test.ts        | 483 ++++++-------------------------
+ src/lib/stores/parse.ts                  | 255 ++++++++++++++++
+ src/lib/stores/persistence.ts            | 260 +----------------
+ src/routes/+page.svelte                  |   2 +
+ tests/e2e/reduced-motion.spec.ts         |  26 ++
+ tests/e2e/tablet.spec.ts                 |  48 +++
+ 18 files changed, 1436 insertions(+), 1079 deletions(-)
+
+commit 30acb82f5e184783b252491a2faa1c19480fb4f7
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Sat Dec 26 00:10:43 2026 +0000
+
+    Trim persistence.test.ts to 449 LOC under ratchet ceiling
+    
+    Compact the M7 R1 regression tests (loop over invalid auctions, reuse
+    the serialized corrupt save) and the owned/co-present auction test
+    (saveWith helper) without dropping any assertion.
+
+ src/lib/stores/persistence.test.ts | 67 +++++++++++++-------------------------
+ 1 file changed, 22 insertions(+), 45 deletions(-)
+
+commit 88d832d9bf9ef92b881315dae992cabb6fb419f0
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Sat Dec 26 00:01:45 2026 +0000
+
+    Fix M7 remediation round 1: guard corrupt pending trade/auction restores
+    
+    - trading: range-check space indices vs BOARD_SIZE in validBundle/
+      checkBundle; tradeValue skips out-of-range indices (was RangeError
+      from spaceAt on tampered pendingTrade)
+    - pendingMarket: parsePendingTrade rebuilds offers structurally with
+      try/catch instead of casting raw JSON; parsePendingAuction rejects
+      current-bidder == high-bidder and terminal auctions (resume soft-lock)
+    - persistence: parseSave try/catches pending-market parsers so corrupt
+      market state falls back to older saves instead of crashing loadSave
+    - Regression tests: trading/persistence unit + E2E tamper-and-reload
+      for both defects; defects.json entries M7-REV-1 / M7-REV-2
+
+ .harness/handoff.md                |  4 +--
+ defects.json                       | 20 +++++++++++++
+ src/lib/engine/trading.test.ts     | 17 +++++++++++
+ src/lib/engine/trading.ts          |  8 +++--
+ src/lib/stores/pendingMarket.ts    | 48 ++++++++++++++++++++++++++++--
+ src/lib/stores/persistence.test.ts | 60 ++++++++++++++++++++++++++++++++++++++
+ src/lib/stores/persistence.ts      | 16 +++++++---
+ tests/e2e/persistence.spec.ts      | 50 +++++++++++++++++++++++++++++++
+ 8 files changed, 213 insertions(+), 10 deletions(-)
+
+commit f06e9694218f1b4e76d0b7735fcd596410c67306
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 23:32:17 2026 +0000
+
+    Extract valuation helpers from economy.ts (ratchet ceiling)
+
+ src/lib/engine/ai.ts        | 10 ++--------
+ src/lib/engine/economy.ts   | 39 ++++-----------------------------------
+ src/lib/engine/valuation.ts | 37 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 43 insertions(+), 43 deletions(-)
+
+commit 2b44911c9dbe91e653e8d73b34606b01d7efa1bc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 23:27:18 2026 +0000
+
+    Extract pending-market parsers from persistence.ts (ratchet ceiling)
+
+ src/lib/stores/guards.ts        | 18 ++++++++
+ src/lib/stores/pendingMarket.ts | 80 +++++++++++++++++++++++++++++++++++
+ src/lib/stores/persistence.ts   | 92 +++--------------------------------------
+ 3 files changed, 103 insertions(+), 87 deletions(-)
+
+commit 852db17f9225954da8b74668d703b97080107113
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 23:18:41 2026 +0000
+
+    Fix timing-based waits in graphics/movement E2E helpers (determinism gate)
+
+ tests/e2e/graphics.spec.ts | 12 +++++++-----
+ tests/e2e/movement.spec.ts | 12 +++++++-----
+ 2 files changed, 14 insertions(+), 10 deletions(-)
+
+commit f1ffe2b87027f524affd0b6a0c7a0e47e243f218
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 23:11:25 2026 +0000
+
+    Milestone 7: Orbital Auctions, Asset Trading & Schema v3
+
+ .harness/handoff.md                                |   9 +
+ docs/1-overview.md                                 |   2 +-
+ src/lib/audio/sfx.ts                               |  30 +++
+ src/lib/components/HelpScreen.svelte               |  15 +-
+ src/lib/components/hud/AuctionDialog.svelte        | 119 +++++++++++
+ src/lib/components/hud/CenterHud.svelte            |  10 +-
+ src/lib/components/hud/LandingDialog.svelte        |   7 +-
+ src/lib/components/hud/TradeDialog.svelte          | 228 ++++++++++++++++++++
+ src/lib/components/ui/dialog/dialog-content.svelte |   2 +-
+ src/lib/engine/ai.ts                               |  57 +++--
+ src/lib/engine/auction.test.ts                     | 151 +++++++++++++
+ src/lib/engine/auction.ts                          | 171 +++++++++++++++
+ src/lib/engine/economy.test.ts                     |   4 +-
+ src/lib/engine/economy.ts                          |  25 ++-
+ src/lib/engine/simulation.test.ts                  | 117 +++++++++-
+ src/lib/engine/trading.test.ts                     | 199 +++++++++++++++++
+ src/lib/engine/trading.ts                          | 179 ++++++++++++++++
+ src/lib/stores/persistence.test.ts                 | 148 ++++++++++++-
+ src/lib/stores/persistence.ts                      | 163 +++++++++++---
+ src/lib/view/aiDriver.ts                           |   8 +
+ src/lib/view/aiSession.svelte.ts                   |   8 +-
+ src/lib/view/market.svelte.ts                      | 235 +++++++++++++++++++++
+ src/lib/view/resume.ts                             |   4 +
+ src/routes/+page.svelte                            |  55 +++--
+ tests/e2e/ai.spec.ts                               |   6 +-
+ tests/e2e/economy.spec.ts                          |  50 ++++-
+ tests/e2e/graphics.spec.ts                         |  21 +-
+ tests/e2e/movement.spec.ts                         |  21 +-
+ tests/e2e/persistence.spec.ts                      |   2 +-
+ tests/e2e/trading-auctions.spec.ts                 | 162 ++++++++++++++
+ 30 files changed, 2091 insertions(+), 117 deletions(-)
+
+commit b5bf224e088304e952c5a3e9af2a846508b5a2db
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 21:34:40 2026 +0000
+
+    Milestone 6 remediation: AI Pilots, AI Speed, v1->v2 save migration
+    
+    - Pure engine ai.ts: chooseAiAction covers buy/pass, upgrades, escape,
+      takeover, liquidation->bankrupt, cards and idle; Conservative vs
+      Aggressive profiles with RNG only in the borderline band.
+    - Per-seat Human/AI Pilot setup with profile picker (AI_PROFILES single
+      source of truth for Setup, Help, and ai.ts).
+    - View AI driver: AiSession + single-timeout AiTurnController, one step
+      per settled state, dialogs suppressed and controls locked while aiTurn;
+      persisted AI Speed (normal/fast, instant under reduced motion).
+    - Save schema v2 with lossless v1 migration (lenient v1 parse, strict
+      v2, dual-key loadSave, legacy cleanup).
+    - 190 unit + 114 E2E tests pass; npm run verify bare green.
+
+ defects.json                                |  30 ++-
+ src/lib/components/HelpScreen.svelte        |  16 ++
+ src/lib/components/SetupScreen.svelte       |  54 ++++-
+ src/lib/components/hud/AiSpeedToggle.svelte |  49 +++++
+ src/lib/components/hud/CenterHud.svelte     |  18 +-
+ src/lib/engine/ai.test.ts                   | 330 ++++++++++++++++++++++++++++
+ src/lib/engine/ai.ts                        | 237 ++++++++++++++++++++
+ src/lib/engine/economy.ts                   |   2 +-
+ src/lib/engine/game.ts                      |   2 +
+ src/lib/engine/setup.test.ts                |  88 +++++++-
+ src/lib/engine/setup.ts                     |  64 +++++-
+ src/lib/engine/simulation.test.ts           | 289 ++++++++++++++++++------
+ src/lib/engine/types.ts                     |   4 +
+ src/lib/stores/persistence.test.ts          | 129 +++++++++++
+ src/lib/stores/persistence.ts               | 116 ++++++++--
+ src/lib/view/aiDriver.ts                    | 120 ++++++++++
+ src/lib/view/aiSession.svelte.ts            |  47 ++++
+ src/lib/view/aiSpeed.test.ts                |  57 +++++
+ src/lib/view/aiSpeed.ts                     |  40 ++++
+ src/lib/view/aiTurn.svelte.ts               |  41 ++++
+ src/lib/view/aiTurn.test.ts                 |  49 +++++
+ src/routes/+page.svelte                     | 133 +++++------
+ tests/e2e/ai.spec.ts                        | 171 ++++++++++++++
+ tests/e2e/persistence.spec.ts               |   2 +-
+ 24 files changed, 1907 insertions(+), 181 deletions(-)
+
+commit d080421b7ee0479ff9871d0de8f88eee6bf4d212
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:36:52 2026 +0000
+
+    Remediation M5 R1: probe each canvas context mode on a fresh canvas
+    
+    probeCapabilities requested 2d then webgl2/webgl on one canvas element,
+    but a canvas is bound to its first context mode, so webgl always
+    reported false. Extract hasContext() so each mode gets its own
+    createCanvas() call (per-mode try/catch). Add a singleModeCanvasFactory
+    regression mock enforcing the binding and pinning exact call counts;
+    register REV-1-SHARED-CANVAS-PROBE in defects.json.
+
+ defects.json                  | 10 ++++++++
+ src/lib/view/graphics.test.ts | 53 +++++++++++++++++++++++++++++++++++++++++++
+ src/lib/view/graphics.ts      | 36 +++++++++++++++++------------
+ 3 files changed, 84 insertions(+), 15 deletions(-)
+
+commit b00b67f242c318b5b1588f33fc1774ef709bf2dc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:17:17 2026 +0000
+
+    Milestone 5: optional Enhanced Visuals — capability-gated canvas backdrop, warp/black-hole/flyby FX
+
+ src/app.css                                   | 118 +++++++++++++
+ src/lib/components/board/Board.svelte         |  24 ++-
+ src/lib/components/board/SpaceBackdrop.svelte | 138 +++++++++++++++
+ src/lib/components/board/SpaceTile.svelte     |  42 ++++-
+ src/lib/components/hud/CenterHud.svelte       |  12 ++
+ src/lib/components/hud/GraphicsToggle.svelte  |  49 ++++++
+ src/lib/view/fx.svelte.ts                     |  70 ++++++++
+ src/lib/view/fx.test.ts                       |  65 +++++++
+ src/lib/view/fx.ts                            |  60 +++++++
+ src/lib/view/graphics.svelte.ts               |  81 +++++++++
+ src/lib/view/graphics.test.ts                 | 148 ++++++++++++++++
+ src/lib/view/graphics.ts                      | 116 +++++++++++++
+ src/lib/view/starfield.test.ts                | 124 ++++++++++++++
+ src/lib/view/starfield.ts                     | 138 +++++++++++++++
+ src/routes/+page.svelte                       |  60 ++++---
+ tests/e2e/graphics.spec.ts                    | 235 ++++++++++++++++++++++++++
+ 16 files changed, 1449 insertions(+), 31 deletions(-)
+
+commit 165694de5a8235ebac006245ac04aac7636cc6bd
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 19:38:08 2026 +0000
+
+    Shrink +page.svelte under the 450 LOC ratchet ceiling
+    
+    Extract the ?dice= roller (queue state + makeRoller) into a pure
+    src/lib/view/dice.ts factory (createDiceQueue) with unit tests, and
+    tighten the save-effect comment. +page.svelte: 458 -> 443 LOC, no
+    behavior change. npm run verify bare passes: 117 unit + 84 E2E.
+
+ src/lib/view/dice.test.ts | 22 ++++++++++++++++++++++
+ src/lib/view/dice.ts      | 21 +++++++++++++++++++++
+ src/routes/+page.svelte   | 37 +++++++++++--------------------------
+ 3 files changed, 54 insertions(+), 26 deletions(-)
+
+commit 8e9e749b7e36e6b2c5f15af22ffaf2ab4c7db46d
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 19:32:08 2026 +0000
+
+    Remediation M4 R2: board ring placement on the grid-item button; never save mid-animation
+    
+    - SpaceTile: move grid-column/grid-row from the inner tile div to the
+      PopoverTrigger <button> (the actual grid item); inner div keeps
+      h-full/w-full fill only. Board now forms the perimeter ring from
+      geometry.ts instead of auto-placing row-major.
+    - Save $effect gated on !busy so a refresh mid-animation cannot
+      persist a settled position whose buy offer / rent / card has not
+      been resolved; settle re-runs the effect after landing resolves.
+    - Add ?anim-ms= seam (parseStepDelay, seams.test.ts) for deterministic
+      mid-animation E2E.
+    - Regression pins (both verified failing on pre-fix code):
+      tests/e2e/board-geometry.spec.ts (placement, perimeter, ring order)
+      and persistence mid-animation reload test; register
+      REV-1-BOARD-GEOMETRY and REV-2-MID-ANIMATION-SAVE in defects.json.
+    - npm run verify bare passes: 115 unit + 84 E2E.
+
+ defects.json                              |  20 ++++++
+ src/lib/components/board/SpaceTile.svelte |  14 +++-
+ src/lib/view/seams.test.ts                |  32 +++++++++
+ src/lib/view/seams.ts                     |  15 ++++
+ src/routes/+page.svelte                   |  23 +++++--
+ tests/e2e/board-geometry.spec.ts          | 111 ++++++++++++++++++++++++++++++
+ tests/e2e/persistence.spec.ts             |  32 +++++++++
+ 7 files changed, 238 insertions(+), 9 deletions(-)
+
+commit 125652b2b87cc37d570adbb80cfa74ec9b2bbd7e
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 19:04:58 2026 +0000
+
+    Remediation M4 R1: Setup/Help document-flow scrolling so Launch Match is reachable
+    
+    Root cause: <main class="h-dvh overflow-y-auto"> trapped scroll inside
+    the card — document.scrollHeight === innerHeight and window.scrollTo
+    was a no-op, stranding Launch Match below the fold at 390x844 (2/4p)
+    and 1440x900 (4p). Switch both screens to min-h-dvh document flow;
+    player cards go sm:grid-cols-2 and Fast-Pace modifiers sm:grid-cols-3
+    so 2-player fits above the fold everywhere. Add setup-scroll.spec.ts
+    (2/3/4 players, desktop+mobile) pinning document scrollability and a
+    clickable Launch after window.scrollTo; register QA-1-SETUP-SCROLL.
+    Full npm run verify passes (112 unit + 80 E2E).
+
+ defects.json                          | 10 +++++++
+ src/lib/components/HelpScreen.svelte  | 11 ++++---
+ src/lib/components/SetupScreen.svelte | 17 ++++++++---
+ tests/e2e/setup-scroll.spec.ts        | 56 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 84 insertions(+), 10 deletions(-)
+
+commit e9e728c0ae239150c3c1b8b1fe33e42a85c6b219
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 18:41:40 2026 +0000
+
+    Milestone 4: persistence/resume, Property Inspector, synthesized SFX, balance sims
+    
+    - Auto-save GameState + pending state to localStorage (x-space:save:v1)
+      with strict validation; Resume/Start New Game on reload
+    - Property Inspector popover on every tile (rent tables, upgrade cost,
+      owner, mortgage) derived from engine helpers
+    - Zero-asset Web Audio SFX (dice, steps, warp, black hole, credits,
+      build) with persistent mute toggle in Mission Control
+    - Deterministic 50-seed headless simulation suite; added transparent
+      late-round rent escalation (documented in Help) so standard matches
+      finish by elimination
+
+ src/app.css                                       |  38 +++
+ src/lib/audio/sfx.test.ts                         |  69 +++++
+ src/lib/audio/sfx.ts                              | 222 ++++++++++++++
+ src/lib/components/HelpScreen.svelte              |   3 +
+ src/lib/components/SetupScreen.svelte             |  34 ++-
+ src/lib/components/board/Board.svelte             |   7 +-
+ src/lib/components/board/PropertyInspector.svelte | 135 +++++++++
+ src/lib/components/board/SpaceTile.svelte         |  38 ++-
+ src/lib/components/hud/CenterHud.svelte           |  41 ++-
+ src/lib/engine/economy.test.ts                    |  30 ++
+ src/lib/engine/economy.ts                         |  27 +-
+ src/lib/engine/simulation.test.ts                 | 154 ++++++++++
+ src/lib/stores/persistence.test.ts                | 151 ++++++++++
+ src/lib/stores/persistence.ts                     | 337 ++++++++++++++++++++++
+ src/lib/view/boardView.ts                         |  42 +++
+ src/lib/view/resume.ts                            |  46 +++
+ src/lib/view/seams.ts                             |  48 +++
+ src/routes/+page.svelte                           | 177 ++++++------
+ tests/e2e/inspector-audio.spec.ts                 |  80 +++++
+ tests/e2e/persistence.spec.ts                     |  63 ++++
+ 20 files changed, 1629 insertions(+), 113 deletions(-)
+
+commit b51963772b1484ce4d8cc2c12237120ae04296e2
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 17:37:14 2026 +0000
+
+    Remediation M3 R1: fix Help mortgaged-rent copy and preserve setup draft across Help
+    
+    - HelpScreen: mortgaged properties charge no rent (calculateRent returns 0,
+      computeLanding returns none); Galaxies/upgraded still charge rent; takeover
+      offer requires affording 2x price.
+    - Setup draft (count, names, colors, icons, modifiers) is now owned by
+      +page.svelte and bound into SetupScreen via $bindable, so opening Help
+      from Setup no longer resets the configuration on return.
+    - Regression E2E in twists.spec.ts for both defects; permanent checks
+      REV-1-HELP-RENT and QA-1-SETUP-STATE registered in defects.json.
+    - Full npm run verify passes (94 unit, 58 E2E, screenshots clean of errors).
+
+ defects.json                          | 20 +++++++++++
+ src/lib/components/HelpScreen.svelte  |  2 +-
+ src/lib/components/SetupScreen.svelte | 17 +++++++---
+ src/routes/+page.svelte               | 15 +++++++-
+ tests/e2e/twists.spec.ts              | 64 +++++++++++++++++++++++++++++++++++
+ 5 files changed, 111 insertions(+), 7 deletions(-)
+
+commit 5bd1801030133c3bd201e7914dc23ce527b79efc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 17:16:24 2026 +0000
+
+    Milestone 3: card decks, setup customization, speed modifiers, Help & handoff
+    
+    - 14+14 shuffled discard/reshuffle decks (cards.ts) with all effects,
+      keepable Escape Thrusters, and shared Black Hole trap handling
+    - Setup with names/colors/icons and Quick Start, Turn Limit, Hostile
+      Takeover modifiers (all default off); takeover + turn-limit victory
+    - Help screen from Setup and HUD; turn-handoff banner; CardDialog
+      using the M2 dialog motion language
+    - 31 new unit tests, twists E2E suite, ?cards= deck-order test seam;
+      full verify gate passes (94 unit, 54 E2E)
+
+ src/app.css                                 |  37 +++
+ src/lib/components/HelpScreen.svelte        | 122 +++++++++
+ src/lib/components/SetupScreen.svelte       | 115 ++++++--
+ src/lib/components/board/ShipIcon.svelte    |  25 ++
+ src/lib/components/board/SpaceTile.svelte   |   3 +-
+ src/lib/components/hud/CardDialog.svelte    |  74 +++++
+ src/lib/components/hud/CenterHud.svelte     |  20 +-
+ src/lib/components/hud/LandingDialog.svelte |  27 +-
+ src/lib/components/hud/TurnHandoff.svelte   |  54 ++++
+ src/lib/components/hud/VictoryDialog.svelte |  11 +-
+ src/lib/engine/cards.test.ts                | 215 +++++++++++++++
+ src/lib/engine/cards.ts                     | 404 ++++++++++++++++++++++++++++
+ src/lib/engine/economy.test.ts              |   2 +-
+ src/lib/engine/economy.ts                   |  88 ++++++
+ src/lib/engine/game.ts                      |  94 +++++--
+ src/lib/engine/setup.test.ts                | 243 +++++++++++++++++
+ src/lib/engine/setup.ts                     | 104 +++++++
+ src/lib/engine/types.ts                     |  13 +-
+ src/routes/+page.svelte                     | 118 ++++++--
+ tests/e2e/economy.spec.ts                   |  61 ++++-
+ tests/e2e/movement.spec.ts                  |  30 ++-
+ tests/e2e/twists.spec.ts                    | 126 +++++++++
+ 22 files changed, 1897 insertions(+), 89 deletions(-)
+
+commit 075a386f4ae076d3ca6a989b126541cc946621e9
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 16:14:22 2026 +0000
+
+    Remediation R2: eliminated players no longer roll after bankruptcy (REV-6)
+
+ defects.json                   | 10 ++++++++++
+ src/lib/engine/economy.test.ts | 40 ++++++++++++++++++++++++++++++++++++++++
+ src/lib/engine/economy.ts      | 35 ++++++++++++++++++++++++++++-------
+ src/lib/engine/game.test.ts    | 13 +++++++++++++
+ src/lib/engine/game.ts         | 12 +++++-------
+ src/routes/+page.svelte        |  7 +++++++
+ tests/e2e/economy.spec.ts      | 30 ++++++++++++++++++++++++++++++
+ 7 files changed, 133 insertions(+), 14 deletions(-)
+
+commit ffcf42c72805aea82b8e1438e0468670dcd58f9c
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 15:54:42 2026 +0000
+
+    Fix defects.json: unique id for M2 dialog-desync entry (REV-1-DIALOG)
+    
+    The new entry reused the baseline REV-1 id, so the id-keyed registry
+    read its check command as an alteration of the Milestone 1 wrap-around
+    check. Baseline entry is byte-identical; also corrected the entry's
+    stale bind:open description to the shipped onOpenChange wiring.
+
+ defects.json | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 8f7f41288b85d37aace490873db283a402ec25cc
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 15:52:11 2026 +0000
+
+    Remediation R1: fix dialog dismissal desync, Galaxy 4-tier rent, mobile tile legibility
+    
+    - REV-1: LandingDialog wires onOpenChange to onDismiss (Escape/overlay = Pass/Skip); Liquidation/Victory block chrome dismissal via escape/interactOutside ignore behaviors
+    - REV-2: rentByCount arrays length 5 with distinct 4-Galaxy tiers; calculateRent indexes full unmortgaged count
+    - QA-1: phone tile names vertical 9-11px with min-h-0 wrapping, empty token grids collapsed on phones, shaved mobile padding/bars; prices 10px
+    - Regression tests: Escape/overlay dismissal + liquidation Escape-ignored E2E, Galaxy 1-4 unit test, 28-tile mobile legibility audit; defects.json permanent checks
+
+ defects.json                                    | 30 ++++++++++++
+ src/lib/components/board/SpaceTile.svelte       | 44 ++++++++++++------
+ src/lib/components/hud/LandingDialog.svelte     | 17 ++++++-
+ src/lib/components/hud/LiquidationDialog.svelte | 13 +++++-
+ src/lib/components/hud/VictoryDialog.svelte     | 12 ++++-
+ src/lib/engine/board.ts                         |  8 ++--
+ src/lib/engine/economy.test.ts                  |  8 ++--
+ src/lib/engine/economy.ts                       |  5 +-
+ src/lib/engine/game.test.ts                     |  3 +-
+ src/lib/engine/types.ts                         |  4 +-
+ src/routes/+page.svelte                         |  1 +
+ tests/e2e/economy.spec.ts                       | 40 ++++++++++++++++
+ tests/e2e/mobile-legibility.spec.ts             | 62 +++++++++++++++++++++++++
+ 13 files changed, 217 insertions(+), 30 deletions(-)
+
+commit d12d58ebd1fd91566081cd1f33a09eb075406b62
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 15:12:34 2026 +0000
+
+    Milestone 2: core economy, upgrades, liquidation & victory
+    
+    - Pure economy engine: ownership, rent (System Bonus 2x, development
+      tiers, Galaxy count scaling), Outposts/Starbases, mortgage/redeem,
+      bankruptcy, winner detection; RollResult.landing on every roll path
+    - View: Buy/Pass & Upgrade dialogs with shared enter/exit motion
+      (reduced-motion safe), auto-pay rent with liquidation retry loop,
+      Victory modal, ScrollArea activity log, ownership/development tiles
+    - Tests: 30 new unit tests, 7 new E2E economy tests (x2 viewports);
+      movement tests dismiss buy offers; mobile tile prices restored
+
+ src/app.css                                        |  65 +++++
+ src/lib/components/board/Board.svelte              |   8 +-
+ src/lib/components/board/SpaceTile.svelte          |  53 +++-
+ src/lib/components/hud/CenterHud.svelte            |  30 +-
+ src/lib/components/hud/LandingDialog.svelte        |  96 +++++++
+ src/lib/components/hud/LiquidationDialog.svelte    | 114 ++++++++
+ src/lib/components/hud/VictoryDialog.svelte        |  50 ++++
+ src/lib/components/ui/dialog/dialog-content.svelte |   1 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   1 +
+ src/lib/engine/economy.test.ts                     | 304 ++++++++++++++++++++
+ src/lib/engine/economy.ts                          | 318 +++++++++++++++++++++
+ src/lib/engine/game.ts                             |  46 ++-
+ src/lib/engine/types.ts                            |  40 +++
+ src/routes/+page.svelte                            | 192 ++++++++++++-
+ tests/e2e/economy.spec.ts                          | 215 ++++++++++++++
+ tests/e2e/movement.spec.ts                         |  25 ++
+ 16 files changed, 1519 insertions(+), 39 deletions(-)
+
+commit 2031a77767086851cdb4cb49d99a8b04533a3cc9
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:22:56 2026 +0000
+
+    Fix defects.json: add check command to REV-1 entry
+
+ defects.json | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 6547c81f1dc95f2d327e05388b11ae13c717e864
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:21:10 2026 +0000
+
+    Remediation R1: E2E wrap-around 26->2 Earth payout test (REV-1)
+
+ defects.json               | 11 ++++++++++-
+ tests/e2e/movement.spec.ts | 33 +++++++++++++++++++++++++++++++++
+ 2 files changed, 43 insertions(+), 1 deletion(-)
+
+commit bd89f7f5dd7cc6f52bef2faf1db1a82ca077f9e1
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 14:07:06 2026 +0000
+
+    Milestone 1: skeleton, adaptive 28-space board, movement engine & POC UI
+    
+    - Pure headless engine (types/board/game) with deterministic injected-dice
+      tests: wrap-around + Earth payout, both wormhole warps, Black Hole trap,
+      doubles/paid/auto-pay escapes, rotation, immutability, validation.
+    - Setup-first screen; adaptive 8x8-cell board filling the viewport with
+      HUD in the center void, 2x2 token sub-grids, animated ship movement
+      (path-stepping view layer, prefers-reduced-motion instant).
+    - Playwright coverage of movement, warps, trap/escape and paid fuel from
+      the Setup screen via ?dice= seam; GitHub Pages deploy workflow.
+
+ .github/workflows/deploy.yml              |  50 ++++++
+ src/lib/components/SetupScreen.svelte     |  76 ++++++++
+ src/lib/components/board/Board.svelte     |  46 +++++
+ src/lib/components/board/SpaceTile.svelte |  89 ++++++++++
+ src/lib/components/board/geometry.test.ts |  39 ++++
+ src/lib/components/board/geometry.ts      |  44 +++++
+ src/lib/components/hud/CenterHud.svelte   | 139 +++++++++++++++
+ src/lib/engine/board.ts                   |  97 ++++++++++
+ src/lib/engine/game.test.ts               | 286 ++++++++++++++++++++++++++++++
+ src/lib/engine/game.ts                    | 237 +++++++++++++++++++++++++
+ src/lib/engine/types.ts                   |  96 ++++++++++
+ src/routes/+page.svelte                   | 177 +++++++++++++++++-
+ tests/e2e/movement.spec.ts                | 134 ++++++++++++++
+ 13 files changed, 1504 insertions(+), 6 deletions(-)
+
+commit 709f6be9c5f0e87bd75cd67057f7bf91a06dc77f
+Author: Benchmark Agent <bench@x-space.local>
+Date:   Fri Dec 25 20:33:23 2026 +0700
+
+    chore: benchmark starter seed
+
+ .gitignore                                         |   11 +
+ AGENTS.md                                          |   29 +
+ biome.json                                         |   34 +
+ components.json                                    |   16 +
+ defects.json                                       |    1 +
+ docs/1-overview.md                                 |  119 +
+ docs/2-milestone-poc.md                            |   64 +
+ docs/3-milestone-economy.md                        |   40 +
+ docs/4-milestone-twists.md                         |   37 +
+ docs/5-milestone-polish.md                         |   39 +
+ docs/6-milestone-graphics.md                       |   31 +
+ docs/7-milestone-ai-opponents.md                   |   48 +
+ docs/8-milestone-trading-auctions.md               |   52 +
+ docs/9-milestone-hardening.md                      |   40 +
+ docs/DESIGN-BRIEF.md                               |   32 +
+ docs/ENGINEERING.md                                |   57 +
+ docs/HARNESS-POLICY.md                             |  245 ++
+ docs/RUN-ANATOMY.md                                |   43 +
+ docs/RUNNING.md                                    |  233 ++
+ docs/VERSIONING.md                                 |   92 +
+ harness-policy.json                                |  192 ++
+ package-lock.json                                  | 3107 ++++++++++++++++++++
+ package.json                                       |   41 +
+ playwright.config.ts                               |   39 +
+ scripts/screenshot.mjs                             |  204 ++
+ scripts/verify.sh                                  |   82 +
+ scripts/write-version.mjs                          |   32 +
+ src/app.css                                        |   60 +
+ src/app.html                                       |   12 +
+ src/lib/components/ui/badge/badge.svelte           |   36 +
+ src/lib/components/ui/badge/index.ts               |    3 +
+ src/lib/components/ui/button/button.svelte         |   60 +
+ src/lib/components/ui/button/index.ts              |   15 +
+ src/lib/components/ui/card/card-content.svelte     |   10 +
+ src/lib/components/ui/card/card-description.svelte |   10 +
+ src/lib/components/ui/card/card-footer.svelte      |   10 +
+ src/lib/components/ui/card/card-header.svelte      |   10 +
+ src/lib/components/ui/card/card-title.svelte       |   10 +
+ src/lib/components/ui/card/card.svelte             |   13 +
+ src/lib/components/ui/card/index.ts                |   21 +
+ src/lib/components/ui/dialog/dialog-content.svelte |   37 +
+ .../components/ui/dialog/dialog-description.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-footer.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-header.svelte  |   10 +
+ src/lib/components/ui/dialog/dialog-overlay.svelte |   16 +
+ src/lib/components/ui/dialog/dialog-title.svelte   |   16 +
+ src/lib/components/ui/dialog/index.ts              |   35 +
+ src/lib/components/ui/popover/index.ts             |   17 +
+ .../components/ui/popover/popover-content.svelte   |   23 +
+ src/lib/components/ui/scroll-area/index.ts         |    3 +
+ .../components/ui/scroll-area/scroll-area.svelte   |   25 +
+ src/lib/components/ui/switch/index.ts              |    3 +
+ src/lib/components/ui/switch/switch.svelte         |   25 +
+ src/lib/engine/.gitkeep                            |    0
+ src/lib/utils.ts                                   |    6 +
+ src/routes/+layout.svelte                          |    8 +
+ src/routes/+layout.ts                              |    2 +
+ src/routes/+page.svelte                            |    6 +
+ svelte.config.js                                   |   21 +
+ tests/e2e/smoke.spec.ts                            |   13 +
+ tsconfig.json                                      |   14 +
+ vite.config.ts                                     |   17 +
+ 62 files changed, 5553 insertions(+)

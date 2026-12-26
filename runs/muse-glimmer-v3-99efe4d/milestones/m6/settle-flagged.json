@@ -1,0 +1,9 @@
+{
+  "flaggedAt": "2026-12-25T20:59:53.052Z",
+  "mechanism": "milestone settle",
+  "continuationsUsed": 2,
+  "maxContinuations": 2,
+  "violations": [
+    "handoff artifact is stale: .harness/handoff.md has not been updated since this session started"
+  ]
+}
