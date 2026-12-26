@@ -3632,5 +3632,146 @@ await test("probe-runtime-ux aggregates axe-core violations in signal vs blockin
 	assert.equal(blkSum.advisories, 1, "only dialogEscapeBlocked remains advisory when a11y is blocking");
 });
 
+// ---------------------------------------------------------------------------
+// policy.ts, milestone-settle.ts & run-with-watchdog.mjs hardening
+// ---------------------------------------------------------------------------
+
+await test("loadPolicy classifies absent, malformed, unsupported_version, and ok with sha256", async () => {
+	const { loadPolicy } = await import(`${EXTENSIONS_DIR}lib/policy.ts`);
+	await withWorkspace(async (dir) => {
+		const absent = loadPolicy(dir);
+		assert.equal(absent.kind, "absent");
+		assert.equal(absent.policy, undefined);
+		assert.equal(absent.sha256, undefined);
+
+		writeFileSync(join(dir, "harness-policy.json"), "{bad json");
+		const malformed = loadPolicy(dir);
+		assert.equal(malformed.kind, "malformed");
+		assert.equal(malformed.policy, undefined);
+		assert.match(malformed.sha256 ?? "", /^[0-9a-f]{64}$/);
+
+		writePolicy(dir, { schema_version: 99 });
+		const unsupported = loadPolicy(dir);
+		assert.equal(unsupported.kind, "unsupported_version");
+		assert.equal(unsupported.policy, undefined);
+		assert.match(unsupported.error ?? "", /unsupported schema_version/);
+
+		writePolicy(dir, { schema_version: 1, shell: { enabled: true } });
+		const ok = loadPolicy(dir);
+		assert.equal(ok.kind, "ok");
+		assert.equal(ok.policy?.schema_version, 1);
+		assert.match(ok.sha256 ?? "", /^[0-9a-f]{64}$/);
+	});
+});
+
+await test("milestone-settle fails closed on malformed/unsupported policy, stays inert when absent, and invalidates reused gates on policy change", async () => {
+	const { default: settle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+
+	// Absent -> inert
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		settle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		const res = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(res, undefined);
+	});
+
+	// Malformed -> fail closed
+	await withWorkspace(async (dir) => {
+		writeFileSync(join(dir, "harness-policy.json"), "{not json");
+		const { pi, handlers } = createMockPi();
+		settle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		const res = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(res?.continue, true);
+		assert.match(JSON.stringify(res?.entries ?? []), /invalid JSON/);
+	});
+
+	// Unsupported schema_version -> fail closed
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, { schema_version: 2, completion: { gates: ["echo ok"] } });
+		const { pi, handlers } = createMockPi();
+		settle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		const res = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(res?.continue, true);
+		assert.match(JSON.stringify(res?.entries ?? []), /unsupported schema_version/);
+	});
+
+	// reuseVerifiedTree invalidated when harness-policy.json changes
+	await withWorkspace(async (dir) => {
+		const gateMarker = join(dir, ".gate-runs");
+		const gateCmd = "node -e \"require('node:fs').appendFileSync('.gate-runs','x')\"";
+		writeFileSync(join(dir, ".gitignore"), ".gate-runs\n.harness/\n");
+		writePolicy(dir, {
+			schema_version: 1,
+			completion: { gates: [gateCmd], requireCleanTree: false, reuseVerifiedTree: true },
+		});
+		execFileSync("git", ["init", "-b", "main"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "user.name", "Test"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "user.email", "t@example.com"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["config", "commit.gpgsign", "false"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["add", "-A"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["commit", "-m", "init"], { cwd: dir, stdio: "ignore" });
+
+		const { pi, handlers } = createMockPi(async (cmd, args) => {
+			if (cmd === "bash" && (args[0] === "-c" || args[0] === "-lc")) {
+				const r = spawnSync("bash", ["-c", args[1]], { cwd: dir, encoding: "utf8" });
+				return { stdout: r.stdout, stderr: r.stderr, code: r.status ?? 1, killed: false, truncated: false };
+			}
+			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
+		});
+		settle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		await fire(handlers, "tool_result", { toolName: "bash", isError: false, input: { command: gateCmd }, content: [] }, ctx);
+
+		// Mutate harness-policy.json (same tracked files, different policy sha256)
+		writePolicy(dir, {
+			schema_version: 1,
+			completion: { gates: [gateCmd], requireCleanTree: false, reuseVerifiedTree: true, timeoutSeconds: 120 },
+		});
+		await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(existsSync(gateMarker), true, "gate should re-run after policy change");
+	});
+});
+
+await test("run-with-watchdog.mjs kills surviving backgrounded grandchildren on normal parent exit", async () => {
+	await withWorkspace(async (dir) => {
+		const pidFile = join(dir, "grandchild.pid");
+		const parentScript = join(dir, "parent.mjs");
+		writeFileSync(
+			parentScript,
+			`import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
+writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));
+child.unref();
+process.exit(0);
+`,
+		);
+		const res = spawnSync(
+			process.execPath,
+			[WATCHDOG_SCRIPT, "--hard", "10", "--idle", "0", "--", process.execPath, parentScript],
+			{ encoding: "utf8" },
+		);
+		assert.equal(res.status, 0, res.stderr);
+		const grandchildPid = Number.parseInt(readFileSync(pidFile, "utf8"), 10);
+		let alive = true;
+		try {
+			process.kill(grandchildPid, 0);
+			// In minimal PID namespaces, PID 1 may leave a killed grandchild in zombie (Z) state.
+			const stat = spawnSync("ps", ["-o", "stat=", "-p", String(grandchildPid)], { encoding: "utf8" });
+			if (stat.stdout.trim().startsWith("Z")) alive = false;
+		} catch {
+			alive = false;
+		}
+		assert.equal(alive, false, "backgrounded grandchild should be terminated after watchdog exits");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -22,9 +22,17 @@ rules live in the declared policy.*
   runs under the exact same harness code.
 - **Read-only.** Harness mechanisms read the policy; they never write it.
 - **Loaded once per session.** Extensions cache the policy at session start so
-  mid-session edits cannot weaken enforcement.
-- **Missing or invalid policy disables mechanisms.** Mechanisms stay inert when
-  their policy section is absent or invalid, never guessing project values.
+  mid-session edits cannot weaken enforcement. `reuseVerifiedTree` cache keys
+  also include the live policy SHA-256 so any policy edit invalidates reused
+  gate verdicts.
+- **Absent vs. invalid (`VCRAFT-POLICY-001`).** An absent policy leaves
+  policy-driven mechanisms inert (for non-policy repositories). Malformed JSON,
+  non-object policies, or unsupported `schema_version` values (currently `1`)
+  fail closed in `milestone-settle.ts` and `scripts/run-milestone.sh`.
+- **Provenance & teardown.** `scripts/run-bench.sh` records `policySha256` and
+  `docsWikiRevision` in `meta.json`. `scripts/run-with-watchdog.mjs` terminates
+  surviving grandchildren in the owned detached process group on both timeout
+  and normal exit.
 
 ## Extensions & Scripts Overview
 

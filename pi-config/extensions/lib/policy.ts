@@ -15,15 +15,23 @@
  *   - Extensions load the policy once per session and cache it, so
  *     mid-session edits to the policy file cannot change enforcement.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const POLICY_FILENAME = "harness-policy.json";
+export const SUPPORTED_SCHEMA_VERSIONS = new Set([1]);
+
+export type PolicyLoadKind = "ok" | "absent" | "malformed" | "unsupported_version";
 
 export interface PolicyLoadResult {
-	/** Parsed policy, or undefined when absent, unreadable, or invalid. */
+	/** Classification distinguishing optional absence from malformed/unsupported config. */
+	kind: PolicyLoadKind;
+	/** Parsed policy, or undefined when absent, unreadable, invalid, or unsupported. */
 	policy: Record<string, unknown> | undefined;
-	/** Why the policy is unusable (absent, unreadable, invalid JSON, ...). */
+	/** SHA-256 hex digest of raw file bytes when readable. */
+	sha256: string | undefined;
+	/** Why the policy is unusable (absent, unreadable, invalid JSON, unsupported version, ...). */
 	error: string | undefined;
 	/** Absolute path consulted. */
 	path: string;
@@ -38,21 +46,52 @@ export function loadPolicy(cwd: string): PolicyLoadResult {
 	} catch (err) {
 		const code = (err as NodeJS.ErrnoException).code;
 		return {
+			kind: code === "ENOENT" ? "absent" : "malformed",
 			policy: undefined,
+			sha256: undefined,
 			error: code === "ENOENT" ? "no policy file present" : `unreadable: ${describe(err)}`,
 			path,
 		};
 	}
+	const sha256 = createHash("sha256").update(raw, "utf8").digest("hex");
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);
 	} catch (err) {
-		return { policy: undefined, error: `invalid JSON: ${describe(err)}`, path };
+		return {
+			kind: "malformed",
+			policy: undefined,
+			sha256,
+			error: `invalid JSON: ${describe(err)}`,
+			path,
+		};
 	}
 	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-		return { policy: undefined, error: "policy must be a JSON object", path };
+		return {
+			kind: "malformed",
+			policy: undefined,
+			sha256,
+			error: "policy must be a JSON object",
+			path,
+		};
 	}
-	return { policy: parsed as Record<string, unknown>, error: undefined, path };
+	const record = parsed as Record<string, unknown>;
+	if (record.schema_version !== undefined) {
+		if (
+			typeof record.schema_version !== "number" ||
+			!Number.isInteger(record.schema_version) ||
+			!SUPPORTED_SCHEMA_VERSIONS.has(record.schema_version)
+		) {
+			return {
+				kind: "unsupported_version",
+				policy: undefined,
+				sha256,
+				error: `unsupported schema_version: ${String(record.schema_version)} (supported: ${[...SUPPORTED_SCHEMA_VERSIONS].join(", ")})`,
+				path,
+			};
+		}
+	}
+	return { kind: "ok", policy: record, sha256, error: undefined, path };
 }
 
 /** Return a top-level policy section as an object, or undefined. */

@@ -314,20 +314,34 @@ function readHandoffState(cwd: string, relPath: string): {
 export default function (pi: ExtensionAPI) {
 	let cached: SettleConfig | undefined;
 	let disabledReason: string | undefined;
+	let policyError: string | undefined;
+	let policyErrorEnforcement: ReturnType<typeof createSettleEnforcement> | undefined;
 	let enforcement: ReturnType<typeof createSettleEnforcement> | undefined;
 	let injectedThisSession = false;
 	let handoffBaseline: HandoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
 	let defectsBaseline: DefectEntry[] = [];
 	const verifiedGateTrees = new Map<string, string>();
 
+	function computeGateCacheKey(cwd: string): string | undefined {
+		const tree = computeWorkspaceTreeHash(cwd);
+		if (tree === undefined) return undefined;
+		const policySha = loadPolicy(cwd).sha256 ?? "none";
+		return `${tree}:${policySha}`;
+	}
+
 	function getConfig(cwd: string): SettleConfig | undefined {
 		if (cached) return cached;
 		if (disabledReason !== undefined) return undefined;
-		const { policy, error, path } = loadPolicy(cwd);
+		const loaded = loadPolicy(cwd);
+		const { policy, error, path } = loaded;
 		if (!policy) {
+			if (loaded.kind === "malformed" || loaded.kind === "unsupported_version") {
+				policyError = `invalid ${path}: ${error ?? loaded.kind}`;
+			}
 			disabledReason = error ?? "unusable policy";
 			return undefined;
 		}
+		policyError = undefined;
 
 		const cSection = getSection(policy, "completion");
 		const cGates = getStringArray(cSection, "gates");
@@ -525,6 +539,11 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
+		cached = undefined;
+		disabledReason = undefined;
+		policyError = undefined;
+		enforcement = undefined;
+		policyErrorEnforcement = undefined;
 		injectedThisSession = false;
 		verifiedGateTrees.clear();
 		const config = getConfig(ctx.cwd);
@@ -543,9 +562,9 @@ export default function (pi: ExtensionAPI) {
 		if (typeof command !== "string" || command.trim() === "") return undefined;
 		const matchedGate = matchBareGateCommand(command, ctx.cwd, config.completion.gates);
 		if (!matchedGate) return undefined;
-		const tree = computeWorkspaceTreeHash(ctx.cwd);
-		if (tree !== undefined) {
-			verifiedGateTrees.set(matchedGate, tree);
+		const cacheKey = computeGateCacheKey(ctx.cwd);
+		if (cacheKey !== undefined) {
+			verifiedGateTrees.set(matchedGate, cacheKey);
 		}
 		return undefined;
 	});
@@ -733,7 +752,23 @@ export default function (pi: ExtensionAPI) {
 	pi.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
 		if (event.outcome !== "completed") return undefined;
 		const config = getConfig(ctx.cwd);
-		if (!config) return undefined;
+		if (!config) {
+			if (policyError) {
+				if (!policyErrorEnforcement) {
+					policyErrorEnforcement = createSettleEnforcement({
+						mechanism: "milestone settle",
+						customType: "milestone-settle",
+						maxContinuations: 1,
+						flagPath: DEFAULT_FLAG_PATH,
+						remedy: ["Fix harness-policy.json so completion gates can run (VCRAFT-POLICY-001)."],
+					});
+				}
+				const result = policyErrorEnforcement.check(ctx.cwd, [policyError]);
+				if (!result) return undefined;
+				return { entries: [...event.entries, ...result.entries], continue: result.continue };
+			}
+			return undefined;
+		}
 
 		// Phase 0: best-effort cleanup of explicit orphan process patterns.
 		if (config.completion?.orphanProcessPatterns) {
@@ -873,13 +908,14 @@ export default function (pi: ExtensionAPI) {
 			const logParts: string[] = [];
 			const currentTree =
 				config.completion.reuseVerifiedTree && verifiedGateTrees.size > 0
-					? computeWorkspaceTreeHash(ctx.cwd)
+					? computeGateCacheKey(ctx.cwd)
 					: undefined;
 			for (const gate of config.completion.gates) {
 				if (currentTree !== undefined && verifiedGateTrees.get(gate) === currentTree) {
+					const [treeHash, policyHash] = currentTree.split(":");
 					logParts.push(
 						`# ${gate} @ ${new Date().toISOString()}\n` +
-							`# reused verified bash run (tree ${currentTree})\n\n`,
+							`# reused verified bash run (tree ${treeHash}) [policy ${policyHash ?? "none"}]\n\n`,
 					);
 					continue;
 				}

@@ -518,10 +518,25 @@ for p in (data.get("providers") or {}).values():
 Path(sys.argv[2]).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PYEOF
 
-	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" "$SKIP_ROLES" <<'PYEOF'
-import json, sys
+	python3 - "$RUN_DIR/meta.json" "$BENCH_VERSION" "$RUNTIME" "$IMAGE" "$IMAGE_DIGEST" "$IMAGE_REVISION" "$HARNESS_COMMIT" "$HARNESS_COMMIT_SHORT" "$HARNESS_DIRTY" "$WORKTREE_COMMIT" "$WORKTREE_COMMIT_SHORT" "$WORKTREE_DIRTY" "$PROVIDER" "$MODEL_ID" "$THINKING" "$TIMEOUT_SECS" "$SKIP_ROLES" "$RUN_DIR/app" <<'PYEOF'
+import hashlib, json, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+app_dir = Path(sys.argv[18])
+policy_path = app_dir / "harness-policy.json"
+policy_sha256 = hashlib.sha256(policy_path.read_bytes()).hexdigest() if policy_path.is_file() else None
+docs_wiki_revision = None
+for skill_dir in [app_dir / ".pi" / "skills", Path("/opt/pi-config/skills")]:
+    if not skill_dir.is_dir():
+        continue
+    for md in sorted(skill_dir.rglob("SKILL.md")):
+        m = re.search(r"will/docs\.wiki@([0-9a-f]{7,40})", md.read_text(encoding="utf-8", errors="ignore"))
+        if m:
+            docs_wiki_revision = m.group(1)
+            break
+    if docs_wiki_revision:
+        break
 
 meta = {
     "benchVersion": sys.argv[2],
@@ -538,6 +553,8 @@ meta = {
     "worktreeCommit": sys.argv[10],
     "worktreeCommitShort": sys.argv[11],
     "worktreeDirty": sys.argv[12] == "true",
+    "policySha256": policy_sha256,
+    "docsWikiRevision": docs_wiki_revision,
     "provider": sys.argv[13],
     "modelId": sys.argv[14],
     "thinkingLevel": sys.argv[15],
