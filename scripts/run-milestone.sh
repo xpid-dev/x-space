@@ -294,13 +294,17 @@ run_builder_session() {
 	local session_idle="${6:-$DEFAULT_IDLE_TIMEOUT}"
 	local session_file="/sessions/${session_name}.jsonl"
 	local rc=0
+	local skill_args=(--no-skills --skill /tmp/pi-agent/skills)
+	if [ -d /workspace/.pi/skills ]; then
+		skill_args+=(--skill /workspace/.pi/skills)
+	fi
 
 	: > "$log_file"
 	run_guarded "$session_timeout" "$session_idle" "$session_file" "$log_file" \
 		pi \
 		--agent-dir /tmp/pi-agent \
 		--approve \
-		--no-skills --skill /tmp/pi-agent/skills \
+		"${skill_args[@]}" \
 		--no-extensions -e builtin:mcp -e /tmp/pi-agent/extensions/loop-guard.ts -e /tmp/pi-agent/extensions/bash-guard.ts -e /tmp/pi-agent/extensions/lsp.ts -e /tmp/pi-agent/extensions/web-search.ts -e /tmp/pi-agent/extensions/subagent.ts -e /tmp/pi-agent/extensions/verification-loop.ts -e /tmp/pi-agent/extensions/boundary-guard.ts -e /tmp/pi-agent/extensions/milestone-settle.ts \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
