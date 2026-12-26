@@ -479,66 +479,139 @@ if [ "$RUN_ROLES_AFTER_BUILDER" = "true" ]; then
 		node /opt/bench-scripts/probe-runtime-ux.mjs /workspace /workspace/.harness/qa-probe > /milestone-out/probe-runtime-ux.log 2>&1 || true
 	fi
 
-	if [ "$WF_REVIEW" = "true" ]; then
-		run_readonly_role "code-review" "m${BENCH_MILESTONE}-review" "/tmp/pi-agent/roles/code-review.md" \
-			".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
-			"Audit Milestone ${BENCH_MILESTONE} changes (diff base: ${BASE_COMMIT:-HEAD~1}). Milestone spec:
+		if [ "$WF_REVIEW" = "true" ]; then
+			REVIEW_OPEN_BLOCKERS_NOTE=""
+			if [ -s /workspace/.harness/open-blockers.json ]; then
+				REVIEW_OPEN_BLOCKERS_NOTE=$'\n\nAlso verify whether every carried-over item in `.harness/open-blockers.json` is resolved; re-report any that still persist as blocking.'
+			fi
+			run_readonly_role "code-review" "m${BENCH_MILESTONE}-review" "/tmp/pi-agent/roles/code-review.md" \
+				".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
+				"Audit Milestone ${BENCH_MILESTONE} changes (diff base: ${BASE_COMMIT:-HEAD~1}). Milestone spec:
 
-${MILESTONE_SPEC}
+${MILESTONE_SPEC}${REVIEW_OPEN_BLOCKERS_NOTE}
 
 Write .harness/review.json now."
-	fi
+		fi
 
-	if [ "$WF_QA" = "true" ]; then
-		run_readonly_role "qa" "m${BENCH_MILESTONE}-qa" "/tmp/pi-agent/roles/qa.md" \
-			".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
-			"Perform exploratory QA for Milestone ${BENCH_MILESTONE}. Milestone spec:
+		if [ "$WF_QA" = "true" ]; then
+			QA_OPEN_BLOCKERS_NOTE=""
+			if [ -s /workspace/.harness/open-blockers.json ]; then
+				QA_OPEN_BLOCKERS_NOTE=$'\n\nAlso verify whether every carried-over item in `.harness/open-blockers.json` is resolved; re-report any that still persist as blocking.'
+			fi
+			run_readonly_role "qa" "m${BENCH_MILESTONE}-qa" "/tmp/pi-agent/roles/qa.md" \
+				".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
+				"Perform exploratory QA for Milestone ${BENCH_MILESTONE}. Milestone spec:
 
-${MILESTONE_SPEC}
+${MILESTONE_SPEC}${QA_OPEN_BLOCKERS_NOTE}
 
 Write .harness/qa-report.json now."
-	fi
-
-	if [ "$WF_REVIEW" = "true" ] || [ "$WF_QA" = "true" ] || [ "$WF_PROBE" = "true" ]; then
-		BLOCKING_BEFORE="$(consolidate_blocking)"
-		BLOCKING_AFTER="$BLOCKING_BEFORE"
-		TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_BEFORE")"
-
-		if [ "$WF_REM" = "true" ] && [ "$TOTAL_BLOCKING" -gt 0 ]; then
-			for ROUND in $(seq 1 "$WF_MAX_ROUNDS"); do
-				REM_ROUNDS_RUN="$ROUND"
-				REM_RC=0
-				run_builder_session "m${BENCH_MILESTONE}-fix-${ROUND}" "/tmp/pi-agent/roles/remediate.md" \
-					"Fix all blocking items in .harness/remediation-brief.md for Milestone ${BENCH_MILESTONE} (round ${ROUND}/${WF_MAX_ROUNDS})." \
-					"/milestone-out/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" "$WF_REM_IDLE" || REM_RC=$?
-				record_role "remediate" "$REM_RC" "m${BENCH_MILESTONE}-fix-${ROUND}.jsonl"
-
-				if [ "$WF_PROBE" = "true" ] && [ -f /opt/bench-scripts/probe-runtime-ux.mjs ]; then
-					node /opt/bench-scripts/probe-runtime-ux.mjs /workspace /workspace/.harness/qa-probe > "/milestone-out/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
-				fi
-
-				if [ "$WF_REVIEW" = "true" ]; then
-					run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "/tmp/pi-agent/roles/code-review.md" \
-						".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
-						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
-				fi
-				if [ "$WF_QA" = "true" ]; then
-					run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "/tmp/pi-agent/roles/qa.md" \
-						".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
-						"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
-				fi
-				BLOCKING_AFTER="$(consolidate_blocking)"
-				TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_AFTER")"
-				if [ "$TOTAL_BLOCKING" -eq 0 ]; then
-					break
-				fi
-			done
 		fi
-	fi
+
+		if [ "$WF_REVIEW" = "true" ] || [ "$WF_QA" = "true" ] || [ "$WF_PROBE" = "true" ]; then
+			BLOCKING_BEFORE="$(consolidate_blocking)"
+			BLOCKING_AFTER="$BLOCKING_BEFORE"
+			TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_BEFORE")"
+
+			if [ "$WF_REM" = "true" ] && [ "$TOTAL_BLOCKING" -gt 0 ]; then
+				for ROUND in $(seq 1 "$WF_MAX_ROUNDS"); do
+					REM_ROUNDS_RUN="$ROUND"
+					REM_RC=0
+					run_builder_session "m${BENCH_MILESTONE}-fix-${ROUND}" "/tmp/pi-agent/roles/remediate.md" \
+						"Fix all blocking items in .harness/remediation-brief.md for Milestone ${BENCH_MILESTONE} (round ${ROUND}/${WF_MAX_ROUNDS})." \
+						"/milestone-out/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" "$WF_REM_IDLE" || REM_RC=$?
+					record_role "remediate" "$REM_RC" "m${BENCH_MILESTONE}-fix-${ROUND}.jsonl"
+
+					if [ "$WF_PROBE" = "true" ] && [ -f /opt/bench-scripts/probe-runtime-ux.mjs ]; then
+						node /opt/bench-scripts/probe-runtime-ux.mjs /workspace /workspace/.harness/qa-probe > "/milestone-out/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
+					fi
+
+					if [ "$WF_REVIEW" = "true" ]; then
+						run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "/tmp/pi-agent/roles/code-review.md" \
+							".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
+							"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
+					fi
+					if [ "$WF_QA" = "true" ]; then
+						run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "/tmp/pi-agent/roles/qa.md" \
+							".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
+							"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
+					fi
+					BLOCKING_AFTER="$(consolidate_blocking)"
+					TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_AFTER")"
+					if [ "$TOTAL_BLOCKING" -eq 0 ]; then
+						break
+					fi
+				done
+			fi
+
+			# Carry unresolved blocking defects across milestones instead of wiping them.
+			node -e '
+const fs = require("node:fs");
+const total = Number(process.argv[1]);
+const milestone = `m${process.argv[2]}`;
+const outPath = "/workspace/.harness/open-blockers.json";
+const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; } };
+if (total <= 0) {
+  try { fs.unlinkSync(outPath); } catch {}
+  process.exit(0);
+}
+const items = [];
+const review = readJson("/workspace/.harness/review.json");
+for (const f of review?.findings || []) {
+  if (f && f.severity === "blocking") {
+    items.push({
+      milestone,
+      source: "code-review",
+      id: f.id || "REV",
+      location: f.location || "unknown",
+      description: f.description || "",
+      evidence: f.evidence || "",
+    });
+  }
+}
+const qa = readJson("/workspace/.harness/qa-report.json");
+for (const d of qa?.defects || []) {
+  if (d && d.severity === "blocking") {
+    items.push({
+      milestone,
+      source: "qa",
+      id: d.id || "QA",
+      location: d.viewport || "all",
+      description: d.symptom || "",
+      evidence: d.evidence || "",
+    });
+  }
+}
+const probe = readJson("/workspace/.harness/qa-probe/report.json");
+if (probe) {
+  for (const e of probe.pageErrors || []) {
+    items.push({ milestone, source: "runtime-probe", id: "PAGEERROR", location: e.viewport || "all", description: e.message || "", evidence: "" });
+  }
+  for (const e of probe.consoleErrors || []) {
+    items.push({ milestone, source: "runtime-probe", id: "CONSOLE_ERROR", location: e.viewport || "all", description: e.text || "", evidence: "" });
+  }
+  for (const [vp, data] of Object.entries(probe.viewports || {})) {
+    if (data?.initialAudit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: "horizontal overflow on initial load", evidence: "" });
+    if (data?.reload?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: "horizontal overflow after reload", evidence: "" });
+    for (const s of data?.steps || []) {
+      if (s?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: `horizontal overflow after clicking "${s.label}"`, evidence: "" });
+      if (s?.clickBlocked) items.push({ milestone, source: "runtime-probe", id: "BLOCKED_CLICK", location: vp, description: `blocked click on "${s.label}": ${s.clickBlocked}`, evidence: "" });
+    }
+    for (const flow of data?.flows || []) {
+      for (const s of flow?.steps || []) {
+        if (s?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: `horizontal overflow in flow "${flow.name}" after "${s.label}"`, evidence: "" });
+        if (s?.clickBlocked) items.push({ milestone, source: "runtime-probe", id: "BLOCKED_CLICK", location: vp, description: `blocked click in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`, evidence: "" });
+      }
+    }
+  }
+}
+fs.mkdirSync("/workspace/.harness", { recursive: true });
+fs.writeFileSync(outPath, JSON.stringify({ updatedAt: new Date().toISOString(), milestone, items }, null, 2) + "\n", "utf8");
+' "$TOTAL_BLOCKING" "$BENCH_MILESTONE"
+		fi
 fi
 
 # 4. Surface milestone .harness artifacts for auditability
-for art in settle-flagged.json boundary.log handoff.md rfc.md rfc-review.md review.json qa-report.json remediation-brief.md; do
+for art in settle-flagged.json boundary.log handoff.md rfc.md rfc-review.md review.json qa-report.json remediation-brief.md open-blockers.json; do
 	if [ -f "/workspace/.harness/${art}" ]; then
 		cp "/workspace/.harness/${art}" "/milestone-out/${art}" || true
 	fi

@@ -2817,5 +2817,68 @@ await test("probe-runtime-ux parses flows, aggregates flow audits and collapsedC
 	assert.match(md, /flow "active-board" collapsed canvas \(300x150px in 900x700px\)/);
 });
 
+await test("milestone-settle injects open-blockers.json on Builder entry and skips during remediation", async () => {
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, { handoff: { path: ".harness/handoff.md" } });
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(
+			join(dir, ".harness/open-blockers.json"),
+			JSON.stringify({
+				milestone: "m4",
+				items: [
+					{
+						milestone: "m4",
+						source: "code-review",
+						id: "REV-1",
+						location: "src/app.ts:10",
+						description: "Enter bypasses dialog",
+					},
+				],
+			}),
+		);
+
+		const prevRole = process.env.HARNESS_ROLE;
+		const prevRem = process.env.HARNESS_REMEDIATION;
+		delete process.env.HARNESS_ROLE;
+		delete process.env.HARNESS_REMEDIATION;
+		try {
+			const { pi, handlers } = createMockPi();
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+			const entry = await fire(handlers, "before_agent_start", {}, ctx);
+			assert.ok(entry?.message?.content);
+			assert.match(entry.message.content, /\[harness open blockers\]/);
+			assert.match(entry.message.content, /REV-1/);
+			assert.match(entry.message.content, /Enter bypasses dialog/);
+
+			// Remediation brief present -> skip carried-over open blockers injection.
+			writeFileSync(join(dir, ".harness/remediation-brief.md"), "# Remediation Brief\n");
+			const rem = createMockPi();
+			milestoneSettle(rem.pi);
+			await fire(rem.handlers, "session_start", {}, ctx);
+			const remEntry = await fire(rem.handlers, "before_agent_start", {}, ctx);
+			assert.doesNotMatch(remEntry?.message?.content ?? "", /\[harness open blockers\]/);
+
+			// Empty items -> skip injection.
+			rmSync(join(dir, ".harness/remediation-brief.md"));
+			writeFileSync(
+				join(dir, ".harness/open-blockers.json"),
+				JSON.stringify({ milestone: "m4", items: [] }),
+			);
+			const empty = createMockPi();
+			milestoneSettle(empty.pi);
+			await fire(empty.handlers, "session_start", {}, ctx);
+			const emptyEntry = await fire(empty.handlers, "before_agent_start", {}, ctx);
+			assert.doesNotMatch(emptyEntry?.message?.content ?? "", /\[harness open blockers\]/);
+		} finally {
+			if (prevRole !== undefined) process.env.HARNESS_ROLE = prevRole;
+			if (prevRem !== undefined) process.env.HARNESS_REMEDIATION = prevRem;
+		}
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

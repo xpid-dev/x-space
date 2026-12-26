@@ -235,7 +235,10 @@ using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
    `.harness/qa-report.json`.
 4. **Bounded Remediation** (`remediation`, `maxRounds` default `1`): fixes any
    consolidated blocking findings via `.harness/remediation-brief.md` and
-   re-verifies before finalizing the milestone.
+   re-verifies before finalizing the milestone. Any blocking findings still
+   remaining when remediation rounds end are persisted in
+   `.harness/open-blockers.json` and carried into the next milestone's
+   Builder, Code Review, and QA sessions until cleared.
 
 Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number }`
 (plus `maxRounds` on `remediation`). `workflow.continueRolesOnTimeout` (boolean,
