@@ -245,8 +245,14 @@ using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
    `.harness/open-blockers.json` and carried into the next milestone's
    Builder, Code Review, and QA sessions until cleared.
 
-Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number }`
-(plus `maxRounds` on `remediation`). `workflow.continueRolesOnTimeout` (boolean,
+Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number, forbidCommandPatterns?: string[] }`
+(plus `maxRounds` on `remediation`). `forbidCommandPatterns` blocks matching `bash`
+calls in that read-only role via `role-guard.ts` (for example, keeping
+`code-review` off Playwright E2E and `vite preview`). `code-review` and `qa`
+artifacts are validated strictly against `code-review-v1` / `qa-v1`
+(`schema_version: 1`, exact `head_sha`, `verdict` including `"inconclusive"`,
+nested `findings`/`defects`, `coverage`, and `additionalProperties: false`).
+`workflow.continueRolesOnTimeout` (boolean,
 default `true`) allows post-build roles and remediation to run when Builder exits
 `124` (timeout) with buildable workspace changes; if blocking issues reach `0`
 and final checks pass, `roles.json` records `recoveredFromTimeout: true` and

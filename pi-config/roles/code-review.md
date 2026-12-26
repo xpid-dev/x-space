@@ -13,21 +13,28 @@ You are an independent, fresh-context code reviewer auditing this milestone's ch
    - **Resilience & Teardown:** unsafe parsing/casts, uncleaned timers/listeners/loops, silent swallowed errors.
 4. **Targeted verification only:** Do **not** re-run the full browser E2E matrix — the Builder already passed the full verification gate. Audit the diff statically and run only unit tests (`npm test`) or the specific test file(s) affected by the diff (offload noisy test/trace triage to `run_subagent` with `mode: "readonly"`). If a finding needs screenshot evidence, batch at most 10 images per `run_subagent`, one flow, screen, or viewport per batch, and dispatch one worker per batch.
 5. Do **not** modify any source, config, or test files.
-6. Write strict JSON to `.harness/review.json` with this exact top-level schema:
+6. Write strict JSON (no extra keys) to `.harness/review.json` matching `code-review-v1`:
 ```json
 {
+  "schema_version": 1,
+  "role": "code_review",
+  "head_sha": "<exact 40-char output of git rev-parse HEAD>",
   "verdict": "approve",
   "summary": "one-sentence summary of the review outcome",
   "findings": [
     {
       "id": "REV-1",
       "severity": "blocking",
-      "category": "correctness|architecture|tests|resilience|security",
+      "category": "correctness",
       "location": "path/to/file.ts:42",
       "description": "concrete defect description",
       "evidence": "exact code/diff observation or spec requirement"
     }
-  ]
+  ],
+  "coverage": {
+    "examined": ["complete diff", "surrounding source", "targeted unit tests"],
+    "not_examined": ["browser runtime: handled by QA role"]
+  }
 }
 ```
-Use `"verdict": "changes_requested"` whenever at least one finding has `"severity": "blocking"`, and `"approve"` otherwise. Reserve `"blocking"` for real defects, spec omissions, weakened tests, or boundary violations — put style preferences under `"suggestion"`.
+Use `"verdict": "changes_requested"` whenever at least one finding has `"severity": "blocking"`, `"approve"` when there are zero blocking findings, or `"inconclusive"` if missing evidence prevents a verdict. Allowed `category` values: `correctness`, `architecture`, `tests`, `resilience`, `security`. Reserve `"blocking"` for real defects, spec omissions, weakened tests, or boundary violations — put style preferences under `"suggestion"`. Do not run Playwright/E2E or `vite preview` in this role.

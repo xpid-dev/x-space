@@ -91,6 +91,10 @@ const orphanPatterns = Array.isArray(p?.completion?.orphanProcessPatterns)
   : ["vite preview"];
 const hasProbe = Boolean(p && typeof p.runtimeProbe === "object" && p.runtimeProbe && p.runtimeProbe.serveCommand);
 const continueRolesOnTimeout = Boolean(wf && wf.continueRolesOnTimeout !== false);
+const forbidOf = (sec) =>
+  sec && typeof sec === "object" && Array.isArray(sec.forbidCommandPatterns)
+    ? sec.forbidCommandPatterns.filter((x) => typeof x === "string" && x.trim() !== "")
+    : [];
 console.log(JSON.stringify({
   rfcReview: enabled(wf && wf.rfcReview),
   rfcTimeout: timeoutOf(wf && wf.rfcReview, 10800),
@@ -98,9 +102,11 @@ console.log(JSON.stringify({
   codeReview: enabled(wf && wf.codeReview),
   codeReviewTimeout: timeoutOf(wf && wf.codeReview, 10800),
   codeReviewIdleTimeout: idleOf(wf && wf.codeReview, 1800),
+  codeReviewForbidCommands: forbidOf(wf && wf.codeReview),
   qa: enabled(wf && wf.qa),
   qaTimeout: timeoutOf(wf && wf.qa, 10800),
   qaIdleTimeout: idleOf(wf && wf.qa, 1800),
+  qaForbidCommands: forbidOf(wf && wf.qa),
   remediation: remEnabled && remMax > 0,
   remediationTimeout: timeoutOf(rem, 10800),
   remediationIdleTimeout: idleOf(rem, 1800),
@@ -246,12 +252,21 @@ run_readonly_role() {
 	local rc=0
 	local extra_exts=()
 	local lsp_tools_env="none"
+	local artifact_schema=""
+	local forbid_commands_json="[]"
 	if [ "$role" = "code-review" ] || [ "$role" = "qa" ]; then
 		extra_exts+=(-e /tmp/pi-agent/extensions/subagent.ts)
 	fi
 	if [ "$role" = "code-review" ] || [ "$role" = "rfc" ] || [ "$role" = "rfc-review" ]; then
 		extra_exts+=(-e /tmp/pi-agent/extensions/lsp.ts)
 		lsp_tools_env="lsp_definition,lsp_references,lsp_hover,lsp_symbols,lsp_diagnostics"
+	fi
+	if [ "$role" = "code-review" ]; then
+		artifact_schema="code-review-v1"
+		forbid_commands_json="$(node -e 'const o = JSON.parse(process.argv[1]); console.log(JSON.stringify(o.codeReviewForbidCommands || []));' "$WF_JSON")"
+	elif [ "$role" = "qa" ]; then
+		artifact_schema="qa-v1"
+		forbid_commands_json="$(node -e 'const o = JSON.parse(process.argv[1]); console.log(JSON.stringify(o.qaForbidCommands || []));' "$WF_JSON")"
 	fi
 
 	pre_dirty="$(git -C /workspace status --porcelain -- ':(exclude).harness' ':(exclude)node_modules' 2>/dev/null || true)"
@@ -262,6 +277,8 @@ run_readonly_role() {
 		HARNESS_ROLE_WRITE_ALLOWLIST="$allowlist" \
 		HARNESS_ROLE_REQUIRED_ARTIFACT="$required" \
 		HARNESS_ROLE_JSON_KEYS="$json_keys" \
+		HARNESS_ROLE_ARTIFACT_SCHEMA="$artifact_schema" \
+		HARNESS_ROLE_FORBID_COMMANDS="$forbid_commands_json" \
 		HARNESS_LSP_TOOLS="$lsp_tools_env" \
 		HARNESS_SUBAGENT_MAX_MODE="readonly" \
 		HARNESS_BASE_COMMIT="$BASE_COMMIT" \
@@ -372,11 +389,17 @@ if (probe) {
 }
 
 const total = blockingReview.length + blockingQa.length + probeHard.length;
+const reviewVerdict = typeof review?.verdict === "string" ? review.verdict : null;
+const qaVerdict = typeof qa?.verdict === "string" ? qa.verdict : null;
+const inconclusive = reviewVerdict === "inconclusive" || qaVerdict === "inconclusive";
 const out = {
   blockingReview: blockingReview.length,
   blockingQa: blockingQa.length,
   probeHard: probeHard.length,
   total,
+  reviewVerdict,
+  qaVerdict,
+  inconclusive,
 };
 
 if (total > 0) {
@@ -396,7 +419,8 @@ if (total > 0) {
   if (blockingQa.length > 0) {
     lines.push("## Blocking QA Defects");
     for (const d of blockingQa) {
-      const steps = Array.isArray(d.stepsToReproduce) ? d.stepsToReproduce.join(" -> ") : "";
+      const rawSteps = Array.isArray(d.steps_to_reproduce) ? d.steps_to_reproduce : (Array.isArray(d.stepsToReproduce) ? d.stepsToReproduce : []);
+      const steps = rawSteps.join(" -> ");
       lines.push(`- **${d.id || "QA"}** [${d.viewport || "all"}]: ${d.symptom || ""} | Repro: ${steps} | Expected: ${d.expected || ""} | Observed: ${d.observed || ""} | Evidence: ${d.evidence || "n/a"}`);
     }
     lines.push("");
