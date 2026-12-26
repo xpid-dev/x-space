@@ -21,7 +21,7 @@ if [ -n "$SCRIPT_PATH" ] && [ -f "$SCRIPT_PATH" ]; then
 fi
 
 BASE_DIR="${REPO_ROOT:-$(pwd)}"
-DEFAULT_BENCH_VERSION="v3"
+DEFAULT_BENCH_VERSION="v4"
 if [ -n "$REPO_ROOT" ]; then
 	BENCH_VERSION="$(tr -d ' \t\r\n' < "$REPO_ROOT/BENCH_VERSION")"
 else

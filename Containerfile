@@ -87,7 +87,7 @@ ENV HARNESS_SCRIPTS=/opt/bench-scripts \
     PATH="/opt/bench-scripts:${PATH}"
 
 # Traceability labels placed at the end so commit-SHA updates never bust the Chromium cache
-ARG BENCH_VERSION=v3
+ARG BENCH_VERSION=v4
 ARG HARNESS_SHA=uncommitted
 LABEL org.opencontainers.image.title="x-space" \
       org.opencontainers.image.version="${BENCH_VERSION}" \
