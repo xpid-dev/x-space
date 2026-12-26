@@ -1,0 +1,318 @@
+@import "tailwindcss";
+
+:root {
+	--background: oklch(0.13 0.02 260);
+	--foreground: oklch(0.95 0.01 240);
+	--card: oklch(0.17 0.025 260);
+	--card-foreground: oklch(0.95 0.01 240);
+	--popover: oklch(0.17 0.025 260);
+	--popover-foreground: oklch(0.95 0.01 240);
+	--primary: oklch(0.72 0.16 220);
+	--primary-foreground: oklch(0.13 0.02 260);
+	--secondary: oklch(0.24 0.03 260);
+	--secondary-foreground: oklch(0.92 0.01 240);
+	--muted: oklch(0.22 0.02 260);
+	--muted-foreground: oklch(0.7 0.02 250);
+	--accent: oklch(0.28 0.04 260);
+	--accent-foreground: oklch(0.95 0.01 240);
+	--destructive: oklch(0.62 0.22 25);
+	--destructive-foreground: oklch(0.98 0.01 240);
+	--border: oklch(0.3 0.03 260);
+	--input: oklch(0.3 0.03 260);
+	--ring: oklch(0.72 0.16 220);
+	--radius: 0.625rem;
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+	}
+}
+
+/* Shared action-dialog motion language (M2+): panel springs in, overlay
+ * fades. Keyframes re-include the -translate-x-1/2 -translate-y-1/2
+ * centering transform so the panel never jumps on enter/exit. Bits UI
+ * keeps the content mounted during the closed animation, so the exit
+ * keyframe actually plays. */
+@keyframes dialog-in {
+	from {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.96) translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(1) translateY(0);
+	}
+}
+
+@keyframes dialog-out {
+	from {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(1) translateY(0);
+	}
+	to {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.96) translateY(6px);
+	}
+}
+
+@keyframes overlay-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes overlay-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+[data-dialog-panel][data-state="open"] {
+	animation: dialog-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+[data-dialog-panel][data-state="closed"] {
+	animation: dialog-out 0.15s ease-in forwards;
+}
+[data-dialog-overlay][data-state="open"] {
+	animation: overlay-in 0.18s ease-out forwards;
+}
+[data-dialog-overlay][data-state="closed"] {
+	animation: overlay-out 0.15s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-dialog-panel],
+	[data-dialog-overlay] {
+		animation: none !important;
+	}
+}
+
+/* Property Inspector popover: quick scale-in anchored to the tile. */
+@keyframes inspector-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96) translateY(4px);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1) translateY(0);
+	}
+}
+
+[data-inspector-panel][data-state="open"] {
+	animation: inspector-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	max-height: 75dvh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-inspector-panel] {
+		animation: none !important;
+	}
+}
+
+/* Dialog panels never overflow small viewports: bits-ui centers them,
+ * so cap height and let content scroll instead of clipping actions. */
+[data-dialog-panel] {
+	max-height: 90dvh;
+	overflow-y: auto;
+}
+
+/* Visible keyboard focus everywhere, including board tiles. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* Hotseat turn-handoff banner: same springy language as dialogs,
+ * sliding down from the top edge, then fading out before unmount. */
+@keyframes handoff-in {
+	from {
+		opacity: 0;
+		transform: translateY(-12px) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes handoff-out {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(-8px) scale(0.97);
+	}
+}
+
+.handoff-banner {
+	animation: handoff-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.handoff-banner[data-leaving] {
+	animation: handoff-out 0.3s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.handoff-banner {
+		animation: none !important;
+	}
+}
+
+/* Enhanced Visuals effects (M5): only ever rendered when the graphics
+ * controller reports enhanced, which reduced motion hard-gates off —
+ * the media query below is defence in depth for the CSS layer. */
+@keyframes fx-trail-pulse {
+	from {
+		box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 65%, transparent),
+			inset 0 0 18px color-mix(in oklch, var(--primary) 45%, transparent);
+	}
+	to {
+		box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 25%, transparent),
+			inset 0 0 8px color-mix(in oklch, var(--primary) 20%, transparent);
+	}
+}
+
+.fx-trail {
+	animation: fx-trail-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes fx-warp-streak {
+	from {
+		opacity: 0.95;
+		transform: scaleX(1.35) rotate(-8deg);
+	}
+	50% {
+		opacity: 0.7;
+		transform: scaleX(0.85) rotate(-8deg);
+	}
+	to {
+		opacity: 0;
+		transform: scaleX(1.15) rotate(-8deg);
+	}
+}
+
+.fx-warp-flash {
+	background: linear-gradient(
+		110deg,
+		transparent 10%,
+		color-mix(in oklch, var(--primary) 75%, transparent) 45%,
+		#e879f9 55%,
+		transparent 90%
+	);
+	mix-blend-mode: screen;
+	animation: fx-warp-streak 0.9s ease-out forwards;
+}
+
+.fx-warp-host {
+	box-shadow: inset 0 0 0 2px #e879f9, 0 0 22px color-mix(in oklch, #e879f9 60%, transparent);
+}
+
+@keyframes fx-vortex-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.fx-vortex {
+	background: conic-gradient(
+		from 0deg,
+		transparent 0deg,
+		#67e8f9 40deg,
+		transparent 90deg,
+		#f472b6 140deg,
+		transparent 200deg,
+		#67e8f9 260deg,
+		transparent 320deg,
+		#67e8f9 360deg
+	);
+	mask: radial-gradient(circle, transparent 18%, black 42%, black 68%, transparent 92%);
+	-webkit-mask: radial-gradient(circle, transparent 18%, black 42%, black 68%, transparent 92%);
+	animation: fx-vortex-spin 5s linear infinite;
+}
+
+@keyframes fx-flyby-float {
+	from {
+		opacity: 0;
+		transform: translate(-50%, 6px) scale(0.85);
+	}
+	25% {
+		opacity: 1;
+		transform: translate(-50%, -2px) scale(1.05);
+	}
+	to {
+		opacity: 0;
+		transform: translate(-50%, -26px) scale(1);
+	}
+}
+
+.fx-flyby-badge {
+	position: absolute;
+	left: 50%;
+	top: 38%;
+	z-index: 20;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: #10b981;
+	color: #000;
+	font-family: ui-monospace, monospace;
+	font-size: 11px;
+	font-weight: 900;
+	white-space: nowrap;
+	box-shadow: 0 0 16px color-mix(in oklch, #10b981 70%, transparent);
+	animation: fx-flyby-float 1.8s ease-out forwards;
+	pointer-events: none;
+}
+
+.fx-ship-glow {
+	filter: drop-shadow(0 0 5px color-mix(in oklch, var(--primary) 80%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fx-trail,
+	.fx-warp-flash,
+	.fx-vortex,
+	.fx-flyby-badge {
+		animation: none !important;
+	}
+}
