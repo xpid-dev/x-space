@@ -175,6 +175,12 @@
 		"maxActionsPerViewport": 6,
 		"entryButtonPattern": "\\b(start|launch|begin)\\b",
 		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide)\\b",
+		"accessibility": {
+			"enabled": true,
+			"impactLevels": ["critical", "serious"],
+			"mode": "signal",
+			"checkDialogEscape": true
+		},
 		"flows": [
 			{
 				"name": "active-board",
