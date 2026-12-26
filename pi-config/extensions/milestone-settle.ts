@@ -672,6 +672,36 @@ export default function (pi: ExtensionAPI) {
 						precodeSections.join("\n\n"),
 				);
 			}
+
+			// Carried-over unresolved blockers from a previous milestone (skip during
+			// remediation, which reads .harness/remediation-brief.md directly).
+			const isRemediation =
+				process.env.HARNESS_REMEDIATION === "1" ||
+				existsSync(join(ctx.cwd, ".harness/remediation-brief.md"));
+			const blockersPath = join(ctx.cwd, ".harness/open-blockers.json");
+			if (!isRemediation && existsSync(blockersPath)) {
+				try {
+					const parsed = JSON.parse(readFileSync(blockersPath, "utf8")) as {
+						items?: Array<Record<string, unknown>>;
+					};
+					const items = Array.isArray(parsed?.items) ? parsed.items : [];
+					if (items.length > 0) {
+						const lines = items.slice(0, 20).map((item) => {
+							const ms = typeof item.milestone === "string" ? item.milestone : "prior";
+							const src = typeof item.source === "string" ? item.source : "review";
+							const id = typeof item.id === "string" ? item.id : "BLOCKER";
+							const loc = typeof item.location === "string" ? item.location : "unknown";
+							const desc = typeof item.description === "string" ? item.description : "";
+							return `- **[${ms}/${src}] ${id}** (\`${loc}\`): ${desc}`;
+						});
+						parts.push(
+							`[harness open blockers] ${items.length} unresolved blocking finding(s) carried over from the previous milestone (\`.harness/open-blockers.json\`). Fix these along with this milestone's scope:\n\n${lines.join("\n")}`,
+						);
+					}
+				} catch {
+					// Ignore malformed open-blockers file during entry injection.
+				}
+			}
 		}
 
 		if (parts.length === 0) return undefined;
