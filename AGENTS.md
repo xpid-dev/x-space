@@ -8,15 +8,13 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
 
 - `Containerfile` — benchmark image (Pi, Svelte MCP, Playwright, impeccable
   engine); everything version-locked at build time
-- `Containerfile.vast` — self-contained `linux/amd64` Vast.ai CUDA image
-  (`llama-server` + harness + SSH/rsync) for running model/quant suites via
-  `scripts/run-vast-suite.py` and `scripts/vast-run.py` (see `docs/VAST.md`)
+- `Containerfile.vast` — self-contained `linux/amd64` Vast.ai CUDA 13 image
+  (Basalt `v0.11.0` + `hf` CLI + harness + SSH/rsync) for running `.basalt`
+  packs on RTX 5090 via `scripts/run-vast-suite.py` and `scripts/vast-run.py`
+  (see `docs/VAST.md`)
 - `pi-config/` — Pi config baked into the image (settings, MCP servers,
-  milestone prompts, skills, loop-guard and web-search extensions). Its
-  `AGENTS.md` is for the evaluated agent inside the container, not for agents
-  working on this repo. The web-search extension reads `DEEPSEEK_API_KEY` from
-  the operator environment at runtime (`run-bench.sh` forwards it by reference,
-  never in argv) — never bake the key into the image or commit it
+  milestone prompts, skills, and harness extensions). Its `AGENTS.md` is for
+  the evaluated agent inside the container, not for agents working on this repo
 - `scripts/run-bench.sh` — drives the container per milestone;
   `scripts/analyze_evidence.py` — telemetry/code metrics;
   `scripts/tag-baseline.sh` — cuts immutable `bench/vN` launch tags

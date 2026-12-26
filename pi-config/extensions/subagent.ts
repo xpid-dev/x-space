@@ -400,8 +400,6 @@ export default function subagentExtension(pi: ExtensionAPI) {
 
 			const loopGuard = join(extDir, "loop-guard.ts");
 			if (existsSync(loopGuard)) args.push("-e", loopGuard);
-			const webSearch = join(extDir, "web-search.ts");
-			if (existsSync(webSearch)) args.push("-e", webSearch);
 
 			const childEnv: NodeJS.ProcessEnv = {
 				...process.env,

@@ -361,7 +361,7 @@ run_builder_session() {
 		--agent-dir "$PI_AGENT_DIR" \
 		--approve \
 		"${skill_args[@]}" \
-		--no-extensions -e builtin:mcp -e "${PI_AGENT_DIR}/extensions/loop-guard.ts" -e "${PI_AGENT_DIR}/extensions/bash-guard.ts" -e "${PI_AGENT_DIR}/extensions/lsp.ts" -e "${PI_AGENT_DIR}/extensions/web-search.ts" -e "${PI_AGENT_DIR}/extensions/subagent.ts" -e "${PI_AGENT_DIR}/extensions/verification-loop.ts" -e "${PI_AGENT_DIR}/extensions/boundary-guard.ts" -e "${PI_AGENT_DIR}/extensions/milestone-settle.ts" \
+		--no-extensions -e builtin:mcp -e "${PI_AGENT_DIR}/extensions/loop-guard.ts" -e "${PI_AGENT_DIR}/extensions/bash-guard.ts" -e "${PI_AGENT_DIR}/extensions/lsp.ts" -e "${PI_AGENT_DIR}/extensions/subagent.ts" -e "${PI_AGENT_DIR}/extensions/verification-loop.ts" -e "${PI_AGENT_DIR}/extensions/boundary-guard.ts" -e "${PI_AGENT_DIR}/extensions/milestone-settle.ts" \
 		--no-prompt-templates --no-themes \
 		--session "$session_file" \
 		--provider "${BENCH_PROVIDER}" \

@@ -28,8 +28,9 @@ Inside the image:
   code** (`src/lib/engine/` is empty).
 - **Isolated Pi configuration (`pi-config/`):** settings, Svelte MCP config,
   vendored `engineering` + `impeccable` skills, harness extensions
-  (`loop-guard.ts`, `verification-loop.ts`, `boundary-guard.ts`,
-  `milestone-settle.ts`, `role-guard.ts`, `web-search.ts`), role prompts
+  (`loop-guard.ts`, `bash-guard.ts`, `lsp.ts`, `verification-loop.ts`,
+  `boundary-guard.ts`, `milestone-settle.ts`, `role-guard.ts`, `subagent.ts`),
+  role prompts
   (`roles/`), `AGENTS.md`, and the eight milestone prompts (`m1.md`..`m8.md`)
   — with zero leakage from your host workstation (`~/.pi`, `~/.agents/skills`,
   or prior runs in `runs/`).
@@ -87,13 +88,6 @@ $EDITOR models.json
 >   "${MODEL_API_KEY}"` and export `MODEL_API_KEY` in your shell
 >   (`run-bench.sh` forwards any `${VAR}` referenced in `models.json` and
 >   scrubs literal keys from `models.sanitized.json`).
-> - **Web research tools (optional):** The evaluated agent gets `web_search` /
->   `web_fetch` tools (DeepSeek Search & Fetch APIs, baked in via
->   [pi-config/extensions/web-search.ts](../pi-config/extensions/web-search.ts)).
->   Export `DEEPSEEK_API_KEY` before running to enable them; `run-bench.sh`
->   forwards the key by reference (bare `-e`, value never in argv) and never
->   bakes or commits it. Without the key the tools report "not configured" and
->   the benchmark runs unchanged.
 
 ### 2. Run the Benchmark (Milestones 1–8)
 

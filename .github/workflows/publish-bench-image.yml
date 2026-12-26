@@ -181,6 +181,8 @@ jobs:
             test "$(uname -m)" = "x86_64"
             pi --version
             command -v svelte-mcp
+            command -v vtsls
+            command -v svelteserver
             test -x "$IMPECCABLE_BROWSER"
             test -f /opt/starter/package.json
             test -f /opt/starter/scripts/screenshot.mjs
@@ -197,13 +199,13 @@ jobs:
             command -v run-milestone.sh
             command -v run-with-watchdog.mjs
             node -e '
-              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts"];
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts", "lsp.ts"];
               for (const e of exts) {
                 const mod = await import("/opt/pi-config/extensions/" + e);
                 if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
               }
             '
-            test -f /opt/pi-config/extensions/web-search.ts
+            test ! -e /opt/pi-config/extensions/web-search.ts
             test -f /opt/pi-config/roles/qa.md
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '
@@ -231,6 +233,8 @@ jobs:
             test "$(uname -m)" = "aarch64"
             pi --version
             command -v svelte-mcp
+            command -v vtsls
+            command -v svelteserver
             test -x "$IMPECCABLE_BROWSER"
             test -f /opt/starter/package.json
             test -f /opt/starter/scripts/screenshot.mjs
@@ -247,13 +251,13 @@ jobs:
             command -v run-milestone.sh
             command -v run-with-watchdog.mjs
             node -e '
-              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts"];
+              const exts = ["loop-guard.ts", "verification-loop.ts", "boundary-guard.ts", "milestone-settle.ts", "role-guard.ts", "lsp.ts"];
               for (const e of exts) {
                 const mod = await import("/opt/pi-config/extensions/" + e);
                 if (typeof mod.default !== "function") throw new Error("missing default export: " + e);
               }
             '
-            test -f /opt/pi-config/extensions/web-search.ts
+            test ! -e /opt/pi-config/extensions/web-search.ts
             test -f /opt/pi-config/roles/qa.md
             /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
           '

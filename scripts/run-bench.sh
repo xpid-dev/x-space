@@ -199,17 +199,6 @@ else
 	EVAL_NET_ARGS+=(--network=none)
 fi
 
-# Optional web-research tools (pi-config/extensions/web-search.ts, backed by the
-# DeepSeek Search/Fetch APIs). Forward DEEPSEEK_API_KEY by reference (-e NAME,
-# no value) so the secret never appears in the container argv or process list.
-# Unset is fine: the tools stay registered and report "not configured".
-WEB_SEARCH_ENV_ARGS=()
-if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
-	WEB_SEARCH_ENV_ARGS+=(-e DEEPSEEK_API_KEY)
-elif [ "$EVAL_ONLY" -eq 0 ]; then
-	echo "Note: DEEPSEEK_API_KEY is unset; the agent's web_search/web_fetch research tools will report 'not configured'." >&2
-fi
-
 # Pull image if requested or missing locally
 image_present() {
 	if [ "$RUNTIME" = "container" ]; then
@@ -494,8 +483,7 @@ PYEOF
 			# Forward by reference (valueless -e NAME) so the secret never enters this
 			# command's argv, where any local user could read it from `ps` or
 			# /proc/<pid>/cmdline for the whole life of the container. Podman and
-			# Docker both resolve a valueless -e from the caller's environment, the
-			# same contract already used for DEEPSEEK_API_KEY below.
+			# Docker both resolve a valueless -e from the caller's environment.
 			ENV_PASS_ARGS+=(-e "${varname}")
 		elif [ "$varname" = "MODEL_API_KEY" ]; then
 			# Non-secret literal placeholder for unauthenticated local servers.
@@ -687,7 +675,6 @@ run_milestone() {
 			${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
 			${ADD_HOST_ARGS[@]+"${ADD_HOST_ARGS[@]}"} \
 			${ENV_PASS_ARGS[@]+"${ENV_PASS_ARGS[@]}"} \
-			${WEB_SEARCH_ENV_ARGS[@]+"${WEB_SEARCH_ENV_ARGS[@]}"} \
 			-e BENCH_MILESTONE="${m}" \
 			-e BENCH_PROVIDER="${PROVIDER}" \
 			-e BENCH_MODEL_ID="${MODEL_ID}" \

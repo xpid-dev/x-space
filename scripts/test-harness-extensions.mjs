@@ -2619,9 +2619,12 @@ await test("run-bench.sh forwards models.json secrets by reference, never in con
 		"run-bench.sh must not embed a secret value in the container argv",
 	);
 	// The unauthenticated-local-server placeholder is a literal, not a secret, so it
-	// may keep an explicit value; DEEPSEEK_API_KEY already uses the same contract.
+	// may keep an explicit value. Web-search/DeepSeek integration is removed.
 	assert.match(script, /ENV_PASS_ARGS\+=\(-e "MODEL_API_KEY=local"\)/);
-	assert.match(script, /WEB_SEARCH_ENV_ARGS\+=\(-e DEEPSEEK_API_KEY\)/);
+	assert.doesNotMatch(script, /DEEPSEEK_API_KEY|WEB_SEARCH_ENV_ARGS/);
+	const runMilestone = readFileSync(join(SCRIPTS_DIR, "run-milestone.sh"), "utf8");
+	assert.doesNotMatch(runMilestone, /DEEPSEEK_API_KEY|web-search\.ts/);
+	assert.equal(existsSync(join(SCRIPTS_DIR, "../pi-config/extensions/web-search.ts")), false);
 });
 
 await test("bash-guard enforces default/max timeouts and appends timeout recovery hint", async () => {
