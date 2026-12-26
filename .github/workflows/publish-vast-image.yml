@@ -152,14 +152,7 @@ jobs:
             test -f /opt/docs/1-overview.md
             test -f /opt/bench-image-meta.json
             test ! -e /opt/pi-config/extensions/web-search.ts
-            python3 -c '\''
-import json, os
-meta = json.load(open("/opt/bench-image-meta.json", encoding="utf-8"))
-assert meta["benchVersion"] == os.environ["EXPECTED_VER"], meta
-assert meta["imageRevision"] == os.environ["EXPECTED_SHA"], meta
-assert meta["variant"] == "vast-cuda", meta
-assert meta["engine"] == "basalt", meta
-'\''
+            python3 -c '\''import json, os; meta = json.load(open("/opt/bench-image-meta.json", encoding="utf-8")); assert meta["benchVersion"] == os.environ["EXPECTED_VER"], meta; assert meta["imageRevision"] == os.environ["EXPECTED_SHA"], meta; assert meta["variant"] == "vast-cuda", meta; assert meta["engine"] == "basalt", meta'\''
             python3 /opt/bench-scripts/run-vast-suite.py --help >/dev/null
             bash /opt/bench-scripts/run-bench.sh --help | grep -q "local"
           '
