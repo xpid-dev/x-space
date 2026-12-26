@@ -68,11 +68,33 @@ rm -rf \
 	/workspace/.harness/qa-scratch \
 	/workspace/.harness/scratch
 
-# Parse policy.workflow and policy.runtimeProbe flags.
+# Parse policy.workflow and policy.runtimeProbe flags (fail closed on malformed or unsupported policy).
+if [ -f /workspace/harness-policy.json ]; then
+	node -e '
+const fs = require("node:fs");
+const raw = fs.readFileSync("/workspace/harness-policy.json", "utf8");
+let parsed;
+try { parsed = JSON.parse(raw); } catch (err) {
+  console.error(`ERROR: invalid /workspace/harness-policy.json: ${err.message}`);
+  process.exit(2);
+}
+if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  console.error("ERROR: /workspace/harness-policy.json must be a JSON object.");
+  process.exit(2);
+}
+if (parsed.schema_version !== undefined && parsed.schema_version !== 1) {
+  console.error(`ERROR: unsupported harness-policy.json schema_version: ${parsed.schema_version} (supported: 1).`);
+  process.exit(2);
+}
+' || exit 2
+fi
+
 WF_JSON="$(node -e '
 const fs = require("node:fs");
 let p = {};
-try { p = JSON.parse(fs.readFileSync("/workspace/harness-policy.json", "utf8")); } catch {}
+if (fs.existsSync("/workspace/harness-policy.json")) {
+  p = JSON.parse(fs.readFileSync("/workspace/harness-policy.json", "utf8"));
+}
 const wf = (p && typeof p.workflow === "object" && p.workflow) || null;
 const enabled = (sec) => Boolean(wf && sec !== false && (sec === true || (sec && sec.enabled !== false)));
 const rem = wf && wf.remediation;

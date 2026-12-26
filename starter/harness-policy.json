@@ -1,4 +1,5 @@
 {
+	"schema_version": 1,
 	"shell": {
 		"defaultTimeoutSeconds": 600,
 		"maxTimeoutSeconds": 1200

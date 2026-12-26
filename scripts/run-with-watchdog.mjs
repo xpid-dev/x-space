@@ -166,16 +166,38 @@ function main(argv) {
 		});
 
 		child.on("close", (code) => {
-			if (timedOut) {
-				// Ensure no backgrounded grandchildren (e.g. preview servers) survive.
-				killGroup(child.pid, "SIGKILL");
-			}
 			cleanup();
-			if (timedOut) {
-				resolveExit(124);
-			} else {
-				resolveExit(typeof code === "number" ? code : 1);
+			const finish = () => {
+				if (timedOut) {
+					resolveExit(124);
+				} else {
+					resolveExit(typeof code === "number" ? code : 1);
+				}
+			};
+			// Always terminate surviving grandchildren in the owned detached process group.
+			let groupAlive = false;
+			if (child.pid) {
+				try {
+					process.kill(-child.pid, 0);
+					groupAlive = true;
+				} catch {
+					groupAlive = false;
+				}
 			}
+			if (!groupAlive) {
+				finish();
+				return;
+			}
+			if (timedOut) {
+				killGroup(child.pid, "SIGKILL");
+				finish();
+				return;
+			}
+			killGroup(child.pid, "SIGTERM");
+			setTimeout(() => {
+				killGroup(child.pid, "SIGKILL");
+				finish();
+			}, 250);
 		});
 	});
 }
