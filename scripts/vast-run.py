@@ -233,8 +233,22 @@ class VastClient:
         self.api_base = api_base.rstrip("/")
         self.timeout = timeout
 
-    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
-        url = f"{self.api_base}/{path.lstrip('/')}"
+    def _base_for_version(self, api_version: str) -> str:
+        if api_version == "v1":
+            if self.api_base.endswith("/api/v0"):
+                return self.api_base[: -len("/api/v0")] + "/api/v1"
+            return f"{self.api_base}/api/v1"
+        return self.api_base
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        api_version: str = "v0",
+    ) -> Any:
+        url = f"{self._base_for_version(api_version)}/{path.lstrip('/')}"
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -362,12 +376,30 @@ class VastClient:
         return resp
 
     def list_instances(self) -> list[dict[str, Any]]:
-        resp = self._request("GET", "/instances/")
-        if isinstance(resp, dict):
-            return list(resp.get("instances") or [])
-        if isinstance(resp, list):
-            return list(resp)
-        return []
+        instances: list[dict[str, Any]] = []
+        seen_tokens: set[str] = set()
+        token: str | None = None
+        for _ in range(50):
+            path = "/instances/"
+            if token:
+                path = f"/instances/?after_token={urllib.parse.quote(token, safe='')}"
+            resp = self._request("GET", path, api_version="v1")
+            if isinstance(resp, dict):
+                instances.extend(list(resp.get("instances") or []))
+                next_token = resp.get("next_token")
+                if not next_token:
+                    break
+                token_str = str(next_token)
+                if token_str in seen_tokens:
+                    break
+                seen_tokens.add(token_str)
+                token = token_str
+            elif isinstance(resp, list):
+                instances.extend(resp)
+                break
+            else:
+                break
+        return instances
 
     def get_instance(self, instance_id: int) -> dict[str, Any] | None:
         for inst in self.list_instances():

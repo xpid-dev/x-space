@@ -326,12 +326,15 @@ class MockVastHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         with self.state.lock:
             self.state.requests.append(("GET", self.path, None))
-            if self.path.rstrip("/") == "/instances":
+            if self.path.startswith("/api/v1/instances"):
                 self.state.boot_polls += 1
                 for inst in self.state.instances.values():
                     if inst["actual_status"] == "loading":
                         inst["actual_status"] = "running"
-                self._send_json(200, {"instances": list(self.state.instances.values())})
+                self._send_json(200, {"success": True, "instances": list(self.state.instances.values()), "next_token": None})
+                return
+            if self.path.rstrip("/") == "/instances":
+                self._send_json(410, {"success": False, "error": "deprecated_endpoint", "msg": "/api/v0/instances/ is deprecated. Use /api/v1/instances/ instead."})
                 return
         self._send_json(404, {"error": "not found"})
 
@@ -1121,6 +1124,7 @@ class VastOrchestratorTests(unittest.TestCase):
             self.assertTrue((out_dir / "qwen-nvfp4-v4-abcdef1" / "meta.json").is_file())
             self.assertEqual(self.state.deleted_ids, [5000])
             self.assertEqual(self.state.instances, {})
+            self.assertTrue(any(m == "GET" and p.startswith("/api/v1/instances") for m, p, _ in self.state.requests))
 
             rsync_calls = (remote_root / "rsync-calls.log").read_text(encoding="utf-8").splitlines()
             self.assertTrue(any("muse-nvfp4-v4-abcdef1" in c for c in rsync_calls))
