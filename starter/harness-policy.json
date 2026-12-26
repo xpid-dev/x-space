@@ -149,7 +149,8 @@
 				"kind": "max-file-lines",
 				"include": ["src/**"],
 				"exclude": ["src/lib/components/ui/**"],
-				"softFloor": 450
+				"softFloor": 450,
+				"hardMax": 600
 			},
 			{
 				"id": "lint-warnings",

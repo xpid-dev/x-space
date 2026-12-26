@@ -31,5 +31,7 @@ runs/*/app/static/version.json
 *.log
 # Benchmark evidence: eval logs are required grading artifacts (eval/RUBRIC.md)
 !runs/*/eval/logs/*.log
+!runs/*/milestones/m*/boundary.log
+!runs/*/milestones/m*/open-blockers.json
 __pycache__/
 *.pyc

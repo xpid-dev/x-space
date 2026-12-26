@@ -103,6 +103,8 @@ interface RatchetMetricSummary {
 	direction: "lte" | "gte";
 	initialMax: number | undefined;
 	softFloor: number | undefined;
+	hardMax: number | undefined;
+	hardMin: number | undefined;
 }
 
 interface RatchetConfig {
@@ -442,6 +444,14 @@ export default function (pi: ExtensionAPI) {
 						typeof rec.softFloor === "number" && Number.isFinite(rec.softFloor)
 							? rec.softFloor
 							: undefined,
+					hardMax:
+						typeof rec.hardMax === "number" && Number.isFinite(rec.hardMax)
+							? rec.hardMax
+							: undefined,
+					hardMin:
+						typeof rec.hardMin === "number" && Number.isFinite(rec.hardMin)
+							? rec.hardMin
+							: undefined,
 				});
 			}
 		}
@@ -620,6 +630,9 @@ export default function (pi: ExtensionAPI) {
 						ceiling =
 							m.softFloor !== undefined ? Math.max(m.initialMax, m.softFloor) : m.initialMax;
 					}
+					if (m.hardMax !== undefined) {
+						ceiling = ceiling === undefined ? m.hardMax : Math.min(ceiling, m.hardMax);
+					}
 					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} <= ${ceiling}`);
 				} else {
 					if (base !== undefined) {
@@ -627,6 +640,9 @@ export default function (pi: ExtensionAPI) {
 					} else if (m.initialMax !== undefined) {
 						ceiling =
 							m.softFloor !== undefined ? Math.min(m.initialMax, m.softFloor) : m.initialMax;
+					}
+					if (m.hardMin !== undefined) {
+						ceiling = ceiling === undefined ? m.hardMin : Math.max(ceiling, m.hardMin);
 					}
 					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} >= ${ceiling}`);
 				}

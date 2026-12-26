@@ -3059,5 +3059,115 @@ await test("loop-guard nudges after 3 consecutive unknown-tool errors and resets
 	});
 });
 
+await test("check-ratchet and milestone-settle enforce hardMax/hardMin bounds", async () => {
+	const { computeNextBaselineValue, evaluateMetric } = await import(RATCHET_SCRIPT);
+
+	// hardMax overrides both an inflated baseline and softFloor.
+	const lteMetric = { id: "max-file-loc", direction: "lte", softFloor: 700, hardMax: 600 };
+	const lteEval = evaluateMetric({ metric: lteMetric, current: 650, baselineValue: 815 });
+	assert.equal(lteEval.allowed, 600);
+	assert.equal(lteEval.ok, false);
+	assert.equal(computeNextBaselineValue({ metric: lteMetric, current: 750, priorValue: 815 }), 600);
+
+	// hardMin overrides a low baseline for gte metrics.
+	const gteMetric = { id: "cov", direction: "gte", softFloor: 50, hardMin: 70 };
+	const gteEval = evaluateMetric({ metric: gteMetric, current: 65, baselineValue: 40 });
+	assert.equal(gteEval.allowed, 70);
+	assert.equal(gteEval.ok, false);
+	assert.equal(computeNextBaselineValue({ metric: gteMetric, current: 60, priorValue: 40 }), 70);
+
+	// milestone-settle injects the hardMax-clamped ceiling.
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			ratchet: {
+				baselinePath: ".harness/ratchet-baseline.json",
+				metrics: [{ id: "max-file-loc", kind: "max-file-lines", softFloor: 450, hardMax: 600 }],
+			},
+		});
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(
+			join(dir, ".harness/ratchet-baseline.json"),
+			JSON.stringify({ metrics: { "max-file-loc": 815 } }),
+		);
+		const { pi, handlers } = createMockPi();
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		const entry = await fire(handlers, "before_agent_start", {}, ctx);
+		assert.match(entry?.message?.content ?? "", /- max-file-loc <= 600/);
+	});
+});
+
+await test("analyze_evidence.py counts and aggregates boundaryFlags across sessions", async () => {
+	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
+	await withWorkspace(async (dir) => {
+		const workspace = join(dir, "app");
+		const sessions = join(dir, "sessions");
+		const evalOut = join(dir, "eval");
+		mkdirSync(workspace, { recursive: true });
+		mkdirSync(sessions, { recursive: true });
+
+		const s1 = [
+			{
+				type: "message",
+				timestamp: "2026-12-26T00:00:01.000Z",
+				message: {
+					role: "toolResult",
+					toolName: "bash",
+					content: [
+						{
+							type: "text",
+							text:
+								"[harness boundary] this shell command mutated source file(s) directly (src/a.ts).\n" +
+								"[harness boundary] raw toolchain run detected (`tsc`). Run check.",
+						},
+					],
+				},
+			},
+		];
+		const s2 = [
+			{
+				type: "message",
+				timestamp: "2026-12-26T00:01:01.000Z",
+				message: {
+					role: "toolResult",
+					toolName: "bash",
+					content: [
+						{
+							type: "text",
+							text:
+								"[harness boundary] `npm run verify` was piped without `set -o pipefail`.\n" +
+								"[harness boundary] `npm run verify` has been run 3 times without a commit.",
+						},
+					],
+				},
+			},
+		];
+		writeFileSync(join(sessions, "m1.jsonl"), `${s1.map((e) => JSON.stringify(e)).join("\n")}\n`);
+		writeFileSync(join(sessions, "m2.jsonl"), `${s2.map((e) => JSON.stringify(e)).join("\n")}\n`);
+
+		const res = spawnSync("python3", [analyzerScript, workspace, sessions, evalOut], {
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, res.stderr);
+		const tel = JSON.parse(readFileSync(join(evalOut, "telemetry.json"), "utf8"));
+		assert.deepEqual(tel.milestones.m1.boundaryFlags, {
+			total: 2,
+			sourceMutation: 1,
+			rawToolchain: 1,
+			maskedPipe: 0,
+			verifyChurn: 0,
+		});
+		assert.deepEqual(tel.totals.boundaryFlags, {
+			total: 4,
+			sourceMutation: 1,
+			rawToolchain: 1,
+			maskedPipe: 1,
+			verifyChurn: 1,
+		});
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
