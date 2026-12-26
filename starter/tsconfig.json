@@ -9,6 +9,8 @@
 		"skipLibCheck": true,
 		"sourceMap": true,
 		"strict": true,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
 		"moduleResolution": "bundler"
 	}
 }

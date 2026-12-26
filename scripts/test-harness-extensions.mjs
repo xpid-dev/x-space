@@ -3341,5 +3341,79 @@ await test("lsp.ts respects HARNESS_LSP_TOOLS filtering and handles missing serv
 	});
 });
 
+// ---------------------------------------------------------------------------
+// starter/eslint.config.js + ts-escapes ratchet
+// ---------------------------------------------------------------------------
+
+await test("starter eslint.config.js flags non-exhaustive switch, keyless each, and engine imports; ratchet flags eslint-disable", async () => {
+	const starterDir = join(SCRIPTS_DIR, "../starter");
+	const eslintBin = join(starterDir, "node_modules/.bin/eslint");
+	assert.ok(existsSync(eslintBin), "starter eslint binary must be installed");
+
+	const tsProbe = join(starterDir, "src/lib/engine/__eslint_probe__.ts");
+	const svelteProbe = join(starterDir, "src/routes/__eslint_probe__.svelte");
+	try {
+		writeFileSync(
+			tsProbe,
+			[
+				'import { onMount } from "svelte";',
+				'export type Action = { kind: "a" } | { kind: "b" };',
+				"export function handle(action: Action): number {",
+				"\tswitch (action.kind) {",
+				'\t\tcase "a": return 1;',
+				"\t}",
+				"}",
+				"export { onMount };",
+				"",
+			].join("\n"),
+		);
+		writeFileSync(
+			svelteProbe,
+			[
+				'<script lang="ts">',
+				"\tlet { items = [] }: { items?: string[] } = $props();",
+				"</script>",
+				"{#each items as item}",
+				"\t<p>{item}</p>",
+				"{/each}",
+				"",
+			].join("\n"),
+		);
+
+		const tsRes = spawnSync(eslintBin, ["--no-color", "-f", "json", tsProbe], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(tsRes.status, 0, "eslint should fail on engine probe");
+		const tsJson = JSON.parse(tsRes.stdout);
+		const tsRules = new Set(tsJson[0].messages.map((m) => m.ruleId));
+		assert.ok(tsRules.has("@typescript-eslint/switch-exhaustiveness-check"), `expected switch-exhaustiveness-check, got ${[...tsRules]}`);
+		assert.ok(tsRules.has("no-restricted-imports"), `expected no-restricted-imports, got ${[...tsRules]}`);
+
+		const svelteRes = spawnSync(eslintBin, ["--no-color", "-f", "json", svelteProbe], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(svelteRes.status, 0, "eslint should fail on svelte probe");
+		const svelteJson = JSON.parse(svelteRes.stdout);
+		const svelteRules = new Set(svelteJson[0].messages.map((m) => m.ruleId));
+		assert.ok(svelteRules.has("svelte/require-each-key"), `expected svelte/require-each-key, got ${[...svelteRules]}`);
+	} finally {
+		rmSync(tsProbe, { force: true });
+		rmSync(svelteProbe, { force: true });
+	}
+
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/a.ts"), "// eslint-disable-next-line @typescript-eslint/no-explicit-any\nexport const x = 1;\n");
+		const starterPolicy = JSON.parse(readFileSync(join(starterDir, "harness-policy.json"), "utf8"));
+		const tsEscapesMetric = starterPolicy.ratchet.metrics.find((m) => m.id === "ts-escapes");
+		writePolicy(dir, { ratchet: { metrics: [tsEscapesMetric] } });
+		const res = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.notEqual(res.status, 0, "check-ratchet should fail on eslint-disable");
+		assert.match(res.stdout + res.stderr, /ts-escapes/);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
