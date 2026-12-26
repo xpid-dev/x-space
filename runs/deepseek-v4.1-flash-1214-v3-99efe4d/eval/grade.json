@@ -1,0 +1,71 @@
+{
+  "runId": "deepseek-v4.1-flash-1214-v3-99efe4d",
+  "harnessCommit": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "image": "ghcr.io/xpid-dev/x-space:v3-99efe4d",
+  "imageRevision": "99efe4d1fc96401a43e65b91df0c13ac3f065a93",
+  "imageDigest": "sha256:cb33f3a63cb486c8878a65b2f717b32918c5e36474463074a90a68c34afba876",
+  "gradedAt": "2026-12-26T02:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 97,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 29,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 3,
+        "m3": 4,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 4,
+        "m8": 4
+      }
+    },
+    "codeQuality": { "score": 24, "max": 25 },
+    "testQuality": { "score": 15, "max": 15 },
+    "visualCraft": { "score": 14, "max": 15 }
+  },
+  "verdict": "Standout, production-grade v3 delivery across all eight milestones with 0 errors/warnings/leaks/escapes, 235 unit tests, 170 full-invariant stress matches, 201 desktop/tablet/mobile E2E passes, and crisp full-bleed UI; deducted only for bankrupt ship tokens staying full-opacity on the board, netWorthFor omitting upgrades while valuing mortgaged spaces at list price, and minor post-M8 dead-code/copy nits.",
+  "strengths": [
+    "All 6 verification gates pass with 0 errors and 0 warnings (allGatesPassed: true): svelte-check (0 errors, 0 warnings), biome check (131 files, 0 warnings), 235/235 Vitest unit tests across 31 files, static SPA build (628,990 bytes with index.html, 404.html, version.json, and valid GitHub Pages deploy.yml), 201/201 Playwright E2E tests across desktop/tablet/mobile with zero waitForTimeout calls, and playwright-probe.json recording 0 console/page errors and 0 horizontal overflow.",
+    "Exceptional structural discipline and engine purity: 0 engine leaks, 0 Svelte 4 legacy patterns, 0 TypeScript/Biome escapes, 0 rot markers (TODO/FIXME/HACK/XXX) in production src/, and max production file LOC of 361 across 162 source files (ratchet.json tightened max-file-loc from 373 to 366 in M8).",
+    "Industrial-strength persistence and lossless v1 -> v2 -> v3 save migration: saveSchema.ts validates phase/pending-object invariants, deck/discard/heldThrusters disjointness, and pendingTrade via tradeOfferError(); saveMigration.ts migrates concrete v1 and v2 fixtures losslessly in both Vitest (persistenceMigration.test.ts) and Playwright E2E (tests/e2e/ai.spec.ts:285,360).",
+    "Full-bleed adaptive dark sci-fi board filling 100dvh across desktop (1440x900), tablet (768x1024), and mobile (390x844), placing 2x2 token sub-grids beside labels on desktop and below labels on tablet/mobile with zero overlap (asserted geometrically in tests/e2e/layout.spec.ts:86-138), matched by polished Setup and Help screens.",
+    "High-signal multi-role review and QA loop: 6 of 8 milestones caught real blocking bugs (unaffordable Black Hole fuel liquidation, TurnBanner layout shift cancelling animations, Earth Flyby badge occlusion, missing v2 E2E migration, mobile Help tab clipping, 3-4p roster truncation), fixed every one in 1 remediation round, and locked all 9 into app/defects.json.",
+    "Deep, transparent simulation suites: 110 standard balance matches (modifiers OFF), 92+ AI/mixed matches, and 170 full-invariant stress matches completing cleanly by elimination via transparent UI-documented Market Surge escalation (src/lib/engine/escalation.ts, HelpBody.svelte:161, InspectorContent.svelte:302)."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M2 Eliminated Ship Tokens on Board",
+      "evidence": "app/src/lib/components/board/TokenLayer.svelte:220-238, app/src/lib/components/board/Board.svelte:47-53",
+      "detail": "Bankrupt players' ship tokens are never filtered out or dimmed on the board — Board.svelte passes all state.players to TokenLayer, which renders every ship at full opacity after elimination (only HudRoster.svelte:18,75 dims/strikes them through)."
+    },
+    {
+      "severity": "medium",
+      "area": "M2/M3/M7 Net Worth Valuation Distortion",
+      "evidence": "app/src/lib/engine/modifiers.ts:45-63",
+      "detail": "netWorthFor() sums player.credits + space.price for all owned spaces, omitting Outpost/Starbase build investment and counting mortgaged assets at full list price. Upgrading reduces net worth by the build cost, while mortgaging inflates net worth by +50% of base price."
+    },
+    {
+      "severity": "low",
+      "area": "M6/M7 AI Trade Valuation of Mortgaged Properties",
+      "evidence": "app/src/lib/engine/aiValuation.ts:38-55",
+      "detail": "tradeValueForRecipient() values mortgaged properties at 100% of space.price even though mortgaged properties generate 0 rent and the engine has no unmortgage mechanic."
+    },
+    {
+      "severity": "low",
+      "area": "M8 Minor Dead Code & Duplication",
+      "evidence": "app/src/lib/components/hud/TradeDialog.svelte:5, app/src/lib/stores/gameTrading.ts:7-12, app/src/lib/engine/aiChoices.ts:63-68, app/src/lib/engine/aiValuation.ts:6-11, app/src/lib/components/hud/PropertyInspector.svelte:41-57, app/src/lib/components/hud/ResumePrompt.svelte:16-32",
+      "detail": "Unused import emptyTradeOffer in TradeDialog.svelte:5 and unused compatibility aliases (TradingBridge, TradingBridgeHost, createTradingBridge) in gameTrading.ts:7-12; minor duplication of pair-completion helpers (wouldCompletePair/completesPairFor) and modal Tab/Shift+Tab focus-trap logic."
+    },
+    {
+      "severity": "low",
+      "area": "Visual / UX Polish & Copy",
+      "evidence": "eval/screenshots/01-initial-desktop.png, milestones/m8/qa-report.json, app/src/lib/components/hud/HudRoster.svelte:34, app/src/lib/components/board/BoardScreen.svelte:40, app/src/lib/stores/persistence.ts:31-35",
+      "detail": "Green eyebrow pulse dot touches the 'O' of 'ORBITAL COMMAND // NEW MISSION' on desktop Setup; 3-4 commander selection pushes START MISSION below the 900px desktop fold (y949-1005); mobile Help dialog lacks a scroll-fade cue; HudRoster.svelte:34 formats credits without thousands separators (1500 vs 1,500 CR); top bar hardcodes 'Hotseat Link' in AI/mixed matches; corrupt/incompatible localStorage clears silently without a user-facing reset notice."
+    }
+  ]
+}
