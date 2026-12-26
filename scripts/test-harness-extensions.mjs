@@ -3415,5 +3415,26 @@ await test("starter eslint.config.js flags non-exhaustive switch, keyless each, 
 	});
 });
 
+// ---------------------------------------------------------------------------
+// Distilled stack skills
+// ---------------------------------------------------------------------------
+
+await test("distilled typescript-craft and svelte5-shadcn skills are compact, pinned, and wired into run-milestone.sh", async () => {
+	const skills = [
+		join(SCRIPTS_DIR, "../pi-config/skills/typescript-craft/SKILL.md"),
+		join(SCRIPTS_DIR, "../starter/.pi/skills/svelte5-shadcn/SKILL.md"),
+	];
+	for (const skillPath of skills) {
+		assert.ok(existsSync(skillPath), `missing skill: ${skillPath}`);
+		const text = readFileSync(skillPath, "utf8");
+		const lines = text.trimEnd().split("\n");
+		assert.ok(lines.length <= 65, `${skillPath} should stay compact (<= 65 lines, got ${lines.length})`);
+		assert.match(text, /^---\nname:\s*\S+\ndescription:\s*.+\n---/s, `${skillPath} missing frontmatter`);
+		assert.match(text, /will\/docs\.wiki@b2810de/, `${skillPath} missing docs.wiki provenance pin`);
+	}
+	const runMilestone = readFileSync(join(SCRIPTS_DIR, "run-milestone.sh"), "utf8");
+	assert.match(runMilestone, /\/workspace\/\.pi\/skills/, "run-milestone.sh should pass /workspace/.pi/skills when present");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
