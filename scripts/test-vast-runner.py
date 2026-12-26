@@ -1189,5 +1189,29 @@ class VastOrchestratorTests(unittest.TestCase):
             self.assertEqual(self.state.instances, {})
 
 
+class ContainerfileVastTests(unittest.TestCase):
+    def test_containerfile_vast_global_cuda_arg_and_shell_env(self) -> None:
+        text = (REPO_ROOT / "Containerfile.vast").read_text(encoding="utf-8")
+        lines = text.splitlines()
+
+        first_from_idx = next(i for i, line in enumerate(lines) if line.startswith("FROM "))
+        cuda_arg_global = any(line.startswith("ARG CUDA_TAG=") for line in lines[:first_from_idx])
+        self.assertTrue(cuda_arg_global, "ARG CUDA_TAG= must be declared before the first FROM")
+
+        self.assertIn("FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04", lines)
+
+        final_from_idx = max(i for i, line in enumerate(lines) if line.startswith("FROM "))
+        final_stage = lines[final_from_idx:]
+        meta_idx = next(i for i, line in enumerate(final_stage) if "/opt/bench-image-meta.json" in line)
+        self.assertIn("ARG CUDA_TAG", final_stage[:meta_idx])
+        self.assertNotIn("ARG CUDA_TAG=13.0.2", final_stage[:meta_idx])
+
+        self.assertIn("/etc/profile.d/xspace-env.sh", text)
+        self.assertIn("/etc/environment", text)
+        self.assertIn("/opt/basalt/bin", text)
+        self.assertIn("/opt/bench-scripts", text)
+        self.assertNotIn("set -euo pipefail", text)
+
+
 if __name__ == "__main__":
     unittest.main()
