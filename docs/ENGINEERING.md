@@ -15,11 +15,9 @@ Concise engineering standards for building **Space Monopoly** as a static Svelte
 - **Svelte 5 Runes Idiomatically:** Use `$state`, `$derived`, `$props`, `$bindable` (only when needed), and snippets (`{@render ...}`). Do not use legacy Svelte 4 syntax (`export let`, `$:`, `createEventDispatcher`, `<slot>`). Use `$effect` only for external side effects (DOM listeners, `localStorage`, `<canvas>` loops, Web Audio) and always return a cleanup function.
 - **Strict TypeScript:** Avoid `any` and unsafe casts. Model game states, space variants, and actions with discriminated unions and explicit types.
 
-## 2. Dependencies, Research & Pre-Bundled UI Primitives
+## 2. Dependencies & Pre-Bundled UI Primitives
 - Prefer the libraries already installed in `package.json` (`bits-ui`, `@lucide/svelte`, `tailwind-variants`, `clsx`, `tailwind-merge`, Tailwind CSS v4) and the pre-installed `shadcn-svelte` primitives under `src/lib/components/ui/`.
-- **Research without limits, ship self-contained.** The harness provides **`web_search`** / **`web_fetch`** tools (DeepSeek Search & Fetch APIs) — use them as much as you need: current documentation, browser API support, state-of-the-art animation and interaction techniques, anything you want to research and adapt into the game. Nothing about your research process is restricted.
-- The one rule about the build: the shipped game stays a **static, client-side SPA** — no server, no runtime network calls in the app. You may install npm packages that genuinely help the project — commit the updated `package.json`/lockfile with your milestone. Prefer the pre-installed libraries and platform APIs (CSS transitions, Web Animations API, View Transitions, Web Audio, canvas) where they already cover the need, and keep every added dependency justified: it must earn its place in the bundle.
-- If the research tools report "not configured", continue without them.
+- The shipped game must stay a **static, client-side SPA** — no server, no runtime network calls in the app. You may install npm packages that genuinely help the project — commit the updated `package.json`/lockfile with your milestone. Prefer the pre-installed libraries and platform APIs (CSS transitions, Web Animations API, View Transitions, Web Audio, canvas) where they already cover the need, and keep every added dependency justified: it must earn its place in the bundle.
 
 ## 3. Testing & TDD Discipline
 - **Behavioral Unit Tests (Vitest):** Write fast, deterministic unit tests for every rule, state transition, edge case, and bug fix. Inject RNG/dice functions and clocks so tests never flake or sleep.
