@@ -1,57 +1,19 @@
 #!/usr/bin/env node
-/**
- * check-ratchet.mjs — monotonic quality ratchet for Node/Bun/TS/JS repos.
- *
- * Generic mechanism, project configuration (docs/HARNESS-POLICY.md, `ratchet`
- * section). Measures declared metrics and prevents regressions past the
- * stored baseline (or `initialMax`), tightening the baseline whenever a
- * milestone improves a metric.
- *
- * Usage:
- *   check-ratchet.mjs <check|update> <workspace> [--policy <path>] [--json]
- *
- * Exit code: 0 when passing or disabled, 1 on ratchet regression, 2 on error.
- */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadPolicy } from "../pi-config/extensions/lib/policy.ts";
 import {
-	DEFAULT_IGNORE_DIRS,
-	matchesAnyGlob,
+	computeRatchetCeiling,
+	isEntrypointModule,
 	stripAnsi,
-	toRelativePosix,
+	walkWorkspaceFiles,
 } from "../pi-config/extensions/lib/verification.ts";
 import { stripJsCommentsOnly } from "./check-arch-boundaries.mjs";
 
 const DEFAULT_BASELINE_PATH = ".harness/ratchet-baseline.json";
 const DEFAULT_TIMEOUT_SECONDS = 120;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
-
-function collectMatchingFiles(workspace, include, exclude) {
-	const out = [];
-	const walk = (dir) => {
-		let entries;
-		try {
-			entries = readdirSync(dir, { withFileTypes: true });
-		} catch {
-			return;
-		}
-		for (const entry of entries) {
-			if (entry.isDirectory()) {
-				if (!DEFAULT_IGNORE_DIRS.has(entry.name)) walk(join(dir, entry.name));
-			} else if (entry.isFile()) {
-				const rel = toRelativePosix(join(dir, entry.name), workspace);
-				if (include.length > 0 && !matchesAnyGlob(rel, include)) continue;
-				if (exclude.length > 0 && matchesAnyGlob(rel, exclude)) continue;
-				out.push(rel);
-			}
-		}
-	};
-	walk(workspace);
-	out.sort();
-	return out;
-}
 
 function countMatches(text, regexes) {
 	let total = 0;
@@ -70,14 +32,18 @@ function toGlobalRegex(pattern) {
 function measureCodePatternCount(workspace, metric) {
 	const include = Array.isArray(metric.include) ? metric.include : ["**"];
 	const exclude = Array.isArray(metric.exclude) ? metric.exclude : [];
-	const codePatterns = (Array.isArray(metric.codePatterns) ? metric.codePatterns : []).map(toGlobalRegex);
-	const rawPatterns = (Array.isArray(metric.rawPatterns) ? metric.rawPatterns : []).map(toGlobalRegex);
+	const codePatterns = (Array.isArray(metric.codePatterns) ? metric.codePatterns : []).map(
+		toGlobalRegex,
+	);
+	const rawPatterns = (Array.isArray(metric.rawPatterns) ? metric.rawPatterns : []).map(
+		toGlobalRegex,
+	);
 	if (Array.isArray(metric.patterns)) {
 		const target = metric.stripComments === true ? codePatterns : rawPatterns;
 		for (const p of metric.patterns) target.push(toGlobalRegex(p));
 	}
 
-	const files = collectMatchingFiles(workspace, include, exclude);
+	const files = walkWorkspaceFiles(workspace, { include, exclude });
 	let total = 0;
 	const topFiles = [];
 
@@ -91,8 +57,7 @@ function measureCodePatternCount(workspace, metric) {
 		let fileCount = 0;
 		if (rawPatterns.length > 0) fileCount += countMatches(text, rawPatterns);
 		if (codePatterns.length > 0) {
-			const stripped = stripJsCommentsOnly(text);
-			fileCount += countMatches(stripped, codePatterns);
+			fileCount += countMatches(stripJsCommentsOnly(text), codePatterns);
 		}
 		if (fileCount > 0) {
 			total += fileCount;
@@ -114,7 +79,7 @@ function measureCodePatternCount(workspace, metric) {
 function measureMaxFileLines(workspace, metric) {
 	const include = Array.isArray(metric.include) ? metric.include : ["**"];
 	const exclude = Array.isArray(metric.exclude) ? metric.exclude : [];
-	const files = collectMatchingFiles(workspace, include, exclude);
+	const files = walkWorkspaceFiles(workspace, { include, exclude });
 
 	let maxLines = 0;
 	let worstFile = "";
@@ -196,36 +161,8 @@ export function measureMetric(workspace, metric) {
 
 export function evaluateMetric({ metric, current, baselineValue }) {
 	const direction = metric.direction === "gte" ? "gte" : "lte";
-	const hasBaseline = typeof baselineValue === "number" && Number.isFinite(baselineValue);
-	const hasInitial = typeof metric.initialMax === "number" && Number.isFinite(metric.initialMax);
-	const hasSoftFloor = typeof metric.softFloor === "number" && Number.isFinite(metric.softFloor);
-	const hasHardMax = typeof metric.hardMax === "number" && Number.isFinite(metric.hardMax);
-	const hasHardMin = typeof metric.hardMin === "number" && Number.isFinite(metric.hardMin);
-
-	let allowed = null;
-	if (direction === "lte") {
-		if (hasBaseline) {
-			allowed = hasSoftFloor ? Math.max(baselineValue, metric.softFloor) : baselineValue;
-		} else if (hasInitial) {
-			allowed = hasSoftFloor ? Math.max(metric.initialMax, metric.softFloor) : metric.initialMax;
-		}
-		if (hasHardMax) {
-			allowed = allowed === null ? metric.hardMax : Math.min(allowed, metric.hardMax);
-		}
-		const ok = allowed === null || current <= allowed;
-		return { id: metric.id, direction, current, allowed, ok };
-	}
-
-	// gte direction
-	if (hasBaseline) {
-		allowed = hasSoftFloor ? Math.min(baselineValue, metric.softFloor) : baselineValue;
-	} else if (hasInitial) {
-		allowed = hasSoftFloor ? Math.min(metric.initialMax, metric.softFloor) : metric.initialMax;
-	}
-	if (hasHardMin) {
-		allowed = allowed === null ? metric.hardMin : Math.max(allowed, metric.hardMin);
-	}
-	const ok = allowed === null || current >= allowed;
+	const allowed = computeRatchetCeiling(metric, baselineValue) ?? null;
+	const ok = allowed === null || (direction === "gte" ? current >= allowed : current <= allowed);
 	return { id: metric.id, direction, current, allowed, ok };
 }
 
@@ -237,11 +174,19 @@ export function computeNextBaselineValue({ metric, current, priorValue }) {
 	const hasHardMin = typeof metric.hardMin === "number" && Number.isFinite(metric.hardMin);
 
 	if (direction === "lte") {
-		let next = hasPrior ? Math.min(priorValue, current) : hasInitial ? Math.min(current, metric.initialMax) : current;
+		let next = hasPrior
+			? Math.min(priorValue, current)
+			: hasInitial
+				? Math.min(current, metric.initialMax)
+				: current;
 		if (hasHardMax) next = Math.min(next, metric.hardMax);
 		return next;
 	}
-	let next = hasPrior ? Math.max(priorValue, current) : hasInitial ? Math.max(current, metric.initialMax) : current;
+	let next = hasPrior
+		? Math.max(priorValue, current)
+		: hasInitial
+			? Math.max(current, metric.initialMax)
+			: current;
 	if (hasHardMin) next = Math.max(next, metric.hardMin);
 	return next;
 }
@@ -253,9 +198,7 @@ function loadBaseline(fullPath) {
 		if (parsed && typeof parsed === "object" && parsed.metrics && typeof parsed.metrics === "object") {
 			return parsed.metrics;
 		}
-	} catch {
-		// treat corrupt baseline as empty on load
-	}
+	} catch {}
 	return {};
 }
 
@@ -306,35 +249,17 @@ function main(argv) {
 	}
 
 	const workspace = resolve(parsedArgs.workspaceArg);
-	const policyPath = parsedArgs.policyArg
-		? resolve(parsedArgs.policyArg)
-		: join(workspace, "harness-policy.json");
-
-	let policyRaw;
-	try {
-		policyRaw = readFileSync(policyPath, "utf8");
-	} catch (err) {
-		if (err.code === "ENOENT" && !parsedArgs.policyArg) {
-			console.log(`check-ratchet: no policy at ${policyPath} — disabled.`);
+	const loaded = loadPolicy(workspace, parsedArgs.policyArg);
+	if (!loaded.policy) {
+		if (loaded.kind === "absent" && !parsedArgs.policyArg) {
+			console.log(`check-ratchet: no policy at ${loaded.path} — disabled.`);
 			return 0;
 		}
-		console.error(`error: cannot read policy ${policyPath}: ${err.message}`);
+		console.error(`error: invalid policy ${loaded.path}: ${loaded.error}`);
 		return 2;
 	}
 
-	let policy;
-	try {
-		policy = JSON.parse(policyRaw);
-	} catch (err) {
-		console.error(`error: invalid policy ${policyPath}: ${err.message}`);
-		return 2;
-	}
-	if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
-		console.error(`error: policy ${policyPath} must be a JSON object`);
-		return 2;
-	}
-
-	const section = policy.ratchet;
+	const section = loaded.policy.ratchet;
 	if (section === null || typeof section !== "object" || Array.isArray(section)) {
 		console.log("check-ratchet: no ratchet section in policy — disabled.");
 		return 0;
@@ -409,7 +334,9 @@ function main(argv) {
 			"utf8",
 		);
 		if (parsedArgs.json) {
-			console.log(JSON.stringify({ baselinePath: baselineRel, metrics: nextMetrics, lastObserved }, null, 2));
+			console.log(
+				JSON.stringify({ baselinePath: baselineRel, metrics: nextMetrics, lastObserved }, null, 2),
+			);
 		} else {
 			for (const r of results) {
 				console.log(`${r.id}: observed=${r.current} ceiling=${nextMetrics[r.id]} (${r.detail})`);
@@ -418,7 +345,6 @@ function main(argv) {
 		return 0;
 	}
 
-	// check mode
 	const violations = results.filter((r) => !r.ok);
 	if (parsedArgs.json) {
 		console.log(
@@ -441,14 +367,6 @@ function main(argv) {
 	return violations.length > 0 ? 1 : 0;
 }
 
-const isEntrypoint = (() => {
-	try {
-		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-	} catch {
-		return false;
-	}
-})();
-
-if (isEntrypoint) {
+if (isEntrypointModule(import.meta.url)) {
 	process.exitCode = main(process.argv.slice(2));
 }

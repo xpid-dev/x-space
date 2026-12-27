@@ -4347,5 +4347,133 @@ await test("boundary-guard flags custom maskedPipeCommands without pipefail and 
 	});
 });
 
+await test("stripJsCommentsOnly preserves strings and regex literals with // while stripping comments", async () => {
+	const { stripJsCommentsOnly } = await import(ARCH_SCRIPT);
+	const source = [
+		'const url = "https://example.com"; // trailing comment',
+		"const re = /foo\\/\\/bar/; /* block comment */",
+		"import { x } from 'pkg/mod';",
+		"// import { ignored } from 'bad/mod';",
+	].join("\n");
+	const stripped = stripJsCommentsOnly(source);
+	assert.match(stripped, /"https:\/\/example\.com"/);
+	assert.match(stripped, /\/foo\\\/\\\/bar\//);
+	assert.match(stripped, /import \{ x \} from 'pkg\/mod';/);
+	assert.doesNotMatch(stripped, /trailing comment/);
+	assert.doesNotMatch(stripped, /block comment/);
+	assert.doesNotMatch(stripped, /ignored/);
+	assert.equal(stripped.split("\n").length, source.split("\n").length);
+});
+
+await test("loadPolicy explicit path and CLI scripts fail closed on unsupported schema_version", async () => {
+	const { loadPolicy } = await import(`${EXTENSIONS_DIR}lib/policy.ts`);
+	await withWorkspace(async (dir) => {
+		const altPolicy = join(dir, "custom-policy.json");
+		writeFileSync(altPolicy, JSON.stringify({ schema_version: 99 }));
+		const loaded = loadPolicy(dir, altPolicy);
+		assert.equal(loaded.kind, "unsupported_version");
+		assert.equal(loaded.policy, undefined);
+		assert.equal(loaded.path, altPolicy);
+
+		for (const [script, args] of [
+			[CHECKER_SCRIPT, [dir, "--policy", altPolicy]],
+			[ARCH_SCRIPT, [dir, "--policy", altPolicy]],
+			[RATCHET_SCRIPT, ["check", dir, "--policy", altPolicy]],
+			[RUNTIME_PROBE_SCRIPT, [dir, "--policy", altPolicy]],
+		]) {
+			const res = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+			assert.equal(res.status, 2, `${script} must exit 2 on unsupported schema_version, got ${res.status}`);
+		}
+	});
+});
+
+await test("consolidate-blockers.mjs brief and carry share consistent counts, occludedControls, flows, and clear on zero", async () => {
+	const consolidateScript = join(SCRIPTS_DIR, "consolidate-blockers.mjs");
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, ".harness/qa-probe"), { recursive: true });
+		writeFileSync(
+			join(dir, ".harness/review.json"),
+			JSON.stringify({
+				verdict: "changes_requested",
+				findings: [
+					{ id: "REV-1", severity: "blocking", category: "correctness", location: "src/a.ts:10", description: "bug", evidence: "proof" },
+					{ id: "REV-2", severity: "suggestion", category: "architecture", location: "src/b.ts:1", description: "nit", evidence: "style" },
+				],
+			}),
+		);
+		writeFileSync(
+			join(dir, ".harness/qa-report.json"),
+			JSON.stringify({
+				verdict: "fail",
+				defects: [
+					{ id: "QA-1", severity: "blocking", viewport: "mobile", symptom: "overlap", steps_to_reproduce: ["open", "tap"], expected: "clear", observed: "clipped", evidence: "shot.png" },
+				],
+			}),
+		);
+		writeFileSync(
+			join(dir, ".harness/qa-probe/report.json"),
+			JSON.stringify({
+				accessibilityMode: "blocking",
+				pageErrors: [{ viewport: "desktop", message: "boom" }],
+				consoleErrors: [],
+				viewports: {
+					desktop: {
+						initialAudit: {
+							horizontalOverflow: false,
+							occludedControls: [{ label: "Start", occluder: "canvas#bg", alpha: 0.9 }],
+						},
+						flows: [
+							{
+								name: "active",
+								steps: [
+									{
+										label: "Roll",
+										audit: {
+											horizontalOverflow: true,
+											occludedControls: [{ label: "End", occluder: "div#mask", alpha: 0.8 }],
+											a11yViolations: [{ id: "color-contrast", help: "low contrast" }],
+										},
+									},
+								],
+							},
+						],
+					},
+				},
+			}),
+		);
+
+		const briefRes = spawnSync(process.execPath, [consolidateScript, "brief", dir], { encoding: "utf8" });
+		assert.equal(briefRes.status, 0, briefRes.stderr);
+		const summary = JSON.parse(briefRes.stdout);
+		assert.deepEqual(summary, {
+			blockingReview: 1,
+			blockingQa: 1,
+			probeHard: 5,
+			total: 7,
+			reviewVerdict: "changes_requested",
+			qaVerdict: "fail",
+			inconclusive: false,
+		});
+		const briefText = readFileSync(join(dir, ".harness/remediation-brief.md"), "utf8");
+		assert.match(briefText, /REV-1/);
+		assert.match(briefText, /QA-1/);
+		assert.match(briefText, /visual occlusion \[desktop\] on initial load: "Start"/);
+		assert.match(briefText, /in flow "active" after "Roll"/);
+		assert.match(briefText, /color-contrast/);
+
+		const carryRes = spawnSync(process.execPath, [consolidateScript, "carry", dir, "3", String(summary.total)], { encoding: "utf8" });
+		assert.equal(carryRes.status, 0, carryRes.stderr);
+		const openBlockers = JSON.parse(readFileSync(join(dir, ".harness/open-blockers.json"), "utf8"));
+		assert.equal(openBlockers.milestone, "m3");
+		assert.equal(openBlockers.items.length, 7);
+		assert.ok(openBlockers.items.some((i) => i.id === "VISUAL_OCCLUSION" && i.evidence === 'flow active after "Roll"'));
+		assert.ok(openBlockers.items.some((i) => i.id === "A11Y_color-contrast"));
+
+		const clearRes = spawnSync(process.execPath, [consolidateScript, "carry", dir, "4", "0"], { encoding: "utf8" });
+		assert.equal(clearRes.status, 0, clearRes.stderr);
+		assert.equal(existsSync(join(dir, ".harness/open-blockers.json")), false);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

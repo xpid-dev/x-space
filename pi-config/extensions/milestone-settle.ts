@@ -1,24 +1,3 @@
-/**
- * Milestone settle coordinator — unified completion, handoff, defect ratchet,
- * and blocking-metric enforcement at `agent_before_settle`.
- *
- * Replaces four uncoordinated settle hooks with one ordered pipeline and one
- * shared continuation budget:
- *   Entry (`before_agent_start`):
- *     - Injects prior handoff content (or Session 1 creation requirement) and
- *       any encoded defect-registry checks once per session.
- *   Settle (`agent_before_settle`, `outcome === "completed"` only):
- *     - Phase 0: best-effort cleanup of configured orphan process patterns.
- *     - Phase 1 (instant local invariants): handoff freshness (content hash +
- *       mtime) & non-emptiness, plus clean git working tree. Fails fast before
- *       running expensive gates.
- *     - Phase 2 (defect ratchet): verifies baseline defect entries were not
- *       removed/weakened/corrupted and runs non-duplicate defect checks.
- *     - Phase 3 (heavy gates): runs `completion.gates` in order (stop at first
- *       failure), verifies `completion.evidence` files, and runs blocking
- *       `garden.metrics`.
- *     - Phase 4: single shared bounded-continuation & flag verdict.
- */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -39,7 +18,7 @@ import {
 	loadPolicy,
 } from "./lib/policy.ts";
 import { createSettleEnforcement } from "./lib/settle.ts";
-import { clipTail, runCommand } from "./lib/verification.ts";
+import { clipTail, computeRatchetCeiling, runCommand } from "./lib/verification.ts";
 
 const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
 const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
@@ -66,24 +45,18 @@ interface CompletionConfig {
 	reuseVerifiedTree: boolean;
 	evidence: string[] | undefined;
 	orphanProcessPatterns: string[] | undefined;
-	maxContinuations: number;
 	logPath: string;
-	flagPath: string;
 }
 
 interface HandoffConfig {
 	path: string;
 	maxChars: number;
-	maxContinuations: number;
-	flagPath: string;
 }
 
 interface DefectsConfig {
 	registryPath: string;
 	timeoutSeconds: number;
-	maxContinuations: number;
 	maxInjectEntries: number;
-	flagPath: string;
 }
 
 interface BlockingMetric {
@@ -94,8 +67,6 @@ interface BlockingMetric {
 interface GardenBlockingConfig {
 	metrics: BlockingMetric[];
 	timeoutSeconds: number;
-	maxContinuations: number;
-	flagPath: string;
 }
 
 interface RatchetMetricSummary {
@@ -149,11 +120,6 @@ function normalizeCommandWhitespace(command: string): string {
 	return command.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Match a `bash` command against configured completion gates only when run bare
- * (optionally prefixed with a single `cd <cwd> &&`), rejecting pipes or chained
- * commands whose exit code could differ or be masked.
- */
 function matchBareGateCommand(command: string, cwd: string, gates: string[]): string | undefined {
 	let body = command.trim();
 	if (!body) return undefined;
@@ -167,11 +133,6 @@ function matchBareGateCommand(command: string, cwd: string, gates: string[]): st
 	return gates.find((gate) => normalizeCommandWhitespace(gate) === normalized);
 }
 
-/**
- * Compute a git tree hash representing the current non-ignored workspace files
- * without mutating `.git/index`. Used to skip duplicate gate runs when the
- * agent already ran the identical gate bare against the same workspace state.
- */
 function computeWorkspaceTreeHash(cwd: string): string | undefined {
 	try {
 		const inside = execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
@@ -292,7 +253,10 @@ function parseDefectRegistry(cwd: string, registryPath: string): DefectParseResu
 	return { exists: true, entries, error: undefined };
 }
 
-function readHandoffState(cwd: string, relPath: string): {
+function readHandoffState(
+	cwd: string,
+	relPath: string,
+): {
 	exists: boolean;
 	content: string | undefined;
 	mtimeMs: number;
@@ -309,6 +273,31 @@ function readHandoffState(cwd: string, relPath: string): {
 	} catch {
 		return { exists: true, content: undefined, mtimeMs: 0, sha256: "" };
 	}
+}
+
+function firstSectionNumber(
+	sections: Array<Record<string, unknown> | undefined>,
+	key: string,
+	fallback: number,
+): number {
+	for (const section of sections) {
+		if (!section) continue;
+		const val = section[key];
+		if (typeof val === "number" && Number.isFinite(val)) return val;
+	}
+	return fallback;
+}
+
+function firstSectionString(
+	sections: Array<Record<string, unknown> | undefined>,
+	key: string,
+	fallback: string,
+): string {
+	for (const section of sections) {
+		const val = getString(section, key);
+		if (val !== undefined) return val;
+	}
+	return fallback;
 }
 
 export default function (pi: ExtensionAPI) {
@@ -350,22 +339,12 @@ export default function (pi: ExtensionAPI) {
 			cSection && (cGates || cEvidence || typeof cSection.requireCleanTree === "boolean")
 				? {
 						gates: cGates ?? [],
-						timeoutSeconds: getNumber(
-							cSection,
-							"timeoutSeconds",
-							DEFAULT_GATE_TIMEOUT_SECONDS,
-						),
+						timeoutSeconds: getNumber(cSection, "timeoutSeconds", DEFAULT_GATE_TIMEOUT_SECONDS),
 						requireCleanTree: getBoolean(cSection, "requireCleanTree", true),
 						reuseVerifiedTree: getBoolean(cSection, "reuseVerifiedTree", true),
 						evidence: cEvidence,
 						orphanProcessPatterns: getStringArray(cSection, "orphanProcessPatterns"),
-						maxContinuations: getNumber(
-							cSection,
-							"maxContinuations",
-							DEFAULT_MAX_CONTINUATIONS,
-						),
 						logPath: getString(cSection, "logPath") ?? ".harness/completion-gates.log",
-						flagPath: getString(cSection, "flagPath") ?? DEFAULT_FLAG_PATH,
 					}
 				: undefined;
 
@@ -375,12 +354,6 @@ export default function (pi: ExtensionAPI) {
 			? {
 					path: hPath,
 					maxChars: getNumber(hSection, "maxChars", DEFAULT_MAX_HANDOFF_CHARS),
-					maxContinuations: getNumber(
-						hSection,
-						"maxContinuations",
-						DEFAULT_MAX_CONTINUATIONS,
-					),
-					flagPath: getString(hSection, "flagPath") ?? DEFAULT_FLAG_PATH,
 				}
 			: undefined;
 
@@ -389,22 +362,8 @@ export default function (pi: ExtensionAPI) {
 		const defects: DefectsConfig | undefined = dRegistry
 			? {
 					registryPath: dRegistry,
-					timeoutSeconds: getNumber(
-						dSection,
-						"timeoutSeconds",
-						DEFAULT_DEFECT_TIMEOUT_SECONDS,
-					),
-					maxContinuations: getNumber(
-						dSection,
-						"maxContinuations",
-						DEFAULT_MAX_CONTINUATIONS,
-					),
-					maxInjectEntries: getNumber(
-						dSection,
-						"maxInjectEntries",
-						DEFAULT_MAX_INJECT_ENTRIES,
-					),
-					flagPath: getString(dSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+					timeoutSeconds: getNumber(dSection, "timeoutSeconds", DEFAULT_DEFECT_TIMEOUT_SECONDS),
+					maxInjectEntries: getNumber(dSection, "maxInjectEntries", DEFAULT_MAX_INJECT_ENTRIES),
 				}
 			: undefined;
 
@@ -425,17 +384,7 @@ export default function (pi: ExtensionAPI) {
 			blockingMetrics.length > 0
 				? {
 						metrics: blockingMetrics,
-						timeoutSeconds: getNumber(
-							gSection,
-							"timeoutSeconds",
-							DEFAULT_GARDEN_TIMEOUT_SECONDS,
-						),
-						maxContinuations: getNumber(
-							gSection,
-							"maxContinuations",
-							DEFAULT_MAX_CONTINUATIONS,
-						),
-						flagPath: getString(gSection, "flagPath") ?? DEFAULT_FLAG_PATH,
+						timeoutSeconds: getNumber(gSection, "timeoutSeconds", DEFAULT_GARDEN_TIMEOUT_SECONDS),
 					}
 				: undefined;
 
@@ -472,8 +421,7 @@ export default function (pi: ExtensionAPI) {
 		const ratchet: RatchetConfig | undefined =
 			ratchetMetrics.length > 0
 				? {
-						baselinePath:
-							getString(rSection, "baselinePath") ?? ".harness/ratchet-baseline.json",
+						baselinePath: getString(rSection, "baselinePath") ?? ".harness/ratchet-baseline.json",
 						metrics: ratchetMetrics,
 					}
 				: undefined;
@@ -483,24 +431,24 @@ export default function (pi: ExtensionAPI) {
 			return undefined;
 		}
 
+		const activeSections = [
+			completion ? cSection : undefined,
+			handoff ? hSection : undefined,
+			defects ? dSection : undefined,
+			garden ? gSection : undefined,
+		];
 		cached = {
 			completion,
 			handoff,
 			defects,
 			garden,
 			ratchet,
-			maxContinuations:
-				completion?.maxContinuations ??
-				handoff?.maxContinuations ??
-				defects?.maxContinuations ??
-				garden?.maxContinuations ??
+			maxContinuations: firstSectionNumber(
+				activeSections,
+				"maxContinuations",
 				DEFAULT_MAX_CONTINUATIONS,
-			flagPath:
-				completion?.flagPath ??
-				handoff?.flagPath ??
-				defects?.flagPath ??
-				garden?.flagPath ??
-				DEFAULT_FLAG_PATH,
+			),
+			flagPath: firstSectionString(activeSections, "flagPath", DEFAULT_FLAG_PATH),
 		};
 		return cached;
 	}
@@ -640,30 +588,9 @@ export default function (pi: ExtensionAPI) {
 			}
 			const ceilingLines: string[] = [];
 			for (const m of config.ratchet.metrics) {
-				const base = baselineMetrics[m.id];
-				let ceiling: number | undefined;
-				if (m.direction === "lte") {
-					if (base !== undefined) {
-						ceiling = m.softFloor !== undefined ? Math.max(base, m.softFloor) : base;
-					} else if (m.initialMax !== undefined) {
-						ceiling =
-							m.softFloor !== undefined ? Math.max(m.initialMax, m.softFloor) : m.initialMax;
-					}
-					if (m.hardMax !== undefined) {
-						ceiling = ceiling === undefined ? m.hardMax : Math.min(ceiling, m.hardMax);
-					}
-					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} <= ${ceiling}`);
-				} else {
-					if (base !== undefined) {
-						ceiling = m.softFloor !== undefined ? Math.min(base, m.softFloor) : base;
-					} else if (m.initialMax !== undefined) {
-						ceiling =
-							m.softFloor !== undefined ? Math.min(m.initialMax, m.softFloor) : m.initialMax;
-					}
-					if (m.hardMin !== undefined) {
-						ceiling = ceiling === undefined ? m.hardMin : Math.max(ceiling, m.hardMin);
-					}
-					if (ceiling !== undefined) ceilingLines.push(`- ${m.id} >= ${ceiling}`);
+				const ceiling = computeRatchetCeiling(m, baselineMetrics[m.id]);
+				if (ceiling !== undefined) {
+					ceilingLines.push(`- ${m.id} ${m.direction === "gte" ? ">=" : "<="} ${ceiling}`);
 				}
 			}
 			if (ceilingLines.length > 0) {
@@ -696,9 +623,7 @@ export default function (pi: ExtensionAPI) {
 							? `${raw.slice(0, MAX_PRECODE_CHARS)}\n… [clipped at ${MAX_PRECODE_CHARS} characters]`
 							: raw;
 					precodeSections.push(`### ${item.label}\n\n${clipped}`);
-				} catch {
-					// ignore unreadable precode note
-				}
+				} catch {}
 			}
 			if (precodeSections.length > 0) {
 				parts.push(
@@ -708,8 +633,6 @@ export default function (pi: ExtensionAPI) {
 				);
 			}
 
-			// Carried-over unresolved blockers from a previous milestone (skip during
-			// remediation, which reads .harness/remediation-brief.md directly).
 			const isRemediation =
 				process.env.HARNESS_REMEDIATION === "1" ||
 				existsSync(join(ctx.cwd, ".harness/remediation-brief.md"));
@@ -733,9 +656,7 @@ export default function (pi: ExtensionAPI) {
 							`[harness open blockers] ${items.length} unresolved blocking finding(s) carried over from the previous milestone (\`.harness/open-blockers.json\`). Fix these along with this milestone's scope:\n\n${lines.join("\n")}`,
 						);
 					}
-				} catch {
-					// Ignore malformed open-blockers file during entry injection.
-				}
+				} catch {}
 			}
 		}
 
@@ -770,7 +691,6 @@ export default function (pi: ExtensionAPI) {
 			return undefined;
 		}
 
-		// Phase 0: best-effort cleanup of explicit orphan process patterns.
 		if (config.completion?.orphanProcessPatterns) {
 			for (const pattern of config.completion.orphanProcessPatterns) {
 				const trimmed = pattern.trim();
@@ -782,16 +702,13 @@ export default function (pi: ExtensionAPI) {
 						cwd: ctx.cwd,
 						signal: ctx.signal,
 					});
-				} catch {
-					// pkill missing or no matching process: safe to ignore.
-				}
+				} catch {}
 			}
 		}
 
 		const violations: string[] = [];
 		const extra: string[] = [];
 
-		// Phase 1: Instant local invariants (fail-fast before running heavy gates).
 		if (config.handoff) {
 			const state = readHandoffState(ctx.cwd, config.handoff.path);
 			if (!state.exists) {
@@ -834,9 +751,7 @@ export default function (pi: ExtensionAPI) {
 						);
 					}
 				}
-			} catch {
-				// Not a git repository or git unavailable.
-			}
+			} catch {}
 		}
 
 		if (violations.length > 0) {
@@ -845,7 +760,6 @@ export default function (pi: ExtensionAPI) {
 			return { entries: [...event.entries, ...result.entries], continue: result.continue };
 		}
 
-		// Phase 2: Defect registry ratchet & non-duplicate permanent checks.
 		if (config.defects) {
 			const parsed = parseDefectRegistry(ctx.cwd, config.defects.registryPath);
 			if (!parsed.exists && defectsBaseline.length > 0) {
@@ -903,7 +817,6 @@ export default function (pi: ExtensionAPI) {
 			return { entries: [...event.entries, ...result.entries], continue: result.continue };
 		}
 
-		// Phase 3: Heavy completion gates, evidence files, & blocking garden metrics.
 		if (config.completion) {
 			const logParts: string[] = [];
 			const currentTree =
@@ -937,9 +850,7 @@ export default function (pi: ExtensionAPI) {
 					break;
 				}
 				if (run.timedOut) {
-					violations.push(
-						`gate \`${gate}\` timed out after ${config.completion.timeoutSeconds}s`,
-					);
+					violations.push(`gate \`${gate}\` timed out after ${config.completion.timeoutSeconds}s`);
 					break;
 				}
 				if (run.exitCode !== 0) {
@@ -996,7 +907,6 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 
-		// Phase 4: Single shared settle verdict.
 		const result = getEnforcement(config).check(ctx.cwd, violations, extra);
 		if (!result) return undefined;
 		return { entries: [...event.entries, ...result.entries], continue: result.continue };

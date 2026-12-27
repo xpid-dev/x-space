@@ -1,23 +1,6 @@
-/**
- * Shared policy loading for the harness extensions.
- *
- * The harness ships generic mechanisms; every project-specific value (check
- * commands, gate lists, globs, thresholds) arrives through one small policy
- * file the project supplies at its workspace root:
- *
- *     <workspace>/harness-policy.json
- *
- * Contract (docs/HARNESS-POLICY.md):
- *   - The harness reads the policy; it never writes it.
- *   - A missing, unreadable, or invalid policy disables the mechanisms that
- *     need it. The harness never guesses project values and never crashes a
- *     session over configuration.
- *   - Extensions load the policy once per session and cache it, so
- *     mid-session edits to the policy file cannot change enforcement.
- */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export const POLICY_FILENAME = "harness-policy.json";
 export const SUPPORTED_SCHEMA_VERSIONS = new Set([1]);
@@ -25,21 +8,15 @@ export const SUPPORTED_SCHEMA_VERSIONS = new Set([1]);
 export type PolicyLoadKind = "ok" | "absent" | "malformed" | "unsupported_version";
 
 export interface PolicyLoadResult {
-	/** Classification distinguishing optional absence from malformed/unsupported config. */
 	kind: PolicyLoadKind;
-	/** Parsed policy, or undefined when absent, unreadable, invalid, or unsupported. */
 	policy: Record<string, unknown> | undefined;
-	/** SHA-256 hex digest of raw file bytes when readable. */
 	sha256: string | undefined;
-	/** Why the policy is unusable (absent, unreadable, invalid JSON, unsupported version, ...). */
 	error: string | undefined;
-	/** Absolute path consulted. */
 	path: string;
 }
 
-/** Read and parse <cwd>/harness-policy.json. Never throws. */
-export function loadPolicy(cwd: string): PolicyLoadResult {
-	const path = join(cwd, POLICY_FILENAME);
+export function loadPolicy(cwd: string, explicitPath?: string): PolicyLoadResult {
+	const path = explicitPath ? resolve(explicitPath) : join(cwd, POLICY_FILENAME);
 	let raw: string;
 	try {
 		raw = readFileSync(path, "utf8");
@@ -94,7 +71,6 @@ export function loadPolicy(cwd: string): PolicyLoadResult {
 	return { kind: "ok", policy: record, sha256, error: undefined, path };
 }
 
-/** Return a top-level policy section as an object, or undefined. */
 export function getSection(
 	policy: Record<string, unknown>,
 	name: string,

@@ -1,18 +1,9 @@
-/**
- * Shared verification toolkit for the harness extensions: command running,
- * output diffing, glob matching, and check logging.
- *
- * Everything here is project-agnostic. The commands, globs, and limits come
- * from the project-supplied policy file (docs/HARNESS-POLICY.md); this module
- * only knows how to run a command, compare two line-oriented outputs, and
- * match paths against globs. It deliberately imports nothing at runtime from
- * the Pi package so the mechanisms stay testable with plain Node.
- */
-import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-/** Directories ignored when scanning JS/TS/Node/Bun workspaces. */
 export const DEFAULT_IGNORE_DIRS = new Set([
 	"node_modules",
 	".git",
@@ -28,29 +19,20 @@ export const DEFAULT_IGNORE_DIRS = new Set([
 	"test-results",
 ]);
 
-/** Combined stdout+stderr of one command run, plus how it ended. */
 export interface CommandRun {
 	command: string;
 	cwd: string;
 	exitCode: number;
 	output: string;
 	durationMs: number;
-	/** True when the runner killed the command for exceeding its timeout. */
 	timedOut: boolean;
-	/** True when output exceeded maxBuffer and the runner terminated the command. */
 	truncated: boolean;
-	/** Spawn-level failure (binary missing, etc.), distinct from a nonzero exit. */
 	error: string | undefined;
 }
 
-/** Cap captured output so a chatty command cannot exhaust extension memory. */
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+const SHA40_RE = /^[0-9a-f]{40}$/;
 
-/**
- * Run a project-supplied command through `bash -lc` and capture its combined
- * output. A nonzero exit is a normal result for check commands (that is how
- * they report findings); only spawn failures and timeouts set `error`/`timedOut`.
- */
 export async function runCommand(
 	pi: Pick<ExtensionAPI, "exec">,
 	cwd: string,
@@ -95,16 +77,13 @@ export async function runCommand(
 	}
 }
 
-// Strip ANSI CSI and OSC escape sequences so terminal colors don't poison line diffs.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional ANSI escape matching
 const ANSI_ESCAPE_RE = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
 
-/** Remove ANSI CSI/OSC escape sequences from command output. */
 export function stripAnsi(text: string): string {
 	return text.replace(ANSI_ESCAPE_RE, "");
 }
 
-/** Split command output into meaningful lines (ANSI-stripped, trimmed, non-empty). */
 export function normalizeOutputLines(output: string): string[] {
 	return stripAnsi(output)
 		.split("\n")
@@ -120,23 +99,15 @@ const DIAGNOSTIC_NOISE_PATTERNS: RegExp[] = [
 	/^(?:Loading svelte-check|Getting Svelte diagnostics)/i,
 ];
 
-/** Filter volatile summary and timing lines from JS/TS diagnostic output. */
 export function filterDiagnosticNoise(lines: string[]): string[] {
 	return lines.filter((line) => !DIAGNOSTIC_NOISE_PATTERNS.some((re) => re.test(line)));
 }
 
 export interface OutputDiff {
-	/** Lines present now that were not in the baseline, in current order. */
 	added: string[];
-	/** Lines the baseline had that are no longer present. */
 	removed: string[];
 }
 
-/**
- * Multiset line diff: how many times each line matters, not where it sits.
- * Check-output lines are matched by content, so reordered or shifted output
- * (common when one error is fixed and the next surfaces) diffs cleanly.
- */
 export function diffOutputLines(baseline: string[], current: string[]): OutputDiff {
 	const remaining = new Map<string, number>();
 	for (const line of baseline) remaining.set(line, (remaining.get(line) ?? 0) + 1);
@@ -155,18 +126,12 @@ export function diffOutputLines(baseline: string[], current: string[]): OutputDi
 
 const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
-function escapeChar(char: string): string {
-	return char.replace(REGEXP_SPECIAL, "\\$&");
+export function escapeRegExp(source: string): string {
+	return source.replace(REGEXP_SPECIAL, "\\$&");
 }
 
 const globCache = new Map<string, RegExp>();
 
-/**
- * Minimal dependency-free glob matcher for policy patterns. Supports `**`
- * (any depth), `*` (within one path segment), `?` (one character), and
- * `{a,b}` alternatives. Patterns are anchored and matched against
- * workspace-relative POSIX paths.
- */
 export function globToRegExp(glob: string): RegExp {
 	const cached = globCache.get(glob);
 	if (cached) return cached;
@@ -200,13 +165,13 @@ export function globToRegExp(glob: string): RegExp {
 				const alternatives = pattern
 					.slice(i + 1, end)
 					.split(",")
-					.map((alt) => escapeChar(alt))
+					.map((alt) => escapeRegExp(alt))
 					.join("|");
 				out += `(?:${alternatives})`;
 				i = end + 1;
 			}
 		} else {
-			out += escapeChar(char);
+			out += escapeRegExp(char);
 			i += 1;
 		}
 	}
@@ -215,7 +180,6 @@ export function globToRegExp(glob: string): RegExp {
 	return regexp;
 }
 
-/** Convert a tool path to a workspace-relative POSIX path for glob matching. */
 export function toRelativePosix(filePath: string, cwd: string): string {
 	const normalized = filePath.replace(/\\/g, "/");
 	const abs = resolve(cwd, normalized);
@@ -228,17 +192,18 @@ export function matchesAnyGlob(relativePosixPath: string, globs: string[]): bool
 	return globs.some((glob) => globToRegExp(glob).test(relativePosixPath));
 }
 
-/**
- * Snapshot mtimeMs and size for all files matching `globs`, pruning
- * `ignoreDirs` before descending. Used to detect out-of-band source edits.
- */
-export function snapshotMatchingFiles(
-	root: string,
-	globs: string[],
-	ignoreDirs: ReadonlySet<string> = DEFAULT_IGNORE_DIRS,
-): Map<string, string> {
-	const snapshot = new Map<string, string>();
-	if (globs.length === 0) return snapshot;
+export interface WalkWorkspaceOptions {
+	include?: string[];
+	exclude?: string[];
+	ignoreDirs?: ReadonlySet<string>;
+	sort?: boolean;
+}
+
+export function walkWorkspaceFiles(root: string, options: WalkWorkspaceOptions = {}): string[] {
+	const include = options.include;
+	const exclude = options.exclude;
+	const ignoreDirs = options.ignoreDirs ?? DEFAULT_IGNORE_DIRS;
+	const files: string[] = [];
 	const walk = (dir: string): void => {
 		let entries;
 		try {
@@ -250,26 +215,479 @@ export function snapshotMatchingFiles(
 			if (entry.isDirectory()) {
 				if (!ignoreDirs.has(entry.name)) walk(join(dir, entry.name));
 			} else if (entry.isFile()) {
-				const full = join(dir, entry.name);
-				const rel = toRelativePosix(full, root);
-				if (!matchesAnyGlob(rel, globs)) continue;
-				try {
-					const st = statSync(full);
-					snapshot.set(rel, `${st.mtimeMs}:${st.size}`);
-				} catch {
-					// File disappeared mid-walk; ignore.
-				}
+				const rel = toRelativePosix(join(dir, entry.name), root);
+				if (include && include.length > 0 && !matchesAnyGlob(rel, include)) continue;
+				if (exclude && exclude.length > 0 && matchesAnyGlob(rel, exclude)) continue;
+				files.push(rel);
 			}
 		}
 	};
 	walk(root);
+	if (options.sort !== false) files.sort();
+	return files;
+}
+
+export function snapshotMatchingFiles(
+	root: string,
+	globs: string[],
+	ignoreDirs: ReadonlySet<string> = DEFAULT_IGNORE_DIRS,
+): Map<string, string> {
+	const snapshot = new Map<string, string>();
+	if (globs.length === 0) return snapshot;
+	for (const rel of walkWorkspaceFiles(root, { include: globs, ignoreDirs, sort: false })) {
+		try {
+			const st = statSync(join(root, rel));
+			snapshot.set(rel, `${st.mtimeMs}:${st.size}`);
+		} catch {}
+	}
 	return snapshot;
 }
 
-/**
- * Best-effort full-output log for the agent and post-hoc analysis. Returns
- * the path written, or undefined when logging failed (never fatal).
- */
+export function diffSnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
+	const changed: string[] = [];
+	for (const [path, sig] of after) {
+		if (before.get(path) !== sig) changed.push(path);
+	}
+	return changed.sort();
+}
+
+export function readGitHeadSha(cwd: string): string | undefined {
+	try {
+		const out = execFileSync("git", ["rev-parse", "HEAD"], {
+			cwd,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		return SHA40_RE.test(out) ? out : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+export function extractResultText(content: unknown): string {
+	if (!Array.isArray(content)) return "";
+	return content
+		.filter(
+			(part): part is { type: string; text: string } =>
+				part !== null &&
+				typeof part === "object" &&
+				(part as Record<string, unknown>).type === "text" &&
+				typeof (part as Record<string, unknown>).text === "string",
+		)
+		.map((part) => part.text)
+		.join("\n");
+}
+
+export function appendToolResultText<TContent, TStructured = unknown>(
+	event: { content: readonly TContent[]; structuredContent?: TStructured },
+	text: string,
+): {
+	content: Array<TContent | { type: "text"; text: string }>;
+	structuredContent?: TStructured;
+} {
+	const content: Array<TContent | { type: "text"; text: string }> = [
+		...event.content,
+		{ type: "text" as const, text: `\n${text}` },
+	];
+	return event.structuredContent !== undefined
+		? { content, structuredContent: event.structuredContent }
+		: { content };
+}
+
+export function killProcessGroup(pid: number | undefined, signal: NodeJS.Signals): void {
+	if (!pid || pid <= 0) return;
+	try {
+		process.kill(-pid, signal);
+	} catch {
+		try {
+			process.kill(pid, signal);
+		} catch {}
+	}
+}
+
+export interface RatchetBounds {
+	direction?: string;
+	initialMax?: number;
+	softFloor?: number;
+	hardMax?: number;
+	hardMin?: number;
+}
+
+export function computeRatchetCeiling(
+	metric: RatchetBounds,
+	baselineValue?: number,
+): number | undefined {
+	const base =
+		typeof baselineValue === "number" && Number.isFinite(baselineValue)
+			? baselineValue
+			: undefined;
+	const initial =
+		typeof metric.initialMax === "number" && Number.isFinite(metric.initialMax)
+			? metric.initialMax
+			: undefined;
+	const softFloor =
+		typeof metric.softFloor === "number" && Number.isFinite(metric.softFloor)
+			? metric.softFloor
+			: undefined;
+	const hardMax =
+		typeof metric.hardMax === "number" && Number.isFinite(metric.hardMax)
+			? metric.hardMax
+			: undefined;
+	const hardMin =
+		typeof metric.hardMin === "number" && Number.isFinite(metric.hardMin)
+			? metric.hardMin
+			: undefined;
+	const seed = base ?? initial;
+	const isGte = metric.direction === "gte";
+	const pick = isGte ? Math.min : Math.max;
+	let allowed = seed !== undefined && softFloor !== undefined ? pick(seed, softFloor) : seed;
+	if (isGte && hardMin !== undefined) {
+		allowed = allowed === undefined ? hardMin : Math.max(allowed, hardMin);
+	} else if (!isGte && hardMax !== undefined) {
+		allowed = allowed === undefined ? hardMax : Math.min(allowed, hardMax);
+	}
+	return allowed;
+}
+
+export function isEntrypointModule(metaUrl: string): boolean {
+	try {
+		return realpathSync(process.argv[1]) === fileURLToPath(metaUrl);
+	} catch {
+		return false;
+	}
+}
+
+const REGEX_PREV_KEYWORDS = new Set([
+	"return",
+	"typeof",
+	"void",
+	"delete",
+	"throw",
+	"case",
+	"await",
+	"yield",
+	"in",
+	"of",
+	"else",
+	"new",
+]);
+
+const REGEX_PREV_CHARS = new Set([
+	"",
+	"(",
+	"[",
+	"{",
+	",",
+	";",
+	":",
+	"=",
+	"!",
+	"?",
+	"&",
+	"|",
+	"^",
+	"~",
+	"+",
+	"-",
+	"*",
+	"%",
+	"<",
+	">",
+]);
+
+export interface StripJsLexicalOptions {
+	keepStrings?: boolean;
+	ignoreDirective?: string;
+}
+
+export interface StripJsLexicalResult {
+	code: string;
+	codeLines: string[];
+	ignoredLines: Set<number>;
+}
+
+export function stripJsLexical(
+	source: string,
+	options: StripJsLexicalOptions = {},
+): StripJsLexicalResult {
+	const keepStrings = options.keepStrings === true;
+	const ignoreDirective = options.ignoreDirective;
+	const out: string[] = [];
+	const ignoredLines = new Set<number>();
+	let line = 1;
+	let hasCodeOnLine = false;
+	let pendingIgnoreNext = false;
+	let prevNonSpaceChar = "";
+	let lastIdent = "";
+
+	const templateStack: Array<{ braceDepth: number }> = [];
+	let mode: "code" | "string" | "template" | "line_comment" | "block_comment" | "regex" = "code";
+	let stringQuote = "";
+	let regexInClass = false;
+	let commentBuf = "";
+	let commentStartLine = 1;
+	let commentInline = false;
+
+	const pushCodeChar = (ch: string) => {
+		out.push(ch);
+		if (ch === "\n") {
+			line += 1;
+			hasCodeOnLine = false;
+		} else if (ch !== " " && ch !== "\t" && ch !== "\r") {
+			hasCodeOnLine = true;
+			if (pendingIgnoreNext) {
+				ignoredLines.add(line);
+				pendingIgnoreNext = false;
+			}
+		}
+	};
+
+	const pushKeptChar = (ch: string) => {
+		out.push(ch);
+		if (ch === "\n") {
+			line += 1;
+			hasCodeOnLine = false;
+		} else if (ch !== " " && ch !== "\t" && ch !== "\r") {
+			hasCodeOnLine = true;
+		}
+	};
+
+	const pushBlankChar = (ch: string) => {
+		if (ch === "\n") {
+			out.push("\n");
+			line += 1;
+			hasCodeOnLine = false;
+		} else {
+			out.push(" ");
+		}
+	};
+
+	const pushLiteralChar = (ch: string) => {
+		if (keepStrings) pushKeptChar(ch);
+		else pushBlankChar(ch);
+	};
+
+	const recordDirective = () => {
+		if (ignoreDirective && commentBuf.includes(ignoreDirective)) {
+			if (commentInline) ignoredLines.add(commentStartLine);
+			else pendingIgnoreNext = true;
+		}
+		commentBuf = "";
+	};
+
+	const canStartRegex = () =>
+		REGEX_PREV_CHARS.has(prevNonSpaceChar) ||
+		(lastIdent !== "" && REGEX_PREV_KEYWORDS.has(lastIdent));
+
+	let i = 0;
+	while (i < source.length) {
+		const ch = source[i];
+		const next = source[i + 1];
+
+		if (mode === "line_comment") {
+			if (ch === "\n") {
+				recordDirective();
+				mode = "code";
+			} else {
+				commentBuf += ch;
+			}
+			pushBlankChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (mode === "block_comment") {
+			if (ch === "*" && next === "/") {
+				recordDirective();
+				mode = "code";
+				pushBlankChar(" ");
+				pushBlankChar(" ");
+				i += 2;
+				continue;
+			}
+			commentBuf += ch;
+			pushBlankChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (mode === "string") {
+			if (ch === "\\") {
+				pushLiteralChar(ch);
+				if (i + 1 < source.length) {
+					pushLiteralChar(source[i + 1]);
+					i += 2;
+				} else {
+					i += 1;
+				}
+				continue;
+			}
+			if (ch === stringQuote) {
+				out.push(ch);
+				mode = "code";
+				prevNonSpaceChar = ch;
+				lastIdent = "";
+				i += 1;
+				continue;
+			}
+			pushLiteralChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (mode === "regex") {
+			if (ch === "\\") {
+				pushLiteralChar(ch);
+				if (i + 1 < source.length) {
+					pushLiteralChar(source[i + 1]);
+					i += 2;
+				} else {
+					i += 1;
+				}
+				continue;
+			}
+			if (ch === "[") {
+				regexInClass = true;
+				pushLiteralChar(ch);
+				i += 1;
+				continue;
+			}
+			if (ch === "]" && regexInClass) {
+				regexInClass = false;
+				pushLiteralChar(ch);
+				i += 1;
+				continue;
+			}
+			if (ch === "/" && !regexInClass) {
+				out.push("/");
+				mode = "code";
+				prevNonSpaceChar = "/";
+				lastIdent = "";
+				i += 1;
+				continue;
+			}
+			if (ch === "\n") {
+				mode = "code";
+				pushBlankChar(ch);
+				i += 1;
+				continue;
+			}
+			pushLiteralChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (mode === "template") {
+			if (ch === "\\") {
+				pushLiteralChar(ch);
+				if (i + 1 < source.length) {
+					pushLiteralChar(source[i + 1]);
+					i += 2;
+				} else {
+					i += 1;
+				}
+				continue;
+			}
+			if (ch === "$" && next === "{") {
+				out.push("${");
+				hasCodeOnLine = true;
+				templateStack.push({ braceDepth: 1 });
+				mode = "code";
+				prevNonSpaceChar = "{";
+				lastIdent = "";
+				i += 2;
+				continue;
+			}
+			if (ch === "`") {
+				out.push("`");
+				mode = "code";
+				prevNonSpaceChar = "`";
+				lastIdent = "";
+				i += 1;
+				continue;
+			}
+			pushLiteralChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (ch === "/" && next === "/") {
+			commentBuf = "";
+			commentStartLine = line;
+			commentInline = hasCodeOnLine;
+			mode = "line_comment";
+			pushBlankChar(" ");
+			pushBlankChar(" ");
+			i += 2;
+			continue;
+		}
+		if (ch === "/" && next === "*") {
+			commentBuf = "";
+			commentStartLine = line;
+			commentInline = hasCodeOnLine;
+			mode = "block_comment";
+			pushBlankChar(" ");
+			pushBlankChar(" ");
+			i += 2;
+			continue;
+		}
+		if (ch === "'" || ch === '"') {
+			stringQuote = ch;
+			mode = "string";
+			pushCodeChar(ch);
+			i += 1;
+			continue;
+		}
+		if (ch === "`") {
+			mode = "template";
+			pushCodeChar(ch);
+			i += 1;
+			continue;
+		}
+		if (ch === "/" && canStartRegex()) {
+			regexInClass = false;
+			mode = "regex";
+			pushCodeChar(ch);
+			i += 1;
+			continue;
+		}
+
+		if (templateStack.length > 0) {
+			const top = templateStack[templateStack.length - 1];
+			if (ch === "{") {
+				top.braceDepth += 1;
+			} else if (ch === "}") {
+				top.braceDepth -= 1;
+				if (top.braceDepth === 0) {
+					templateStack.pop();
+					out.push("}");
+					hasCodeOnLine = true;
+					mode = "template";
+					i += 1;
+					continue;
+				}
+			}
+		}
+
+		pushCodeChar(ch);
+		if (/[a-zA-Z0-9_$]/.test(ch)) {
+			lastIdent = /[a-zA-Z0-9_$]/.test(prevNonSpaceChar) ? `${lastIdent}${ch}` : ch;
+			prevNonSpaceChar = ch;
+		} else if (ch !== " " && ch !== "\t" && ch !== "\r" && ch !== "\n") {
+			prevNonSpaceChar = ch;
+			lastIdent = "";
+		}
+		i += 1;
+	}
+
+	if (mode === "line_comment" && ignoreDirective && commentBuf.includes(ignoreDirective)) {
+		if (commentInline) ignoredLines.add(commentStartLine);
+	}
+
+	const code = out.join("");
+	return { code, codeLines: code.split("\n"), ignoredLines };
+}
+
 export function writeCheckLog(
 	cwd: string,
 	logPath: string,
@@ -293,15 +711,10 @@ export function writeCheckLog(
 	}
 }
 
-/** Truncate one output line for bounded tool-result appending. */
 export function clipLine(line: string, maxChars: number): string {
 	return line.length > maxChars ? `${line.slice(0, maxChars)}…` : line;
 }
 
-/**
- * Keep the last `maxLines` non-empty lines of command output, each clipped to
- * `maxChars`, with an omission marker — bounded tail for gate/metric logs.
- */
 export function clipTail(output: string, maxLines: number, maxChars: number): string {
 	const lines = output.split("\n").filter((line) => line.trim() !== "");
 	const shown = lines.slice(-maxLines);
@@ -312,31 +725,13 @@ export function clipTail(output: string, maxLines: number, maxChars: number): st
 	return clipped.join("\n");
 }
 
-/**
- * Coalescing + serialization scheduler for harness check runs.
- *
- * The first `schedule` call within the debounce window starts a run; callers
- * that arrive while it is pending join the same result (a burst of edits
- * shares one check run). `enqueue` appends work after everything already
- * scheduled (used for session warm-ups) without coalescing. All runs are
- * serialized, so check commands never overlap.
- *
- * Contract: the functions passed in must not reject — wrap them so a runner
- * bug cannot poison the queue or strand a waiting caller.
- */
 export interface CoalescedScheduler<T> {
 	schedule(fn: () => Promise<T>): Promise<T>;
 	enqueue(fn: () => Promise<T>): Promise<T>;
-	/** Drop a scheduled-but-not-yet-started run. */
 	cancel(): void;
 }
 
 export interface CoalescedSchedulerOptions {
-	/**
-	 * When true and `cancelledValue` is provided, only the last coalesced caller
-	 * in a debounce batch receives the check result; earlier callers in the same
-	 * batch receive `cancelledValue` so parallel edits don't duplicate output.
-	 */
 	deduplicate?: boolean;
 }
 
@@ -356,7 +751,6 @@ export function createCoalescedScheduler<T>(
 
 	function enqueue(fn: () => Promise<T>): Promise<T> {
 		const result = queue.then(fn);
-		// Keep the queue alive even if a contract-violating fn rejects.
 		queue = result.then(
 			() => undefined,
 			() => undefined,

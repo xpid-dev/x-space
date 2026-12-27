@@ -1,15 +1,6 @@
-/**
- * Bash guard — enforce default and maximum per-command timeouts on `bash` calls.
- *
- * Generic mechanism for Node/Bun/TS/JS projects, configured by the optional
- * `shell` section of `harness-policy.json` (docs/HARNESS-POLICY.md).
- *
- * Active by default even when `harness-policy.json` or `shell` is absent so
- * read-only roles and non-policy repositories still get hang protection
- * (disable explicitly with `"shell": { "enabled": false }`).
- */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getBoolean, getNumber, getSection, loadPolicy } from "./lib/policy.ts";
+import { appendToolResultText, extractResultText } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 600;
 const DEFAULT_MAX_TIMEOUT_SECONDS = 1200;
@@ -32,20 +23,6 @@ function defaultConfig(): ShellConfig {
 		defaultTimeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
 		maxTimeoutSeconds: DEFAULT_MAX_TIMEOUT_SECONDS,
 	};
-}
-
-function extractResultText(content: unknown): string {
-	if (!Array.isArray(content)) return "";
-	return content
-		.filter(
-			(part): part is { type: string; text: string } =>
-				part !== null &&
-				typeof part === "object" &&
-				(part as Record<string, unknown>).type === "text" &&
-				typeof (part as Record<string, unknown>).text === "string",
-		)
-		.map((part) => part.text)
-		.join("\n");
 }
 
 export default function (pi: ExtensionAPI) {
@@ -97,9 +74,6 @@ export default function (pi: ExtensionAPI) {
 		const text = extractResultText(event.content);
 		if (!TIMEOUT_ERROR_RE.test(text)) return undefined;
 
-		const content = [...event.content, { type: "text" as const, text: `\n${TIMEOUT_HINT}` }];
-		return event.structuredContent !== undefined
-			? { content, structuredContent: event.structuredContent }
-			: { content };
+		return appendToolResultText(event, TIMEOUT_HINT);
 	});
 }

@@ -1,21 +1,7 @@
 #!/usr/bin/env node
-/**
- * run-with-watchdog.mjs — run a command with both an activity-based idle
- * timeout and a large hard wall-clock ceiling, killing the entire child
- * process group on expiry.
- *
- * Generic, project-agnostic utility for long-running agent sessions on shared
- * local hardware where steady slow progress (or LLM compaction) must be
- * tolerated while truly stuck/idle runs are cleaned up promptly.
- *
- * Usage:
- *   run-with-watchdog.mjs --hard <secs> --idle <secs> [--poll-ms <ms>] [--watch <path>]... -- <cmd> [args...]
- *
- * Exit code: child's exit code on completion, 124 on idle/hard timeout, 2 on usage error.
- */
 import { spawn } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { statSync } from "node:fs";
+import { isEntrypointModule, killProcessGroup } from "../pi-config/extensions/lib/verification.ts";
 
 const DEFAULT_POLL_MS = 5000;
 const KILL_GRACE_MS = 3000;
@@ -67,15 +53,6 @@ function statSignature(path) {
 	}
 }
 
-function killGroup(pid, signal) {
-	if (!pid) return;
-	try {
-		process.kill(-pid, signal);
-	} catch {
-		// process group already exited
-	}
-}
-
 function main(argv) {
 	const parsed = parseArgs(argv);
 	if (parsed.help) {
@@ -110,15 +87,15 @@ function main(argv) {
 			if (finished || timedOut) return;
 			timedOut = true;
 			console.error(`[watchdog] ${reason}`);
-			killGroup(child.pid, "SIGTERM");
+			killProcessGroup(child.pid, "SIGTERM");
 			killTimer = setTimeout(() => {
-				killGroup(child.pid, "SIGKILL");
+				killProcessGroup(child.pid, "SIGKILL");
 			}, KILL_GRACE_MS);
 			killTimer.unref();
 		};
 
 		const onSignal = (sig) => {
-			killGroup(child.pid, sig);
+			killProcessGroup(child.pid, sig);
 		};
 		process.on("SIGINT", onSignal);
 		process.on("SIGTERM", onSignal);
@@ -142,11 +119,15 @@ function main(argv) {
 			}
 
 			if (parsed.hard > 0 && now - startMs >= parsed.hard * 1000) {
-				terminate(`hard wall-clock ceiling reached after ${Math.round((now - startMs) / 1000)}s (limit ${parsed.hard}s)`);
+				terminate(
+					`hard wall-clock ceiling reached after ${Math.round((now - startMs) / 1000)}s (limit ${parsed.hard}s)`,
+				);
 				return;
 			}
 			if (parsed.idle > 0 && parsed.watches.length > 0 && now - lastActivityMs >= parsed.idle * 1000) {
-				terminate(`idle timeout after ${Math.round((now - lastActivityMs) / 1000)}s with no activity (limit ${parsed.idle}s)`);
+				terminate(
+					`idle timeout after ${Math.round((now - lastActivityMs) / 1000)}s with no activity (limit ${parsed.idle}s)`,
+				);
 			}
 		}, parsed.pollMs);
 		pollTimer.unref();
@@ -174,7 +155,6 @@ function main(argv) {
 					resolveExit(typeof code === "number" ? code : 1);
 				}
 			};
-			// Always terminate surviving grandchildren in the owned detached process group.
 			let groupAlive = false;
 			if (child.pid) {
 				try {
@@ -189,28 +169,20 @@ function main(argv) {
 				return;
 			}
 			if (timedOut) {
-				killGroup(child.pid, "SIGKILL");
+				killProcessGroup(child.pid, "SIGKILL");
 				finish();
 				return;
 			}
-			killGroup(child.pid, "SIGTERM");
+			killProcessGroup(child.pid, "SIGTERM");
 			setTimeout(() => {
-				killGroup(child.pid, "SIGKILL");
+				killProcessGroup(child.pid, "SIGKILL");
 				finish();
 			}, 250);
 		});
 	});
 }
 
-const isEntrypoint = (() => {
-	try {
-		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-	} catch {
-		return false;
-	}
-})();
-
-if (isEntrypoint) {
+if (isEntrypointModule(import.meta.url)) {
 	main(process.argv.slice(2)).then((code) => {
 		process.exitCode = code;
 	});

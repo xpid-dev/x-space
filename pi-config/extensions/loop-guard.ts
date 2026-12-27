@@ -1,11 +1,5 @@
-/**
- * Benchmark loop guard extension.
- *
- * Prevents stalled sessions from burning turns on identical repeats, 2-call
- * oscillations, or repeated blind edit failures on the same file.
- * Applies identically to every evaluated model.
- */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { appendToolResultText, extractResultText } from "./lib/verification.ts";
 
 const BLOCK_THRESHOLD = 5;
 const TERMINATE_THRESHOLD = 8;
@@ -13,20 +7,6 @@ const FAILED_EDIT_NUDGE_THRESHOLD = 3;
 const UNKNOWN_TOOL_NUDGE_THRESHOLD = 3;
 const OSCILLATION_WINDOW = 6;
 const UNKNOWN_TOOL_RE = /\bTool\s+(\S+)\s+not found\b/i;
-
-function extractText(content: unknown): string {
-	if (!Array.isArray(content)) return "";
-	return content
-		.filter(
-			(part): part is { type: string; text: string } =>
-				part !== null &&
-				typeof part === "object" &&
-				(part as Record<string, unknown>).type === "text" &&
-				typeof (part as Record<string, unknown>).text === "string",
-		)
-		.map((part) => part.text)
-		.join("\n");
-}
 
 function stableStringify(value: unknown): string {
 	if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -107,7 +87,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("tool_result", (event) => {
 		if (event.isError === true) {
-			const match = UNKNOWN_TOOL_RE.exec(extractText(event.content));
+			const match = UNKNOWN_TOOL_RE.exec(extractResultText(event.content));
 			if (match) {
 				consecutiveUnknownToolCount += 1;
 				if (consecutiveUnknownToolCount >= UNKNOWN_TOOL_NUDGE_THRESHOLD) {
@@ -116,10 +96,7 @@ export default function (pi: ExtensionAPI) {
 						`[loop guard] ${consecutiveUnknownToolCount} consecutive unknown-tool error(s) ` +
 						`(latest: \`${badName}\`). Call tools by their exact bare name without dotted ` +
 						`prefixes or duplicated names (e.g. read, edit, write, bash, grep, find, ls).`;
-					const content = [...event.content, { type: "text" as const, text: `\n${nudge}` }];
-					return event.structuredContent !== undefined
-						? { content, structuredContent: event.structuredContent }
-						: { content };
+					return appendToolResultText(event, nudge);
 				}
 				return undefined;
 			}
@@ -149,9 +126,6 @@ export default function (pi: ExtensionAPI) {
 		const nudge =
 			`[loop guard] ${count} consecutive failed edit(s) on \`${path}\`. ` +
 			`Re-read the file around the target lines before trying another edit.`;
-		const content = [...event.content, { type: "text" as const, text: `\n${nudge}` }];
-		return event.structuredContent !== undefined
-			? { content, structuredContent: event.structuredContent }
-			: { content };
+		return appendToolResultText(event, nudge);
 	});
 }

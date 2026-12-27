@@ -1,25 +1,11 @@
 #!/usr/bin/env node
-/**
- * probe-runtime-ux.mjs — interactive & spatial runtime UX prober for JS/TS apps.
- *
- * Generic mechanism, project configuration (docs/HARNESS-POLICY.md,
- * `runtimeProbe` section). Boots the built app on an ephemeral localhost port,
- * runs spatial DOM + canvas health audits across configured viewports, drives
- * exploratory multi-step interactions while capturing state-change filmstrips,
- * checks reload resilience, and emits report.json + summary.md.
- *
- * Usage:
- *   probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]
- *
- * Exit code: 0 when probe completed (or disabled), 1 on fatal probe error (or
- * hard failures when --fail-on-hard is set), 2 on usage/policy error.
- */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadPolicy } from "../pi-config/extensions/lib/policy.ts";
+import { isEntrypointModule, killProcessGroup } from "../pi-config/extensions/lib/verification.ts";
 
 const DEFAULT_VIEWPORTS = [
 	{ name: "desktop", width: 1440, height: 900, touch: false },
@@ -62,25 +48,31 @@ async function waitForServer(url, timeoutMs = READY_TIMEOUT_MS) {
 		try {
 			const res = await fetch(url);
 			if (res.ok) return true;
-		} catch {
-			// retry
-		}
+		} catch {}
 		await new Promise((r) => setTimeout(r, 200));
 	}
 	return false;
 }
 
-function killProcessGroup(pid) {
-	if (!pid) return;
+function isProcessGroupAlive(pid) {
+	if (!pid || pid <= 0) return false;
 	try {
-		process.kill(-pid, "SIGTERM");
+		process.kill(-pid, 0);
+		return true;
 	} catch {
-		// already exited
+		return false;
 	}
-	try {
-		process.kill(-pid, "SIGKILL");
-	} catch {
-		// already exited
+}
+
+async function stopServerProcessGroup(pid, graceMs = 250) {
+	if (!pid || pid <= 0) return;
+	killProcessGroup(pid, "SIGTERM");
+	const deadline = Date.now() + graceMs;
+	while (Date.now() < deadline && isProcessGroupAlive(pid)) {
+		await new Promise((r) => setTimeout(r, 25));
+	}
+	if (isProcessGroupAlive(pid)) {
+		killProcessGroup(pid, "SIGKILL");
 	}
 }
 
@@ -112,9 +104,7 @@ function loadAxeSource(workspace) {
 	for (const candidate of candidates) {
 		try {
 			return readFileSync(candidate, "utf8");
-		} catch {
-			// try next
-		}
+		} catch {}
 	}
 	return null;
 }
@@ -172,10 +162,6 @@ async function runAxeAudit(page, axeSource, impactLevels) {
 	}
 }
 
-/**
- * Pure summary aggregator over raw probe data. Separates hard runtime/layout
- * failures from advisory UX warnings so callers and QA roles can triage cleanly.
- */
 export function summarizeProbeReport(report) {
 	const pageErrors = Array.isArray(report.pageErrors) ? report.pageErrors.length : 0;
 	const consoleErrors = Array.isArray(report.consoleErrors) ? report.consoleErrors.length : 0;
@@ -332,9 +318,6 @@ export function summarizeProbeReport(report) {
 	};
 }
 
-/**
- * Format a compact (<120 lines) Markdown report for QA agents and operators.
- */
 export function formatProbeSummaryMd(report) {
 	const summary = report.summary ?? summarizeProbeReport(report);
 	const c = summary.counts;
@@ -889,8 +872,6 @@ async function pickNextControl(page, clickedSignatures) {
 			}
 			const r = el.getBoundingClientRect();
 			if (r.width <= 1 || r.height <= 1) continue;
-			// Skip already-active toggles/radios/tabs so exploratory clicks do not
-			// burn step budget or emit false-positive deadControl advisories.
 			const dataState = el.getAttribute("data-state") ?? "";
 			if (
 				el.getAttribute("aria-pressed") === "true" ||
@@ -993,47 +974,38 @@ async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, fi
 					}
 				}
 			} else if (step.clickText) {
-				const found = await page.evaluate(
-					({ pattern, exclude, includeToggles }) => {
-						const re = new RegExp(pattern, "i");
-						const exRe = exclude ? new RegExp(exclude, "i") : null;
-						const toggleRoles = new Set(["switch", "checkbox", "radio", "tab"]);
-						const els = Array.from(document.querySelectorAll('button, [role="button"], a[href]'));
-						for (let idx = 0; idx < els.length; idx += 1) {
-							const el = els[idx];
-							if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
-							const st = window.getComputedStyle(el);
-							if (st.display === "none" || st.visibility === "hidden" || Number.parseFloat(st.opacity) === 0) {
-								continue;
-							}
-							const r = el.getBoundingClientRect();
-							if (r.width <= 1 || r.height <= 1) continue;
-							if (!includeToggles) {
-								const role = (el.getAttribute("role") || "").trim().toLowerCase();
-								if (
-									toggleRoles.has(role) ||
-									el.hasAttribute("aria-pressed") ||
-									el.hasAttribute("aria-checked") ||
-									el.hasAttribute("aria-selected") ||
-									el.querySelector('[role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"]') !== null
-								) {
-									continue;
-								}
-							}
-							const text = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
-								.trim()
-								.replace(/\s+/g, " ");
-							if (exRe && exRe.test(text)) continue;
-							if (re.test(text)) return { index: idx, label: text.slice(0, 60) };
+				const candidates = await page.evaluate(() => {
+					const toggleRoles = new Set(["switch", "checkbox", "radio", "tab"]);
+					const els = Array.from(document.querySelectorAll('button, [role="button"], a[href]'));
+					const out = [];
+					for (let idx = 0; idx < els.length; idx += 1) {
+						const el = els[idx];
+						if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+						const st = window.getComputedStyle(el);
+						if (st.display === "none" || st.visibility === "hidden" || Number.parseFloat(st.opacity) === 0) {
+							continue;
 						}
-						return null;
-					},
-					{
-						pattern: step.clickText,
-						exclude: step.excludeText,
-						includeToggles: Boolean(step.includeToggles),
-					},
-				);
+						const r = el.getBoundingClientRect();
+						if (r.width <= 1 || r.height <= 1) continue;
+						const role = (el.getAttribute("role") || "").trim().toLowerCase();
+						const isToggle =
+							toggleRoles.has(role) ||
+							el.hasAttribute("aria-pressed") ||
+							el.hasAttribute("aria-checked") ||
+							el.hasAttribute("aria-selected") ||
+							el.querySelector('[role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"]') !== null;
+						const label = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
+							.trim()
+							.replace(/\s+/g, " ");
+						out.push({ index: idx, label, isToggle });
+					}
+					return out;
+				});
+				const found = matchFlowClickCandidate(candidates, {
+					pattern: step.clickText,
+					exclude: step.excludeText,
+					includeToggles: Boolean(step.includeToggles),
+				});
 				if (found) {
 					matched = true;
 					label = found.label;
@@ -1152,35 +1124,17 @@ async function main(argv) {
 	}
 
 	const workspace = resolve(parsedArgs.workspaceArg);
-	const policyPath = parsedArgs.policyArg
-		? resolve(parsedArgs.policyArg)
-		: join(workspace, "harness-policy.json");
-
-	let policyRaw;
-	try {
-		policyRaw = readFileSync(policyPath, "utf8");
-	} catch (err) {
-		if (err.code === "ENOENT" && !parsedArgs.policyArg) {
-			console.log(`probe-runtime-ux: no policy at ${policyPath} — disabled.`);
+	const loaded = loadPolicy(workspace, parsedArgs.policyArg);
+	if (!loaded.policy) {
+		if (loaded.kind === "absent" && !parsedArgs.policyArg) {
+			console.log(`probe-runtime-ux: no policy at ${loaded.path} — disabled.`);
 			return 0;
 		}
-		console.error(`error: cannot read policy ${policyPath}: ${err.message}`);
+		console.error(`error: invalid policy ${loaded.path}: ${loaded.error}`);
 		return 2;
 	}
 
-	let policy;
-	try {
-		policy = JSON.parse(policyRaw);
-	} catch (err) {
-		console.error(`error: invalid policy ${policyPath}: ${err.message}`);
-		return 2;
-	}
-	if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
-		console.error(`error: policy ${policyPath} must be a JSON object`);
-		return 2;
-	}
-
-	const cfg = policy.runtimeProbe;
+	const cfg = loaded.policy.runtimeProbe;
 	if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg)) {
 		console.log("probe-runtime-ux: no runtimeProbe section in policy — disabled.");
 		return 0;
@@ -1466,7 +1420,7 @@ async function main(argv) {
 			await browser.close();
 		}
 	} finally {
-		killProcessGroup(server.pid);
+		await stopServerProcessGroup(server.pid);
 	}
 
 	report.summary = summarizeProbeReport(report);
@@ -1482,15 +1436,7 @@ async function main(argv) {
 	return 0;
 }
 
-const isEntrypoint = (() => {
-	try {
-		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-	} catch {
-		return false;
-	}
-})();
-
-if (isEntrypoint) {
+if (isEntrypointModule(import.meta.url)) {
 	main(process.argv.slice(2)).then(
 		(code) => {
 			process.exitCode = code;

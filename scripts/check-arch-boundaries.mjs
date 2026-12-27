@@ -1,25 +1,13 @@
 #!/usr/bin/env node
-/**
- * check-arch-boundaries.mjs — enforce policy-declared import, global, and
- * pattern boundaries across Node/Bun/TS/JS repositories.
- *
- * Generic mechanism, project configuration (docs/HARNESS-POLICY.md,
- * `architecture` section). Reads `policy.architecture.rules` and checks every
- * matching workspace file while pruning DEFAULT_IGNORE_DIRS.
- *
- * Usage:
- *   check-arch-boundaries.mjs <workspace> [--policy <path>] [--json]
- *
- * Output: one `<relPath>:<line>: [<rule.id>] <message>` line per violation.
- * Exit code: 0 when clean or disabled, 1 on violations, 2 on usage/policy error.
- */
-import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, posix, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, statSync } from "node:fs";
+import { join, posix, resolve } from "node:path";
+import { loadPolicy } from "../pi-config/extensions/lib/policy.ts";
 import {
-	DEFAULT_IGNORE_DIRS,
+	escapeRegExp,
+	isEntrypointModule,
 	matchesAnyGlob,
-	toRelativePosix,
+	stripJsLexical,
+	walkWorkspaceFiles,
 } from "../pi-config/extensions/lib/verification.ts";
 import { stripJsCommentsAndStrings } from "./check-test-determinism.mjs";
 
@@ -43,76 +31,14 @@ const RESOLVE_SUFFIXES = [
 	"/index.jsx",
 ];
 
-/**
- * Strip JS/TS `//` and `/* *\/` comments while keeping string literals and line
- * numbers intact, so import/export specifiers remain visible without matching
- * commented-out statements.
- */
 export function stripJsCommentsOnly(text) {
-	const out = [];
-	const len = text.length;
-	let i = 0;
-
-	while (i < len) {
-		const ch = text[i];
-		const next = text[i + 1];
-
-		if (ch === "/" && next === "/") {
-			out.push("  ");
-			i += 2;
-			while (i < len && text[i] !== "\n") {
-				out.push(" ");
-				i += 1;
-			}
-			continue;
-		}
-		if (ch === "/" && next === "*") {
-			out.push("  ");
-			i += 2;
-			while (i < len && !(text[i] === "*" && text[i + 1] === "/")) {
-				out.push(text[i] === "\n" ? "\n" : " ");
-				i += 1;
-			}
-			if (i < len) {
-				out.push("  ");
-				i += 2;
-			}
-			continue;
-		}
-		if (ch === '"' || ch === "'" || ch === "`") {
-			const quote = ch;
-			out.push(ch);
-			i += 1;
-			while (i < len) {
-				const c = text[i];
-				out.push(c);
-				i += 1;
-				if (c === "\\" && i < len) {
-					out.push(text[i]);
-					i += 1;
-					continue;
-				}
-				if (c === quote) break;
-			}
-			continue;
-		}
-		out.push(ch);
-		i += 1;
-	}
-	return out.join("");
+	return stripJsLexical(text, { keepStrings: true }).code;
 }
 
-/**
- * Strip HTML comments (`<!-- ... -->`) while preserving exact line numbers.
- */
 function stripHtmlComments(text) {
 	return text.replace(/<!--[\s\S]*?-->/g, (match) => match.replace(/[^\n]/g, " "));
 }
 
-/**
- * Extract `<script ...>...</script>` block contents from SFC/HTML files,
- * preserving original line numbers as a 1-indexed `startLine`.
- */
 function extractScriptBlocks(text) {
 	const blocks = [];
 	const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
@@ -127,10 +53,6 @@ function extractScriptBlocks(text) {
 	return blocks;
 }
 
-/**
- * Extract static, re-export, side-effect, dynamic `import()`, and `require()`
- * specifiers with 1-indexed line numbers from comment-stripped JS/TS code.
- */
 export function extractImportSpecifiers(commentStrippedCode, startLine = 1) {
 	const specs = [];
 	const patterns = [
@@ -144,8 +66,7 @@ export function extractImportSpecifiers(commentStrippedCode, startLine = 1) {
 		let match;
 		while ((match = re.exec(commentStrippedCode)) !== null) {
 			const spec = match[1];
-			// Guard against the first regex matching non-import words before a string
-			// by verifying there is no statement terminator ';' inside the match.
+			// Reject matches crossing a statement terminator so unrelated words before a string are skipped.
 			if (match[0].includes(";")) continue;
 			const line = startLine + commentStrippedCode.slice(0, match.index).split("\n").length - 1;
 			const key = `${line}:${spec}`;
@@ -166,15 +87,12 @@ function resolveImportSpecifier(specifier, relFile, workspace) {
 	const candidates = new Set([normalized]);
 	for (const suffix of RESOLVE_SUFFIXES) {
 		const candidate = `${normalized}${suffix}`;
-		const abs = join(workspace, candidate);
 		try {
-			if (statSync(abs).isFile()) {
+			if (statSync(join(workspace, candidate)).isFile()) {
 				candidates.add(candidate);
 				break;
 			}
-		} catch {
-			// not present on disk
-		}
+		} catch {}
 	}
 	return [...candidates];
 }
@@ -183,32 +101,6 @@ function isIgnoredLine(rawLines, lineIndex) {
 	if (ARCH_IGNORE_RE.test(rawLines[lineIndex] ?? "")) return true;
 	if (lineIndex > 0 && ARCH_IGNORE_RE.test(rawLines[lineIndex - 1] ?? "")) return true;
 	return false;
-}
-
-function escapeRegExp(source) {
-	return source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function collectFiles(workspace) {
-	const files = [];
-	const walk = (dir) => {
-		let entries;
-		try {
-			entries = readdirSync(dir, { withFileTypes: true });
-		} catch {
-			return;
-		}
-		for (const entry of entries) {
-			if (entry.isDirectory()) {
-				if (!DEFAULT_IGNORE_DIRS.has(entry.name)) walk(join(dir, entry.name));
-			} else if (entry.isFile()) {
-				files.push(toRelativePosix(join(dir, entry.name), workspace));
-			}
-		}
-	};
-	walk(workspace);
-	files.sort();
-	return files;
 }
 
 export function checkRuleOnFile({ relPath, workspace, content, rule }) {
@@ -389,35 +281,17 @@ function main(argv) {
 	}
 
 	const workspace = resolve(parsedArgs.workspaceArg);
-	const policyPath = parsedArgs.policyArg
-		? resolve(parsedArgs.policyArg)
-		: join(workspace, "harness-policy.json");
-
-	let policyRaw;
-	try {
-		policyRaw = readFileSync(policyPath, "utf8");
-	} catch (err) {
-		if (err.code === "ENOENT" && !parsedArgs.policyArg) {
-			console.log(`check-arch-boundaries: no policy at ${policyPath} — disabled.`);
+	const loaded = loadPolicy(workspace, parsedArgs.policyArg);
+	if (!loaded.policy) {
+		if (loaded.kind === "absent" && !parsedArgs.policyArg) {
+			console.log(`check-arch-boundaries: no policy at ${loaded.path} — disabled.`);
 			return 0;
 		}
-		console.error(`error: cannot read policy ${policyPath}: ${err.message}`);
+		console.error(`error: invalid policy ${loaded.path}: ${loaded.error}`);
 		return 2;
 	}
 
-	let policy;
-	try {
-		policy = JSON.parse(policyRaw);
-	} catch (err) {
-		console.error(`error: invalid policy ${policyPath}: ${err.message}`);
-		return 2;
-	}
-	if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
-		console.error(`error: policy ${policyPath} must be a JSON object`);
-		return 2;
-	}
-
-	const section = policy.architecture;
+	const section = loaded.policy.architecture;
 	if (section === null || typeof section !== "object" || Array.isArray(section)) {
 		console.log("check-arch-boundaries: no architecture section in policy — disabled.");
 		return 0;
@@ -437,7 +311,7 @@ function main(argv) {
 	const { rules } = compiledResult;
 	if (rules.length === 0) return 0;
 
-	const files = collectFiles(workspace);
+	const files = walkWorkspaceFiles(workspace);
 	const contentCache = new Map();
 	const violations = [];
 
@@ -468,14 +342,6 @@ function main(argv) {
 	return violations.length > 0 ? 1 : 0;
 }
 
-const isEntrypoint = (() => {
-	try {
-		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-	} catch {
-		return false;
-	}
-})();
-
-if (isEntrypoint) {
+if (isEntrypointModule(import.meta.url)) {
 	process.exitCode = main(process.argv.slice(2));
 }

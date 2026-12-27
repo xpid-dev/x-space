@@ -1,29 +1,15 @@
-/**
- * Boundary guard — flag shell actions that bypass project tooling.
- *
- * Generic mechanism for Node/Bun/TS/JS projects, configured by the `boundary`
- * policy section (docs/HARNESS-POLICY.md). Three bypass classes are flagged:
- *
- * 1. Out-of-band source mutations: snapshots files matching `sourceGlobs`
- *    before `bash` execution (`tool_call`) and diffs after (`tool_result`) to
- *    catch created or modified files (from shell redirection, `node -e`,
- *    `python3 -c`, `sed`, etc.) with zero false positives on read commands
- *    (`grep ... 2>/dev/null`, `ls`, `git diff > /tmp/...`) or pure file
- *    deletions (`rm`, since edit/write tools cannot delete files).
- *    Configured formatter/codegen/git-restore commands are exempted.
- * 2. Raw toolchain runs: command segments matching `bypassPatterns` when that
- *    segment is not invoking `checkCommand`.
- * 3. Exit-code-masking pipes: piping `checkCommand` or `verifyCommand` through
- *    another command (e.g. `| head`, `| tail`, `| grep`) without `pipefail`.
- *
- * Flagging appends a warning to the tool result and writes to `logPath`.
- */
-import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./lib/policy.ts";
-import { clipLine, snapshotMatchingFiles, toRelativePosix } from "./lib/verification.ts";
+import {
+	appendToolResultText,
+	clipLine,
+	diffSnapshots,
+	readGitHeadSha,
+	snapshotMatchingFiles,
+	toRelativePosix,
+} from "./lib/verification.ts";
 
 const DEFAULT_MAX_FLAGS = 5;
 const DEFAULT_MAX_VERIFY_WITHOUT_COMMIT = 3;
@@ -49,19 +35,6 @@ interface BoundaryConfig {
 	logPath: string;
 }
 
-function readHeadSha(cwd: string): string | undefined {
-	try {
-		const out = execFileSync("git", ["rev-parse", "HEAD"], {
-			cwd,
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
-		return out || undefined;
-	} catch {
-		return undefined;
-	}
-}
-
 function splitCommandSegments(command: string): string[] {
 	return command
 		.split(/&&|\|\||[;\n]+/)
@@ -83,14 +56,6 @@ function splitPipelineStages(segment: string): string[] {
 	}
 	if (current.trim() !== "") stages.push(current.trim());
 	return stages.filter((s) => s !== "");
-}
-
-function diffSnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
-	const changed: string[] = [];
-	for (const [path, sig] of after) {
-		if (before.get(path) !== sig) changed.push(path);
-	}
-	return changed.sort();
 }
 
 export default function (pi: ExtensionAPI) {
@@ -121,9 +86,7 @@ export default function (pi: ExtensionAPI) {
 		for (const source of getStringArray(section, "bypassPatterns") ?? []) {
 			try {
 				bypassPatterns.push({ pattern: new RegExp(source), source });
-			} catch {
-				// Invalid regex disables that entry only.
-			}
+			} catch {}
 		}
 
 		const customAllowRaw = getStringArray(section, "allowMutatingPatterns");
@@ -132,9 +95,7 @@ export default function (pi: ExtensionAPI) {
 			for (const source of customAllowRaw) {
 				try {
 					allowMutatingPatterns.push(new RegExp(source));
-				} catch {
-					// Ignore invalid entry.
-				}
+				} catch {}
 			}
 		} else {
 			allowMutatingPatterns.push(...DEFAULT_ALLOW_MUTATING_PATTERNS);
@@ -205,16 +166,14 @@ export default function (pi: ExtensionAPI) {
 				lines.map((line) => `# ${clipLine(line, MAX_LOGGED_COMMAND_CHARS)}`).join("\n") +
 				"\n\n";
 			appendFileSync(full, entry, "utf8");
-		} catch {
-			// Logging is best-effort.
-		}
+		} catch {}
 	}
 
 	pi.on("session_start", async (_event, ctx: ExtensionContext) => {
 		pendingBash.clear();
 		activeEdits.clear();
 		verifyCountSinceCommit = 0;
-		lastHeadSha = readHeadSha(ctx.cwd);
+		lastHeadSha = readGitHeadSha(ctx.cwd);
 	});
 
 	pi.on("session_shutdown", async () => {
@@ -316,7 +275,7 @@ export default function (pi: ExtensionAPI) {
 				splitPipelineStages(segment).some((stage) => stage.includes(verifyCmd)),
 			);
 			if (invokesVerify) {
-				const headSha = readHeadSha(ctx.cwd);
+				const headSha = readGitHeadSha(ctx.cwd);
 				if (headSha !== lastHeadSha) {
 					verifyCountSinceCommit = 0;
 					lastHeadSha = headSha;
@@ -335,13 +294,6 @@ export default function (pi: ExtensionAPI) {
 		if (flags.length === 0) return undefined;
 
 		appendFlagLog(ctx.cwd, config, [command, ...flags]);
-		const shown = flags.slice(0, config.maxFlags);
-		const content = [
-			...event.content,
-			{ type: "text" as const, text: `\n${shown.join("\n")}` },
-		];
-		return event.structuredContent !== undefined
-			? { content, structuredContent: event.structuredContent }
-			: { content };
+		return appendToolResultText(event, flags.slice(0, config.maxFlags).join("\n"));
 	});
 }

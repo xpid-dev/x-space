@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# run-probes.sh — run the project's declared evidence probes and bundle results.
-#
-# Usage: run-probes.sh <workspace> <out-dir>
-#
-# Reads the project-supplied policy (<workspace>/harness-policy.json), top-level
-# `probes` section, and runs each declared probe command. The harness supplies
-# the mechanism (run -> log -> bundle); which probes run is project
-# configuration (docs/HARNESS-POLICY.md). Probe commands receive:
-#
-#   HARNESS_WORKSPACE   absolute workspace path
-#   HARNESS_PROBE_OUT   this probe's artifact directory (pre-created)
-#
-# Per probe: combined output -> <out-dir>/logs/<name>.log; exit code and
-# duration recorded in <out-dir>/probes.json; declared `artifacts` (relative
-# workspace paths, files or directories) copied into the probe's artifact dir.
-#
-# Exit code: 0 when every probe exited 0 (or no probes are declared — the
-# mechanism disables itself), otherwise 1.
 set -uo pipefail
 
 WORKSPACE="${1:-}"
@@ -39,8 +21,6 @@ if [ ! -f "$POLICY" ]; then
 	exit 0
 fi
 
-# Extract probes as TSV rows: name, command, timeout, artifacts (comma-separated).
-# Names are sanitized for use as file names; commands must be single-line.
 PROBES_TSV="$(python3 - "$POLICY" <<'PYEOF'
 import json, re, sys
 from pathlib import Path
@@ -132,7 +112,6 @@ while IFS=$'\t' read -r name command timeout artifacts; do
 	fi
 done <<< "$PROBES_TSV"
 
-# Assemble probes.json from the collected rows.
 python3 - "$OUT_DIR" ${RESULTS[@]+"${RESULTS[@]}"} <<'PYEOF'
 import json, sys
 from pathlib import Path

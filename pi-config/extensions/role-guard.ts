@@ -1,21 +1,3 @@
-/**
- * Role guard — enforces scoped read-only / artifact-only permissions for
- * fresh-context multi-role sessions (RFC, RFC review, blind code review, QA).
- *
- * Inert unless `process.env.HARNESS_ROLE` is set. Generic across any
- * Node/Bun/TS/JS repository.
- *
- * Env contract:
- *   HARNESS_ROLE                  role label (e.g. rfc, rfc-review, code-review, qa)
- *   HARNESS_ROLE_WRITE_ALLOWLIST  comma-separated workspace-relative globs allowed for edit/write
- *   HARNESS_ROLE_PROTECTED_GLOBS  comma-separated globs guarded against bash mutations
- *   HARNESS_ROLE_REQUIRED_ARTIFACT workspace-relative file that must exist & be non-empty at settle
- *   HARNESS_ROLE_JSON_KEYS        optional comma-separated required top-level JSON keys
- *   HARNESS_ROLE_ARTIFACT_SCHEMA  optional strict nested schema ("code-review-v1" | "qa-v1")
- *   HARNESS_ROLE_FORBID_COMMANDS  optional JSON array of regex strings blocked on bash tool calls
- *   HARNESS_ROLE_MAX_CONTINUATIONS max settle continuations (default 1)
- */
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
@@ -25,7 +7,10 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { createSettleEnforcement } from "./lib/settle.ts";
 import {
+	appendToolResultText,
+	diffSnapshots,
 	matchesAnyGlob,
+	readGitHeadSha,
 	snapshotMatchingFiles,
 	toRelativePosix,
 } from "./lib/verification.ts";
@@ -40,6 +25,13 @@ const DEFAULT_PROTECTED_GLOBS = [
 ];
 const FALLBACK_CALL_KEY = "__default__";
 
+const SHA40_RE = /^[0-9a-f]{40}$/;
+const REVIEW_VERDICTS = new Set(["approve", "changes_requested", "inconclusive"]);
+const REVIEW_SEVERITIES = new Set(["blocking", "suggestion"]);
+const REVIEW_CATEGORIES = new Set(["correctness", "architecture", "tests", "resilience", "security"]);
+const QA_VERDICTS = new Set(["pass", "fail", "inconclusive"]);
+const QA_SEVERITIES = new Set(["blocking", "minor"]);
+
 function splitCsv(raw: string | undefined): string[] {
 	if (!raw) return [];
 	return raw
@@ -47,13 +39,6 @@ function splitCsv(raw: string | undefined): string[] {
 		.map((s) => s.trim())
 		.filter((s) => s !== "");
 }
-
-const SHA40_RE = /^[0-9a-f]{40}$/;
-const REVIEW_VERDICTS = new Set(["approve", "changes_requested", "inconclusive"]);
-const REVIEW_SEVERITIES = new Set(["blocking", "suggestion"]);
-const REVIEW_CATEGORIES = new Set(["correctness", "architecture", "tests", "resilience", "security"]);
-const QA_VERDICTS = new Set(["pass", "fail", "inconclusive"]);
-const QA_SEVERITIES = new Set(["blocking", "minor"]);
 
 function parseForbidCommands(raw: string | undefined): { source: string; regex: RegExp }[] {
 	if (!raw || raw.trim() === "") return [];
@@ -69,24 +54,9 @@ function parseForbidCommands(raw: string | undefined): { source: string; regex: 
 		if (typeof item !== "string" || item.trim() === "") continue;
 		try {
 			rules.push({ source: item, regex: new RegExp(item) });
-		} catch {
-			// Skip invalid regex entry.
-		}
+		} catch {}
 	}
 	return rules;
-}
-
-function readGitHeadSha(cwd: string): string | undefined {
-	try {
-		const out = execFileSync("git", ["rev-parse", "HEAD"], {
-			cwd,
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
-		return SHA40_RE.test(out) ? out : undefined;
-	} catch {
-		return undefined;
-	}
 }
 
 function checkAllowedKeys(
@@ -157,6 +127,99 @@ function validateCoverage(raw: unknown, label: string, errors: string[]): void {
 	checkStringArray(cov, "not_examined", `${label}.coverage`, 0, 200, errors);
 }
 
+interface SchemaEnvelopeSpec {
+	allowedTop: Set<string>;
+	expectedRole: string;
+	verdicts: Set<string>;
+	verdictList: string;
+	passVerdict: string;
+	failVerdict: string;
+	itemLabel: string;
+}
+
+function validateSchemaEnvelope(
+	parsed: Record<string, unknown>,
+	artifactPath: string,
+	cwd: string,
+	spec: SchemaEnvelopeSpec,
+	errors: string[],
+): string {
+	const headSha = readGitHeadSha(cwd);
+	checkAllowedKeys(parsed, spec.allowedTop, artifactPath, errors);
+	if (parsed.schema_version !== 1) errors.push(`${artifactPath}.schema_version must be 1`);
+	if (parsed.role !== spec.expectedRole) {
+		errors.push(`${artifactPath}.role must be "${spec.expectedRole}"`);
+	}
+	if (typeof parsed.head_sha !== "string" || !SHA40_RE.test(parsed.head_sha)) {
+		errors.push(`${artifactPath}.head_sha must be a 40-char lowercase hex commit SHA`);
+	} else if (headSha && parsed.head_sha !== headSha) {
+		errors.push(`${artifactPath}.head_sha (${parsed.head_sha}) does not match HEAD (${headSha})`);
+	}
+	const verdict = typeof parsed.verdict === "string" ? parsed.verdict : "";
+	if (!spec.verdicts.has(verdict)) {
+		errors.push(`${artifactPath}.verdict must be one of ${spec.verdictList}`);
+	}
+	checkNonEmptyString(parsed, "summary", artifactPath, 4000, errors);
+	validateCoverage(parsed.coverage, artifactPath, errors);
+	return verdict;
+}
+
+function checkVerdictBlockingConsistency(
+	verdict: string,
+	blockingCount: number,
+	artifactPath: string,
+	spec: SchemaEnvelopeSpec,
+	errors: string[],
+): void {
+	if (verdict === spec.passVerdict && blockingCount > 0) {
+		errors.push(
+			`${artifactPath}: verdict "${spec.passVerdict}" is invalid with ${blockingCount} blocking ${spec.itemLabel}(s)`,
+		);
+	}
+	if (verdict === spec.failVerdict && blockingCount === 0) {
+		errors.push(
+			`${artifactPath}: verdict "${spec.failVerdict}" requires at least 1 blocking ${spec.itemLabel}`,
+		);
+	}
+}
+
+const REVIEW_ENVELOPE: SchemaEnvelopeSpec = {
+	allowedTop: new Set([
+		"schema_version",
+		"role",
+		"head_sha",
+		"verdict",
+		"summary",
+		"findings",
+		"coverage",
+	]),
+	expectedRole: "code_review",
+	verdicts: REVIEW_VERDICTS,
+	verdictList: "approve, changes_requested, inconclusive",
+	passVerdict: "approve",
+	failVerdict: "changes_requested",
+	itemLabel: "finding",
+};
+
+const QA_ENVELOPE: SchemaEnvelopeSpec = {
+	allowedTop: new Set([
+		"schema_version",
+		"role",
+		"head_sha",
+		"verdict",
+		"summary",
+		"defects",
+		"coverage",
+		"artifacts",
+	]),
+	expectedRole: "exploratory_qa",
+	verdicts: QA_VERDICTS,
+	verdictList: "pass, fail, inconclusive",
+	passVerdict: "pass",
+	failVerdict: "fail",
+	itemLabel: "defect",
+};
+
 function validateArtifactSchema(
 	parsed: Record<string, unknown>,
 	schema: string,
@@ -164,39 +227,22 @@ function validateArtifactSchema(
 	cwd: string,
 ): string[] {
 	const errors: string[] = [];
-	const headSha = readGitHeadSha(cwd);
 
 	if (schema === "code-review-v1") {
-		const allowedTop = new Set([
-			"schema_version",
-			"role",
-			"head_sha",
-			"verdict",
-			"summary",
-			"findings",
-			"coverage",
-		]);
-		checkAllowedKeys(parsed, allowedTop, artifactPath, errors);
-		if (parsed.schema_version !== 1) errors.push(`${artifactPath}.schema_version must be 1`);
-		if (parsed.role !== "code_review") errors.push(`${artifactPath}.role must be "code_review"`);
-		if (typeof parsed.head_sha !== "string" || !SHA40_RE.test(parsed.head_sha)) {
-			errors.push(`${artifactPath}.head_sha must be a 40-char lowercase hex commit SHA`);
-		} else if (headSha && parsed.head_sha !== headSha) {
-			errors.push(`${artifactPath}.head_sha (${parsed.head_sha}) does not match HEAD (${headSha})`);
-		}
-		const verdict = typeof parsed.verdict === "string" ? parsed.verdict : "";
-		if (!REVIEW_VERDICTS.has(verdict)) {
-			errors.push(`${artifactPath}.verdict must be one of approve, changes_requested, inconclusive`);
-		}
-		checkNonEmptyString(parsed, "summary", artifactPath, 4000, errors);
-		validateCoverage(parsed.coverage, artifactPath, errors);
-
+		const verdict = validateSchemaEnvelope(parsed, artifactPath, cwd, REVIEW_ENVELOPE, errors);
 		let blockingCount = 0;
 		if (!Array.isArray(parsed.findings)) {
 			errors.push(`${artifactPath}.findings must be an array`);
 		} else {
 			if (parsed.findings.length > 100) errors.push(`${artifactPath}.findings exceeds max 100 items`);
-			const allowedFinding = new Set(["id", "severity", "category", "location", "description", "evidence"]);
+			const allowedFinding = new Set([
+				"id",
+				"severity",
+				"category",
+				"location",
+				"description",
+				"evidence",
+			]);
 			for (let i = 0; i < parsed.findings.length; i += 1) {
 				const rawF = parsed.findings[i];
 				const fLabel = `${artifactPath}.findings[${i}]`;
@@ -213,49 +259,22 @@ function validateArtifactSchema(
 					blockingCount += 1;
 				}
 				if (typeof f.category !== "string" || !REVIEW_CATEGORIES.has(f.category)) {
-					errors.push(`${fLabel}.category must be one of correctness, architecture, tests, resilience, security`);
+					errors.push(
+						`${fLabel}.category must be one of correctness, architecture, tests, resilience, security`,
+					);
 				}
 				checkNonEmptyString(f, "location", fLabel, 1000, errors);
 				checkNonEmptyString(f, "description", fLabel, 4000, errors);
 				checkNonEmptyString(f, "evidence", fLabel, 8000, errors);
 			}
 		}
-		if (verdict === "approve" && blockingCount > 0) {
-			errors.push(`${artifactPath}: verdict "approve" is invalid with ${blockingCount} blocking finding(s)`);
-		}
-		if (verdict === "changes_requested" && blockingCount === 0) {
-			errors.push(`${artifactPath}: verdict "changes_requested" requires at least 1 blocking finding`);
-		}
+		checkVerdictBlockingConsistency(verdict, blockingCount, artifactPath, REVIEW_ENVELOPE, errors);
 		return errors;
 	}
 
 	if (schema === "qa-v1") {
-		const allowedTop = new Set([
-			"schema_version",
-			"role",
-			"head_sha",
-			"verdict",
-			"summary",
-			"defects",
-			"coverage",
-			"artifacts",
-		]);
-		checkAllowedKeys(parsed, allowedTop, artifactPath, errors);
-		if (parsed.schema_version !== 1) errors.push(`${artifactPath}.schema_version must be 1`);
-		if (parsed.role !== "exploratory_qa") errors.push(`${artifactPath}.role must be "exploratory_qa"`);
-		if (typeof parsed.head_sha !== "string" || !SHA40_RE.test(parsed.head_sha)) {
-			errors.push(`${artifactPath}.head_sha must be a 40-char lowercase hex commit SHA`);
-		} else if (headSha && parsed.head_sha !== headSha) {
-			errors.push(`${artifactPath}.head_sha (${parsed.head_sha}) does not match HEAD (${headSha})`);
-		}
-		const verdict = typeof parsed.verdict === "string" ? parsed.verdict : "";
-		if (!QA_VERDICTS.has(verdict)) {
-			errors.push(`${artifactPath}.verdict must be one of pass, fail, inconclusive`);
-		}
-		checkNonEmptyString(parsed, "summary", artifactPath, 4000, errors);
-		validateCoverage(parsed.coverage, artifactPath, errors);
+		const verdict = validateSchemaEnvelope(parsed, artifactPath, cwd, QA_ENVELOPE, errors);
 		checkStringArray(parsed, "artifacts", artifactPath, 0, 200, errors);
-
 		let blockingCount = 0;
 		if (!Array.isArray(parsed.defects)) {
 			errors.push(`${artifactPath}.defects must be an array`);
@@ -286,7 +305,10 @@ function validateArtifactSchema(
 				} else if (d.severity === "blocking") {
 					blockingCount += 1;
 				}
-				if (d.viewport !== undefined && (typeof d.viewport !== "string" || d.viewport.length > 100)) {
+				if (
+					d.viewport !== undefined &&
+					(typeof d.viewport !== "string" || d.viewport.length > 100)
+				) {
 					errors.push(`${dLabel}.viewport must be a string <= 100 chars`);
 				}
 				checkNonEmptyString(d, "symptom", dLabel, 2000, errors);
@@ -296,24 +318,11 @@ function validateArtifactSchema(
 				checkNonEmptyString(d, "evidence", dLabel, 4000, errors);
 			}
 		}
-		if (verdict === "pass" && blockingCount > 0) {
-			errors.push(`${artifactPath}: verdict "pass" is invalid with ${blockingCount} blocking defect(s)`);
-		}
-		if (verdict === "fail" && blockingCount === 0) {
-			errors.push(`${artifactPath}: verdict "fail" requires at least 1 blocking defect`);
-		}
+		checkVerdictBlockingConsistency(verdict, blockingCount, artifactPath, QA_ENVELOPE, errors);
 		return errors;
 	}
 
 	return [`unknown HARNESS_ROLE_ARTIFACT_SCHEMA: ${schema}`];
-}
-
-function diffSnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
-	const changed: string[] = [];
-	for (const [path, sig] of after) {
-		if (before.get(path) !== sig) changed.push(path);
-	}
-	return changed.sort();
 }
 
 export default function (pi: ExtensionAPI) {
@@ -445,10 +454,7 @@ export default function (pi: ExtensionAPI) {
 			`[role guard] (${cfg.role}) shell command modified protected file(s): ` +
 			`${mutated.slice(0, 8).join(", ")}${mutated.length > 8 ? ", …" : ""}. ` +
 			`This session is read-only for repository source files — revert any unintended changes.`;
-		const content = [...event.content, { type: "text" as const, text: `\n${note}` }];
-		return event.structuredContent !== undefined
-			? { content, structuredContent: event.structuredContent }
-			: { content };
+		return appendToolResultText(event, note);
 	});
 
 	pi.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
@@ -486,13 +492,9 @@ export default function (pi: ExtensionAPI) {
 						} else {
 							const record = parsed as Record<string, unknown>;
 							if (cfg.artifactSchema) {
-								const schemaErrors = validateArtifactSchema(
-									record,
-									cfg.artifactSchema,
-									cfg.requiredArtifact,
-									ctx.cwd,
+								violations.push(
+									...validateArtifactSchema(record, cfg.artifactSchema, cfg.requiredArtifact, ctx.cwd),
 								);
-								violations.push(...schemaErrors);
 							} else {
 								const missing = cfg.requiredJsonKeys.filter((k) => !(k in record));
 								if (missing.length > 0) {

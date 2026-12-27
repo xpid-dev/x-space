@@ -1,25 +1,6 @@
-/**
- * Generic 5-tool LSP extension — policy-driven stdio Language Server client.
- *
- * Project-agnostic across Node/Bun/TS/JS (and any other language whose LSP
- * server speaks JSON-RPC 2.0 over stdio), configured via the optional `lsp`
- * section of `harness-policy.json` (docs/HARNESS-POLICY.md).
- *
- * Exposes five flat-argument tools (all `line` and `col` inputs/outputs are
- * 1-indexed for LLM clarity; converted to/from 0-indexed LSP positions inside):
- *   - lsp_diagnostics({ file })
- *   - lsp_hover({ file, line, col })
- *   - lsp_definition({ file, line, col })
- *   - lsp_references({ file, line, col })
- *   - lsp_symbols({ file })
- *
- * Env contract:
- *   HARNESS_LSP_TOOLS  optional comma-separated allowlist of tool names, or
- *                      "none" to disable registration. Unset/empty registers all 5.
- */
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
@@ -278,7 +259,14 @@ function formatHoverContents(contents: unknown): string {
 function flattenSymbols(
 	symbols: LspDocumentSymbol[],
 	depth = 0,
-	out: { depth: number; name: string; kind: string; startLine: number; endLine: number; detail?: string }[] = [],
+	out: {
+		depth: number;
+		name: string;
+		kind: string;
+		startLine: number;
+		endLine: number;
+		detail?: string;
+	}[] = [],
 ) {
 	for (const sym of symbols) {
 		const range = sym.range ?? sym.selectionRange ?? sym.location?.range;
@@ -456,7 +444,6 @@ class LspClient {
 	}
 
 	private handleMessage(msg: JsonRpcMessage): void {
-		// Response to a client request
 		if (msg.id !== undefined && msg.id !== null && msg.method === undefined) {
 			const id = typeof msg.id === "number" ? msg.id : Number(msg.id);
 			const entry = this.pending.get(id);
@@ -471,38 +458,28 @@ class LspClient {
 			return;
 		}
 
-		// Server-to-client request — reply so vtsls / svelteserver never stall
+		// Reply to server-to-client requests so vtsls / svelteserver never stall.
 		if (msg.id !== undefined && msg.id !== null && typeof msg.method === "string") {
+			let result: unknown = null;
 			if (msg.method === "workspace/configuration") {
 				const params = (msg.params ?? {}) as { items?: unknown[] };
 				const count = Array.isArray(params.items) ? params.items.length : 0;
-				const result = Array.from({ length: count }, () => ({}));
-				try {
-					this.writeMessage({ id: msg.id, result });
-				} catch {
-					// ignore write failure during shutdown
-				}
-				return;
-			}
-			if (msg.method === "workspace/workspaceFolders") {
+				result = Array.from({ length: count }, () => ({}));
+			} else if (msg.method === "workspace/workspaceFolders") {
 				const rootUri = pathToFileURL(resolve(this.cwd)).href;
-				try {
-					this.writeMessage({ id: msg.id, result: [{ uri: rootUri, name: this.server.id }] });
-				} catch {
-					// ignore
-				}
-				return;
+				result = [{ uri: rootUri, name: this.server.id }];
 			}
 			try {
-				this.writeMessage({ id: msg.id, result: null });
-			} catch {
-				// ignore
-			}
+				this.writeMessage({ id: msg.id, result });
+			} catch {}
 			return;
 		}
 
-		// Server notification
-		if (msg.method === "textDocument/publishDiagnostics" && msg.params && typeof msg.params === "object") {
+		if (
+			msg.method === "textDocument/publishDiagnostics" &&
+			msg.params &&
+			typeof msg.params === "object"
+		) {
 			const params = msg.params as { uri?: unknown; diagnostics?: unknown };
 			if (typeof params.uri === "string" && Array.isArray(params.diagnostics)) {
 				this.diagnostics.set(params.uri, params.diagnostics as LspDiagnostic[]);
@@ -623,13 +600,9 @@ class LspClient {
 				]);
 				try {
 					this.sendNotification("exit", null);
-				} catch {
-					// ignore
-				}
+				} catch {}
 			}
-		} catch {
-			// ignore
-		}
+		} catch {}
 
 		await new Promise<void>((res) => {
 			if (child.exitCode !== null || child.signalCode !== null) {
@@ -643,15 +616,11 @@ class LspClient {
 			child.once("close", onClose);
 			try {
 				child.kill("SIGTERM");
-			} catch {
-				// already exited
-			}
+			} catch {}
 			const killTimer = setTimeout(() => {
 				try {
 					child.kill("SIGKILL");
-				} catch {
-					// already exited
-				}
+				} catch {}
 				child.off("close", onClose);
 				res();
 			}, SHUTDOWN_GRACE_MS);
@@ -725,7 +694,9 @@ export default function (pi: ExtensionAPI) {
 		const ext = extname(absPath).toLowerCase();
 		const server = config.servers.find((s) => s.extensions.includes(ext));
 		if (!server) {
-			return { error: `LSP: no language server configured for extension '${ext || "(none)"}' (${rawFile}).` };
+			return {
+				error: `LSP: no language server configured for extension '${ext || "(none)"}' (${rawFile}).`,
+			};
 		}
 		let client = clients.get(server.id);
 		if (!client) {
@@ -745,7 +716,13 @@ export default function (pi: ExtensionAPI) {
 		return { content: [{ type: "text" as const, text }], details: {} };
 	}
 
-	function formatLocations(locations: unknown, cwd: string, maxItems: number, maxChars: number, emptyMsg: string): string {
+	function formatLocations(
+		locations: unknown,
+		cwd: string,
+		maxItems: number,
+		maxChars: number,
+		emptyMsg: string,
+	): string {
 		const arr = Array.isArray(locations)
 			? locations
 			: locations && typeof locations === "object"
@@ -770,6 +747,41 @@ export default function (pi: ExtensionAPI) {
 		return truncateText(lines.join("\n"), maxChars);
 	}
 
+	function registerLspTool<TParams extends { file: string }>(spec: {
+		name: (typeof ALL_TOOL_NAMES)[number];
+		label: string;
+		description: string;
+		parameters: TSchema;
+		run: (
+			client: LspClient,
+			absPath: string,
+			config: LspConfig,
+			params: TParams,
+			cwd: string,
+		) => Promise<string>;
+	}): void {
+		if (!enabledTools.has(spec.name)) return;
+		pi.registerTool({
+			name: spec.name,
+			label: spec.label,
+			description: spec.description,
+			parameters: spec.parameters,
+			async execute(_toolCallId, params: TParams, _signal, _onUpdate, ctx: ExtensionContext) {
+				const ready = await getClientForFile(ctx.cwd, params.file);
+				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
+					return textResult(ready.error ?? "LSP unavailable.");
+				}
+				try {
+					return textResult(
+						await spec.run(ready.client, ready.absPath, ready.config, params, ctx.cwd),
+					);
+				} catch (err) {
+					return textResult(`${spec.name} failed: ${err instanceof Error ? err.message : String(err)}`);
+				}
+			},
+		});
+	}
+
 	async function shutdownAll(): Promise<void> {
 		const all = [...clients.values()];
 		clients.clear();
@@ -787,178 +799,106 @@ export default function (pi: ExtensionAPI) {
 		await shutdownAll();
 	});
 
-	if (enabledTools.has("lsp_diagnostics")) {
-		pi.registerTool({
-			name: "lsp_diagnostics",
-			label: "LSP Diagnostics",
-			description:
-				"Return language-server diagnostics (errors, warnings) for one source file. Faster and more precise than running a full check while iterating.",
-			parameters: FILE_PARAMS,
-			async execute(_toolCallId, params: { file: string }, _signal, _onUpdate, ctx: ExtensionContext) {
-				const ready = await getClientForFile(ctx.cwd, params.file);
-				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
-					return textResult(ready.error ?? "LSP unavailable.");
-				}
-				try {
-					const diags = await ready.client.getDiagnostics(ready.absPath, ready.config.diagnosticsWaitMs);
-					const rel = uriToRelPath(pathToFileURL(ready.absPath).href, ctx.cwd);
-					if (diags.length === 0) return textResult(`${rel}: 0 diagnostics.`);
-					const lines = diags.slice(0, ready.config.maxItems).map((d) => {
-						const line1 = (d.range?.start.line ?? 0) + 1;
-						const col1 = (d.range?.start.character ?? 0) + 1;
-						const sev = SEVERITY_NAMES[d.severity ?? 1] ?? "info";
-						const code = d.code !== undefined ? ` (${d.code})` : "";
-						const src = d.source ? `[${d.source}] ` : "";
-						return `${rel}:${line1}:${col1} ${sev}${code}: ${src}${d.message.replace(/\s+/g, " ").trim()}`;
-					});
-					if (diags.length > ready.config.maxItems) {
-						lines.push(`... (${diags.length - ready.config.maxItems} more diagnostic(s) omitted)`);
-					}
-					return textResult(truncateText(lines.join("\n"), ready.config.maxChars));
-				} catch (err) {
-					return textResult(`lsp_diagnostics failed: ${err instanceof Error ? err.message : String(err)}`);
-				}
-			},
-		});
-	}
+	registerLspTool<{ file: string }>({
+		name: "lsp_diagnostics",
+		label: "LSP Diagnostics",
+		description:
+			"Return language-server diagnostics (errors, warnings) for one source file. Faster and more precise than running a full check while iterating.",
+		parameters: FILE_PARAMS,
+		async run(client, absPath, config, _params, cwd) {
+			const diags = await client.getDiagnostics(absPath, config.diagnosticsWaitMs);
+			const rel = uriToRelPath(pathToFileURL(absPath).href, cwd);
+			if (diags.length === 0) return `${rel}: 0 diagnostics.`;
+			const lines = diags.slice(0, config.maxItems).map((d) => {
+				const line1 = (d.range?.start.line ?? 0) + 1;
+				const col1 = (d.range?.start.character ?? 0) + 1;
+				const sev = SEVERITY_NAMES[d.severity ?? 1] ?? "info";
+				const code = d.code !== undefined ? ` (${d.code})` : "";
+				const src = d.source ? `[${d.source}] ` : "";
+				return `${rel}:${line1}:${col1} ${sev}${code}: ${src}${d.message.replace(/\s+/g, " ").trim()}`;
+			});
+			if (diags.length > config.maxItems) {
+				lines.push(`... (${diags.length - config.maxItems} more diagnostic(s) omitted)`);
+			}
+			return truncateText(lines.join("\n"), config.maxChars);
+		},
+	});
 
-	if (enabledTools.has("lsp_hover")) {
-		pi.registerTool({
-			name: "lsp_hover",
-			label: "LSP Hover",
-			description:
-				"Return resolved type signature and docs for the symbol at a 1-indexed line and column. Use this instead of guessing types or grepping node_modules.",
-			parameters: POSITION_PARAMS,
-			async execute(
-				_toolCallId,
-				params: { file: string; line: number; col: number },
-				_signal,
-				_onUpdate,
-				ctx: ExtensionContext,
-			) {
-				const ready = await getClientForFile(ctx.cwd, params.file);
-				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
-					return textResult(ready.error ?? "LSP unavailable.");
-				}
-				try {
-					const res = (await ready.client.hover(ready.absPath, params.line, params.col)) as
-						| { contents?: unknown }
-						| null;
-					const text = formatHoverContents(res?.contents).trim();
-					if (!text) return textResult(`No hover info at ${params.file}:${params.line}:${params.col}.`);
-					return textResult(truncateText(text, ready.config.maxChars));
-				} catch (err) {
-					return textResult(`lsp_hover failed: ${err instanceof Error ? err.message : String(err)}`);
-				}
-			},
-		});
-	}
+	registerLspTool<{ file: string; line: number; col: number }>({
+		name: "lsp_hover",
+		label: "LSP Hover",
+		description:
+			"Return resolved type signature and docs for the symbol at a 1-indexed line and column. Use this instead of guessing types or grepping node_modules.",
+		parameters: POSITION_PARAMS,
+		async run(client, absPath, config, params) {
+			const res = (await client.hover(absPath, params.line, params.col)) as {
+				contents?: unknown;
+			} | null;
+			const text = formatHoverContents(res?.contents).trim();
+			if (!text) return `No hover info at ${params.file}:${params.line}:${params.col}.`;
+			return truncateText(text, config.maxChars);
+		},
+	});
 
-	if (enabledTools.has("lsp_definition")) {
-		pi.registerTool({
-			name: "lsp_definition",
-			label: "LSP Definition",
-			description:
-				"Jump to the definition location(s) of the symbol at a 1-indexed line and column (including installed .d.ts files).",
-			parameters: POSITION_PARAMS,
-			async execute(
-				_toolCallId,
-				params: { file: string; line: number; col: number },
-				_signal,
-				_onUpdate,
-				ctx: ExtensionContext,
-			) {
-				const ready = await getClientForFile(ctx.cwd, params.file);
-				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
-					return textResult(ready.error ?? "LSP unavailable.");
-				}
-				try {
-					const res = await ready.client.definition(ready.absPath, params.line, params.col);
-					return textResult(
-						formatLocations(
-							res,
-							ctx.cwd,
-							ready.config.maxItems,
-							ready.config.maxChars,
-							`No definition found at ${params.file}:${params.line}:${params.col}.`,
-						),
-					);
-				} catch (err) {
-					return textResult(`lsp_definition failed: ${err instanceof Error ? err.message : String(err)}`);
-				}
-			},
-		});
-	}
+	registerLspTool<{ file: string; line: number; col: number }>({
+		name: "lsp_definition",
+		label: "LSP Definition",
+		description:
+			"Jump to the definition location(s) of the symbol at a 1-indexed line and column (including installed .d.ts files).",
+		parameters: POSITION_PARAMS,
+		async run(client, absPath, config, params, cwd) {
+			const res = await client.definition(absPath, params.line, params.col);
+			return formatLocations(
+				res,
+				cwd,
+				config.maxItems,
+				config.maxChars,
+				`No definition found at ${params.file}:${params.line}:${params.col}.`,
+			);
+		},
+	});
 
-	if (enabledTools.has("lsp_references")) {
-		pi.registerTool({
-			name: "lsp_references",
-			label: "LSP References",
-			description:
-				"Find all reference locations (1-indexed file:line:col) for the symbol at a 1-indexed line and column.",
-			parameters: POSITION_PARAMS,
-			async execute(
-				_toolCallId,
-				params: { file: string; line: number; col: number },
-				_signal,
-				_onUpdate,
-				ctx: ExtensionContext,
-			) {
-				const ready = await getClientForFile(ctx.cwd, params.file);
-				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
-					return textResult(ready.error ?? "LSP unavailable.");
-				}
-				try {
-					const res = await ready.client.references(ready.absPath, params.line, params.col);
-					return textResult(
-						formatLocations(
-							res,
-							ctx.cwd,
-							ready.config.maxItems,
-							ready.config.maxChars,
-							`No references found at ${params.file}:${params.line}:${params.col}.`,
-						),
-					);
-				} catch (err) {
-					return textResult(`lsp_references failed: ${err instanceof Error ? err.message : String(err)}`);
-				}
-			},
-		});
-	}
+	registerLspTool<{ file: string; line: number; col: number }>({
+		name: "lsp_references",
+		label: "LSP References",
+		description:
+			"Find all reference locations (1-indexed file:line:col) for the symbol at a 1-indexed line and column.",
+		parameters: POSITION_PARAMS,
+		async run(client, absPath, config, params, cwd) {
+			const res = await client.references(absPath, params.line, params.col);
+			return formatLocations(
+				res,
+				cwd,
+				config.maxItems,
+				config.maxChars,
+				`No references found at ${params.file}:${params.line}:${params.col}.`,
+			);
+		},
+	});
 
-	if (enabledTools.has("lsp_symbols")) {
-		pi.registerTool({
-			name: "lsp_symbols",
-			label: "LSP Symbols",
-			description:
-				"Return a compact structural outline (symbols with kind and 1-indexed line ranges) for one source file.",
-			parameters: FILE_PARAMS,
-			async execute(_toolCallId, params: { file: string }, _signal, _onUpdate, ctx: ExtensionContext) {
-				const ready = await getClientForFile(ctx.cwd, params.file);
-				if (ready.error || !ready.client || !ready.absPath || !ready.config) {
-					return textResult(ready.error ?? "LSP unavailable.");
-				}
-				try {
-					const raw = await ready.client.documentSymbols(ready.absPath);
-					const rel = uriToRelPath(pathToFileURL(ready.absPath).href, ctx.cwd);
-					if (!Array.isArray(raw) || raw.length === 0) {
-						return textResult(`${rel}: no symbols reported.`);
-					}
-					const flat = flattenSymbols(raw as LspDocumentSymbol[]);
-					const lines = flat.slice(0, ready.config.maxItems).map((s) => {
-						const indent = "  ".repeat(Math.min(s.depth, 4));
-						const span = s.startLine === s.endLine ? `L${s.startLine}` : `L${s.startLine}-${s.endLine}`;
-						const detail = s.detail ? ` — ${s.detail}` : "";
-						return `${indent}${s.kind} ${s.name} (${span})${detail}`;
-					});
-					if (flat.length > ready.config.maxItems) {
-						lines.push(`... (${flat.length - ready.config.maxItems} more symbol(s) omitted)`);
-					}
-					return textResult(truncateText(`${rel}\n${lines.join("\n")}`, ready.config.maxChars));
-				} catch (err) {
-					return textResult(`lsp_symbols failed: ${err instanceof Error ? err.message : String(err)}`);
-				}
-			},
-		});
-	}
+	registerLspTool<{ file: string }>({
+		name: "lsp_symbols",
+		label: "LSP Symbols",
+		description:
+			"Return a compact structural outline (symbols with kind and 1-indexed line ranges) for one source file.",
+		parameters: FILE_PARAMS,
+		async run(client, absPath, config, _params, cwd) {
+			const raw = await client.documentSymbols(absPath);
+			const rel = uriToRelPath(pathToFileURL(absPath).href, cwd);
+			if (!Array.isArray(raw) || raw.length === 0) {
+				return `${rel}: no symbols reported.`;
+			}
+			const flat = flattenSymbols(raw as LspDocumentSymbol[]);
+			const lines = flat.slice(0, config.maxItems).map((s) => {
+				const indent = "  ".repeat(Math.min(s.depth, 4));
+				const span = s.startLine === s.endLine ? `L${s.startLine}` : `L${s.startLine}-${s.endLine}`;
+				const detail = s.detail ? ` — ${s.detail}` : "";
+				return `${indent}${s.kind} ${s.name} (${span})${detail}`;
+			});
+			if (flat.length > config.maxItems) {
+				lines.push(`... (${flat.length - config.maxItems} more symbol(s) omitted)`);
+			}
+			return truncateText(`${rel}\n${lines.join("\n")}`, config.maxChars);
+		},
+	});
 }

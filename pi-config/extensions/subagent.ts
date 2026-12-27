@@ -1,32 +1,10 @@
-/**
- * Generic subagent tool — offloads isolated, context-heavy tasks to a fresh Pi worker.
- *
- * Project-agnostic across Node/Bun/TS/JS repositories (no framework or domain
- * assumptions). Intended uses:
- *   - Inspecting screenshots/PNGs against design docs without bloating parent context
- *   - Running noisy test/E2E commands and triaging failures or traces
- *   - Reading multiple files or running web research to answer one focused question
- *
- * Env contract:
- *   HARNESS_SUBAGENT_DEPTH     current nesting depth (refuses spawn when >= 1)
- *   HARNESS_SUBAGENT_MAX_MODE  optional ceiling ("readonly" rejects "readwrite")
- *   HARNESS_SUBAGENT_MAX_IMAGES  optional per-subagent image cap (default 10)
- *   HARNESS_PI_BIN             optional Pi executable override (default "pi")
- *   HARNESS_AGENT_DIR          optional Pi agent dir (defaults to /tmp/pi-agent if present)
- *   BENCH_PROVIDER             optional provider passed to child --provider
- *   BENCH_MODEL_ID             optional model ID passed to child --model
- */
 import { spawn } from "node:child_process";
-import {
-	appendFileSync,
-	existsSync,
-	mkdirSync,
-	readdirSync,
-} from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
+import { killProcessGroup } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 600;
 const MIN_TIMEOUT_SECONDS = 30;
@@ -34,10 +12,7 @@ const MAX_TIMEOUT_SECONDS = 1800;
 const MAX_OUTPUT_CHARS = 16_000;
 const SIGKILL_GRACE_MS = 5_000;
 const SUBAGENTS_DIR = ".harness/subagents";
-// Model gateways cap how many images one request may carry (Corona6 rejects a
-// request above 16). A worker that opens more images than the cap allows dies
-// mid-flight on an HTTP 400 after minutes of wasted work, so the tool refuses
-// the oversized batch up front and the caller fans it out instead.
+// Gateways cap images per request (Corona6 rejects >16 with HTTP 400).
 const DEFAULT_MAX_IMAGES_PER_SUBAGENT = 10;
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp"]);
 
@@ -92,9 +67,7 @@ const SUBAGENT_PARAMETERS = {
 	},
 } as unknown as TSchema;
 
-// Session ids must be reserved in-process before spawning a worker: child pi
-// processes create their session file asynchronously, so scanning the directory
-// alone lets concurrent run_subagent calls pick the same id and collide (EEXIST).
+// Child pi creates session files asynchronously; reserve in-process to prevent parallel EEXIST collisions.
 const reservedSessionFiles = new Map<string, Set<string>>();
 
 function allocateSessionId(dir: string): string {
@@ -114,9 +87,7 @@ function allocateSessionId(dir: string): string {
 	};
 	try {
 		for (const entry of readdirSync(dir)) note(entry);
-	} catch {
-		// Directory just created or unreadable; start at 001.
-	}
+	} catch {}
 	for (const entry of reserved) note(entry);
 	let next = maxNum + 1;
 	let sessionFile: string;
@@ -128,16 +99,11 @@ function allocateSessionId(dir: string): string {
 	return sessionFile.slice(0, -".jsonl".length);
 }
 
-function appendIndexEntry(
-	dir: string,
-	entry: Record<string, unknown>,
-): void {
+function appendIndexEntry(dir: string, entry: Record<string, unknown>): void {
 	try {
 		mkdirSync(dir, { recursive: true });
 		appendFileSync(join(dir, "index.jsonl"), `${JSON.stringify(entry)}\n`, "utf8");
-	} catch {
-		// Telemetry logging is best-effort.
-	}
+	} catch {}
 }
 
 function truncateOutput(text: string, sessionRelPath: string): string {
@@ -199,19 +165,6 @@ function buildWorkerPrompt(
 	return parts.join("\n");
 }
 
-function killProcessGroup(pid: number | undefined, signal: NodeJS.Signals): void {
-	if (!pid || pid <= 0) return;
-	try {
-		process.kill(-pid, signal);
-	} catch {
-		try {
-			process.kill(pid, signal);
-		} catch {
-			// Process already exited.
-		}
-	}
-}
-
 function runWorker(options: {
 	bin: string;
 	args: string[];
@@ -219,8 +172,15 @@ function runWorker(options: {
 	env: NodeJS.ProcessEnv;
 	timeoutMs: number;
 	signal: AbortSignal | undefined;
-}): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; aborted: boolean; error?: string }> {
-	return new Promise((resolve) => {
+}): Promise<{
+	exitCode: number | null;
+	stdout: string;
+	stderr: string;
+	timedOut: boolean;
+	aborted: boolean;
+	error?: string;
+}> {
+	return new Promise((resolvePromise) => {
 		let stdout = "";
 		let stderr = "";
 		let timedOut = false;
@@ -267,7 +227,7 @@ function runWorker(options: {
 			clearTimeout(timeoutTimer);
 			if (killTimer) clearTimeout(killTimer);
 			options.signal?.removeEventListener("abort", onAbort);
-			resolve({
+			resolvePromise({
 				exitCode: result.exitCode,
 				stdout,
 				stderr,

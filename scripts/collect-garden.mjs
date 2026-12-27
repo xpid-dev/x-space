@@ -1,23 +1,14 @@
 #!/usr/bin/env node
-/**
- * collect-garden.mjs — post-milestone rot telemetry (churn, marker delta, metrics).
- *
- * Usage:
- *   collect-garden.mjs <workspace> <out-json> [--base <git-ref>]
- *
- * Reads the `garden` section from <workspace>/harness-policy.json. Exits 0
- * quietly when no policy or no `garden` section is present. Writes JSON
- * directly to <out-json> so stale reports never accumulate in .harness/.
- */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { loadPolicy } from "../pi-config/extensions/lib/policy.ts";
 import {
 	clipTail,
-	DEFAULT_IGNORE_DIRS,
+	escapeRegExp,
+	isEntrypointModule,
 	matchesAnyGlob,
-	toRelativePosix,
+	walkWorkspaceFiles,
 } from "../pi-config/extensions/lib/verification.ts";
 
 const DEFAULT_MARKERS = ["TODO", "FIXME", "HACK"];
@@ -27,10 +18,6 @@ const MAX_TOP_FILES = 20;
 const MAX_MARKER_FILES_REPORTED = 50;
 const MAX_TAIL_LINES = 40;
 const MAX_LINE_CHARS = 200;
-
-function escapeRegExp(source) {
-	return source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function sanitizeFileName(name) {
 	return name.replace(/[^a-zA-Z0-9._-]+/g, "-");
@@ -56,29 +43,6 @@ function normalizeRenamePath(rawPath) {
 		return rawPath.replace(/^.* => /, "");
 	}
 	return rawPath;
-}
-
-function scanFiles(root, include) {
-	const out = [];
-	const walk = (dir) => {
-		let entries;
-		try {
-			entries = readdirSync(dir, { withFileTypes: true });
-		} catch {
-			return;
-		}
-		for (const entry of entries) {
-			if (entry.isDirectory()) {
-				if (!DEFAULT_IGNORE_DIRS.has(entry.name)) walk(join(dir, entry.name));
-			} else if (entry.isFile()) {
-				const full = join(dir, entry.name);
-				const rel = toRelativePosix(full, root);
-				if (matchesAnyGlob(rel, include)) out.push(rel);
-			}
-		}
-	};
-	walk(root);
-	return out;
 }
 
 function collectChurn(workspace, baseRef) {
@@ -175,7 +139,7 @@ function collectMarkers(workspace, gardenConfig, baseRef) {
 			files = files.filter((file) => matchesAnyGlob(file, gardenConfig.include));
 		}
 	} else if (gardenConfig.include) {
-		files = scanFiles(workspace, gardenConfig.include);
+		files = walkWorkspaceFiles(workspace, { include: gardenConfig.include });
 	}
 
 	if (files === undefined) return null;
@@ -299,9 +263,7 @@ function runMetrics(workspace, outJson, gardenConfig) {
 		try {
 			mkdirSync(metricsDir, { recursive: true });
 			writeFileSync(logFull, output, "utf8");
-		} catch {
-			// Best-effort log write.
-		}
+		} catch {}
 
 		reports.push({
 			name: metric.name,
@@ -359,17 +321,13 @@ function main(argv) {
 
 	const workspace = resolve(parsed.workspaceArg);
 	const outJson = resolve(parsed.outJsonArg);
-	const policyPath = join(workspace, "harness-policy.json");
-	if (!existsSync(policyPath)) return 0;
-
-	let policy;
-	try {
-		policy = JSON.parse(readFileSync(policyPath, "utf8"));
-	} catch {
-		return 0;
+	const loaded = loadPolicy(workspace);
+	if (!loaded.policy) {
+		if (loaded.kind === "absent") return 0;
+		console.error(`error: invalid policy ${loaded.path}: ${loaded.error}`);
+		return 2;
 	}
-	if (policy === null || typeof policy !== "object" || Array.isArray(policy)) return 0;
-	const gSection = policy.garden;
+	const gSection = loaded.policy.garden;
 	if (gSection === null || typeof gSection !== "object" || Array.isArray(gSection)) return 0;
 
 	const includeRaw = Array.isArray(gSection.include)
@@ -417,14 +375,6 @@ function main(argv) {
 	return 0;
 }
 
-const isEntrypoint = (() => {
-	try {
-		return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-	} catch {
-		return false;
-	}
-})();
-
-if (isEntrypoint) {
+if (isEntrypointModule(import.meta.url)) {
 	process.exitCode = main(process.argv.slice(2));
 }
