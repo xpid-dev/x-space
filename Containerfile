@@ -77,14 +77,20 @@ RUN rm -rf \
       /opt/starter/playwright-report \
       /opt/starter/.impeccable \
       /opt/starter/static/version.json \
+      /opt/docs/RUNNING.md \
+      /opt/docs/RUN-ANATOMY.md \
+      /opt/docs/VERSIONING.md \
+      /opt/docs/HARNESS-POLICY.md \
+      /opt/docs/VAST.md \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs /opt/bench-scripts/run-vast-suite.py \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs /opt/bench-scripts/capture_screenshots.mjs /opt/bench-scripts/run-vast-suite.py \
     && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
     && ln -sf /opt/bench-scripts/check-arch-boundaries.mjs /usr/local/bin/check-arch-boundaries.mjs \
     && ln -sf /opt/bench-scripts/check-ratchet.mjs /usr/local/bin/check-ratchet.mjs \
     && ln -sf /opt/bench-scripts/probe-runtime-ux.mjs /usr/local/bin/probe-runtime-ux.mjs \
     && ln -sf /opt/bench-scripts/collect-garden.mjs /usr/local/bin/collect-garden.mjs \
+    && ln -sf /opt/bench-scripts/capture_screenshots.mjs /usr/local/bin/capture_screenshots.mjs \
     && ln -sf /opt/bench-scripts/run-probes.sh /usr/local/bin/run-probes.sh \
     && ln -sf /opt/bench-scripts/run-milestone.sh /usr/local/bin/run-milestone.sh \
     && ln -sf /opt/bench-scripts/run-with-watchdog.mjs /usr/local/bin/run-with-watchdog.mjs

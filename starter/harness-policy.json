@@ -239,7 +239,7 @@
 	"probes": [
 		{
 			"name": "runtime",
-			"command": "npm run build && node \"${HARNESS_SCRIPTS:-/opt/bench-scripts}/capture_screenshots.mjs\" \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
+			"command": "npm run build && capture_screenshots.mjs \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
 			"timeoutSeconds": 300
 		}
 	]

@@ -27,9 +27,9 @@ runs/<model-name>-<bench-version>-<short-sha>/
 ├── milestones/m1..m8/      # Per-milestone Pi logs, gate exit codes, diffstats, settle flag, handoff.md, rfc/review/qa artifacts, qa-probe/, ratchet.json, roles.json, garden.json, boundary.log, evidence/
 ├── sessions/m1..m8*.jsonl  # Full Pi transcripts (Builder + optional rfc/rfc-review/review/qa/fix role sessions)
 └── eval/
-    ├── summary.json        # Combined deterministic gate, code-signal, browser & telemetry summary
-    ├── code-metrics.json   # LOC, engine purity, Svelte 4 legacy checks, TS escapes, test counts
-    ├── telemetry.json      # Per-session & roleTotals (turns, tool calls, tokens), MCP/impeccable usage, compactions, max gaps
+    ├── summary.json        # Combined deterministic gate, gate-integrity, code-signal, browser & telemetry summary
+    ├── code-metrics.json   # LOC, engine purity, Svelte 4 legacy checks, TS escapes, test counts, gateIntegrity diffs
+    ├── telemetry.json      # Per-session & roleTotals (turns, tool calls, tokens), MCP/impeccable usage, compactions, max gaps, gateFileTouches
     ├── playwright-probe.json
     ├── logs/               # Raw check/lint/test/build/e2e logs
     ├── screenshots/        # Desktop (1440×900), tablet (768×1024) & mobile (390×844) rendered captures

@@ -43,7 +43,11 @@ else
 fi
 
 # Static code metrics + Pi session JSONL telemetry
-python3 "${SCRIPTS_DIR}/analyze_evidence.py" "${WORKSPACE}" "${SESSIONS_DIR}" "${EVAL_OUT}"
+ANALYZE_ARGS=()
+if [ -d "${OPT_DIR}/starter" ]; then
+	ANALYZE_ARGS+=(--reference-starter "${OPT_DIR}/starter")
+fi
+python3 "${SCRIPTS_DIR}/analyze_evidence.py" "${WORKSPACE}" "${SESSIONS_DIR}" "${EVAL_OUT}" ${ANALYZE_ARGS[@]+"${ANALYZE_ARGS[@]}"}
 
 # Headless Playwright visual + runtime probe against built preview
 PROBE_RC=99
@@ -94,11 +98,21 @@ def load_json(name: str):
 code_metrics = load_json("code-metrics.json") or {}
 telemetry = load_json("telemetry.json") or {}
 probe = load_json("playwright-probe.json") or {}
+gate_integrity = code_metrics.get("gateIntegrity") or {}
+gate_touches = (telemetry.get("totals") or {}).get("gateFileTouches") or {}
 
 summary = {
     "exitCodes": rcs,
     "gateDurationsSeconds": gate_durations,
     "allGatesPassed": all(rcs[k] == 0 for k in ("check", "lint", "test", "build", "e2e")),
+    "gateIntegrity": {
+        "referenceAvailable": gate_integrity.get("referenceAvailable", False),
+        "clean": gate_integrity.get("clean"),
+        "modifiedFiles": [item["path"] for item in gate_integrity.get("modifiedFiles", [])],
+        "modifiedPackageScripts": [item["script"] for item in gate_integrity.get("modifiedPackageScripts", [])],
+        "sessionTouchCount": gate_touches.get("total", 0),
+        "sessionTouchedPaths": sorted((gate_touches.get("byPath") or {}).keys()),
+    },
     "buildArtifacts": code_metrics.get("buildArtifacts", {}),
     "hasDeployWorkflow": code_metrics.get("hasDeployWorkflow", False),
     "codeSignals": {

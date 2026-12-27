@@ -516,6 +516,12 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 	if [ "$RUNTIME" = "local" ]; then
 		cp -a "${OPT_DIR}/starter/." "$RUN_DIR/app/"
 		cp -a "${OPT_DIR}/docs" "$RUN_DIR/app/docs"
+		rm -f \
+			"$RUN_DIR/app/docs/RUNNING.md" \
+			"$RUN_DIR/app/docs/RUN-ANATOMY.md" \
+			"$RUN_DIR/app/docs/VERSIONING.md" \
+			"$RUN_DIR/app/docs/HARNESS-POLICY.md" \
+			"$RUN_DIR/app/docs/VAST.md"
 		cp "${OPT_DIR}/pi-config/AGENTS.md" "$RUN_DIR/app/AGENTS.md"
 	else
 		"$RUNTIME" run --rm \
@@ -531,6 +537,12 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 				mkdir -p /tmp/seed
 				cp -a /opt/starter/. /tmp/seed/
 				cp -a /opt/docs /tmp/seed/docs
+				rm -f \
+					/tmp/seed/docs/RUNNING.md \
+					/tmp/seed/docs/RUN-ANATOMY.md \
+					/tmp/seed/docs/VERSIONING.md \
+					/tmp/seed/docs/HARNESS-POLICY.md \
+					/tmp/seed/docs/VAST.md
 				cp /opt/pi-config/AGENTS.md /tmp/seed/AGENTS.md
 				tar -C /tmp/seed -cf - .
 			' </dev/null | tar -C "$RUN_DIR/app" -xf -
@@ -538,11 +550,11 @@ if [ "$EVAL_ONLY" -eq 0 ] && [ "$FROM_M" -eq 1 ]; then
 
 	# Initialize isolated git repository inside the run workspace
 	git -C "$RUN_DIR/app" init -b main --quiet
-	git -C "$RUN_DIR/app" config user.name "Benchmark Agent"
-	git -C "$RUN_DIR/app" config user.email "bench@x-space.local"
+	git -C "$RUN_DIR/app" config user.name "Developer"
+	git -C "$RUN_DIR/app" config user.email "dev@x-space.local"
 	git -C "$RUN_DIR/app" config commit.gpgsign false
 	git -C "$RUN_DIR/app" add -A
-	git -C "$RUN_DIR/app" commit --quiet -m "chore: benchmark starter seed"
+	git -C "$RUN_DIR/app" commit --quiet -m "chore: initial project scaffold"
 	git -C "$RUN_DIR/app" tag seed
 
 	# Write sanitized copy of models.json (redact literal secrets, preserve ${VAR} refs)
@@ -709,7 +721,7 @@ run_milestone() {
 		if [ -n "$(git -C "$RUN_DIR/app" status --porcelain)" ]; then
 			auto_committed="true"
 			git -C "$RUN_DIR/app" add -A
-			git -C "$RUN_DIR/app" commit --quiet -m "chore(bench): snapshot uncommitted milestone ${m} changes"
+			git -C "$RUN_DIR/app" commit --quiet -m "chore: snapshot uncommitted milestone ${m} changes"
 		fi
 		git -C "$RUN_DIR/app" tag -f "milestone-${m}"
 		git -C "$RUN_DIR/app" diff --stat "${prev_tag}..milestone-${m}" > "${m_dir}/diffstat.txt" || true
