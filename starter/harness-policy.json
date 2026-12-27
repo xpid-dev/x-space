@@ -175,7 +175,7 @@
 		"minTouchTargetPx": 44,
 		"maxActionsPerViewport": 6,
 		"entryButtonPattern": "\\b(start|launch|begin)\\b",
-		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide)\\b",
+		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide|quick\\s+start)\\b",
 		"accessibility": {
 			"enabled": true,
 			"impactLevels": ["critical", "serious"],
@@ -188,7 +188,7 @@
 				"steps": [
 					{
 						"clickText": "\\b(start|launch|begin)\\b",
-						"excludeText": "\\b(how to|help|rules|guide)\\b",
+						"excludeText": "\\b(how to|help|rules|guide|quick start)\\b",
 						"audit": true
 					},
 					{
@@ -207,7 +207,11 @@
 			"enabled": true,
 			"timeoutSeconds": 10800,
 			"idleTimeoutSeconds": 1800,
-			"forbidCommandPatterns": ["\\bplaywright\\b", "\\btest:e2e\\b", "\\bvite\\s+preview\\b"]
+			"forbidCommandPatterns": [
+				"(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+				"(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+				"(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+			]
 		},
 		"qa": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
 		"remediation": {

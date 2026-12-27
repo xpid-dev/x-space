@@ -3355,6 +3355,8 @@ await test("starter eslint.config.js flags non-exhaustive switch, keyless each, 
 
 	const tsProbe = join(starterDir, "src/lib/engine/__eslint_probe__.ts");
 	const svelteProbe = join(starterDir, "src/routes/__eslint_probe__.svelte");
+	const svelteTsOkProbe = join(starterDir, "src/lib/__eslint_probe_ok__.svelte.ts");
+	const svelteTsBadProbe = join(starterDir, "src/lib/__eslint_probe_bad__.svelte.ts");
 	try {
 		writeFileSync(
 			tsProbe,
@@ -3382,6 +3384,40 @@ await test("starter eslint.config.js flags non-exhaustive switch, keyless each, 
 				"",
 			].join("\n"),
 		);
+		writeFileSync(
+			svelteTsOkProbe,
+			[
+				'import type { Snippet } from "svelte";',
+				'export type State = { kind: "idle" } | { kind: "ready"; count: number };',
+				"export class CounterStore {",
+				"\tcount = $state(0);",
+				"\tdoubled = $derived(this.count * 2);",
+				"\tslot: Snippet | null = null;",
+				"\tdescribe(state: State): string {",
+				"\t\tswitch (state.kind) {",
+				'\t\t\tcase "idle": return "idle";',
+				'\t\t\tcase "ready": return String(state.count);',
+				"\t\t}",
+				"\t}",
+				"}",
+				"",
+			].join("\n"),
+		);
+		writeFileSync(
+			svelteTsBadProbe,
+			[
+				'export type Action = { kind: "a" } | { kind: "b" };',
+				"export class BadStore {",
+				"\titems = $state(new Map<string, number>());",
+				"\thandle(action: Action): number {",
+				"\t\tswitch (action.kind) {",
+				'\t\t\tcase "a": return 1;',
+				"\t\t}",
+				"\t}",
+				"}",
+				"",
+			].join("\n"),
+		);
 
 		const tsRes = spawnSync(eslintBin, ["--no-color", "-f", "json", tsProbe], {
 			cwd: starterDir,
@@ -3401,9 +3437,27 @@ await test("starter eslint.config.js flags non-exhaustive switch, keyless each, 
 		const svelteJson = JSON.parse(svelteRes.stdout);
 		const svelteRules = new Set(svelteJson[0].messages.map((m) => m.ruleId));
 		assert.ok(svelteRules.has("svelte/require-each-key"), `expected svelte/require-each-key, got ${[...svelteRules]}`);
+
+		const svelteTsOkRes = spawnSync(eslintBin, ["--no-color", "-f", "json", svelteTsOkProbe], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.equal(svelteTsOkRes.status, 0, `expected valid .svelte.ts to pass eslint, got ${svelteTsOkRes.stdout} ${svelteTsOkRes.stderr}`);
+
+		const svelteTsBadRes = spawnSync(eslintBin, ["--no-color", "-f", "json", svelteTsBadProbe], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(svelteTsBadRes.status, 0, "eslint should fail on invalid .svelte.ts probe");
+		const svelteTsBadJson = JSON.parse(svelteTsBadRes.stdout);
+		const svelteTsBadRules = new Set(svelteTsBadJson[0].messages.map((m) => m.ruleId));
+		assert.ok(svelteTsBadRules.has("svelte/prefer-svelte-reactivity"), `expected svelte/prefer-svelte-reactivity, got ${[...svelteTsBadRules]}`);
+		assert.ok(svelteTsBadRules.has("@typescript-eslint/switch-exhaustiveness-check"), `expected switch-exhaustiveness-check, got ${[...svelteTsBadRules]}`);
 	} finally {
 		rmSync(tsProbe, { force: true });
 		rmSync(svelteProbe, { force: true });
+		rmSync(svelteTsOkProbe, { force: true });
+		rmSync(svelteTsBadProbe, { force: true });
 	}
 
 	await withWorkspace(async (dir) => {
@@ -3978,6 +4032,176 @@ await test("run-bench.sh and starter/harness-policy.json exclude benchmark/harne
 	assert.doesNotMatch(runBench, /bench@x-space\.local/);
 	assert.doesNotMatch(runBench, /chore: benchmark starter seed/);
 	assert.doesNotMatch(policy, /\/opt\/bench-scripts/);
+});
+
+await test("capture_screenshots.mjs and probe-runtime-ux.mjs exclude toggle controls and Quick Start", async () => {
+	const { isToggleControl, selectEntryButtonCandidate } = await import(
+		join(SCRIPTS_DIR, "capture_screenshots.mjs")
+	);
+	const { matchFlowClickCandidate, parseProbeFlows } = await import(RUNTIME_PROBE_SCRIPT);
+	const starterPolicy = JSON.parse(
+		readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"),
+	);
+
+	assert.equal(isToggleControl({ role: "switch" }), true);
+	assert.equal(isToggleControl({ role: "checkbox" }), true);
+	assert.equal(isToggleControl({ role: "radio" }), true);
+	assert.equal(isToggleControl({ role: "tab" }), true);
+	assert.equal(isToggleControl({ hasAriaPressed: true }), true);
+	assert.equal(isToggleControl({ hasAriaChecked: true }), true);
+	assert.equal(isToggleControl({ hasAriaSelected: true }), true);
+	assert.equal(isToggleControl({ hasNestedToggle: true }), true);
+	assert.equal(isToggleControl({ role: "button" }), false);
+	assert.equal(isToggleControl({}), false);
+
+	assert.deepEqual(
+		selectEntryButtonCandidate([
+			{ label: "Quick Start", isToggle: true },
+			{ label: "Launch Match", isToggle: false },
+		]),
+		{ index: 1, label: "Launch Match" },
+	);
+	assert.deepEqual(
+		selectEntryButtonCandidate(["Quick Start", "Launch Match"], starterPolicy.runtimeProbe),
+		{ index: 1, label: "Launch Match" },
+	);
+
+	const parsed = parseProbeFlows([
+		{
+			name: "f1",
+			steps: [
+				{ clickText: "\\b(start|launch)\\b", excludeText: "help" },
+				{ clickText: "Quick Start", includeToggles: true },
+			],
+		},
+	]);
+	assert.equal(parsed[0].steps[0].includeToggles, false);
+	assert.equal(parsed[0].steps[1].includeToggles, true);
+
+	assert.deepEqual(
+		matchFlowClickCandidate(
+			[
+				{ index: 0, label: "Quick Start", isToggle: true },
+				{ index: 1, label: "Launch Match", isToggle: false },
+			],
+			{ pattern: "\\b(start|launch)\\b" },
+		),
+		{ index: 1, label: "Launch Match" },
+	);
+	assert.deepEqual(
+		matchFlowClickCandidate(
+			[
+				{ index: 0, label: "Quick Start", isToggle: true },
+				{ index: 1, label: "Launch Match", isToggle: false },
+			],
+			{ pattern: "\\b(start|launch)\\b", includeToggles: true },
+		),
+		{ index: 0, label: "Quick Start" },
+	);
+});
+
+await test("role-guard starter forbidCommandPatterns block invocations but allow read-only inspections", async () => {
+	const { default: roleGuard } = await import(`${EXTENSIONS_DIR}role-guard.ts`);
+	const starterPolicy = JSON.parse(
+		readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"),
+	);
+	const saved = {
+		HARNESS_ROLE: process.env.HARNESS_ROLE,
+		HARNESS_ROLE_FORBID_COMMANDS: process.env.HARNESS_ROLE_FORBID_COMMANDS,
+	};
+	await withWorkspace(async (dir) => {
+		try {
+			process.env.HARNESS_ROLE = "code-review";
+			process.env.HARNESS_ROLE_FORBID_COMMANDS = JSON.stringify(
+				starterPolicy.workflow.codeReview.forbidCommandPatterns,
+			);
+			const { pi, handlers } = createMockPi();
+			roleGuard(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			const allowed = [
+				"cat playwright.config.ts",
+				"git diff HEAD~1..HEAD -- playwright.config.ts",
+				'grep -rn "390" tests/e2e/ playwright.config.*',
+				'grep "test:e2e" package.json',
+				'grep "vite preview" harness-policy.json',
+				"npm test",
+			];
+			for (const cmd of allowed) {
+				const res = await fire(handlers, "tool_call", { toolName: "bash", input: { command: cmd } }, ctx);
+				assert.equal(res?.block, undefined, `expected allowed command: ${cmd}`);
+			}
+
+			const blocked = [
+				"npx playwright test",
+				"playwright test",
+				"./node_modules/.bin/playwright test",
+				"cd app && CI=1 npx playwright test",
+				"npm run test:e2e",
+				"pnpm test:e2e",
+				"npx vite preview --port 4173",
+				"vite preview",
+			];
+			for (const cmd of blocked) {
+				const res = await fire(handlers, "tool_call", { toolName: "bash", input: { command: cmd } }, ctx);
+				assert.equal(res?.block, true, `expected blocked command: ${cmd}`);
+			}
+		} finally {
+			if (saved.HARNESS_ROLE === undefined) delete process.env.HARNESS_ROLE;
+			else process.env.HARNESS_ROLE = saved.HARNESS_ROLE;
+			if (saved.HARNESS_ROLE_FORBID_COMMANDS === undefined) delete process.env.HARNESS_ROLE_FORBID_COMMANDS;
+			else process.env.HARNESS_ROLE_FORBID_COMMANDS = saved.HARNESS_ROLE_FORBID_COMMANDS;
+		}
+	});
+});
+
+await test("boundary-guard ignores concurrent edit/write tool mutations during parallel bash calls", async () => {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n");
+		writeFileSync(join(dir, "src/b.ts"), "export const b = 1;\n");
+		writePolicy(dir, { boundary: { sourceGlobs: ["src/**"] } });
+
+		const { pi, handlers } = createMockPi();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		// Ordering 1: edit starts before bash
+		await fire(handlers, "tool_call", { toolName: "edit", toolCallId: "e1", input: { path: "src/a.ts" } }, ctx);
+		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "b1", input: { command: "grep -rn a src/" } }, ctx);
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 2;\n");
+		await fire(handlers, "tool_result", { toolName: "edit", toolCallId: "e1", input: { path: "src/a.ts" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		const res1 = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "b1", input: { command: "grep -rn a src/" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		assert.equal(res1, undefined, "edit-before-bash must not flag concurrent edit");
+
+		// Ordering 2: bash starts before edit
+		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "b2", input: { command: "grep -rn a src/" } }, ctx);
+		await fire(handlers, "tool_call", { toolName: "write", toolCallId: "e2", input: { path: join(dir, "src/a.ts") } }, ctx);
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 3;\n");
+		const res2 = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "b2", input: { command: "grep -rn a src/" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		await fire(handlers, "tool_result", { toolName: "write", toolCallId: "e2", input: { path: join(dir, "src/a.ts") }, content: [{ type: "text", text: "ok" }] }, ctx);
+		assert.equal(res2, undefined, "bash-before-edit must not flag concurrent write");
+
+		// Mixed: edit touches src/a.ts while bash mutates src/b.ts -> only src/b.ts flagged
+		await fire(handlers, "tool_call", { toolName: "edit", toolCallId: "e3", input: { path: "src/a.ts" } }, ctx);
+		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "b3", input: { command: "echo x >> src/b.ts" } }, ctx);
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 4;\n");
+		writeFileSync(join(dir, "src/b.ts"), "export const b = 2;\n");
+		await fire(handlers, "tool_result", { toolName: "edit", toolCallId: "e3", input: { path: "src/a.ts" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		const res3 = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "b3", input: { command: "echo x >> src/b.ts" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		assert.ok(res3, "bash mutating src/b.ts must still be flagged");
+		const text3 = res3.content.map((c) => c.text).join("\n");
+		assert.match(text3, /src\/b\.ts/);
+		assert.doesNotMatch(text3, /src\/a\.ts/);
+	});
+});
+
+await test("starter/playwright.config.ts bounds parallel workers", async () => {
+	const pwConfig = readFileSync(join(SCRIPTS_DIR, "../starter/playwright.config.ts"), "utf8");
+	assert.match(pwConfig, /\bworkers\s*:/, "playwright.config.ts must define a bounded workers setting");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -23,7 +23,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./lib/policy.ts";
-import { clipLine, snapshotMatchingFiles } from "./lib/verification.ts";
+import { clipLine, snapshotMatchingFiles, toRelativePosix } from "./lib/verification.ts";
 
 const DEFAULT_MAX_FLAGS = 5;
 const DEFAULT_MAX_VERIFY_WITHOUT_COMMIT = 3;
@@ -95,7 +95,11 @@ function diffSnapshots(before: Map<string, string>, after: Map<string, string>):
 export default function (pi: ExtensionAPI) {
 	let cached: BoundaryConfig | undefined;
 	let disabledReason: string | undefined;
-	const preSnapshots = new Map<string, Map<string, string>>();
+	const pendingBash = new Map<
+		string,
+		{ before: Map<string, string>; touchedByEditTools: Set<string> }
+	>();
+	const activeEdits = new Map<string, string>();
 	let verifyCountSinceCommit = 0;
 	let lastHeadSha: string | undefined;
 
@@ -201,44 +205,80 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", async (_event, ctx: ExtensionContext) => {
-		preSnapshots.clear();
+		pendingBash.clear();
+		activeEdits.clear();
 		verifyCountSinceCommit = 0;
 		lastHeadSha = readHeadSha(ctx.cwd);
 	});
 
 	pi.on("session_shutdown", async () => {
-		preSnapshots.clear();
+		pendingBash.clear();
+		activeEdits.clear();
 	});
 
 	pi.on("tool_call", async (event, ctx: ExtensionContext) => {
+		const key =
+			typeof event.toolCallId === "string" && event.toolCallId !== ""
+				? event.toolCallId
+				: FALLBACK_CALL_KEY;
+		if (event.toolName === "edit" || event.toolName === "write") {
+			const rawPath = event.input.path;
+			if (typeof rawPath === "string" && rawPath.trim() !== "") {
+				const rel = toRelativePosix(rawPath, ctx.cwd);
+				activeEdits.set(key, rel);
+				for (const pending of pendingBash.values()) {
+					pending.touchedByEditTools.add(rel);
+				}
+			}
+			return undefined;
+		}
 		if (event.toolName !== "bash") return undefined;
 		const config = getConfig(ctx.cwd);
 		if (!config?.sourceGlobs || config.sourceGlobs.length === 0) return undefined;
-		const key = typeof event.toolCallId === "string" && event.toolCallId !== ""
-			? event.toolCallId
-			: FALLBACK_CALL_KEY;
-		preSnapshots.set(key, snapshotMatchingFiles(ctx.cwd, config.sourceGlobs));
+		pendingBash.set(key, {
+			before: snapshotMatchingFiles(ctx.cwd, config.sourceGlobs),
+			touchedByEditTools: new Set(activeEdits.values()),
+		});
 		return undefined;
 	});
 
 	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
+		const key =
+			typeof event.toolCallId === "string" && event.toolCallId !== ""
+				? event.toolCallId
+				: FALLBACK_CALL_KEY;
+		if (event.toolName === "edit" || event.toolName === "write") {
+			const relFromActive = activeEdits.get(key);
+			const rawPath = event.input?.path;
+			const rel =
+				relFromActive ??
+				(typeof rawPath === "string" && rawPath.trim() !== ""
+					? toRelativePosix(rawPath, ctx.cwd)
+					: undefined);
+			if (rel !== undefined) {
+				for (const pending of pendingBash.values()) {
+					pending.touchedByEditTools.add(rel);
+				}
+			}
+			activeEdits.delete(key);
+			return undefined;
+		}
 		if (event.toolName !== "bash") return undefined;
 		const config = getConfig(ctx.cwd);
 		if (!config) return undefined;
-		const key = typeof event.toolCallId === "string" && event.toolCallId !== ""
-			? event.toolCallId
-			: FALLBACK_CALL_KEY;
-		const before = preSnapshots.get(key);
-		preSnapshots.delete(key);
+		const pending = pendingBash.get(key);
+		pendingBash.delete(key);
 
 		const command = event.input.command;
 		if (typeof command !== "string" || command === "") return undefined;
 
 		const flags: string[] = [];
 
-		if (before && config.sourceGlobs && config.sourceGlobs.length > 0) {
+		if (pending && config.sourceGlobs && config.sourceGlobs.length > 0) {
 			const after = snapshotMatchingFiles(ctx.cwd, config.sourceGlobs);
-			const mutated = diffSnapshots(before, after);
+			const mutated = diffSnapshots(pending.before, after).filter(
+				(p) => !pending.touchedByEditTools.has(p),
+			);
 			if (mutated.length > 0 && !isAllowedMutation(command, config)) {
 				flags.push(
 					`[harness boundary] this shell command mutated source file(s) directly ` +

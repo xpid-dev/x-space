@@ -15,11 +15,26 @@ import { fileURLToPath } from 'node:url';
 const DEFAULT_ENTRY_PATTERN = '\\b(start|launch|begin|enter|play)(\\s+(new\\s+)?(game|mission|match))?\\b';
 const DEFAULT_ENTRY_EXCLUDE_PATTERN = '\\b(how\\s+to|help|rules|guide|tutorial|info|about)\\b';
 const STRONG_ENTRY_RE = /\b(start|launch|begin|enter)\b/i;
+const TOGGLE_ROLES = new Set(['switch', 'checkbox', 'radio', 'tab']);
+
+/**
+ * Pure helper identifying toggle/selection controls (switches, checkboxes,
+ * radios, tabs, or wrappers containing one) so navigation/entry clickers
+ * do not accidentally toggle settings instead of clicking a primary CTA.
+ */
+export function isToggleControl(attrs = {}) {
+	if (!attrs || typeof attrs !== 'object') return false;
+	const role = typeof attrs.role === 'string' ? attrs.role.trim().toLowerCase() : '';
+	if (TOGGLE_ROLES.has(role)) return true;
+	if (attrs.hasAriaPressed || attrs.hasAriaChecked || attrs.hasAriaSelected) return true;
+	if (attrs.hasNestedToggle) return true;
+	return false;
+}
 
 /**
  * Pure button-selection helper for entering the app's primary view.
- * Excludes help/info buttons and prefers explicit start/launch/begin/enter CTAs
- * over bare "play" matches regardless of DOM order.
+ * Excludes help/info buttons and toggle controls, and prefers explicit
+ * start/launch/begin/enter CTAs over bare "play" matches regardless of DOM order.
  */
 export function selectEntryButtonCandidate(labels, policyConfig = {}) {
 	if (!Array.isArray(labels) || labels.length === 0) return null;
@@ -48,7 +63,10 @@ export function selectEntryButtonCandidate(labels, policyConfig = {}) {
 
 	let fallback = null;
 	for (let i = 0; i < labels.length; i += 1) {
-		const raw = String(labels[i] ?? '').trim().replace(/\s+/g, ' ');
+		const entry = labels[i];
+		if (entry && typeof entry === 'object' && entry.isToggle === true) continue;
+		const rawText = entry && typeof entry === 'object' ? entry.label : entry;
+		const raw = String(rawText ?? '').trim().replace(/\s+/g, ' ');
 		if (!raw) continue;
 		if (excludeRe.test(raw)) continue;
 		if (!includeRe.test(raw)) continue;
@@ -197,6 +215,19 @@ try {
 						Number.parseFloat(st.opacity) === 0 ||
 						r.width <= 1 ||
 						r.height <= 1
+					) {
+						return '';
+					}
+					const role = (el.getAttribute('role') || '').trim().toLowerCase();
+					if (
+						role === 'switch' ||
+						role === 'checkbox' ||
+						role === 'radio' ||
+						role === 'tab' ||
+						el.hasAttribute('aria-pressed') ||
+						el.hasAttribute('aria-checked') ||
+						el.hasAttribute('aria-selected') ||
+						el.querySelector('[role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"]') !== null
 					) {
 						return '';
 					}

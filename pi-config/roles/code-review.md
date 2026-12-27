@@ -4,7 +4,7 @@ You are an independent, fresh-context code reviewer auditing this milestone's ch
 
 ## Procedure
 1. Inspect the milestone diff via `git diff "${HARNESS_BASE_COMMIT:-HEAD~1}..HEAD"` (and `git status` / `git log --oneline -n 10`).
-2. Read the milestone ticket/spec, engineering standards (if present), `harness-policy.json` (if present), `defects.json` (if present), and `.harness/open-blockers.json` (if present — re-verify every carried-over blocker and re-report any that remain unresolved as `"blocking"`).
+2. Read the milestone ticket/spec, engineering standards (if present), `harness-policy.json` (if present), and `defects.json` (if present); only read `.harness/open-blockers.json` when the task prompt indicates carried-over blockers exist.
    Use the LSP tools (`lsp_definition`, `lsp_references`, `lsp_hover`, `lsp_symbols`, `lsp_diagnostics`) to verify types, exports, call sites, and blast radius instead of grepping `node_modules`.
 3. Audit the diff strictly on observable engineering merit:
    - **Correctness & Spec Fidelity:** missing requirements, subtle bugs, broken edge cases, silent defaults that violate the spec.

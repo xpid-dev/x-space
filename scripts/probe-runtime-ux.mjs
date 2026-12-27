@@ -725,6 +725,21 @@ async function pickNextControl(page, clickedSignatures) {
 	}, [...clickedSignatures]);
 }
 
+export function matchFlowClickCandidate(candidates, { pattern, exclude, includeToggles = false } = {}) {
+	if (!Array.isArray(candidates) || !pattern) return null;
+	const re = new RegExp(pattern, "i");
+	const exRe = exclude ? new RegExp(exclude, "i") : null;
+	for (const candidate of candidates) {
+		if (!candidate || typeof candidate !== "object") continue;
+		if (!includeToggles && candidate.isToggle === true) continue;
+		const label = String(candidate.label ?? "").trim().replace(/\s+/g, " ");
+		if (!label) continue;
+		if (exRe && exRe.test(label)) continue;
+		if (re.test(label)) return { index: candidate.index, label: label.slice(0, 60) };
+	}
+	return null;
+}
+
 export function parseProbeFlows(rawFlows) {
 	if (!Array.isArray(rawFlows)) return [];
 	const flows = [];
@@ -757,6 +772,7 @@ export function parseProbeFlows(rawFlows) {
 				clickText,
 				excludeText,
 				waitForSelector,
+				includeToggles: rawStep.includeToggles === true,
 				audit: rawStep.audit !== false,
 			});
 		}
@@ -788,9 +804,10 @@ async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, fi
 				}
 			} else if (step.clickText) {
 				const found = await page.evaluate(
-					({ pattern, exclude }) => {
+					({ pattern, exclude, includeToggles }) => {
 						const re = new RegExp(pattern, "i");
 						const exRe = exclude ? new RegExp(exclude, "i") : null;
+						const toggleRoles = new Set(["switch", "checkbox", "radio", "tab"]);
 						const els = Array.from(document.querySelectorAll('button, [role="button"], a[href]'));
 						for (let idx = 0; idx < els.length; idx += 1) {
 							const el = els[idx];
@@ -801,6 +818,18 @@ async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, fi
 							}
 							const r = el.getBoundingClientRect();
 							if (r.width <= 1 || r.height <= 1) continue;
+							if (!includeToggles) {
+								const role = (el.getAttribute("role") || "").trim().toLowerCase();
+								if (
+									toggleRoles.has(role) ||
+									el.hasAttribute("aria-pressed") ||
+									el.hasAttribute("aria-checked") ||
+									el.hasAttribute("aria-selected") ||
+									el.querySelector('[role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"]') !== null
+								) {
+									continue;
+								}
+							}
 							const text = (el.getAttribute("aria-label") || el.innerText || el.textContent || "")
 								.trim()
 								.replace(/\s+/g, " ");
@@ -809,7 +838,11 @@ async function runDeclaredFlows(page, { baseUrl, flows, vp, minTouchTargetPx, fi
 						}
 						return null;
 					},
-					{ pattern: step.clickText, exclude: step.excludeText },
+					{
+						pattern: step.clickText,
+						exclude: step.excludeText,
+						includeToggles: Boolean(step.includeToggles),
+					},
 				);
 				if (found) {
 					matched = true;

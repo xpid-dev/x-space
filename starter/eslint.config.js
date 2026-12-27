@@ -47,7 +47,7 @@ export default tseslint.config(
 		},
 	},
 	{
-		files: ["src/**/*.svelte"],
+		files: ["src/**/*.svelte", "src/**/*.svelte.ts"],
 		languageOptions: {
 			parserOptions: {
 				parser: tseslint.parser,
