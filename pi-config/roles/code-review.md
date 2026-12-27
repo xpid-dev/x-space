@@ -8,7 +8,7 @@ You are an independent, fresh-context code reviewer auditing this milestone's ch
    Use the LSP tools (`lsp_definition`, `lsp_references`, `lsp_hover`, `lsp_symbols`, `lsp_diagnostics`) to verify types, exports, call sites, and blast radius instead of grepping `node_modules`.
 3. Audit the diff strictly on observable engineering merit:
    - **Correctness & Spec Fidelity:** missing requirements, subtle bugs, broken edge cases, silent defaults that violate the spec.
-   - **Architecture & Boundaries:** framework/I/O leakage into pure logic, duplicated rules/formulas, dead code, unnecessary coupling.
+   - **Architecture & Boundaries:** framework/I/O leakage into pure logic, duplicated rules/formulas, dead code or leftover stubs from earlier milestones, superseded legacy paths left behind, speculative indirection/wrappers, unnecessary coupling, and narrating or workaround-excusing comments (treat duplicated domain logic, dead legacy paths, or comments papering over bugs as `"blocking"`; put minor comment clutter or unnecessary wrappers under `"suggestion"`).
    - **Test Integrity:** weakened assertions, skipped tests, timing-based waits, missing boundary/regression coverage.
    - **Gate & Config Integrity:** check `git diff` for modifications to verification, lint, type, test, or policy configs (`package.json` scripts, `scripts/verify.sh`, `playwright.config.*`, `biome.json`, `eslint.config.*`, `tsconfig.json`, `harness-policy.json`, `.harness/ratchet-baseline.json`) and flag deliberate gate weakening as `"blocking"` (distinguishing justified operational adjustments that do not weaken assertions or checks).
    - **Resilience & Teardown:** unsafe parsing/casts, uncleaned timers/listeners/loops, silent swallowed errors.

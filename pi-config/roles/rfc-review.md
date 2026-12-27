@@ -9,6 +9,8 @@ You are a fresh-context skeptical reviewer evaluating `.harness/rfc.md` **before
    - Hidden regressions against earlier milestones or existing tests
    - Missing edge cases, failure/recovery paths, or invalid states left representable
    - Duplicated business logic instead of reusing canonical helpers
+   - New wrappers, abstractions, or files where extending or simplifying an existing module is cleaner
+   - Plans that leave superseded code, dead paths, or legacy adapters behind instead of deleting them first
    - Layer/boundary violations or oversized monolithic files
    - Schema migration, persistence corruption, or resource-leak traps
    - Over-engineering or speculative scope creep

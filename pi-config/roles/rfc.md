@@ -7,6 +7,7 @@ You are writing a concise, concrete design plan **before** any source code is ed
 2. Do **not** modify any source, config, or test files.
 3. Write a crisp, scannable `.harness/rfc.md` (keep it under ~80 lines):
    - **Goal & Non-Goals:** what this milestone delivers and what stays untouched.
+   - **Subtract / Consolidate First:** dead code, unused exports, duplicated logic, or obsolete paths to delete or consolidate before adding anything new (prefer extending or simplifying existing modules over adding new files or wrapper layers).
    - **Key Types & Contracts:** core data structures, discriminated unions, state transitions, or schema migrations.
    - **Files to Create / Modify:** exact module boundaries (respecting declared architectural rules).
    - **Invariants & Edge Cases:** failure modes, backwards compatibility, persistence migrations, resource teardown, and prior defect classes that must not regress.
