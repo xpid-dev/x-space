@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""In-container batch runner for x-space benchmarks using Basalt on RTX 5090.
+"""In-container single-model runner for x-space benchmarks using Basalt on RTX 5090.
 
 Designed to run inside ghcr.io/xpid-dev/x-space-vast (or any container with
-Basalt, `hf` CLI, and baked /opt/{starter,docs,pi-config,bench-scripts}). For
-each entry in a suite manifest it:
-  1. Runs `basalt doctor` once up front (fail fast before downloading packs).
-  2. Downloads the configured Hugging Face `.basalt` pack(s) with `hf download`
+Basalt, `hf` CLI, and baked /opt/{starter,docs,pi-config,bench-scripts}). Each
+container executes strictly one model per run so a crash, OOM, or host issue
+cannot ruin another model's benchmark:
+  1. Validates the manifest and selects a single run (--run or 1-model file).
+  2. Runs `basalt doctor` up front (fail fast before downloading the pack).
+  3. Downloads the configured Hugging Face `.basalt` pack(s) with `hf download`
      into the per-run cache dir (honoring `HF_TOKEN` from the env file).
-  3. Writes a v2 `basalt_config.json` and launches `basalt serve --config ...
+  4. Writes a v2 `basalt_config.json` and launches `basalt serve --config ...
      --health-loading 503` in its own process group.
-  4. Polls `/health` until HTTP 200 AND `loaded: true` (when present).
-  5. Generates a matching Pi `models.json` and runs `run-bench.sh --runtime local`.
-  6. Enriches `meta.json` with hardware, Basalt version/config, and HF source.
-  7. Terminates the server process group to free VRAM before the next model.
-  8. Optionally deletes the per-model downloaded pack cache directory.
-  9. Atomically updates `suite-status.json` on every state transition.
+  5. Polls `/health` until HTTP 200 AND `loaded: true` (when present).
+  6. Generates a matching Pi `models.json` and runs `run-bench.sh --runtime local`.
+  7. Enriches `meta.json` with hardware, Basalt version/config, and HF source.
+  8. Terminates the server process group to free VRAM.
+  9. Optionally deletes the per-model downloaded pack cache directory.
+  10. Atomically updates `suite-status.json` on every state transition.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import copy
 import datetime as dt
 import glob
 import json
+import math
 import os
 import re
 import shutil
@@ -42,6 +45,7 @@ SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 ALLOWED_BACKENDS = ("basalt", "custom")
 ALLOWED_THINKING = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 SECRET_ARG_FLAGS = ("--api-key", "--api-key-file", "--hf-token", "-hft")
+HOST_ONLY_RUN_KEYS = ("minRamGb", "minDiskGb")
 
 DEFAULT_BASALT_ENGINE: dict[str, Any] = {
     "kv": "int8",
@@ -95,6 +99,8 @@ DEFAULT_SUITE_DEFAULTS: dict[str, Any] = {
     "cleanupModelCache": True,
     "startupTimeoutSeconds": 1800,
     "downloadTimeoutSeconds": 3600,
+    "minRamGb": None,
+    "minDiskGb": None,
     "basaltEngine": DEFAULT_BASALT_ENGINE,
     "basaltServer": {},
     "serverArgs": [],
@@ -214,6 +220,17 @@ def _require_int(val: Any, field: str, lo: int, hi: int | None = None) -> int:
     return val
 
 
+def _require_optional_positive_number(val: Any, field: str) -> float | None:
+    if val is None:
+        return None
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise SuiteValidationError(f"{field} must be a positive number (got {val!r})")
+    num = float(val)
+    if not math.isfinite(num) or num <= 0:
+        raise SuiteValidationError(f"{field} must be a positive finite number (got {val!r})")
+    return num
+
+
 def _require_str_list(val: Any, field: str) -> list[str]:
     if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
         raise SuiteValidationError(f"{field} must be a list of strings")
@@ -243,6 +260,8 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
         "cleanupModelCache",
         "startupTimeoutSeconds",
         "downloadTimeoutSeconds",
+        "minRamGb",
+        "minDiskGb",
         "hfRepo",
         "hfFile",
         "hfExtraFiles",
@@ -312,6 +331,8 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
     _require_int(merged["idleTimeoutSeconds"], f"runs[{index}].idleTimeoutSeconds", 0)
     _require_int(merged["startupTimeoutSeconds"], f"runs[{index}].startupTimeoutSeconds", 1)
     _require_int(merged["downloadTimeoutSeconds"], f"runs[{index}].downloadTimeoutSeconds", 1)
+    merged["minRamGb"] = _require_optional_positive_number(merged.get("minRamGb"), f"runs[{index}].minRamGb")
+    merged["minDiskGb"] = _require_optional_positive_number(merged.get("minDiskGb"), f"runs[{index}].minDiskGb")
 
     for bool_key in ("skipRoles", "continueOnError", "keepWork", "cleanupModelCache"):
         if not isinstance(merged[bool_key], bool):
@@ -375,6 +396,76 @@ def load_and_validate_suite(path: Path) -> tuple[dict[str, Any], list[dict[str, 
         resolved.append(spec)
 
     return defaults, resolved
+
+
+def filter_runs(specs: list[dict[str, Any]], run_names: list[str] | None = None) -> list[dict[str, Any]]:
+    """Filter resolved specs by repeatable/comma-separated run names, preserving manifest order."""
+    if not run_names:
+        return list(specs)
+    requested: list[str] = []
+    for raw in run_names:
+        for part in str(raw).split(","):
+            name = part.strip()
+            if name:
+                requested.append(name)
+    if not requested:
+        raise SuiteValidationError("No run names provided to --run")
+    available = [s["name"] for s in specs]
+    available_set = set(available)
+    unknown = [n for n in requested if n not in available_set]
+    if unknown:
+        raise SuiteValidationError(
+            f"Unknown run name(s): {', '.join(unknown)}. Available: {', '.join(available)}"
+        )
+    wanted = set(requested)
+    return [s for s in specs if s["name"] in wanted]
+
+
+def select_single_run(specs: list[dict[str, Any]], run_name: str | None = None) -> dict[str, Any]:
+    """Select strictly one run for single-model-per-container execution."""
+    if run_name is not None:
+        matched = filter_runs(specs, [run_name])
+        if len(matched) != 1:
+            raise SuiteValidationError(
+                f"Expected exactly 1 run for --run {run_name!r} (got {len(matched)})"
+            )
+        return matched[0]
+    if len(specs) != 1:
+        names = ", ".join(s["name"] for s in specs)
+        raise SuiteValidationError(
+            f"Each container supports one model at a time, but manifest contains {len(specs)} runs "
+            f"({names}). Pass --run <name>, provide a single-model manifest, or use "
+            "scripts/vast-run.py to launch one instance per model."
+        )
+    return specs[0]
+
+
+def build_single_run_manifest(raw_manifest: dict[str, Any], run_name: str) -> dict[str, Any]:
+    """Slice a multi-model manifest into a single-model v1 manifest, stripping host-only keys."""
+    raw_runs = raw_manifest.get("runs")
+    if not isinstance(raw_runs, list):
+        raise SuiteValidationError("runs must be a non-empty list")
+    matched = [r for r in raw_runs if isinstance(r, dict) and r.get("name") == run_name]
+    if len(matched) != 1:
+        raise SuiteValidationError(f"Run {run_name!r} not found uniquely in manifest")
+    raw_defaults = raw_manifest.get("defaults") or {}
+    if not isinstance(raw_defaults, dict):
+        raise SuiteValidationError("defaults must be an object")
+    defaults = {
+        k: copy.deepcopy(v)
+        for k, v in raw_defaults.items()
+        if k not in HOST_ONLY_RUN_KEYS
+    }
+    entry = {
+        k: copy.deepcopy(v)
+        for k, v in matched[0].items()
+        if k not in HOST_ONLY_RUN_KEYS
+    }
+    return {
+        "schemaVersion": 1,
+        "defaults": defaults,
+        "runs": [entry],
+    }
 
 
 def build_basalt_config(spec: dict[str, Any], model_file_path: Path) -> dict[str, Any]:
@@ -741,12 +832,20 @@ def is_run_completed(run_dir: Path) -> bool:
         return False
 
 
+def recommended_playwright_workers(hardware: dict[str, Any]) -> int:
+    cpu_count = int(hardware.get("cpuCount") or os.cpu_count() or 4)
+    ram_mib = int(hardware.get("ramMiB") or 16384)
+    ram_gib = max(1, ram_mib // 1024)
+    return max(4, min(16, cpu_count // 2, ram_gib // 4))
+
+
 def enrich_run_meta(
     run_dir: Path,
     spec: dict[str, Any],
     server_cmd: list[str],
     hardware: dict[str, Any],
     basalt_config: dict[str, Any] | None = None,
+    playwright_workers: int | None = None,
 ) -> None:
     meta_path = run_dir / "meta.json"
     if not meta_path.is_file():
@@ -764,6 +863,7 @@ def enrich_run_meta(
         "basaltConfig": basalt_config,
         "hardware": hardware,
         "basaltVersion": hardware.get("basaltVersion"),
+        "playwrightWorkers": playwright_workers,
     }
     atomic_write_json(meta_path, meta)
 
@@ -816,8 +916,9 @@ def run_suite(args: argparse.Namespace) -> int:
     image_meta = read_image_meta(opt_dir)
 
     if args.dry_run:
+        planned_specs = [select_single_run(specs, args.run)] if args.run is not None else specs
         plan = []
-        for spec in specs:
+        for spec in planned_specs:
             run_dir_name = compute_run_dir_name(spec["name"], image_meta)
             run_cache_dir = cache_dir / (spec["name"] if spec["cleanupModelCache"] else "shared")
             basalt_cfg_path = logs_root / f"{spec['name']}-basalt-config.json"
@@ -835,6 +936,8 @@ def run_suite(args: argparse.Namespace) -> int:
                     "name": spec["name"],
                     "modelId": spec["modelId"],
                     "runDirName": run_dir_name,
+                    "minRamGb": spec.get("minRamGb"),
+                    "minDiskGb": spec.get("minDiskGb"),
                     "downloadCommands": build_download_commands(spec, run_cache_dir),
                     "basaltConfig": basalt_cfg,
                     "serverCommand": sanitize_args(server_cmd),
@@ -843,27 +946,27 @@ def run_suite(args: argparse.Namespace) -> int:
                     "cleanupModelCache": spec["cleanupModelCache"],
                 }
             )
-        print(json.dumps({"imageMeta": image_meta, "runs": plan}, indent=2))
+        print(json.dumps({"singleModelPerContainer": True, "imageMeta": image_meta, "runs": plan}, indent=2))
         return 0
+
+    spec = select_single_run(specs, args.run)
 
     runs_root.mkdir(parents=True, exist_ok=True)
     logs_root.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
     hardware = detect_hardware()
 
-    status_runs: list[dict[str, Any]] = [
-        {
-            "name": spec["name"],
-            "modelId": spec["modelId"],
-            "runDirName": compute_run_dir_name(spec["name"], image_meta),
-            "state": "pending",
-            "startedAt": None,
-            "completedAt": None,
-            "benchExitCode": None,
-            "error": None,
-        }
-        for spec in specs
-    ]
+    entry: dict[str, Any] = {
+        "name": spec["name"],
+        "modelId": spec["modelId"],
+        "runDirName": compute_run_dir_name(spec["name"], image_meta),
+        "state": "pending",
+        "startedAt": None,
+        "completedAt": None,
+        "benchExitCode": None,
+        "error": None,
+    }
+    status_runs: list[dict[str, Any]] = [entry]
 
     suite_status: dict[str, Any] = {
         "schemaVersion": 1,
@@ -886,7 +989,7 @@ def run_suite(args: argparse.Namespace) -> int:
     signal.signal(signal.SIGTERM, _signal_handler)
     signal.signal(signal.SIGINT, _signal_handler)
 
-    if any(s["backend"] == "basalt" for s in specs):
+    if spec["backend"] == "basalt":
         doctor_ok, doctor_out = run_basalt_doctor(logs_root / "basalt-doctor.log")
         suite_status["doctor"] = {
             "ok": doctor_ok,
@@ -901,22 +1004,22 @@ def run_suite(args: argparse.Namespace) -> int:
             return 1
         save_status()
 
-    any_failed = False
-    for spec, entry in zip(specs, status_runs):
-        if _STOP_EVENT.is_set():
-            entry["state"] = "failed"
-            entry["error"] = f"interrupted by signal {_STOP_SIGNAL_NAME or 'unknown'}"
-            entry["completedAt"] = utc_now()
-            any_failed = True
-            break
-
+    failed = False
+    if _STOP_EVENT.is_set():
+        entry["state"] = "failed"
+        entry["error"] = f"interrupted by signal {_STOP_SIGNAL_NAME or 'unknown'}"
+        entry["completedAt"] = utc_now()
+        failed = True
+    else:
         run_dir = runs_root / entry["runDirName"]
         if args.resume and is_run_completed(run_dir):
             entry["state"] = "skipped"
             entry["completedAt"] = utc_now()
+            suite_status["completedAt"] = utc_now()
+            suite_status["state"] = "completed"
             save_status()
             print(f"[suite] Skipping completed run {entry['runDirName']}", flush=True)
-            continue
+            return 0
 
         suite_status["currentRun"] = spec["name"]
         entry["state"] = "downloading_and_loading"
@@ -969,56 +1072,58 @@ def run_suite(args: argparse.Namespace) -> int:
                     entry["state"] = "failed"
                     entry["error"] = health_err
                     entry["completedAt"] = utc_now()
-                    any_failed = True
+                    failed = True
                     save_status()
                     print(f"[suite] Server failed for {spec['name']}: {health_err}", file=sys.stderr, flush=True)
-                    if args.stop_on_error:
-                        break
-                    continue
-
-                entry["state"] = "running"
-                save_status()
-                bench_cmd = build_bench_command(spec, opt_dir, models_path, run_dir)
-                print(f"[suite] Running benchmark for {spec['name']} -> {run_dir}", flush=True)
-                with bench_log.open("w", encoding="utf-8") as bench_fh:
-                    bench_env = dict(os.environ)
-                    bench_env["BENCH_OPT_DIR"] = str(opt_dir)
-                    bench_proc = subprocess.Popen(
-                        bench_cmd,
-                        stdout=bench_fh,
-                        stderr=subprocess.STDOUT,
-                        env=bench_env,
-                        start_new_session=True,
-                    )
-                    _register_pgid(bench_proc.pid)
-                    bench_rc = bench_proc.wait()
-                    _unregister_pgid(bench_proc.pid)
-                    bench_proc = None
-
-                enrich_run_meta(run_dir, spec, server_cmd, hardware, basalt_config=basalt_cfg)
-                entry["benchExitCode"] = bench_rc
-                entry["completedAt"] = utc_now()
-                if bench_rc == 0:
-                    entry["state"] = "completed"
-                    print(f"[suite] Completed {spec['name']} (exit=0)", flush=True)
                 else:
-                    entry["state"] = "failed"
-                    entry["error"] = f"run-bench.sh exited with code {bench_rc}"
-                    any_failed = True
-                    print(f"[suite] Failed {spec['name']} (exit={bench_rc})", file=sys.stderr, flush=True)
-                save_status()
+                    entry["state"] = "running"
+                    save_status()
+                    bench_cmd = build_bench_command(spec, opt_dir, models_path, run_dir)
+                    pw_workers_str = os.environ.get("PLAYWRIGHT_WORKERS") or str(recommended_playwright_workers(hardware))
+                    pw_workers_val = int(pw_workers_str) if pw_workers_str.isdigit() else None
+                    print(f"[suite] Running benchmark for {spec['name']} -> {run_dir} (PLAYWRIGHT_WORKERS={pw_workers_str})", flush=True)
+                    with bench_log.open("w", encoding="utf-8") as bench_fh:
+                        bench_env = dict(os.environ)
+                        bench_env["BENCH_OPT_DIR"] = str(opt_dir)
+                        bench_env["PLAYWRIGHT_WORKERS"] = pw_workers_str
+                        bench_proc = subprocess.Popen(
+                            bench_cmd,
+                            stdout=bench_fh,
+                            stderr=subprocess.STDOUT,
+                            env=bench_env,
+                            start_new_session=True,
+                        )
+                        _register_pgid(bench_proc.pid)
+                        bench_rc = bench_proc.wait()
+                        _unregister_pgid(bench_proc.pid)
+                        bench_proc = None
 
-                if bench_rc != 0 and args.stop_on_error:
-                    break
+                    enrich_run_meta(
+                        run_dir,
+                        spec,
+                        server_cmd,
+                        hardware,
+                        basalt_config=basalt_cfg,
+                        playwright_workers=pw_workers_val,
+                    )
+                    entry["benchExitCode"] = bench_rc
+                    entry["completedAt"] = utc_now()
+                    if bench_rc == 0:
+                        entry["state"] = "completed"
+                        print(f"[suite] Completed {spec['name']} (exit=0)", flush=True)
+                    else:
+                        entry["state"] = "failed"
+                        entry["error"] = f"run-bench.sh exited with code {bench_rc}"
+                        failed = True
+                        print(f"[suite] Failed {spec['name']} (exit={bench_rc})", file=sys.stderr, flush=True)
+                    save_status()
         except Exception as exc:
             entry["state"] = "failed"
             entry["error"] = str(exc)
             entry["completedAt"] = utc_now()
-            any_failed = True
+            failed = True
             save_status()
             print(f"[suite] Error running {spec['name']}: {exc}", file=sys.stderr, flush=True)
-            if args.stop_on_error:
-                break
         finally:
             terminate_process_group(bench_proc)
             terminate_process_group(server_proc)
@@ -1032,8 +1137,8 @@ def run_suite(args: argparse.Namespace) -> int:
         suite_status["error"] = f"interrupted by signal {_STOP_SIGNAL_NAME or 'unknown'}"
         save_status()
         return 130
-    if any_failed:
-        suite_status["state"] = "completed_with_errors" if any(r["state"] == "completed" for r in status_runs) else "failed"
+    if failed:
+        suite_status["state"] = "failed"
         save_status()
         return 1
     suite_status["state"] = "completed"
@@ -1042,15 +1147,16 @@ def run_suite(args: argparse.Namespace) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run a suite of x-space benchmarks using Basalt against .basalt packs.")
+    parser = argparse.ArgumentParser(description="Run one x-space benchmark per container using Basalt against a .basalt pack.")
     parser.add_argument("--suite", required=True, help="Path to suite JSON manifest (see vast-suite.example.json).")
+    parser.add_argument("--run", default=None, help="Run name to execute from a multi-model manifest (required when manifest has >1 run).")
     parser.add_argument("--output-dir", default="/var/lib/xspace/output", help="Output root for runs/, logs/, and suite-status.json.")
     parser.add_argument("--cache-dir", default="/var/lib/xspace/cache", help="Cache root for downloaded .basalt packs.")
     parser.add_argument("--opt-dir", default=os.environ.get("BENCH_OPT_DIR", "/opt"), help="Path to baked harness assets (/opt).")
     parser.add_argument("--env-file", default=None, help="Optional KEY=VALUE secrets file (e.g. /run/xspace-suite.env).")
     parser.add_argument("--health-poll-interval", type=float, default=2.0, help="Health-check polling interval in seconds.")
-    parser.add_argument("--resume", action="store_true", help="Skip runs that already have completedAt and eval/summary.json.")
-    parser.add_argument("--stop-on-error", action="store_true", help="Abort remaining models on the first failure.")
+    parser.add_argument("--resume", action="store_true", help="Skip the run if it already has completedAt and eval/summary.json.")
+    parser.add_argument("--stop-on-error", action="store_true", help="Deprecated no-op (each container runs one model).")
     parser.add_argument("--dry-run", action="store_true", help="Validate manifest and print resolved commands without executing.")
     return parser.parse_args(argv)
 

@@ -129,6 +129,7 @@ class MockVastState:
             },
             {
                 "id": 102,
+                "machine_id": 3001,
                 "gpu_name": "RTX_5090",
                 "num_gpus": 1,
                 "gpu_ram": 32768,
@@ -171,6 +172,7 @@ class MockVastState:
             },
             {
                 "id": 105,
+                "machine_id": 3002,
                 "gpu_name": "RTX 5090",
                 "num_gpus": 1,
                 "gpu_ram": 32768,
@@ -241,6 +243,7 @@ class MockVastState:
             },
             {
                 "id": 110,
+                "machine_id": 3009,
                 "gpu_name": "RTX 5090",
                 "num_gpus": 1,
                 "gpu_ram": 32768,
@@ -252,6 +255,21 @@ class MockVastState:
                 "driver_version": "580.95.05",
                 "reliability": 0.99,
                 "geolocation": "China, CN",
+            },
+            {
+                "id": 111,
+                "machine_id": 3003,
+                "gpu_name": "RTX 5090",
+                "num_gpus": 1,
+                "gpu_ram": 32768,
+                "cpu_ram": 128000,
+                "dph_total": 0.65,
+                "disk_space": 250,
+                "inet_down": 950,
+                "cuda_max_good": 13.0,
+                "driver_version": "580.95.05",
+                "reliability": 0.99,
+                "geolocation": "US",
             },
         ]
         self.instances: dict[int, dict[str, Any]] = {}
@@ -317,7 +335,7 @@ class MockVastHandler(http.server.BaseHTTPRequestHandler):
                     "actual_status": status,
                     "cur_state": "running",
                     "ssh_host": "mock-host.vast.test",
-                    "ssh_port": 22022,
+                    "ssh_port": 22000 + inst_id,
                 }
                 self._send_json(200, {"success": True, "new_contract": inst_id})
                 return
@@ -534,11 +552,156 @@ class SuiteRunnerTests(unittest.TestCase):
             model_entry = models_json["providers"]["basalt"]["models"][0]
             self.assertNotIn("samplingParams", model_entry)
 
-    def test_basalt_lifecycle_doctor_hf_download_health_cleanup_and_resume(self) -> None:
+            # minRamGb / minDiskGb validation
+            bad_host_req = root / "bad-host-req.json"
+            for bad_key, bad_val in (("minRamGb", 0), ("minRamGb", -4), ("minRamGb", True), ("minDiskGb", 0), ("minDiskGb", "150")):
+                bad_host_req.write_text(json.dumps({
+                    "schemaVersion": 1,
+                    "runs": [{"name": "m1", "hfRepo": "org/a", "hfFile": "a.basalt", bad_key: bad_val}],
+                }), encoding="utf-8")
+                with self.assertRaises(self.mod.SuiteValidationError, msg=f"{bad_key}={bad_val!r}"):
+                    self.mod.load_and_validate_suite(bad_host_req)
+
+            # build_single_run_manifest slices to one run and strips host-only keys
+            multi_raw = {
+                "schemaVersion": 1,
+                "defaults": {"backend": "basalt", "minRamGb": 32, "minDiskGb": 120},
+                "runs": [
+                    {"name": "m1", "hfRepo": "org/a", "hfFile": "a.basalt", "minRamGb": 64},
+                    {"name": "m2", "hfRepo": "org/b", "hfFile": "b.basalt", "minDiskGb": 150},
+                ],
+            }
+            sliced = self.mod.build_single_run_manifest(multi_raw, "m2")
+            self.assertEqual(sliced["schemaVersion"], 1)
+            self.assertNotIn("minRamGb", sliced["defaults"])
+            self.assertNotIn("minDiskGb", sliced["defaults"])
+            self.assertEqual(len(sliced["runs"]), 1)
+            self.assertEqual(sliced["runs"][0]["name"], "m2")
+            self.assertNotIn("minDiskGb", sliced["runs"][0])
+
+    def test_example_manifest_includes_mistral_5_nano(self) -> None:
+        example_path = REPO_ROOT / "vast-suite.example.json"
+        _, specs = self.mod.load_and_validate_suite(example_path)
+        by_name = {s["name"]: s for s in specs}
+        self.assertIn("mistral-5-nano-mxfp4", by_name)
+        m5 = by_name["mistral-5-nano-mxfp4"]
+        self.assertEqual(m5["modelId"], "Mistral-5-Nano-Preview-MXFP4")
+        self.assertEqual(m5["hfRepo"], "jesdga/Mistral-5-Nano-Basalt")
+        self.assertEqual(m5["hfFile"], "Mistral-5-Nano-Preview-MXFP4.basalt")
+        self.assertEqual(m5["basaltEngine"]["kv"], "fp8")
+        self.assertEqual(m5["basaltEngine"]["max-context"], 262144)
+        self.assertEqual(m5["basaltEngine"]["vision"], "dynamic")
+        self.assertEqual(m5["minRamGb"], 64.0)
+        self.assertEqual(m5["minDiskGb"], 150.0)
+        models_json = self.mod.build_models_json(m5)
+        model_entry = models_json["providers"]["basalt"]["models"][0]
+        self.assertEqual(model_entry["input"], ["text", "image"])
+        self.assertNotIn("samplingParams", model_entry)
+
+    def test_single_model_per_container_enforcement_and_run_selection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             opt = make_fake_opt_dir(root)
             out_dir = root / "out"
+            cache_dir = root / "cache"
+            fake_bin = root / "bin"
+            events_log = root / "events.log"
+            p1 = free_port()
+
+            write_executable(
+                fake_bin / "hf",
+                """\
+                #!/usr/bin/env python3
+                import os, sys
+                from pathlib import Path
+                args = sys.argv[1:]
+                local_dir = Path(args[args.index("--local-dir") + 1])
+                local_dir.mkdir(parents=True, exist_ok=True)
+                (local_dir / args[2]).write_text("pack", encoding="utf-8")
+                with Path(os.environ["TEST_EVENTS_LOG"]).open("a", encoding="utf-8") as fh:
+                    fh.write(f"HF:{args[2]}\\n")
+                """,
+            )
+            write_executable(
+                fake_bin / "basalt",
+                """\
+                #!/usr/bin/env python3
+                import http.server, json, os, signal, sys
+                from pathlib import Path
+                args = sys.argv[1:]
+                if args == ["--version"]:
+                    print("basalt v0.11.0 (test)")
+                    sys.exit(0)
+                if args == ["doctor"]:
+                    with Path(os.environ["TEST_EVENTS_LOG"]).open("a", encoding="utf-8") as fh:
+                        fh.write("DOCTOR\\n")
+                    print("doctor: ok")
+                    sys.exit(0)
+                cfg = json.loads(Path(args[args.index("--config") + 1]).read_text(encoding="utf-8"))
+                port = int(cfg["server"]["port"])
+                class Handler(http.server.BaseHTTPRequestHandler):
+                    def log_message(self, *args): pass
+                    def do_GET(self):
+                        self.send_response(200)
+                        self.end_headers()
+                        self.wfile.write(b'{"loaded": true}')
+                signal.signal(signal.SIGTERM, lambda _s, _f: sys.exit(0))
+                srv = http.server.HTTPServer(("127.0.0.1", port), Handler)
+                while True:
+                    srv.handle_request()
+                """,
+            )
+
+            suite_file = root / "multi.json"
+            suite_file.write_text(json.dumps({
+                "schemaVersion": 1,
+                "defaults": {"backend": "basalt", "fromMilestone": 1, "toMilestone": 1, "startupTimeoutSeconds": 10},
+                "runs": [
+                    {"name": "model-a", "hfRepo": "org/a", "hfFile": "a.basalt", "port": p1},
+                    {"name": "model-b", "hfRepo": "org/b", "hfFile": "b.basalt", "port": p1},
+                ],
+            }), encoding="utf-8")
+            env = dict(os.environ)
+            env["TEST_EVENTS_LOG"] = str(events_log)
+            env["PATH"] = f"{fake_bin}:{env['PATH']}"
+
+            # Executing a multi-model manifest without --run fails fast (exit 2) before doctor/download
+            proc_multi = subprocess.run(
+                [sys.executable, str(RUN_SUITE), "--suite", str(suite_file), "--output-dir", str(out_dir), "--cache-dir", str(cache_dir), "--opt-dir", str(opt)],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc_multi.returncode, 2)
+            self.assertIn("one model at a time", proc_multi.stderr)
+            self.assertFalse(events_log.exists())
+
+            # Unknown --run fails with exit 2
+            proc_unknown = subprocess.run(
+                [sys.executable, str(RUN_SUITE), "--suite", str(suite_file), "--run", "nope", "--output-dir", str(out_dir), "--cache-dir", str(cache_dir), "--opt-dir", str(opt)],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc_unknown.returncode, 2)
+            self.assertIn("nope", proc_unknown.stderr)
+            self.assertFalse(events_log.exists())
+
+            # --run model-b executes strictly model-b
+            proc_one = subprocess.run(
+                [sys.executable, str(RUN_SUITE), "--suite", str(suite_file), "--run", "model-b", "--output-dir", str(out_dir), "--cache-dir", str(cache_dir), "--opt-dir", str(opt), "--health-poll-interval", "0.05"],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc_one.returncode, 0, proc_one.stderr)
+            events = events_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(events, ["DOCTOR", "HF:b.basalt"])
+            status = json.loads((out_dir / "suite-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status["state"], "completed")
+            self.assertEqual([r["name"] for r in status["runs"]], ["model-b"])
+
+    def test_basalt_lifecycle_doctor_hf_download_health_cleanup_and_resume(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            opt = make_fake_opt_dir(root)
+            out_ok = root / "out-ok"
+            out_crash = root / "out-crash"
+            out_keep = root / "out-keep"
             cache_dir = root / "cache"
             fake_bin = root / "bin"
             events_log = root / "basalt-events.log"
@@ -636,92 +799,98 @@ class SuiteRunnerTests(unittest.TestCase):
                 """,
             )
 
-            suite_file = root / "suite.json"
-            suite_file.write_text(json.dumps({
-                "schemaVersion": 1,
-                "defaults": {
-                    "backend": "basalt",
-                    "fromMilestone": 1,
-                    "toMilestone": 1,
-                    "thinking": "low",
-                    "startupTimeoutSeconds": 15,
-                    "basaltEngine": {
-                        "kv": "int8",
-                        "max-context": 262144,
-                        "vision": "dynamic",
-                    },
-                },
-                "runs": [
-                    {
-                        "name": "muse-ok-clean",
-                        "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
-                        "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
-                        "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
-                        "port": p1,
-                        "cleanupModelCache": True,
-                    },
-                    {
-                        "name": "qwen-crash",
-                        "modelId": "qwen-crash",
-                        "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
-                        "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
-                        "port": p2,
-                        "cleanupModelCache": True,
-                    },
-                    {
-                        "name": "qwen-ok-keep",
-                        "modelId": "Qwen4-35B-A3B-NVFP4",
-                        "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
-                        "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
-                        "port": p3,
-                        "cleanupModelCache": False,
-                    },
-                ],
-            }), encoding="utf-8")
-
             env = dict(os.environ)
             env["TEST_EVENTS_LOG"] = str(events_log)
             env["HF_TOKEN"] = "hf_test_secret_token"
             env["PATH"] = f"{fake_bin}:{env['PATH']}"
 
-            proc = subprocess.run(
-                [
+            def write_single_suite(fname: str, run_entry: dict[str, Any]) -> Path:
+                p = root / fname
+                p.write_text(json.dumps({
+                    "schemaVersion": 1,
+                    "defaults": {
+                        "backend": "basalt",
+                        "fromMilestone": 1,
+                        "toMilestone": 1,
+                        "thinking": "low",
+                        "startupTimeoutSeconds": 15,
+                        "basaltEngine": {
+                            "kv": "int8",
+                            "max-context": 262144,
+                            "vision": "dynamic",
+                        },
+                    },
+                    "runs": [run_entry],
+                }), encoding="utf-8")
+                return p
+
+            s_ok = write_single_suite("ok.json", {
+                "name": "muse-ok-clean",
+                "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+                "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+                "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+                "port": p1,
+                "cleanupModelCache": True,
+            })
+            s_crash = write_single_suite("crash.json", {
+                "name": "qwen-crash",
+                "modelId": "qwen-crash",
+                "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+                "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+                "port": p2,
+                "cleanupModelCache": True,
+            })
+            s_keep = write_single_suite("keep.json", {
+                "name": "qwen-ok-keep",
+                "modelId": "Qwen4-35B-A3B-NVFP4",
+                "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+                "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+                "port": p3,
+                "cleanupModelCache": False,
+            })
+
+            def invoke(suite_path: Path, out_dir: Path, extra: list[str] | None = None) -> subprocess.CompletedProcess[str]:
+                cmd = [
                     sys.executable, str(RUN_SUITE),
-                    "--suite", str(suite_file),
+                    "--suite", str(suite_path),
                     "--output-dir", str(out_dir),
                     "--cache-dir", str(cache_dir),
                     "--opt-dir", str(opt),
                     "--health-poll-interval", "0.05",
-                ],
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertEqual(proc.returncode, 1, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
+                    *(extra or []),
+                ]
+                return subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
 
-            status = json.loads((out_dir / "suite-status.json").read_text(encoding="utf-8"))
-            self.assertEqual(status["state"], "completed_with_errors")
-            self.assertTrue(status["doctor"]["ok"])
-            by_name = {r["name"]: r for r in status["runs"]}
-            self.assertEqual(by_name["muse-ok-clean"]["state"], "completed")
-            self.assertEqual(by_name["qwen-crash"]["state"], "failed")
-            self.assertIn("boom: basalt simulated crash", by_name["qwen-crash"]["error"])
-            self.assertEqual(by_name["qwen-ok-keep"]["state"], "completed")
+            proc_ok = invoke(s_ok, out_ok)
+            self.assertEqual(proc_ok.returncode, 0, f"stderr:\n{proc_ok.stderr}\nstdout:\n{proc_ok.stdout}")
+            status_ok = json.loads((out_ok / "suite-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status_ok["state"], "completed")
+            self.assertTrue(status_ok["doctor"]["ok"])
+            self.assertEqual(status_ok["runs"][0]["state"], "completed")
+            self.assertFalse((cache_dir / "muse-ok-clean").exists())
+
+            proc_crash = invoke(s_crash, out_crash)
+            self.assertEqual(proc_crash.returncode, 1)
+            status_crash = json.loads((out_crash / "suite-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status_crash["state"], "failed")
+            self.assertEqual(status_crash["runs"][0]["state"], "failed")
+            self.assertIn("boom: basalt simulated crash", status_crash["runs"][0]["error"])
+            self.assertFalse((cache_dir / "qwen-crash").exists())
+
+            proc_keep = invoke(s_keep, out_keep)
+            self.assertEqual(proc_keep.returncode, 0, f"stderr:\n{proc_keep.stderr}\nstdout:\n{proc_keep.stdout}")
+            status_keep = json.loads((out_keep / "suite-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(status_keep["state"], "completed")
+            self.assertTrue((cache_dir / "shared" / "Qwen4-35B-A3B-NVFP4.basalt").is_file())
 
             events = events_log.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(events.count("DOCTOR"), 1)
+            self.assertEqual(events.count("DOCTOR"), 3)
             self.assertIn("HF_DOWNLOAD:jesdga/Muse-Glimmer-1.5-Basalt:Muse-Glimmer-1.5-30B-NVFP4.basalt:token=yes", events)
             self.assertIn("STOP:Muse-Glimmer-1.5-30B-NVFP4", events)
             self.assertIn("STOP:Qwen4-35B-A3B-NVFP4", events)
 
-            # Cache cleanup honored
-            self.assertFalse((cache_dir / "muse-ok-clean").exists())
-            self.assertFalse((cache_dir / "qwen-crash").exists())
-            self.assertTrue((cache_dir / "shared" / "Qwen4-35B-A3B-NVFP4.basalt").is_file())
-
             # meta.json enriched with localInference + basaltVersion + basaltConfig
-            meta1 = json.loads((out_dir / "runs" / "muse-ok-clean-v4-abcdef1" / "meta.json").read_text(encoding="utf-8"))
+            meta1 = json.loads((out_ok / "runs" / "muse-ok-clean-v4-abcdef1" / "meta.json").read_text(encoding="utf-8"))
             self.assertEqual(meta1["localInference"]["backend"], "basalt")
             self.assertEqual(meta1["localInference"]["basaltVersion"], "basalt v0.11.0 (test)")
             self.assertEqual(meta1["localInference"]["hfRepo"], "jesdga/Muse-Glimmer-1.5-Basalt")
@@ -730,40 +899,21 @@ class SuiteRunnerTests(unittest.TestCase):
             self.assertEqual(meta1["localInference"]["basaltConfig"]["engine"]["vision"], "dynamic")
 
             # Verify apiKey=local propagated to milestone runner
-            m_txt = (out_dir / "runs" / "muse-ok-clean-v4-abcdef1" / "app" / "milestones.txt").read_text(encoding="utf-8")
+            m_txt = (out_ok / "runs" / "muse-ok-clean-v4-abcdef1" / "app" / "milestones.txt").read_text(encoding="utf-8")
             self.assertIn("apiKey=local", m_txt)
 
             # --resume skips already completed run
-            suite_resume = root / "suite-resume.json"
-            suite_resume.write_text(json.dumps({
-                "schemaVersion": 1,
-                "defaults": {"backend": "basalt", "fromMilestone": 1, "toMilestone": 1, "startupTimeoutSeconds": 10},
-                "runs": [
-                    {
-                        "name": "muse-ok-clean",
-                        "modelId": "crash-if-run",
-                        "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
-                        "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
-                        "port": p1,
-                    }
-                ],
-            }), encoding="utf-8")
-            proc2 = subprocess.run(
-                [
-                    sys.executable, str(RUN_SUITE),
-                    "--suite", str(suite_resume),
-                    "--output-dir", str(out_dir),
-                    "--cache-dir", str(cache_dir),
-                    "--opt-dir", str(opt),
-                    "--resume",
-                ],
-                env=env,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            s_resume = write_single_suite("resume.json", {
+                "name": "muse-ok-clean",
+                "modelId": "crash-if-run",
+                "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+                "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+                "port": p1,
+            })
+            proc2 = invoke(s_resume, out_ok, extra=["--resume"])
             self.assertEqual(proc2.returncode, 0, proc2.stderr)
-            resumed = json.loads((out_dir / "suite-status.json").read_text(encoding="utf-8"))
+            resumed = json.loads((out_ok / "suite-status.json").read_text(encoding="utf-8"))
+            self.assertEqual(resumed["state"], "completed")
             self.assertEqual(resumed["runs"][0]["state"], "skipped")
 
     def test_basalt_doctor_fails_fast_before_download(self) -> None:
@@ -858,12 +1008,11 @@ class VastOrchestratorTests(unittest.TestCase):
         (home / ".ssh" / "id_ed25519").write_text("fake-private-key\n", encoding="utf-8")
         return home
 
-    def _make_shims(self, root: Path, scenario: str = "success") -> tuple[Path, Path]:
+    def _make_shims(self, root: Path, scenario: str = "success", fail_names: set[str] | None = None) -> tuple[Path, Path]:
         bin_dir = root / "bin"
         remote_root = root / "remote"
         remote_root.mkdir(parents=True, exist_ok=True)
-        poll_file = remote_root / "poll-count.txt"
-        poll_file.write_text("0", encoding="utf-8")
+        fail_names_list = sorted(fail_names or set())
 
         write_executable(
             bin_dir / "ssh",
@@ -872,9 +1021,14 @@ class VastOrchestratorTests(unittest.TestCase):
             import json, os, sys
             from pathlib import Path
 
-            remote = Path({str(remote_root)!r})
+            remote_base = Path({str(remote_root)!r})
             scenario = {scenario!r}
+            fail_names = set({fail_names_list!r})
             args = sys.argv[1:]
+            port = "default"
+            if "-p" in args:
+                port = args[args.index("-p") + 1]
+            remote = remote_base / f"p{{port}}"
             cmd = args[-1]
 
             if "xspace-ssh-ok" in cmd:
@@ -885,9 +1039,11 @@ class VastOrchestratorTests(unittest.TestCase):
                 (remote / "output" / "logs").mkdir(parents=True, exist_ok=True)
                 sys.exit(0)
             if "/var/lib/xspace/suite.json" in cmd and "cat >" in cmd:
+                remote.mkdir(parents=True, exist_ok=True)
                 (remote / "suite.json").write_text(sys.stdin.read(), encoding="utf-8")
                 sys.exit(0)
             if "/run/xspace-suite.env" in cmd and "cat >" in cmd:
+                remote.mkdir(parents=True, exist_ok=True)
                 env_path = remote / "xspace-suite.env"
                 env_path.write_text(sys.stdin.read(), encoding="utf-8")
                 os.chmod(env_path, 0o600)
@@ -899,31 +1055,31 @@ class VastOrchestratorTests(unittest.TestCase):
                 sys.exit(0)
             if "__XSPACE_ALIVE__" in cmd:
                 poll_path = remote / "poll-count.txt"
-                n = int(poll_path.read_text(encoding="utf-8").strip()) + 1
+                n = (int(poll_path.read_text(encoding="utf-8").strip()) if poll_path.is_file() else 0) + 1
                 poll_path.write_text(str(n), encoding="utf-8")
-                r1 = remote / "output" / "runs" / "muse-nvfp4-v4-abcdef1"
-                r2 = remote / "output" / "runs" / "qwen-nvfp4-v4-abcdef1"
+                manifest = json.loads((remote / "suite.json").read_text(encoding="utf-8"))
+                run_name = manifest["runs"][0]["name"]
+                run_dir_name = f"{{run_name}}-v4-abcdef1"
+                r_dir = remote / "output" / "runs" / run_dir_name
+                should_fail = (scenario == "suite_fail") or (run_name in fail_names)
                 if n == 1:
-                    r1.mkdir(parents=True, exist_ok=True)
-                    (r1 / "meta.json").write_text(json.dumps({{"completedAt": "now"}}), encoding="utf-8")
                     status = {{
                         "state": "running",
-                        "runs": [
-                            {{"name": "muse-nvfp4", "runDirName": "muse-nvfp4-v4-abcdef1", "state": "completed"}},
-                            {{"name": "qwen-nvfp4", "runDirName": "qwen-nvfp4-v4-abcdef1", "state": "running"}},
-                        ],
+                        "runs": [{{"name": run_name, "runDirName": run_dir_name, "state": "running"}}],
                     }}
                     alive = 1
                 else:
-                    r2.mkdir(parents=True, exist_ok=True)
-                    (r2 / "meta.json").write_text(json.dumps({{"completedAt": "now"}}), encoding="utf-8")
-                    final_state = "failed" if scenario == "suite_fail" else "completed"
+                    r_dir.mkdir(parents=True, exist_ok=True)
+                    (r_dir / "meta.json").write_text(json.dumps({{"completedAt": "now", "model": run_name}}), encoding="utf-8")
+                    final_state = "failed" if should_fail else "completed"
                     status = {{
                         "state": final_state,
-                        "runs": [
-                            {{"name": "muse-nvfp4", "runDirName": "muse-nvfp4-v4-abcdef1", "state": "completed"}},
-                            {{"name": "qwen-nvfp4", "runDirName": "qwen-nvfp4-v4-abcdef1", "state": "failed" if scenario == "suite_fail" else "completed"}},
-                        ],
+                        "runs": [{{
+                            "name": run_name,
+                            "runDirName": run_dir_name,
+                            "state": final_state,
+                            "error": f"simulated failure for {{run_name}}" if should_fail else None,
+                        }}],
                     }}
                     alive = 0
                 (remote / "output" / "suite-status.json").write_text(json.dumps(status), encoding="utf-8")
@@ -946,10 +1102,16 @@ class VastOrchestratorTests(unittest.TestCase):
             bin_dir / "rsync",
             f"""\
             #!/usr/bin/env python3
-            import shutil, sys
+            import shlex, shutil, sys
             from pathlib import Path
 
-            remote = Path({str(remote_root)!r})
+            remote_base = Path({str(remote_root)!r})
+            port = "default"
+            if "-e" in sys.argv:
+                ssh_cmd = shlex.split(sys.argv[sys.argv.index("-e") + 1])
+                if "-p" in ssh_cmd:
+                    port = ssh_cmd[ssh_cmd.index("-p") + 1]
+            remote = remote_base / f"p{{port}}"
             src = sys.argv[-2].split(":", 1)[1].lstrip("/")
             dst = Path(sys.argv[-1])
             rel = src.removeprefix("var/lib/xspace/")
@@ -957,6 +1119,7 @@ class VastOrchestratorTests(unittest.TestCase):
             dst.mkdir(parents=True, exist_ok=True)
             if src_path.is_dir():
                 shutil.copytree(src_path, dst, dirs_exist_ok=True)
+            remote.mkdir(parents=True, exist_ok=True)
             with (remote / "rsync-calls.log").open("a", encoding="utf-8") as fh:
                 fh.write(f"{{src}} -> {{dst}}\\n")
             sys.exit(0)
@@ -1098,37 +1261,177 @@ class VastOrchestratorTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
             self.assertIn("Billing stopped", proc.stdout)
 
-            # Zero secrets leaked in Vast API PUT payload
-            self.assertEqual(len(self.state.create_payloads), 1)
-            payload_str = json.dumps(self.state.create_payloads[0])
-            self.assertEqual(self.state.create_payloads[0]["runtype"], "ssh")
-            self.assertNotIn("hf_test_secret_token", payload_str)
-            self.assertNotIn("ds_should_never_be_forwarded", payload_str)
-            self.assertNotIn("test-vast-secret-key", payload_str)
+            # Zero secrets leaked in Vast API PUT payloads; one dedicated instance per model
+            self.assertEqual(len(self.state.create_payloads), 2)
+            for payload in self.state.create_payloads:
+                payload_str = json.dumps(payload)
+                self.assertEqual(payload["runtype"], "ssh")
+                self.assertNotIn("hf_test_secret_token", payload_str)
+                self.assertNotIn("ds_should_never_be_forwarded", payload_str)
+                self.assertNotIn("test-vast-secret-key", payload_str)
 
-            # Remote env file has 0600 permissions, contains ONLY BENCH_IMAGE and HF_TOKEN
-            env_file = remote_root / "xspace-suite.env"
-            self.assertEqual(stat.S_IMODE(env_file.stat().st_mode), 0o600)
-            env_text = env_file.read_text(encoding="utf-8")
-            self.assertIn("BENCH_IMAGE=", env_text)
-            self.assertIn("HF_TOKEN=", env_text)
-            self.assertNotIn("VAST_API_KEY", env_text)
-            self.assertNotIn("DEEPSEEK_API_KEY", env_text)
+            # Each instance received a strictly single-model suite.json, 0600 env file, and sourced xspace-env.sh
+            for inst_port in ("27000", "27001"):
+                inst_dir = remote_root / f"p{inst_port}"
+                uploaded = json.loads((inst_dir / "suite.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(uploaded["runs"]), 1)
+                env_file = inst_dir / "xspace-suite.env"
+                self.assertEqual(stat.S_IMODE(env_file.stat().st_mode), 0o600)
+                env_text = env_file.read_text(encoding="utf-8")
+                self.assertIn("BENCH_IMAGE=", env_text)
+                self.assertIn("HF_TOKEN=", env_text)
+                self.assertNotIn("VAST_API_KEY", env_text)
+                self.assertNotIn("DEEPSEEK_API_KEY", env_text)
+                launched_cmd = (inst_dir / "launched.txt").read_text(encoding="utf-8")
+                self.assertIn("/etc/profile.d/xspace-env.sh", launched_cmd)
 
-            # Remote launch command sources /etc/profile.d/xspace-env.sh for non-login SSH shells
-            launched_cmd = (remote_root / "launched.txt").read_text(encoding="utf-8")
-            self.assertIn("/etc/profile.d/xspace-env.sh", launched_cmd)
-
-            # Both runs synced and instance destroyed + verified absent
+            # Both runs synced and both instances destroyed + verified absent
             self.assertTrue((out_dir / "muse-nvfp4-v4-abcdef1" / "meta.json").is_file())
             self.assertTrue((out_dir / "qwen-nvfp4-v4-abcdef1" / "meta.json").is_file())
-            self.assertEqual(self.state.deleted_ids, [5000])
+            self.assertEqual(sorted(self.state.deleted_ids), [5000, 5001])
             self.assertEqual(self.state.instances, {})
             self.assertTrue(any(m == "GET" and p.startswith("/api/v1/instances") for m, p, _ in self.state.requests))
 
-            rsync_calls = (remote_root / "rsync-calls.log").read_text(encoding="utf-8").splitlines()
-            self.assertTrue(any("muse-nvfp4-v4-abcdef1" in c for c in rsync_calls))
-            self.assertTrue(any("qwen-nvfp4-v4-abcdef1" in c for c in rsync_calls))
+            all_rsync = "\n".join(
+                (remote_root / f"p{p}" / "rsync-calls.log").read_text(encoding="utf-8")
+                for p in ("27000", "27001")
+            )
+            self.assertIn("muse-nvfp4-v4-abcdef1", all_rsync)
+            self.assertIn("qwen-nvfp4-v4-abcdef1", all_rsync)
+
+    def test_parallel_isolation_and_per_model_host_requirements(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = self._make_fake_home(root)
+            bin_dir, remote_root = self._make_shims(root, scenario="success", fail_names={"qwen-nvfp4"})
+            out_dir = root / "runs"
+            suite = root / "suite.json"
+            suite.write_text(json.dumps({
+                "schemaVersion": 1,
+                "runs": [
+                    {
+                        "name": "muse-nvfp4",
+                        "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+                        "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+                    },
+                    {
+                        "name": "qwen-nvfp4",
+                        "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+                        "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+                    },
+                ],
+            }), encoding="utf-8")
+            env = self._base_env(bin_dir, home)
+
+            # --parallel launches 2 models on distinct offers/machines; failure of qwen does not ruin muse
+            proc = subprocess.run(
+                [
+                    sys.executable, str(VAST_RUN),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--suite", str(suite),
+                    "--output-dir", str(out_dir),
+                    "--parallel",
+                    "--poll-interval", "0",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
+            put_offers = [int(p.strip("/").split("/")[1]) for m, p, _ in self.state.requests if m == "PUT" and p.startswith("/asks/")]
+            self.assertEqual(sorted(put_offers), [102, 105])
+            self.assertEqual(len(set(put_offers)), 2)
+            self.assertEqual(sorted(self.state.deleted_ids), [5000, 5001])
+            self.assertEqual(self.state.instances, {})
+            for inst_port in ("27000", "27001"):
+                uploaded = json.loads((remote_root / f"p{inst_port}" / "suite.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(uploaded["runs"]), 1)
+            self.assertTrue((out_dir / "muse-nvfp4-v4-abcdef1" / "meta.json").is_file())
+            self.assertTrue((out_dir / "qwen-nvfp4-v4-abcdef1" / "meta.json").is_file())
+
+            # --offer-id rejected when >1 model is selected
+            proc_bad_offer = subprocess.run(
+                [
+                    sys.executable, str(VAST_RUN),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--suite", str(suite),
+                    "--offer-id", "102",
+                    "--dry-run",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_bad_offer.returncode, 2)
+            self.assertIn("--offer-id", proc_bad_offer.stderr)
+
+            # Per-model minRamGb / minDiskGb filtering in dry-run + --run selection
+            req_suite = root / "req-suite.json"
+            req_suite.write_text(json.dumps({
+                "schemaVersion": 1,
+                "runs": [
+                    {
+                        "name": "muse-64g",
+                        "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+                        "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+                        "minRamGb": 64,
+                    },
+                    {
+                        "name": "mistral-5-nano-96g",
+                        "hfRepo": "jesdga/Mistral-5-Nano-Basalt",
+                        "hfFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
+                        "minRamGb": 96,
+                        "minDiskGb": 220,
+                    },
+                ],
+            }), encoding="utf-8")
+            proc_req = subprocess.run(
+                [
+                    sys.executable, str(VAST_RUN),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--suite", str(req_suite),
+                    "--parallel",
+                    "--dry-run",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_req.returncode, 0, proc_req.stderr)
+            plan = json.loads(proc_req.stdout)
+            self.assertTrue(plan["singleModelPerContainer"])
+            self.assertEqual(plan["concurrency"], 2)
+            by_name = {i["name"]: i for i in plan["instances"]}
+            self.assertEqual(by_name["mistral-5-nano-96g"]["selectedOffer"]["id"], 111)
+            self.assertEqual(by_name["mistral-5-nano-96g"]["diskGb"], 220.0)
+            self.assertEqual(by_name["muse-64g"]["selectedOffer"]["id"], 102)
+
+            # --run filters to a single model and allows --offer-id
+            proc_run_filter = subprocess.run(
+                [
+                    sys.executable, str(VAST_RUN),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--suite", str(req_suite),
+                    "--run", "mistral-5-nano-96g",
+                    "--offer-id", "111",
+                    "--dry-run",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_run_filter.returncode, 0, proc_run_filter.stderr)
+            filtered = json.loads(proc_run_filter.stdout)
+            self.assertEqual(filtered["suiteRuns"], ["mistral-5-nano-96g"])
+            self.assertEqual(filtered["selectedOffer"]["id"], 111)
 
     def test_billing_safety_on_boot_fail_and_suite_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1249,6 +1552,15 @@ class ContainerfileVastTests(unittest.TestCase):
         self.assertIn("/opt/basalt/bin", text)
         self.assertIn("/opt/bench-scripts", text)
         self.assertNotIn("set -euo pipefail", text)
+
+
+class PlaywrightWorkersTests(unittest.TestCase):
+    def test_recommended_playwright_workers_scaling(self) -> None:
+        suite_mod = load_module("run_vast_suite_pw", RUN_SUITE)
+        self.assertEqual(suite_mod.recommended_playwright_workers({"cpuCount": 256, "ramMiB": 503 * 1024}), 16)
+        self.assertEqual(suite_mod.recommended_playwright_workers({"cpuCount": 16, "ramMiB": 32 * 1024}), 8)
+        self.assertEqual(suite_mod.recommended_playwright_workers({"cpuCount": 4, "ramMiB": 8 * 1024}), 4)
+        self.assertEqual(suite_mod.recommended_playwright_workers({}), 4)
 
 
 if __name__ == "__main__":

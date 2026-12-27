@@ -40,6 +40,17 @@
       "modelId": "Qwen4-35B-A3B-NVFP4",
       "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
       "hfFile": "Qwen4-35B-A3B-NVFP4.basalt"
+    },
+    {
+      "name": "mistral-5-nano-mxfp4",
+      "modelId": "Mistral-5-Nano-Preview-MXFP4",
+      "hfRepo": "jesdga/Mistral-5-Nano-Basalt",
+      "hfFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
+      "minRamGb": 64,
+      "minDiskGb": 150,
+      "basaltEngine": {
+        "kv": "fp8"
+      }
     }
   ]
 }

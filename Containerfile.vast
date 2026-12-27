@@ -2,8 +2,8 @@
 # Bundles Basalt (Blackwell sm_120 inference engine), Hugging Face CLI (`hf`),
 # Node.js 24, Pi, Svelte MCP, LSP servers, Playwright Chromium, Impeccable,
 # OpenSSH + rsync (for Vast.ai runtype: "ssh"), and baked
-# /opt/{starter,docs,pi-config,bench-scripts} so a single rented RTX 5090
-# container can download and benchmark a list of `.basalt` packs without DinD.
+# /opt/{starter,docs,pi-config,bench-scripts} so a rented RTX 5090
+# container downloads and benchmarks one `.basalt` pack / one model at a time without DinD.
 ARG CUDA_TAG=13.0.2
 FROM node:24-bookworm-slim AS node-runtime
 
@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       tini \
       python3 \
       jq \
+      file \
+      unzip \
       procps \
       ripgrep \
       fonts-liberation \
