@@ -16,6 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       tini \
       python3 \
       jq \
+      file \
+      unzip \
       procps \
       ripgrep \
       fonts-liberation \

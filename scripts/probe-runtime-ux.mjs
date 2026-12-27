@@ -182,6 +182,7 @@ export function summarizeProbeReport(report) {
 
 	let horizontalOverflowCount = 0;
 	let clickBlockedCount = 0;
+	let occludedControlCount = 0;
 	let offscreenControlCount = 0;
 	let clippedCount = 0;
 	let overlapCount = 0;
@@ -220,6 +221,7 @@ export function summarizeProbeReport(report) {
 		if (vp.reload?.audit) audits.push(vp.reload.audit);
 
 		let vpOverflow = 0;
+		let vpOccluded = 0;
 		let vpOffscreen = 0;
 		let vpClipped = 0;
 		let vpOverlap = 0;
@@ -234,6 +236,7 @@ export function summarizeProbeReport(report) {
 
 		for (const audit of audits) {
 			if (audit.horizontalOverflow) vpOverflow += 1;
+			vpOccluded = Math.max(vpOccluded, (audit.occludedControls ?? []).length);
 			vpOffscreen = Math.max(vpOffscreen, (audit.offscreenControls ?? []).length);
 			vpClipped = Math.max(vpClipped, (audit.clippedElements ?? []).length);
 			vpOverlap = Math.max(vpOverlap, (audit.overlappingControls ?? []).length);
@@ -255,6 +258,7 @@ export function summarizeProbeReport(report) {
 
 		const vpA11yCount = vpA11yRules.size;
 		horizontalOverflowCount += vpOverflow;
+		occludedControlCount += vpOccluded;
 		offscreenControlCount += vpOffscreen;
 		clippedCount += vpClipped;
 		overlapCount += vpOverlap;
@@ -267,6 +271,7 @@ export function summarizeProbeReport(report) {
 		perViewport[name] = {
 			horizontalOverflowChecks: vpOverflow,
 			clickBlocked: vpBlocked,
+			maxOccludedControls: vpOccluded,
 			deadControls: vpDead,
 			maxOffscreenControls: vpOffscreen,
 			maxClippedElements: vpClipped,
@@ -283,7 +288,12 @@ export function summarizeProbeReport(report) {
 
 	const a11yBlocking = accessibilityMode === "blocking" ? a11yViolationCount : 0;
 	const hardFailures =
-		pageErrors + consoleErrors + horizontalOverflowCount + clickBlockedCount + a11yBlocking;
+		pageErrors +
+		consoleErrors +
+		horizontalOverflowCount +
+		clickBlockedCount +
+		occludedControlCount +
+		a11yBlocking;
 	const advisories =
 		offscreenControlCount +
 		clippedCount +
@@ -307,6 +317,7 @@ export function summarizeProbeReport(report) {
 			consoleErrors,
 			horizontalOverflowCount,
 			clickBlockedCount,
+			occludedControlCount,
 			offscreenControlCount,
 			clippedCount,
 			overlapCount,
@@ -330,7 +341,7 @@ export function formatProbeSummaryMd(report) {
 	const lines = [
 		"# Runtime UX Probe Summary",
 		"",
-		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount}${summary.a11yBlocking ? `, a11yBlocking=${summary.a11yBlocking}` : ""})`,
+		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount}, occluded=${c.occludedControlCount ?? 0}${summary.a11yBlocking ? `, a11yBlocking=${summary.a11yBlocking}` : ""})`,
 		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount}, collapsedCanvas=${c.collapsedCanvasCount ?? 0}, a11y=${c.a11yViolationCount ?? 0}, dialogEscapeBlocked=${c.dialogEscapeBlockedCount ?? 0})`,
 		"",
 	];
@@ -375,7 +386,7 @@ export function formatProbeSummaryMd(report) {
 		const stats = summary.perViewport?.[name] ?? {};
 		lines.push(
 			`### ${name} (${vp.width}x${vp.height}${vp.touch ? ", touch" : ""})`,
-			`- Overflow hits: ${stats.horizontalOverflowChecks ?? 0}, blocked clicks: ${stats.clickBlocked ?? 0}, dead controls: ${stats.deadControls ?? 0}, clipped: ${stats.maxClippedElements ?? 0}, overlaps: ${stats.maxOverlappingControls ?? 0}, undersized touch: ${stats.maxUndersizedTouchTargets ?? 0}, blank canvas: ${stats.maxBlankCanvases ?? 0}, collapsed canvas: ${stats.maxCollapsedCanvases ?? 0}, reload OK: ${stats.reloadOk}`,
+			`- Overflow hits: ${stats.horizontalOverflowChecks ?? 0}, blocked clicks: ${stats.clickBlocked ?? 0}, occluded: ${stats.maxOccludedControls ?? 0}, dead controls: ${stats.deadControls ?? 0}, clipped: ${stats.maxClippedElements ?? 0}, overlaps: ${stats.maxOverlappingControls ?? 0}, undersized touch: ${stats.maxUndersizedTouchTargets ?? 0}, blank canvas: ${stats.maxBlankCanvases ?? 0}, collapsed canvas: ${stats.maxCollapsedCanvases ?? 0}, reload OK: ${stats.reloadOk}`,
 		);
 
 		const notes = [];
@@ -394,9 +405,19 @@ export function formatProbeSummaryMd(report) {
 						`  - flow "${flow.name}" collapsed canvas (${collapsed.rectW}x${collapsed.rectH}px in ${collapsed.parentW}x${collapsed.parentH}px)`,
 					);
 				}
+				const occluded = (step.audit?.occludedControls ?? [])[0];
+				if (occluded) {
+					notes.push(
+						`  - flow "${flow.name}" occluded: "${occluded.label}" covered by ${occluded.occluder} (alpha=${occluded.alpha})`,
+					);
+				}
 			}
 		}
 		const initial = vp.initialAudit;
+		if (initial?.occludedControls?.length) {
+			const o = initial.occludedControls[0];
+			notes.push(`  - occluded: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`);
+		}
 		if (initial?.clippedElements?.length) {
 			const sample = initial.clippedElements[0];
 			notes.push(`  - clipped: <${sample.tag}> "${sample.text}" (${sample.scrollW}x${sample.scrollH} in ${sample.clientW}x${sample.clientH})`);
@@ -600,6 +621,174 @@ async function runSpatialAudit(page, { isTouch, minTouchTargetPx }) {
 				canvasHealth.push(entry);
 			}
 
+			const parseRgbaAlpha = (colorStr) => {
+				if (!colorStr) return 0;
+				const s = String(colorStr).trim().toLowerCase();
+				if (s === "transparent") return 0;
+				const m = s.match(/^rgba?\(([^)]+)\)$/);
+				if (!m) return 0;
+				const body = m[1].trim();
+				if (body.includes("/")) {
+					const alphaPart = body.split("/")[1].trim();
+					if (alphaPart.endsWith("%")) {
+						const pct = Number.parseFloat(alphaPart);
+						return Number.isFinite(pct) ? Math.max(0, Math.min(1, pct / 100)) : 0;
+					}
+					const a = Number.parseFloat(alphaPart);
+					return Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 0;
+				}
+				const parts = body.split(",").map((p) => p.trim());
+				if (parts.length === 4) {
+					const a = Number.parseFloat(parts[3]);
+					return Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 0;
+				}
+				if (parts.length === 3) return 1;
+				return 0;
+			};
+
+			const describeOccluder = (el) => {
+				const tag = el.tagName.toLowerCase();
+				const testId = el.getAttribute("data-testid");
+				if (testId) return `${tag}[data-testid="${testId}"]`;
+				if (el.id) return `${tag}#${el.id}`;
+				return tag;
+			};
+
+			const occludedControls = [];
+			const markedOverlays = [];
+			let peStyle = null;
+			try {
+				for (const el of document.querySelectorAll("*")) {
+					const tag = el.tagName;
+					if (
+						tag === "HTML" ||
+						tag === "BODY" ||
+						tag === "HEAD" ||
+						tag === "SCRIPT" ||
+						tag === "STYLE"
+					) {
+						continue;
+					}
+					if (!isVisible(el)) continue;
+					const style = window.getComputedStyle(el);
+					if (style.pointerEvents !== "none") continue;
+					if (
+						tag === "CANVAS" ||
+						parseRgbaAlpha(style.backgroundColor) >= 0.15 ||
+						style.backgroundImage !== "none"
+					) {
+						el.setAttribute("data-probe-pe", "1");
+						markedOverlays.push(el);
+					}
+				}
+
+				if (markedOverlays.length > 0) {
+					peStyle = document.createElement("style");
+					peStyle.id = "__probe_pe_override__";
+					peStyle.textContent = '[data-probe-pe="1"]{pointer-events:auto!important;}';
+					(document.head || document.documentElement).appendChild(peStyle);
+
+					const sampleCanvas = document.createElement("canvas");
+					sampleCanvas.width = 16;
+					sampleCanvas.height = 16;
+					const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+					const prioritized = [
+						...controls.filter((c) => !c.el.disabled),
+						...controls.filter((c) => c.el.disabled),
+					].slice(0, 60);
+
+					for (const c of prioritized) {
+						if (occludedControls.length >= 10) break;
+						const cx = c.rect.left + c.rect.width / 2;
+						const cy = c.rect.top + c.rect.height / 2;
+						if (cx < 1 || cy < 1 || cx > vw - 1 || cy > vh - 1) continue;
+						const stack = document.elementsFromPoint(cx, cy);
+						const ctrlIdx = stack.findIndex((el) => el === c.el || c.el.contains(el));
+						if (ctrlIdx <= 0) continue;
+
+						for (let k = 0; k < ctrlIdx; k += 1) {
+							const above = stack[k];
+							if (!above.hasAttribute("data-probe-pe") || above.contains(c.el)) continue;
+							const aboveStyle = window.getComputedStyle(above);
+							const rawOpacity = Number.parseFloat(aboveStyle.opacity);
+							const elOpacity = Number.isFinite(rawOpacity) ? rawOpacity : 1;
+							if (elOpacity < 0.15) continue;
+
+							if (above.tagName === "CANVAS") {
+								const aboveRect = above.getBoundingClientRect();
+								if (aboveRect.width <= 1 || aboveRect.height <= 1) continue;
+								const ix1 = Math.max(aboveRect.left, c.rect.left);
+								const iy1 = Math.max(aboveRect.top, c.rect.top);
+								const ix2 = Math.min(aboveRect.right, c.rect.right);
+								const iy2 = Math.min(aboveRect.bottom, c.rect.bottom);
+								if (ix2 - ix1 <= 1 || iy2 - iy1 <= 1) continue;
+
+								try {
+									if (sampleCtx && above.width > 0 && above.height > 0) {
+										const scaleX = above.width / aboveRect.width;
+										const scaleY = above.height / aboveRect.height;
+										const sx = Math.max(0, Math.min(above.width, (ix1 - aboveRect.left) * scaleX));
+										const sy = Math.max(0, Math.min(above.height, (iy1 - aboveRect.top) * scaleY));
+										const sw = Math.max(1, Math.min(above.width - sx, (ix2 - ix1) * scaleX));
+										const sh = Math.max(1, Math.min(above.height - sy, (iy2 - iy1) * scaleY));
+										sampleCtx.clearRect(0, 0, 16, 16);
+										sampleCtx.drawImage(above, sx, sy, sw, sh, 0, 0, 16, 16);
+										const data = sampleCtx.getImageData(0, 0, 16, 16).data;
+										let alphaSum = 0;
+										let opaquePixels = 0;
+										const totalPixels = 256;
+										for (let p = 3; p < data.length; p += 4) {
+											const a = (data[p] / 255) * elOpacity;
+											alphaSum += a;
+											if (a >= 0.35) opaquePixels += 1;
+										}
+										const meanAlpha = alphaSum / totalPixels;
+										const opaqueRatio = opaquePixels / totalPixels;
+										if (meanAlpha >= 0.2 || opaqueRatio >= 0.25) {
+											occludedControls.push({
+												label: c.label,
+												occluder: describeOccluder(above),
+												kind: "canvas",
+												alpha: Number(Math.max(meanAlpha, opaqueRatio).toFixed(2)),
+											});
+											break;
+										}
+									}
+								} catch {
+									const bgAlpha = parseRgbaAlpha(aboveStyle.backgroundColor) * elOpacity;
+									if (bgAlpha >= 0.2) {
+										occludedControls.push({
+											label: c.label,
+											occluder: describeOccluder(above),
+											kind: "canvas",
+											alpha: Number(bgAlpha.toFixed(2)),
+										});
+										break;
+									}
+								}
+							} else {
+								const bgAlpha = parseRgbaAlpha(aboveStyle.backgroundColor) * elOpacity;
+								if (bgAlpha >= 0.2) {
+									occludedControls.push({
+										label: c.label,
+										occluder: describeOccluder(above),
+										kind: "overlay",
+										alpha: Number(bgAlpha.toFixed(2)),
+									});
+									break;
+								}
+							}
+						}
+					}
+				}
+			} finally {
+				if (peStyle) peStyle.remove();
+				for (const el of markedOverlays) {
+					el.removeAttribute("data-probe-pe");
+				}
+			}
+
 			return {
 				viewportWidth: vw,
 				viewportHeight: vh,
@@ -610,6 +799,7 @@ async function runSpatialAudit(page, { isTouch, minTouchTargetPx }) {
 				overlappingControls,
 				undersizedTouchTargets,
 				canvasHealth,
+				occludedControls,
 			};
 		},
 		{ touch: Boolean(isTouch), minTouch: minTouchTargetPx },
@@ -912,6 +1102,7 @@ function parseArgs(argv) {
 	let outDirArg;
 	let policyArg;
 	let skipBuild = false;
+	let buildOnly = false;
 	let failOnHard = false;
 
 	for (let i = 0; i < argv.length; i += 1) {
@@ -922,6 +1113,8 @@ function parseArgs(argv) {
 			i += 1;
 		} else if (arg === "--skip-build") {
 			skipBuild = true;
+		} else if (arg === "--build-only") {
+			buildOnly = true;
 		} else if (arg === "--fail-on-hard") {
 			failOnHard = true;
 		} else if (arg === "-h" || arg === "--help") {
@@ -939,17 +1132,17 @@ function parseArgs(argv) {
 	if (!workspaceArg) {
 		return {
 			error:
-				"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]",
+				"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--build-only] [--fail-on-hard]",
 		};
 	}
-	return { workspaceArg, outDirArg, policyArg, skipBuild, failOnHard };
+	return { workspaceArg, outDirArg, policyArg, skipBuild, buildOnly, failOnHard };
 }
 
 async function main(argv) {
 	const parsedArgs = parseArgs(argv);
 	if (parsedArgs.help) {
 		console.log(
-			"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--fail-on-hard]",
+			"Usage: probe-runtime-ux.mjs <workspace> [out-dir] [--policy <path>] [--skip-build] [--build-only] [--fail-on-hard]",
 		);
 		return 0;
 	}
@@ -1058,6 +1251,10 @@ async function main(argv) {
 			return 1;
 		}
 	}
+	if (parsedArgs.buildOnly) {
+		console.log("probe-runtime-ux: build complete (--build-only)");
+		return 0;
+	}
 
 	let chromium;
 	try {
@@ -1106,138 +1303,164 @@ async function main(argv) {
 			return 1;
 		}
 
-		const browser = await chromium.launch({ headless: true });
+		const browser = await chromium.launch({
+			headless: true,
+			...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+				? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+				: {}),
+		});
 		try {
-			for (const vp of viewports) {
-				const context = await browser.newContext({
-					viewport: { width: vp.width, height: vp.height },
-					...(vp.touch ? { hasTouch: true, isMobile: true } : {}),
-				});
-				const page = await context.newPage();
-
-				page.on("pageerror", (err) => {
-					report.pageErrors.push({ viewport: vp.name, message: err.message });
-				});
-				page.on("console", (msg) => {
-					if (msg.type() === "error") {
-						report.consoleErrors.push({ viewport: vp.name, text: msg.text() });
-					}
-				});
-
-				const filmstrip = [];
-				const steps = [];
-				const clicked = new Set();
-
-				await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 20_000 });
-				await waitForDomSettle(page);
-
-				const initialName = `${slugify(vp.name)}-00-initial.png`;
-				await page.screenshot({ path: join(filmstripDir, initialName), fullPage: true });
-				filmstrip.push(`filmstrip/${initialName}`);
-
-				const initialAudit = await runSpatialAudit(page, {
-					isTouch: vp.touch,
-					minTouchTargetPx,
-				});
-				if (accessibility.enabled && axeSource) {
-					initialAudit.a11yViolations = await runAxeAudit(page, axeSource, accessibility.impactLevels);
-				}
-
-				for (let stepNum = 1; stepNum <= maxActions; stepNum += 1) {
-					const target = await pickNextControl(page, clicked);
-					if (!target) break;
-					clicked.add(target.sig);
-
-					const beforeFp = await getDomFingerprint(page);
-					const locator = page.locator('button, [role="button"]').nth(target.index);
-					let clickBlocked = null;
+			const vpResults = await Promise.all(
+				viewports.map(async (vp) => {
+					const context = await browser.newContext({
+						viewport: { width: vp.width, height: vp.height },
+						...(vp.touch ? { hasTouch: true, isMobile: true } : {}),
+					});
+					const vpPageErrors = [];
+					const vpConsoleErrors = [];
 					try {
-						await locator.click({ timeout: 3000 });
-					} catch (err) {
-						clickBlocked = String(err?.message ?? err).split("\n")[0].slice(0, 160);
-					}
+						const page = await context.newPage();
 
-					await waitForDomSettle(page);
-					const afterFp = await getDomFingerprint(page);
-					const audit = await runSpatialAudit(page, {
-						isTouch: vp.touch,
-						minTouchTargetPx,
-					});
-					const changed = beforeFp !== afterFp;
-					const deadControl = !clickBlocked && !changed;
+						page.on("pageerror", (err) => {
+							vpPageErrors.push({ viewport: vp.name, message: err.message });
+						});
+						page.on("console", (msg) => {
+							if (msg.type() === "error") {
+								vpConsoleErrors.push({ viewport: vp.name, text: msg.text() });
+							}
+						});
 
-					let screenshot = null;
-					if (changed) {
-						const shotName = `${slugify(vp.name)}-${String(stepNum).padStart(2, "0")}-${slugify(target.label)}.png`;
-						await page.screenshot({ path: join(filmstripDir, shotName), fullPage: true });
-						screenshot = `filmstrip/${shotName}`;
-						filmstrip.push(screenshot);
-					}
+						const filmstrip = [];
+						const steps = [];
+						const clicked = new Set();
 
-					steps.push({
-						step: stepNum,
-						label: target.label,
-						inDialog: target.inDialog,
-						changed,
-						deadControl,
-						clickBlocked,
-						screenshot,
-						audit,
-					});
-				}
+						await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 20_000 });
+						await waitForDomSettle(page);
 
-				let reload = { ok: true, error: null, bodyTextLength: 0, audit: null };
-				try {
-					await page.reload({ waitUntil: "networkidle", timeout: 15_000 });
-					await waitForDomSettle(page);
-					const bodyTextLength = await page.evaluate(
-						() => (document.body.innerText || "").trim().length,
-					);
-					const reloadAudit = await runSpatialAudit(page, {
-						isTouch: vp.touch,
-						minTouchTargetPx,
-					});
-					reload = {
-						ok: bodyTextLength > 0,
-						error: bodyTextLength > 0 ? null : "empty body after reload",
-						bodyTextLength,
-						audit: reloadAudit,
-					};
-				} catch (err) {
-					reload = {
-						ok: false,
-						error: String(err?.message ?? err).split("\n")[0].slice(0, 160),
-						bodyTextLength: 0,
-						audit: null,
-					};
-				}
+						const initialName = `${slugify(vp.name)}-00-initial.png`;
+						await page.screenshot({ path: join(filmstripDir, initialName), fullPage: true });
+						filmstrip.push(`filmstrip/${initialName}`);
 
-				const declaredFlows =
-					flows.length > 0
-						? await runDeclaredFlows(page, {
-								baseUrl,
-								flows,
-								vp,
-								minTouchTargetPx,
-								filmstripDir,
-								filmstrip,
+						const initialAudit = await runSpatialAudit(page, {
+							isTouch: vp.touch,
+							minTouchTargetPx,
+						});
+						if (accessibility.enabled && axeSource) {
+							initialAudit.a11yViolations = await runAxeAudit(
+								page,
 								axeSource,
-								accessibility,
-							})
-						: [];
+								accessibility.impactLevels,
+							);
+						}
 
-				report.viewports[vp.name] = {
-					width: vp.width,
-					height: vp.height,
-					touch: vp.touch,
-					initialAudit,
-					steps,
-					flows: declaredFlows,
-					reload,
-					filmstrip,
-				};
+						for (let stepNum = 1; stepNum <= maxActions; stepNum += 1) {
+							const target = await pickNextControl(page, clicked);
+							if (!target) break;
+							clicked.add(target.sig);
 
-				await context.close();
+							const beforeFp = await getDomFingerprint(page);
+							const locator = page.locator('button, [role="button"]').nth(target.index);
+							let clickBlocked = null;
+							try {
+								await locator.click({ timeout: 3000 });
+							} catch (err) {
+								clickBlocked = String(err?.message ?? err).split("\n")[0].slice(0, 160);
+							}
+
+							await waitForDomSettle(page);
+							const afterFp = await getDomFingerprint(page);
+							const audit = await runSpatialAudit(page, {
+								isTouch: vp.touch,
+								minTouchTargetPx,
+							});
+							const changed = beforeFp !== afterFp;
+							const deadControl = !clickBlocked && !changed;
+
+							let screenshot = null;
+							if (changed) {
+								const shotName = `${slugify(vp.name)}-${String(stepNum).padStart(2, "0")}-${slugify(target.label)}.png`;
+								await page.screenshot({ path: join(filmstripDir, shotName), fullPage: true });
+								screenshot = `filmstrip/${shotName}`;
+								filmstrip.push(screenshot);
+							}
+
+							steps.push({
+								step: stepNum,
+								label: target.label,
+								inDialog: target.inDialog,
+								changed,
+								deadControl,
+								clickBlocked,
+								screenshot,
+								audit,
+							});
+						}
+
+						let reload = { ok: true, error: null, bodyTextLength: 0, audit: null };
+						try {
+							await page.reload({ waitUntil: "networkidle", timeout: 15_000 });
+							await waitForDomSettle(page);
+							const bodyTextLength = await page.evaluate(
+								() => (document.body.innerText || "").trim().length,
+							);
+							const reloadAudit = await runSpatialAudit(page, {
+								isTouch: vp.touch,
+								minTouchTargetPx,
+							});
+							reload = {
+								ok: bodyTextLength > 0,
+								error: bodyTextLength > 0 ? null : "empty body after reload",
+								bodyTextLength,
+								audit: reloadAudit,
+							};
+						} catch (err) {
+							reload = {
+								ok: false,
+								error: String(err?.message ?? err).split("\n")[0].slice(0, 160),
+								bodyTextLength: 0,
+								audit: null,
+							};
+						}
+
+						const declaredFlows =
+							flows.length > 0
+								? await runDeclaredFlows(page, {
+										baseUrl,
+										flows,
+										vp,
+										minTouchTargetPx,
+										filmstripDir,
+										filmstrip,
+										axeSource,
+										accessibility,
+									})
+								: [];
+
+						return {
+							name: vp.name,
+							data: {
+								width: vp.width,
+								height: vp.height,
+								touch: vp.touch,
+								initialAudit,
+								steps,
+								flows: declaredFlows,
+								reload,
+								filmstrip,
+							},
+							pageErrors: vpPageErrors,
+							consoleErrors: vpConsoleErrors,
+						};
+					} finally {
+						await context.close();
+					}
+				}),
+			);
+
+			for (const item of vpResults) {
+				report.viewports[item.name] = item.data;
+				report.pageErrors.push(...item.pageErrors);
+				report.consoleErrors.push(...item.consoleErrors);
 			}
 		} finally {
 			await browser.close();

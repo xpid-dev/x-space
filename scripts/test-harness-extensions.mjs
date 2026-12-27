@@ -4204,5 +4204,148 @@ await test("starter/playwright.config.ts bounds parallel workers", async () => {
 	assert.match(pwConfig, /\bworkers\s*:/, "playwright.config.ts must define a bounded workers setting");
 });
 
+await test("probe-runtime-ux classifies occludedControls as hard failures and formats summary", async () => {
+	const { summarizeProbeReport, formatProbeSummaryMd } = await import(RUNTIME_PROBE_SCRIPT);
+	const report = {
+		minTouchTargetPx: 44,
+		pageErrors: [],
+		consoleErrors: [],
+		viewports: {
+			desktop: {
+				width: 1440,
+				height: 900,
+				touch: false,
+				initialAudit: {
+					horizontalOverflow: false,
+					occludedControls: [
+						{ label: "Roll Dice", occluder: 'canvas[data-testid="starfield-canvas"]', kind: "canvas", alpha: 1 },
+					],
+				},
+				steps: [],
+				flows: [],
+				reload: { ok: true, audit: { horizontalOverflow: false, occludedControls: [] } },
+				filmstrip: [],
+			},
+		},
+	};
+	const summary = summarizeProbeReport(report);
+	assert.equal(summary.hardFailures, 1);
+	assert.equal(summary.counts.occludedControlCount, 1);
+	assert.equal(summary.perViewport.desktop.maxOccludedControls, 1);
+
+	const md = formatProbeSummaryMd({ ...report, summary });
+	assert.match(md, /Hard failures: \*\*1\*\* .*occluded=1/);
+	assert.match(md, /occluded: 1/);
+	assert.match(md, /occluded: "Roll Dice" covered by canvas\[data-testid="starfield-canvas"\] \(alpha=1\)/);
+});
+
+await test("probe-runtime-ux detects opaque pointer-events:none canvas occlusion and ignores transparent canvas", async () => {
+	const starterDir = join(SCRIPTS_DIR, "../starter");
+	const pwEntry = join(starterDir, "node_modules/@playwright/test/index.mjs");
+	if (!existsSync(pwEntry)) {
+		console.log("  (skip live occlusion browser test: Playwright not installed)");
+		return;
+	}
+	const { chromium } = await import(pwEntry);
+	const execPath =
+		process.env.PLAYWRIGHT_EXECUTABLE_PATH && existsSync(process.env.PLAYWRIGHT_EXECUTABLE_PATH)
+			? process.env.PLAYWRIGHT_EXECUTABLE_PATH
+			: existsSync(chromium.executablePath())
+				? chromium.executablePath()
+				: null;
+	if (!execPath) {
+		console.log("  (skip live occlusion browser test: Chromium binary not installed)");
+		return;
+	}
+	await withWorkspace(async (dir) => {
+		const pwLink = join(dir, "node_modules");
+		symlinkSync(join(starterDir, "node_modules"), pwLink);
+
+		const makeServer = (html) =>
+			`import http from "node:http";
+const port = Number(process.argv[2]);
+const srv = http.createServer((_req, res) => { res.writeHead(200, {"content-type":"text/html"}); res.end(${JSON.stringify(html)}); });
+srv.listen(port, "127.0.0.1");`;
+
+		const opaqueHtml = `<!doctype html><html><body style="margin:0;height:100vh">
+<button type="button" style="width:160px;height:48px">Launch</button>
+<canvas id="bg" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
+<script>const c=document.getElementById("bg");c.width=400;c.height=300;const x=c.getContext("2d");x.fillStyle="rgba(7,13,42,1)";x.fillRect(0,0,400,300);</script>
+</body></html>`;
+		const transparentHtml = `<!doctype html><html><body style="margin:0;height:100vh">
+<button type="button" style="width:160px;height:48px">Launch</button>
+<canvas id="bg" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
+<script>const c=document.getElementById("bg");c.width=400;c.height=300;const x=c.getContext("2d");x.clearRect(0,0,400,300);</script>
+</body></html>`;
+
+		writeFileSync(join(dir, "srv-opaque.mjs"), makeServer(opaqueHtml));
+		writeFileSync(join(dir, "srv-transparent.mjs"), makeServer(transparentHtml));
+
+		const childEnv = { ...process.env, PLAYWRIGHT_EXECUTABLE_PATH: execPath };
+		const policyBase = {
+			runtimeProbe: {
+				serveCommand: `${JSON.stringify(process.execPath)} srv-opaque.mjs {port}`,
+				readyPath: "/",
+				viewports: [{ name: "desktop", width: 800, height: 600, touch: false }],
+				maxActionsPerViewport: 0,
+				accessibility: { enabled: false },
+				flows: [],
+				outDir: "out-opaque",
+				timeoutSeconds: 60,
+			},
+		};
+		writeFileSync(join(dir, "policy-opaque.json"), JSON.stringify(policyBase));
+		const resOpaque = spawnSync(
+			process.execPath,
+			[RUNTIME_PROBE_SCRIPT, dir, join(dir, "out-opaque"), "--policy", join(dir, "policy-opaque.json"), "--skip-build", "--fail-on-hard"],
+			{ encoding: "utf8", timeout: 60_000, env: childEnv },
+		);
+		assert.equal(resOpaque.status, 1, `opaque canvas should fail probe (--fail-on-hard); stdout=${resOpaque.stdout} stderr=${resOpaque.stderr}`);
+		const opaqueReport = JSON.parse(readFileSync(join(dir, "out-opaque/report.json"), "utf8"));
+		assert.ok(opaqueReport.viewports.desktop.initialAudit.occludedControls.length >= 1, "opaque canvas must report occludedControls");
+		assert.ok(opaqueReport.summary.hardFailures >= 1);
+
+		policyBase.runtimeProbe.serveCommand = `${JSON.stringify(process.execPath)} srv-transparent.mjs {port}`;
+		policyBase.runtimeProbe.outDir = "out-transparent";
+		writeFileSync(join(dir, "policy-transparent.json"), JSON.stringify(policyBase));
+		const resTrans = spawnSync(
+			process.execPath,
+			[RUNTIME_PROBE_SCRIPT, dir, join(dir, "out-transparent"), "--policy", join(dir, "policy-transparent.json"), "--skip-build", "--fail-on-hard"],
+			{ encoding: "utf8", timeout: 60_000, env: childEnv },
+		);
+		assert.equal(resTrans.status, 0, `transparent canvas must pass probe; stdout=${resTrans.stdout} stderr=${resTrans.stderr}`);
+		const transReport = JSON.parse(readFileSync(join(dir, "out-transparent/report.json"), "utf8"));
+		assert.equal(transReport.viewports.desktop.initialAudit.occludedControls.length, 0);
+		assert.equal(transReport.summary.hardFailures, 0);
+	});
+});
+
+await test("boundary-guard flags custom maskedPipeCommands without pipefail and allows pipefail", async () => {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+	await withWorkspace(async (dir) => {
+		writePolicy(dir, {
+			boundary: {
+				sourceGlobs: ["src/**", "tests/**"],
+				checkCommand: "npm run check",
+				verifyCommand: "npm run verify",
+				maskedPipeCommands: ["npm run verify:fast", "npm run test:e2e", "playwright test"],
+			},
+		});
+		const { pi, handlers } = createMockPi();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m1", input: { command: "npm run verify:fast 2>&1 | tail -5" } }, ctx);
+		const flagged = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "m1", input: { command: "npm run verify:fast 2>&1 | tail -5" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		assert.ok(flagged, "custom maskedPipeCommands without pipefail must be flagged");
+		assert.match(flagged.content.map((c) => c.text).join("\n"), /npm run verify:fast/);
+
+		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m2", input: { command: "set -o pipefail; npm run verify:fast | tail -5" } }, ctx);
+		const allowed = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "m2", input: { command: "set -o pipefail; npm run verify:fast | tail -5" }, content: [{ type: "text", text: "ok" }] }, ctx);
+		assert.equal(allowed, undefined, "maskedPipeCommands with pipefail must be allowed");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

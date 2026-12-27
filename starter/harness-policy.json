@@ -17,9 +17,10 @@
 		"logPath": ".harness/verification.log"
 	},
 	"boundary": {
-		"sourceGlobs": ["src/**"],
+		"sourceGlobs": ["src/**", "tests/**"],
 		"checkCommand": "npm run check",
 		"verifyCommand": "npm run verify",
+		"maskedPipeCommands": ["npm run verify:fast", "npm run test:e2e", "playwright test"],
 		"bypassPatterns": [
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b",
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b"

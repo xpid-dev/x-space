@@ -41,6 +41,7 @@ interface BoundaryConfig {
 	sourceGlobs: string[] | undefined;
 	checkCommand: string | undefined;
 	verifyCommand: string | undefined;
+	maskedPipeCommands: string[];
 	bypassPatterns: { pattern: RegExp; source: string }[];
 	allowMutatingPatterns: RegExp[];
 	maxVerifyWithoutCommit: number;
@@ -143,6 +144,7 @@ export default function (pi: ExtensionAPI) {
 			sourceGlobs: getStringArray(section, "sourceGlobs"),
 			checkCommand: getString(section, "checkCommand"),
 			verifyCommand: getString(section, "verifyCommand"),
+			maskedPipeCommands: getStringArray(section, "maskedPipeCommands") ?? [],
 			bypassPatterns,
 			allowMutatingPatterns,
 			maxVerifyWithoutCommit: Math.max(
@@ -173,9 +175,13 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	function findMaskedPipe(command: string, config: BoundaryConfig): string | undefined {
-		const watched = [config.checkCommand, config.verifyCommand].filter(
-			(cmd): cmd is string => typeof cmd === "string" && cmd !== "",
-		);
+		const watched = [
+			...new Set(
+				[config.checkCommand, config.verifyCommand, ...config.maskedPipeCommands].filter(
+					(cmd): cmd is string => typeof cmd === "string" && cmd !== "",
+				),
+			),
+		].sort((a, b) => b.length - a.length);
 		if (watched.length === 0) return undefined;
 		if (PIPEFAIL_RE.test(command)) return undefined;
 		for (const segment of splitCommandSegments(command)) {

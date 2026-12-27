@@ -18,6 +18,9 @@ fi
 
 cd "${WORKSPACE}"
 
+META_TMP="$(mktemp -d)"
+trap 'rm -rf "${META_TMP}"' EXIT
+
 run_check() {
 	local name="$1"
 	local cmd="$2"
@@ -30,36 +33,99 @@ run_check() {
 	echo "${rc}"
 }
 
-_t=$SECONDS; CHECK_RC="$(run_check check "npm run check")"; CHECK_SECS=$((SECONDS - _t))
-_t=$SECONDS; LINT_RC="$(run_check lint "npm run lint")"; LINT_SECS=$((SECONDS - _t))
-_t=$SECONDS; TEST_RC="$(run_check test "npm test")"; TEST_SECS=$((SECONDS - _t))
-_t=$SECONDS; BUILD_RC="$(run_check build "npm run build")"; BUILD_SECS=$((SECONDS - _t))
-E2E_RC=99
-E2E_SECS=0
-if [ "${BUILD_RC}" -eq 0 ]; then
-	_t=$SECONDS; E2E_RC="$(run_check e2e "npm run test:e2e" 1800)"; E2E_SECS=$((SECONDS - _t))
+run_check_bg() {
+	local name="$1"
+	local cmd="$2"
+	local timeout_secs="${3:-600}"
+	(
+		local t=$SECONDS
+		local rc
+		rc="$(run_check "${name}" "${cmd}" "${timeout_secs}")"
+		echo "${rc}" >"${META_TMP}/${name}.rc"
+		echo "$((SECONDS - t))" >"${META_TMP}/${name}.secs"
+	) &
+}
+
+# Sync SvelteKit types once up front so check/lint/test can run in parallel cleanly.
+SYNC_RC=0
+_t=$SECONDS
+timeout 120s npx svelte-kit sync >"${EVAL_OUT}/logs/check.log" 2>&1 || SYNC_RC=$?
+SYNC_SECS=$((SECONDS - _t))
+
+if [ "${SYNC_RC}" -eq 0 ]; then
+	run_check_bg check "npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings" 600; CHECK_PID=$!
+	run_check_bg lint "npm run lint" 600; LINT_PID=$!
+	run_check_bg test "npm test" 600; TEST_PID=$!
+	wait "${CHECK_PID}" || true
+	wait "${LINT_PID}" || true
+	wait "${TEST_PID}" || true
+	CHECK_RC="$(cat "${META_TMP}/check.rc" 2>/dev/null || echo 1)"
+	CHECK_SECS="$((SYNC_SECS + $(cat "${META_TMP}/check.secs" 2>/dev/null || echo 0)))"
+	LINT_RC="$(cat "${META_TMP}/lint.rc" 2>/dev/null || echo 1)"
+	LINT_SECS="$(cat "${META_TMP}/lint.secs" 2>/dev/null || echo 0)"
+	TEST_RC="$(cat "${META_TMP}/test.rc" 2>/dev/null || echo 1)"
+	TEST_SECS="$(cat "${META_TMP}/test.secs" 2>/dev/null || echo 0)"
 else
-	echo "Skipped E2E: build failed (exit ${BUILD_RC})" > "${EVAL_OUT}/logs/e2e.log"
+	CHECK_RC="${SYNC_RC}"
+	CHECK_SECS="${SYNC_SECS}"
+	run_check_bg lint "npm run lint" 600; LINT_PID=$!
+	run_check_bg test "npm test" 600; TEST_PID=$!
+	wait "${LINT_PID}" || true
+	wait "${TEST_PID}" || true
+	LINT_RC="$(cat "${META_TMP}/lint.rc" 2>/dev/null || echo 1)"
+	LINT_SECS="$(cat "${META_TMP}/lint.secs" 2>/dev/null || echo 0)"
+	TEST_RC="$(cat "${META_TMP}/test.rc" 2>/dev/null || echo 1)"
+	TEST_SECS="$(cat "${META_TMP}/test.secs" 2>/dev/null || echo 0)"
 fi
 
-# Static code metrics + Pi session JSONL telemetry
+_t=$SECONDS; BUILD_RC="$(run_check build "npm run build")"; BUILD_SECS=$((SECONDS - _t))
+
+# Static code metrics + Pi session JSONL telemetry (can run concurrently with E2E & probe)
 ANALYZE_ARGS=()
 if [ -d "${OPT_DIR}/starter" ]; then
 	ANALYZE_ARGS+=(--reference-starter "${OPT_DIR}/starter")
 fi
-python3 "${SCRIPTS_DIR}/analyze_evidence.py" "${WORKSPACE}" "${SESSIONS_DIR}" "${EVAL_OUT}" ${ANALYZE_ARGS[@]+"${ANALYZE_ARGS[@]}"}
+python3 "${SCRIPTS_DIR}/analyze_evidence.py" "${WORKSPACE}" "${SESSIONS_DIR}" "${EVAL_OUT}" ${ANALYZE_ARGS[@]+"${ANALYZE_ARGS[@]}"} &
+ANALYZE_PID=$!
 
-# Headless Playwright visual + runtime probe against built preview
+# E2E (port 4173) and screenshot/runtime probe (port 4179) run concurrently after build
+E2E_RC=99
+E2E_SECS=0
+E2E_PID=""
+if [ "${BUILD_RC}" -eq 0 ]; then
+	run_check_bg e2e "npm run test:e2e" 1800
+	E2E_PID=$!
+else
+	echo "Skipped E2E: build failed (exit ${BUILD_RC})" > "${EVAL_OUT}/logs/e2e.log"
+fi
+
 PROBE_RC=99
 PROBE_SECS=0
+PROBE_PID=""
 if [ "${BUILD_RC}" -eq 0 ] && [ -f "${WORKSPACE}/build/index.html" ]; then
-	PROBE_RC=0
-	_t=$SECONDS
-	timeout 120s node "${SCRIPTS_DIR}/capture_screenshots.mjs" "${WORKSPACE}" "${EVAL_OUT}" \
-		>"${EVAL_OUT}/logs/playwright-probe.log" 2>&1 || PROBE_RC=$?
-	PROBE_SECS=$((SECONDS - _t))
+	(
+		local_t=$SECONDS
+		local_rc=0
+		timeout 120s node "${SCRIPTS_DIR}/capture_screenshots.mjs" "${WORKSPACE}" "${EVAL_OUT}" \
+			>"${EVAL_OUT}/logs/playwright-probe.log" 2>&1 || local_rc=$?
+		echo "${local_rc}" >"${META_TMP}/probe.rc"
+		echo "$((SECONDS - local_t))" >"${META_TMP}/probe.secs"
+	) &
+	PROBE_PID=$!
 else
 	echo '{"serverReady": false, "error": "build/index.html missing"}' > "${EVAL_OUT}/playwright-probe.json"
+fi
+
+wait "${ANALYZE_PID}"
+if [ -n "${E2E_PID}" ]; then
+	wait "${E2E_PID}" || true
+	E2E_RC="$(cat "${META_TMP}/e2e.rc" 2>/dev/null || echo 1)"
+	E2E_SECS="$(cat "${META_TMP}/e2e.secs" 2>/dev/null || echo 0)"
+fi
+if [ -n "${PROBE_PID}" ]; then
+	wait "${PROBE_PID}" || true
+	PROBE_RC="$(cat "${META_TMP}/probe.rc" 2>/dev/null || echo 1)"
+	PROBE_SECS="$(cat "${META_TMP}/probe.secs" 2>/dev/null || echo 0)"
 fi
 
 # Assemble top-level summary.json

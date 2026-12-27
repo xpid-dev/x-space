@@ -405,8 +405,14 @@ if (probe) {
     if (data?.initialAudit?.horizontalOverflow) {
       probeHard.push(`horizontal overflow [${vp}] on initial load`);
     }
+    for (const o of data?.initialAudit?.occludedControls || []) {
+      probeHard.push(`visual occlusion [${vp}] on initial load: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`);
+    }
     if (data?.reload?.audit?.horizontalOverflow) {
       probeHard.push(`horizontal overflow [${vp}] after reload`);
+    }
+    for (const o of data?.reload?.audit?.occludedControls || []) {
+      probeHard.push(`visual occlusion [${vp}] after reload: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`);
     }
     for (const s of data?.steps || []) {
       if (s?.audit?.horizontalOverflow) {
@@ -414,6 +420,9 @@ if (probe) {
       }
       if (s?.clickBlocked) {
         probeHard.push(`blocked click [${vp}] on "${s.label}": ${s.clickBlocked}`);
+      }
+      for (const o of s?.audit?.occludedControls || []) {
+        probeHard.push(`visual occlusion [${vp}] after clicking "${s.label}": "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`);
       }
     }
     for (const flow of data?.flows || []) {
@@ -423,6 +432,9 @@ if (probe) {
         }
         if (s?.clickBlocked) {
           probeHard.push(`blocked click [${vp}] in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`);
+        }
+        for (const o of s?.audit?.occludedControls || []) {
+          probeHard.push(`visual occlusion [${vp}] in flow "${flow.name}" after "${s.label}": "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`);
         }
         if (probe.accessibilityMode === "blocking") {
           for (const v of s?.audit?.a11yViolations || []) {
@@ -560,8 +572,15 @@ fi
 if [ "$RUN_ROLES_AFTER_BUILDER" = "true" ]; then
 	MILESTONE_SPEC="$(cat "$MILESTONE_PROMPT" 2>/dev/null || true)"
 
+	PROBE_PID=""
 	if [ "$WF_PROBE" = "true" ] && [ -f "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" ]; then
-		node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" > "${MILESTONE_OUT}/probe-runtime-ux.log" 2>&1 || true
+		if [ "$WF_REVIEW" = "true" ]; then
+			node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" --build-only > "${MILESTONE_OUT}/probe-runtime-ux.log" 2>&1 || true
+			node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" --skip-build >> "${MILESTONE_OUT}/probe-runtime-ux.log" 2>&1 &
+			PROBE_PID=$!
+		else
+			node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" > "${MILESTONE_OUT}/probe-runtime-ux.log" 2>&1 || true
+		fi
 	fi
 
 		if [ "$WF_REVIEW" = "true" ]; then
@@ -576,6 +595,11 @@ if [ "$RUN_ROLES_AFTER_BUILDER" = "true" ]; then
 ${MILESTONE_SPEC}${REVIEW_OPEN_BLOCKERS_NOTE}
 
 Write .harness/review.json now."
+		fi
+
+		if [ -n "$PROBE_PID" ]; then
+			wait "$PROBE_PID" || true
+			PROBE_PID=""
 		fi
 
 		if [ "$WF_QA" = "true" ]; then
@@ -606,14 +630,25 @@ Write .harness/qa-report.json now."
 						"${MILESTONE_OUT}/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" "$WF_REM_IDLE" || REM_RC=$?
 					record_role "remediate" "$REM_RC" "m${BENCH_MILESTONE}-fix-${ROUND}.jsonl"
 
+					REM_PROBE_PID=""
 					if [ "$WF_PROBE" = "true" ] && [ -f "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" ]; then
-						node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" > "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
+						if [ "$WF_REVIEW" = "true" ]; then
+							node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" --build-only > "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
+							node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" --skip-build >> "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log" 2>&1 &
+							REM_PROBE_PID=$!
+						else
+							node "${OPT_DIR}/bench-scripts/probe-runtime-ux.mjs" "$WORKSPACE_DIR" "${WORKSPACE_DIR}/.harness/qa-probe" > "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log" 2>&1 || true
+						fi
 					fi
 
 					if [ "$WF_REVIEW" = "true" ]; then
 						run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "${PI_AGENT_DIR}/roles/code-review.md" \
 							".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
 							"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
+					fi
+					if [ -n "$REM_PROBE_PID" ]; then
+						wait "$REM_PROBE_PID" || true
+						REM_PROBE_PID=""
 					fi
 					if [ "$WF_QA" = "true" ]; then
 						run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "${PI_AGENT_DIR}/roles/qa.md" \
@@ -678,15 +713,27 @@ if (probe) {
   }
   for (const [vp, data] of Object.entries(probe.viewports || {})) {
     if (data?.initialAudit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: "horizontal overflow on initial load", evidence: "" });
+    for (const o of data?.initialAudit?.occludedControls || []) {
+      items.push({ milestone, source: "runtime-probe", id: "VISUAL_OCCLUSION", location: vp, description: `control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`, evidence: "initial load" });
+    }
     if (data?.reload?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: "horizontal overflow after reload", evidence: "" });
+    for (const o of data?.reload?.audit?.occludedControls || []) {
+      items.push({ milestone, source: "runtime-probe", id: "VISUAL_OCCLUSION", location: vp, description: `control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`, evidence: "after reload" });
+    }
     for (const s of data?.steps || []) {
       if (s?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: `horizontal overflow after clicking "${s.label}"`, evidence: "" });
       if (s?.clickBlocked) items.push({ milestone, source: "runtime-probe", id: "BLOCKED_CLICK", location: vp, description: `blocked click on "${s.label}": ${s.clickBlocked}`, evidence: "" });
+      for (const o of s?.audit?.occludedControls || []) {
+        items.push({ milestone, source: "runtime-probe", id: "VISUAL_OCCLUSION", location: vp, description: `control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`, evidence: `after clicking "${s.label}"` });
+      }
     }
     for (const flow of data?.flows || []) {
       for (const s of flow?.steps || []) {
         if (s?.audit?.horizontalOverflow) items.push({ milestone, source: "runtime-probe", id: "OVERFLOW", location: vp, description: `horizontal overflow in flow "${flow.name}" after "${s.label}"`, evidence: "" });
         if (s?.clickBlocked) items.push({ milestone, source: "runtime-probe", id: "BLOCKED_CLICK", location: vp, description: `blocked click in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`, evidence: "" });
+        for (const o of s?.audit?.occludedControls || []) {
+          items.push({ milestone, source: "runtime-probe", id: "VISUAL_OCCLUSION", location: vp, description: `control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`, evidence: `flow ${flow.name} after "${s.label}"` });
+        }
         if (probe.accessibilityMode === "blocking") {
           for (const v of s?.audit?.a11yViolations || []) {
             items.push({ milestone, source: "runtime-probe", id: `A11Y_${v.id}`, location: vp, description: v.help || v.id, evidence: `flow ${flow.name}` });

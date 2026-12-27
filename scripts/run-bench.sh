@@ -325,9 +325,9 @@ fi
 # is recorded as worktreeCommit for reference, and --strict cross-checks that
 # the image was built from exactly that HEAD.
 HARNESS_PATHS=(BENCH_VERSION Containerfile Containerfile.vast docs eval pi-config scripts starter .github/workflows/publish-bench-image.yml .github/workflows/publish-vast-image.yml)
-WORKTREE_COMMIT="unknown"
+WORKTREE_COMMIT="${BENCH_WORKTREE_COMMIT:-unknown}"
 WORKTREE_COMMIT_SHORT="unknown"
-WORKTREE_DIRTY="true"
+WORKTREE_DIRTY="${BENCH_WORKTREE_DIRTY:-true}"
 if [ -n "$REPO_ROOT" ]; then
 	WORKTREE_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null || echo "uncommitted")"
 	WORKTREE_COMMIT_SHORT="$(git -C "$REPO_ROOT" rev-parse --short=7 --verify HEAD 2>/dev/null || echo "uncommitted")"
@@ -337,6 +337,8 @@ if [ -n "$REPO_ROOT" ]; then
 	elif [ -n "$(git -C "$REPO_ROOT" status --porcelain -- "${HARNESS_PATHS[@]}" 2>/dev/null || true)" ]; then
 		WORKTREE_DIRTY="true"
 	fi
+elif [ "$WORKTREE_COMMIT" != "unknown" ]; then
+	WORKTREE_COMMIT_SHORT="${WORKTREE_COMMIT:0:7}"
 fi
 
 if [ -z "$REPO_ROOT" ] && [ "$IMAGE_VERSION" != "unknown" ]; then
@@ -683,10 +685,15 @@ run_milestone() {
 		env "${local_env[@]}" bash "${OPT_DIR}/bench-scripts/run-milestone.sh" </dev/null || pi_rc=$?
 	else
 		# Fresh ephemeral container + fresh Pi session for this milestone
+		local pw_env_args=()
+		if [ -n "${PLAYWRIGHT_WORKERS:-}" ]; then
+			pw_env_args=(-e "PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS}")
+		fi
 		"$RUNTIME" run --rm \
 			${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
 			${ADD_HOST_ARGS[@]+"${ADD_HOST_ARGS[@]}"} \
 			${ENV_PASS_ARGS[@]+"${ENV_PASS_ARGS[@]}"} \
+			${pw_env_args[@]+"${pw_env_args[@]}"} \
 			-e BENCH_MILESTONE="${m}" \
 			-e BENCH_PROVIDER="${PROVIDER}" \
 			-e BENCH_MODEL_ID="${MODEL_ID}" \
@@ -793,8 +800,13 @@ if [ "$RUNTIME" = "local" ]; then
 		exit "$eval_rc"
 	fi
 else
+	eval_pw_env_args=()
+	if [ -n "${PLAYWRIGHT_WORKERS:-}" ]; then
+		eval_pw_env_args=(-e "PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS}")
+	fi
 	"$RUNTIME" run --rm \
 		${EVAL_NET_ARGS[@]+"${EVAL_NET_ARGS[@]}"} \
+		${eval_pw_env_args[@]+"${eval_pw_env_args[@]}"} \
 		-v "${RUN_DIR}/app:/workspace:rw" \
 		-v "${RUN_DIR}/sessions:/sessions:ro" \
 		-v "${RUN_DIR}/eval:/eval-out:rw" \
