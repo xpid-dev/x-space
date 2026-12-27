@@ -279,6 +279,8 @@ class MockVastState:
         self.deleted_ids: list[int] = []
         self.boot_polls = 0
         self.fail_boot_for_offer: set[int] = set()
+        self.rate_limit_get_remaining = 0
+        self.rate_limit_retry_after = 0.1
 
 
 class MockVastHandler(http.server.BaseHTTPRequestHandler):
@@ -345,6 +347,16 @@ class MockVastHandler(http.server.BaseHTTPRequestHandler):
         with self.state.lock:
             self.state.requests.append(("GET", self.path, None))
             if self.path.startswith("/api/v1/instances"):
+                if self.state.rate_limit_get_remaining > 0:
+                    self.state.rate_limit_get_remaining -= 1
+                    self._send_json(429, {
+                        "error": "HTTPTooManyRequests",
+                        "msg": "API requests too frequent",
+                        "retry_after": self.state.rate_limit_retry_after,
+                        "limit": 10.0,
+                        "remaining": 0,
+                    })
+                    return
                 self.state.boot_polls += 1
                 for inst in self.state.instances.values():
                     if inst["actual_status"] == "loading":
@@ -1528,6 +1540,68 @@ class VastOrchestratorTests(unittest.TestCase):
             )
             self.assertEqual(proc_destroy.returncode, 0, proc_destroy.stderr)
             self.assertEqual(self.state.instances, {})
+
+    def test_vast_client_retries_429_and_caches_instances(self) -> None:
+        vast_mod = load_module("vast_run_429", VAST_RUN)
+        client = vast_mod.VastClient("test-key", self.api_base)
+        self.state.instances[7001] = {
+            "id": 7001,
+            "actual_status": "running",
+            "ssh_host": "mock.vast.test",
+            "ssh_port": 22001,
+        }
+        # Two consecutive 429s followed by success should retry transparently.
+        self.state.rate_limit_get_remaining = 2
+        self.state.rate_limit_retry_after = 0.05
+        inst = client.get_instance(7001)
+        self.assertIsNotNone(inst)
+        self.assertEqual(inst["id"], 7001)
+        get_reqs = [r for r in self.state.requests if r[0] == "GET" and r[1].startswith("/api/v1/instances")]
+        self.assertEqual(len(get_reqs), 3)
+
+        # Cached reads within max_age should reuse the previous snapshot.
+        inst2 = client.get_instance(7001, max_age=5.0)
+        self.assertIsNotNone(inst2)
+        get_reqs_after_cache = [r for r in self.state.requests if r[0] == "GET" and r[1].startswith("/api/v1/instances")]
+        self.assertEqual(len(get_reqs_after_cache), 3)
+
+        # If a requested ID is missing from the cache, refetch fresh before returning None.
+        self.state.instances[7002] = {
+            "id": 7002,
+            "actual_status": "running",
+            "ssh_host": "mock.vast.test",
+            "ssh_port": 22002,
+        }
+        inst3 = client.get_instance(7002, max_age=5.0)
+        self.assertIsNotNone(inst3)
+        self.assertEqual(inst3["id"], 7002)
+        get_reqs_after_miss = [r for r in self.state.requests if r[0] == "GET" and r[1].startswith("/api/v1/instances")]
+        self.assertEqual(len(get_reqs_after_miss), 4)
+
+    def test_wait_for_instance_ssh_survives_transient_429(self) -> None:
+        vast_mod = load_module("vast_run_wait_429", VAST_RUN)
+        client = vast_mod.VastClient("test-key", self.api_base)
+        self.state.instances[7010] = {
+            "id": 7010,
+            "actual_status": "running",
+            "ssh_host": "mock.vast.test",
+            "ssh_port": 22010,
+        }
+        # Simulate more 429s than a single request retry budget inside wait_for_instance_ssh
+        original_get = client.get_instance
+        calls = {"n": 0}
+
+        def flaky_get(instance_id: int, **kwargs: Any) -> dict[str, Any] | None:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise vast_mod.VastAPIError(429, '{"error":"HTTPTooManyRequests","retry_after":0.05}')
+            return original_get(instance_id, **kwargs)
+
+        client.get_instance = flaky_get  # type: ignore[method-assign]
+        host, port, _ = vast_mod.wait_for_instance_ssh(client, 7010, boot_timeout=30)
+        self.assertEqual(host, "mock.vast.test")
+        self.assertEqual(port, 22010)
+        self.assertEqual(calls["n"], 2)
 
 
 class ContainerfileVastTests(unittest.TestCase):

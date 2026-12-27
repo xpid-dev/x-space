@@ -242,11 +242,62 @@ class VastAPIError(RuntimeError):
         self.status = status
 
 
+def _parse_retry_after(body: str, headers: Any, fallback: float) -> float:
+    try:
+        parsed = json.loads(body)
+        if isinstance(parsed, dict) and parsed.get("retry_after") is not None:
+            return max(0.05, min(float(parsed["retry_after"]), 30.0))
+    except (ValueError, TypeError):
+        pass
+    if headers is not None:
+        header_val = headers.get("Retry-After")
+        if header_val is not None:
+            try:
+                return max(0.05, min(float(header_val), 30.0))
+            except (ValueError, TypeError):
+                pass
+    return max(0.05, min(fallback, 30.0))
+
+
 class VastClient:
-    def __init__(self, api_key: str, api_base: str = DEFAULT_API_BASE, timeout: int = 30) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        api_base: str = DEFAULT_API_BASE,
+        timeout: int = 30,
+        *,
+        min_request_interval: float = 0.6,
+        max_retries: int = 6,
+        instances_cache_ttl: float = 3.0,
+    ) -> None:
         self.api_key = api_key
         self.api_base = api_base.rstrip("/")
         self.timeout = timeout
+        self.min_request_interval = max(0.0, float(min_request_interval))
+        self.max_retries = max(0, int(max_retries))
+        self.instances_cache_ttl = max(0.0, float(instances_cache_ttl))
+        self._rate_lock = threading.Lock()
+        self._next_request_at = 0.0
+        self._instances_cache_lock = threading.Lock()
+        self._instances_cache: tuple[float, list[dict[str, Any]]] | None = None
+
+    def _pace_request(self, method: str) -> None:
+        if self.min_request_interval <= 0:
+            return
+        with self._rate_lock:
+            now = time.monotonic()
+            scheduled = max(now, self._next_request_at)
+            self._next_request_at = scheduled + self.min_request_interval
+        delay = scheduled - now
+        if delay > 0:
+            if method == "DELETE":
+                time.sleep(delay)
+            else:
+                _SHUTDOWN_EVENT.wait(timeout=delay)
+
+    def _invalidate_instances_cache(self) -> None:
+        with self._instances_cache_lock:
+            self._instances_cache = None
 
     def _base_for_version(self, api_version: str) -> str:
         if api_version == "v1":
@@ -272,16 +323,31 @@ class VastClient:
         }
         if data is not None:
             headers["Content-Type"] = "application/json"
-        req = urllib.request.Request(url, data=data, headers=headers, method=method)
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
-                return json.loads(raw) if raw.strip() else {}
-        except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", errors="replace")[:500]
-            raise VastAPIError(exc.code, body or exc.reason) from None
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"Vast.ai request failed ({method} {path}): {exc.reason}") from None
+
+        for attempt in range(self.max_retries + 1):
+            self._pace_request(method)
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    return json.loads(raw) if raw.strip() else {}
+            except urllib.error.HTTPError as exc:
+                body = exc.read().decode("utf-8", errors="replace")[:500]
+                if exc.code in (429, 502, 503, 504) and attempt < self.max_retries:
+                    delay = _parse_retry_after(body, exc.headers, min(2.0 * (2 ** attempt), 30.0))
+                    _log(
+                        f"[vast] HTTP {exc.code} on {method} {path}; retrying in {delay:.2f}s "
+                        f"({attempt + 1}/{self.max_retries})",
+                        err=True,
+                    )
+                    if method == "DELETE":
+                        time.sleep(delay)
+                    elif _SHUTDOWN_EVENT.wait(timeout=delay):
+                        raise InterruptedError(f"interrupted by {_SHUTDOWN_SIGNAL or 'signal'}") from None
+                    continue
+                raise VastAPIError(exc.code, body or exc.reason) from None
+            except urllib.error.URLError as exc:
+                raise RuntimeError(f"Vast.ai request failed ({method} {path}): {exc.reason}") from None
 
     def search_offers(
         self,
@@ -388,9 +454,16 @@ class VastClient:
         resp = self._request("PUT", f"/asks/{offer_id}/", payload)
         if not isinstance(resp, dict) or resp.get("new_contract") is None:
             raise RuntimeError(f"Unexpected create_instance response: {resp}")
+        self._invalidate_instances_cache()
         return resp
 
-    def list_instances(self) -> list[dict[str, Any]]:
+    def list_instances(self, *, max_age: float = 0.0) -> list[dict[str, Any]]:
+        if max_age > 0:
+            with self._instances_cache_lock:
+                if self._instances_cache is not None:
+                    cached_at, cached_items = self._instances_cache
+                    if (time.monotonic() - cached_at) <= max_age:
+                        return list(cached_items)
         instances: list[dict[str, Any]] = []
         seen_tokens: set[str] = set()
         token: str | None = None
@@ -414,12 +487,18 @@ class VastClient:
                 break
             else:
                 break
+        with self._instances_cache_lock:
+            self._instances_cache = (time.monotonic(), list(instances))
         return instances
 
-    def get_instance(self, instance_id: int) -> dict[str, Any] | None:
-        for inst in self.list_instances():
+    def get_instance(self, instance_id: int, *, max_age: float = 0.0) -> dict[str, Any] | None:
+        for inst in self.list_instances(max_age=max_age):
             if int(inst.get("id", -1)) == int(instance_id):
                 return inst
+        if max_age > 0:
+            for inst in self.list_instances(max_age=0.0):
+                if int(inst.get("id", -1)) == int(instance_id):
+                    return inst
         return None
 
     def destroy_instance(self, instance_id: int, retries: int = 5, verify_timeout: float = 60.0) -> bool:
@@ -440,16 +519,17 @@ class VastClient:
             if attempt < retries:
                 time.sleep(min(2.0 * attempt, 10.0))
 
+        self._invalidate_instances_cache()
         if last_err is not None:
             _log(f"[vast] Warning: DELETE /instances/{instance_id}/ failed after {retries} attempts: {last_err}", err=True)
 
         deadline = time.monotonic() + verify_timeout
         while time.monotonic() < deadline:
             try:
-                inst = self.get_instance(instance_id)
+                inst = self.get_instance(instance_id, max_age=0.0)
             except Exception as exc:
                 _log(f"[vast] Warning: failed to verify instance {instance_id} removal: {exc}", err=True)
-                time.sleep(2.0)
+                time.sleep(5.0)
                 continue
             if inst is None:
                 return True
@@ -457,7 +537,7 @@ class VastClient:
             actual_status = str(inst.get("actual_status") or "").lower()
             if cur_state == "unloaded" or actual_status in ("destroyed", "deleted"):
                 return True
-            time.sleep(2.0)
+            time.sleep(5.0)
         return False
 
 
@@ -765,6 +845,7 @@ def wait_for_instance_ssh(
     instance_id: int,
     boot_timeout: int,
     *,
+    poll_interval: float = 10.0,
     log_prefix: str = "[vast]",
 ) -> tuple[str, int, dict[str, Any]]:
     deadline = time.monotonic() + boot_timeout
@@ -772,7 +853,20 @@ def wait_for_instance_ssh(
     while time.monotonic() < deadline:
         if _SHUTDOWN_EVENT.is_set() or _SHUTDOWN_SIGNAL is not None:
             raise InterruptedError(f"interrupted by {_SHUTDOWN_SIGNAL or 'signal'}")
-        inst = client.get_instance(instance_id)
+        try:
+            inst = client.get_instance(instance_id, max_age=client.instances_cache_ttl)
+        except VastAPIError as exc:
+            if exc.status == 429 or exc.status >= 500:
+                _log(f"{log_prefix} Transient Vast API error polling instance {instance_id}: {exc}", err=True)
+                _SHUTDOWN_EVENT.wait(timeout=min(poll_interval, 5.0))
+                continue
+            raise
+        except RuntimeError as exc:
+            if "Vast.ai request failed" in str(exc):
+                _log(f"{log_prefix} Transient network error polling instance {instance_id}: {exc}", err=True)
+                _SHUTDOWN_EVENT.wait(timeout=min(poll_interval, 5.0))
+                continue
+            raise
         if inst is None:
             raise RuntimeError(f"Instance {instance_id} disappeared during boot")
         actual_status = str(inst.get("actual_status") or "").lower()
@@ -786,7 +880,7 @@ def wait_for_instance_ssh(
         ssh_port = inst.get("ssh_port")
         if actual_status == "running" and ssh_host and ssh_port:
             return str(ssh_host), int(ssh_port), inst
-        _SHUTDOWN_EVENT.wait(timeout=5)
+        _SHUTDOWN_EVENT.wait(timeout=poll_interval)
     raise RuntimeError(f"Instance {instance_id} did not reach running+SSH state within {boot_timeout}s (last={last_status})")
 
 
