@@ -1627,6 +1627,36 @@ class ContainerfileVastTests(unittest.TestCase):
         self.assertIn("/opt/bench-scripts", text)
         self.assertNotIn("set -euo pipefail", text)
 
+    def test_containerfile_vast_basalt_main_structure(self) -> None:
+        text = (REPO_ROOT / "Containerfile.vast.basalt-main").read_text(encoding="utf-8")
+        lines = text.splitlines()
+
+        first_from_idx = next(i for i, line in enumerate(lines) if line.startswith("FROM "))
+        preamble = lines[:first_from_idx]
+        self.assertTrue(any(line.startswith("ARG CUDA_TAG=") for line in preamble))
+        self.assertIn("ARG BASALT_REF=main", preamble)
+        self.assertIn("ARG BASALT_MODELS=all", preamble)
+
+        self.assertIn("FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-devel-ubuntu24.04 AS basalt-builder", lines)
+        self.assertIn("FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04", lines)
+
+        final_from_idx = max(i for i, line in enumerate(lines) if line.startswith("FROM "))
+        final_stage = lines[final_from_idx:]
+        self.assertEqual(final_stage[0], "FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04")
+        meta_idx = next(i for i, line in enumerate(final_stage) if "/opt/bench-image-meta.json" in line)
+        self.assertIn("ARG CUDA_TAG", final_stage[:meta_idx])
+        self.assertNotIn("ARG CUDA_TAG=13.0.2", final_stage[:meta_idx])
+
+        self.assertIn("CMAKE_CUDA_ARCHITECTURES=120", text)
+        self.assertIn("BASALT_CUDA_RUNPATH=OFF", text)
+        self.assertIn("BASALT_PYTHON_ENV=OFF", text)
+        self.assertIn("tools/package_release.py", text)
+        self.assertIn("/etc/profile.d/xspace-env.sh", text)
+        self.assertIn("/etc/environment", text)
+        self.assertIn("/opt/basalt/bin", text)
+        self.assertIn("/opt/bench-scripts", text)
+        self.assertNotIn("set -euo pipefail", text)
+
 
 class PlaywrightWorkersTests(unittest.TestCase):
     def test_recommended_playwright_workers_scaling(self) -> None:

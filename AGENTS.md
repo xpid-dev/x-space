@@ -12,6 +12,10 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
   (Basalt `v0.11.0` + `hf` CLI + harness + SSH/rsync) for running `.basalt`
   packs on RTX 5090 via `scripts/run-vast-suite.py` and `scripts/vast-run.py`
   (see `docs/VAST.md`)
+- `Containerfile.vast.basalt-main` — variant of `Containerfile.vast` that
+  compiles Basalt from `main` (or a specified `BASALT_REF`) for `sm_120`,
+  published to `ghcr.io/xpid-dev/x-space-vast:vN-basalt-main-<short-sha>` via
+  `.github/workflows/publish-vast-basalt-main-image.yml`
 - `pi-config/` — Pi config baked into the image (settings, MCP servers,
   milestone prompts, skills, and harness extensions). Its `AGENTS.md` is for
   the evaluated agent inside the container, not for agents working on this repo

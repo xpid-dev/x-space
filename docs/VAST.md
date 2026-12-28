@@ -199,6 +199,19 @@ python3 scripts/vast-run.py run \
   --image ghcr.io/xpid-dev/x-space-vast:v4-<short-sha>
 ```
 
+To test a fix on Basalt `main` before it lands in a prebuilt release, use the
+source-build image produced from `Containerfile.vast.basalt-main` via
+`.github/workflows/publish-vast-basalt-main-image.yml` (also triggerable via
+`workflow_dispatch` with optional `basalt_ref`, `basalt_models`, and `cuda_tag`
+inputs):
+
+```bash
+python3 scripts/vast-run.py run \
+  --suite vast-suite.json \
+  --run mistral-5-nano-mxfp4 \
+  --image ghcr.io/xpid-dev/x-space-vast:v4-basalt-main-<short-sha>
+```
+
 ---
 
 ## 4. Reconnect, inspect, and stop billing

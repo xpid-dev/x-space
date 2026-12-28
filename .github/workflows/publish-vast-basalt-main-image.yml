@@ -1,0 +1,207 @@
+name: Publish Vast.ai CUDA Image (Basalt main)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Containerfile.vast.basalt-main"
+      - ".github/workflows/publish-vast-basalt-main-image.yml"
+  workflow_dispatch:
+    inputs:
+      basalt_ref:
+        description: "Basalt git ref or 40-char commit SHA to build"
+        required: false
+        default: "main"
+        type: string
+      basalt_models:
+        description: "CMake BASALT_MODELS value (all or semicolon list)"
+        required: false
+        default: "all"
+        type: string
+      cuda_tag:
+        description: "NVIDIA CUDA image tag"
+        required: false
+        default: "13.0.2"
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/xpid-dev/x-space-vast
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: starter/package-lock.json
+      - name: Install starter dependencies
+        working-directory: starter
+        run: |
+          npm ci
+          npx svelte-kit sync
+      - name: Validate harness and Vast runner scripts
+        run: |
+          bash -n scripts/run-bench.sh
+          bash -n scripts/run-milestone.sh
+          bash -n scripts/collect-evidence.sh
+          bash -n scripts/run-probes.sh
+          python3 -m py_compile scripts/analyze_evidence.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
+          python3 scripts/test-vast-runner.py
+          node scripts/test-harness-extensions.mjs
+
+  build-and-publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      sha_tag: ${{ steps.meta.outputs.sha_tag }}
+      moving_tag: ${{ steps.meta.outputs.moving_tag }}
+      version: ${{ steps.meta.outputs.version }}
+      basalt_commit: ${{ steps.meta.outputs.basalt_commit }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h
+      - id: meta
+        env:
+          REQ_REF: ${{ inputs.basalt_ref || 'main' }}
+          REQ_MODELS: ${{ inputs.basalt_models || 'all' }}
+          REQ_CUDA: ${{ inputs.cuda_tag || '13.0.2' }}
+        run: |
+          set -euo pipefail
+          VER="$(tr -d ' \t\r\n' < BENCH_VERSION)"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [[ "${REQ_REF}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            BASALT_COMMIT="${REQ_REF,,}"
+          else
+            REMOTE_LINES="$(git ls-remote https://github.com/jesdga95/basalt.git "refs/heads/${REQ_REF}" "refs/tags/${REQ_REF}^{}" "refs/tags/${REQ_REF}")"
+            BASALT_COMMIT="$(awk -v ref="${REQ_REF}" '
+              $2 == "refs/tags/" ref "^{}" { peeled = $1 }
+              $2 == "refs/tags/" ref { tag = $1 }
+              $2 == "refs/heads/" ref { head = $1 }
+              END {
+                if (peeled != "") print peeled;
+                else if (head != "") print head;
+                else if (tag != "") print tag;
+              }
+            ' <<<"${REMOTE_LINES}")"
+          fi
+          if [[ ! "${BASALT_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::Failed to resolve Basalt ref '${REQ_REF}' to a 40-char commit SHA (got '${BASALT_COMMIT}')"
+            exit 1
+          fi
+          echo "Resolved Basalt ref '${REQ_REF}' -> ${BASALT_COMMIT}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=${VER}-basalt-main-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "moving_tag=${VER}-basalt-main" >> "$GITHUB_OUTPUT"
+          echo "basalt_commit=${BASALT_COMMIT}" >> "$GITHUB_OUTPUT"
+          echo "basalt_models=${REQ_MODELS}" >> "$GITHUB_OUTPUT"
+          echo "cuda_tag=${REQ_CUDA}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile.vast.basalt-main
+          platforms: linux/amd64
+          provenance: false
+          push: true
+          build-args: |
+            BENCH_VERSION=${{ steps.meta.outputs.version }}
+            HARNESS_SHA=${{ github.sha }}
+            BASALT_REF=${{ steps.meta.outputs.basalt_commit }}
+            BASALT_MODELS=${{ steps.meta.outputs.basalt_models }}
+            CUDA_TAG=${{ steps.meta.outputs.cuda_tag }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.moving_tag }}
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.sha_tag }}
+          labels: |
+            org.opencontainers.image.title=x-space-vast
+            org.opencontainers.image.source=https://github.com/xpid-dev/x-space
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            dev.xpid.basalt.commit=${{ steps.meta.outputs.basalt_commit }}
+      - name: Check anonymous pullability
+        run: |
+          tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space-vast:pull" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
+          code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${tok}" \
+            -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+            "https://ghcr.io/v2/xpid-dev/x-space-vast/manifests/${{ steps.meta.outputs.sha_tag }}")"
+          echo "Anonymous manifest GET HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::error::Package tag ${{ steps.meta.outputs.sha_tag }} is not anonymously pullable (HTTP ${code})."
+            exit 1
+          fi
+
+  smoke-test:
+    needs: build-and-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Smoke-test x-space-vast Basalt main image (CPU-only)
+        run: |
+          IMG="${IMAGE_NAME}:${{ needs.build-and-publish.outputs.sha_tag }}"
+          EXPECTED_BASALT="${{ needs.build-and-publish.outputs.basalt_commit }}"
+          docker pull "${IMG}"
+          REV="$(docker image inspect "${IMG}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+          test "${REV}" = "${GITHUB_SHA}"
+          BASALT_LBL="$(docker image inspect "${IMG}" --format '{{index .Config.Labels "dev.xpid.basalt.commit"}}')"
+          test "${BASALT_LBL}" = "${EXPECTED_BASALT}"
+          docker run --rm \
+            -e EXPECTED_VER="${{ needs.build-and-publish.outputs.version }}" \
+            -e EXPECTED_SHA="${GITHUB_SHA}" \
+            -e EXPECTED_BASALT_COMMIT="${EXPECTED_BASALT}" \
+            "${IMG}" bash -lc '
+            set -euo pipefail
+            test "$(uname -m)" = "x86_64"
+            command -v basalt
+            basalt --version
+            PYTHONPATH=/opt/basalt /opt/basalt/.venv/bin/python -c "import serve.doctor"
+            command -v hf
+            hf --help >/dev/null
+            node --version
+            npm --version
+            pi --version
+            command -v svelte-mcp
+            command -v vtsls
+            command -v svelteserver
+            command -v sshd
+            command -v rsync
+            test -x "$IMPECCABLE_BROWSER"
+            /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+            test -f /opt/starter/package.json
+            test ! -e /opt/starter/node_modules
+            test -f /opt/docs/1-overview.md
+            test -f /opt/bench-image-meta.json
+            test ! -e /opt/pi-config/extensions/web-search.ts
+            python3 -c '\''import json, os; meta = json.load(open("/opt/bench-image-meta.json", encoding="utf-8")); bc = os.environ["EXPECTED_BASALT_COMMIT"]; assert meta["benchVersion"] == os.environ["EXPECTED_VER"], meta; assert meta["imageRevision"] == os.environ["EXPECTED_SHA"], meta; assert meta["variant"] == "vast-cuda-basalt-main", meta; assert meta["engine"] == "basalt", meta; assert meta["basaltCommit"] == bc, meta; assert meta["basaltVersion"] == f"main-{bc[:7]}", meta; assert meta.get("cudaTag"), meta'\''
+            python3 /opt/bench-scripts/run-vast-suite.py --help >/dev/null
+            run_bench_help="$(bash /opt/bench-scripts/run-bench.sh --help)"
+            grep -q "local" <<<"$run_bench_help"
+          '
