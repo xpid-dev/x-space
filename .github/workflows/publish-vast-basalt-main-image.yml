@@ -140,7 +140,7 @@ jobs:
           tok="$(curl -sf "https://ghcr.io/token?scope=repository:xpid-dev/x-space-vast:pull" \
             | python3 -c 'import sys,json; print(json.load(sys.stdin)["token"])')"
           code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${tok}" \
-            -H "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+            -H "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
             "https://ghcr.io/v2/xpid-dev/x-space-vast/manifests/${{ steps.meta.outputs.sha_tag }}")"
           echo "Anonymous manifest GET HTTP ${code}"
           if [ "${code}" != "200" ]; then
