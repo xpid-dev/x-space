@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
+import { getNumber, getSection, loadPolicy } from "./lib/policy.ts";
 import { killProcessGroup } from "./lib/verification.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 600;
@@ -123,6 +124,72 @@ function isImagePath(path: string): boolean {
 function resolveImageCap(): number {
 	const raw = Number.parseInt(process.env.HARNESS_SUBAGENT_MAX_IMAGES ?? "", 10);
 	return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_IMAGES_PER_SUBAGENT;
+}
+
+function resolveMaxConcurrency(cwd: string): number {
+	const rawEnv = (process.env.HARNESS_SUBAGENT_MAX_CONCURRENCY ?? "").trim();
+	if (rawEnv !== "") {
+		const parsed = Number.parseInt(rawEnv, 10);
+		if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+	}
+	const loaded = loadPolicy(cwd);
+	const section = loaded.policy ? getSection(loaded.policy, "subagent") : undefined;
+	if (section) {
+		const fromPolicy = getNumber(section, "maxConcurrency", 0);
+		if (Number.isFinite(fromPolicy) && fromPolicy >= 0) return Math.floor(fromPolicy);
+	}
+	return 0;
+}
+
+interface SlotWaiter {
+	resolve: (acquired: boolean) => void;
+	cleanup?: () => void;
+}
+
+function createConcurrencyLimiter() {
+	let active = 0;
+	const waiters: SlotWaiter[] = [];
+
+	function drain(limit: number): void {
+		while (waiters.length > 0 && (limit <= 0 || active < limit)) {
+			const next = waiters.shift();
+			if (!next) break;
+			next.cleanup?.();
+			active += 1;
+			next.resolve(true);
+		}
+	}
+
+	async function acquire(limit: number, signal: AbortSignal | undefined): Promise<boolean> {
+		if (signal?.aborted) return false;
+		if (limit <= 0 || active < limit) {
+			active += 1;
+			return true;
+		}
+		return new Promise<boolean>((resolvePromise) => {
+			const waiter: SlotWaiter = { resolve: resolvePromise };
+			const onAbort = () => {
+				const idx = waiters.indexOf(waiter);
+				if (idx >= 0) {
+					waiters.splice(idx, 1);
+					waiter.cleanup?.();
+					resolvePromise(false);
+				}
+			};
+			if (signal) {
+				signal.addEventListener("abort", onAbort, { once: true });
+				waiter.cleanup = () => signal.removeEventListener("abort", onAbort);
+			}
+			waiters.push(waiter);
+		});
+	}
+
+	function release(limit: number): void {
+		active = Math.max(0, active - 1);
+		drain(limit);
+	}
+
+	return { acquire, release };
 }
 
 function buildWorkerPrompt(
@@ -254,6 +321,7 @@ function runWorker(options: {
 
 export default function subagentExtension(pi: ExtensionAPI) {
 	const extDir = dirname(fileURLToPath(import.meta.url));
+	const limiter = createConcurrencyLimiter();
 
 	pi.registerTool({
 		name: "run_subagent",
@@ -396,15 +464,37 @@ export default function subagentExtension(pi: ExtensionAPI) {
 				buildWorkerPrompt(task, params.files, mode, imageCap),
 			);
 
+			const maxConcurrency = resolveMaxConcurrency(ctx.cwd);
+			const enqueuedAt = Date.now();
+			const acquired = await limiter.acquire(maxConcurrency, signal);
+			const queuedMs = Date.now() - enqueuedAt;
+			if (!acquired) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: `run_subagent (${sessionId}) was aborted while queued (session: ${sessionRelPath}).`,
+						},
+					],
+					isError: true,
+					details: { id: sessionId, mode, aborted: true, queuedMs, durationMs: 0, session: sessionRelPath },
+				};
+			}
+
 			const startedAt = Date.now();
-			const run = await runWorker({
-				bin,
-				args,
-				cwd: ctx.cwd,
-				env: childEnv,
-				timeoutMs: timeoutSeconds * 1000,
-				signal,
-			});
+			let run: Awaited<ReturnType<typeof runWorker>>;
+			try {
+				run = await runWorker({
+					bin,
+					args,
+					cwd: ctx.cwd,
+					env: childEnv,
+					timeoutMs: timeoutSeconds * 1000,
+					signal,
+				});
+			} finally {
+				limiter.release(maxConcurrency);
+			}
 			const durationMs = Date.now() - startedAt;
 
 			appendIndexEntry(subagentsDir, {
@@ -415,6 +505,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 				exitCode: run.exitCode,
 				timedOut: run.timedOut,
 				aborted: run.aborted,
+				queuedMs,
 				durationMs,
 				session: sessionRelPath,
 				taskPreview: task.replace(/\s+/g, " ").slice(0, 160),
@@ -429,7 +520,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 						},
 					],
 					isError: true,
-					details: { id: sessionId, mode, error: run.error, durationMs, session: sessionRelPath },
+					details: { id: sessionId, mode, error: run.error, queuedMs, durationMs, session: sessionRelPath },
 				};
 			}
 
@@ -444,7 +535,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 						},
 					],
 					isError: true,
-					details: { id: sessionId, mode, timedOut: true, durationMs, session: sessionRelPath },
+					details: { id: sessionId, mode, timedOut: true, queuedMs, durationMs, session: sessionRelPath },
 				};
 			}
 
@@ -457,7 +548,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 						},
 					],
 					isError: true,
-					details: { id: sessionId, mode, aborted: true, durationMs, session: sessionRelPath },
+					details: { id: sessionId, mode, aborted: true, queuedMs, durationMs, session: sessionRelPath },
 				};
 			}
 
@@ -480,6 +571,7 @@ export default function subagentExtension(pi: ExtensionAPI) {
 					mode,
 					thinking,
 					exitCode: run.exitCode,
+					queuedMs,
 					durationMs,
 					session: sessionRelPath,
 				},

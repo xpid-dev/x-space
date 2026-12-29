@@ -54,7 +54,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
 | `pi-config/extensions/lsp.ts` | Policy-driven 5-tool stdio LSP client (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) with role-scoped `HARNESS_LSP_TOOLS` filtering | `lsp` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
-| `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, logs to `.harness/subagents/`) | — |
+| `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, FIFO concurrency cap via `HARNESS_SUBAGENT_MAX_CONCURRENCY` or `subagent.maxConcurrency`, timeout measured after slot acquisition, logs to `.harness/subagents/index.jsonl`) | `subagent` |
 | `scripts/check-test-determinism.mjs` | Comment/string-aware JS/TS test determinism scanner (`determinism-ignore` supported) | `tests` |
 | `scripts/check-arch-boundaries.mjs` | Import, relative-path, global, and SFC-aware pattern boundary checker (`arch-ignore` supported) | `architecture` |
 | `scripts/check-ratchet.mjs` | Monotonic quality ratchet (`check`/`update` with `initialMax` and `softFloor`) | `ratchet` |

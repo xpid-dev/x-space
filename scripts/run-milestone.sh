@@ -68,7 +68,8 @@ rm -rf \
 	"${WORKSPACE_DIR}/.harness/remediation-brief.md" \
 	"${WORKSPACE_DIR}/.harness/qa-probe" \
 	"${WORKSPACE_DIR}/.harness/qa-scratch" \
-	"${WORKSPACE_DIR}/.harness/scratch"
+	"${WORKSPACE_DIR}/.harness/scratch" \
+	"${WORKSPACE_DIR}/.harness/subagents"
 
 if [ -f "${WORKSPACE_DIR}/harness-policy.json" ]; then
 	node -e '
@@ -525,6 +526,9 @@ for art in settle-flagged.json boundary.log handoff.md rfc.md rfc-review.md revi
 		cp "${WORKSPACE_DIR}/.harness/${art}" "${MILESTONE_OUT}/${art}" || true
 	fi
 done
+if [ -f "${WORKSPACE_DIR}/.harness/subagents/index.jsonl" ]; then
+	cp "${WORKSPACE_DIR}/.harness/subagents/index.jsonl" "${MILESTONE_OUT}/subagents-index.jsonl" || true
+fi
 if [ -d "${WORKSPACE_DIR}/.harness/qa-probe" ]; then
 	rm -rf "${MILESTONE_OUT}/qa-probe"
 	cp -a "${WORKSPACE_DIR}/.harness/qa-probe" "${MILESTONE_OUT}/qa-probe" || true

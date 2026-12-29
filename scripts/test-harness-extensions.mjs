@@ -4475,5 +4475,93 @@ await test("consolidate-blockers.mjs brief and carry share consistent counts, oc
 	});
 });
 
+await test("subagent.ts enforces FIFO concurrency cap from env/policy, records queuedMs, and aborts queued callers cleanly", async () => {
+	const { default: subagentExtension } = await import(`${EXTENSIONS_DIR}subagent.ts`);
+	const savedEnv = {
+		HARNESS_PI_BIN: process.env.HARNESS_PI_BIN,
+		HARNESS_SUBAGENT_DEPTH: process.env.HARNESS_SUBAGENT_DEPTH,
+		HARNESS_SUBAGENT_MAX_CONCURRENCY: process.env.HARNESS_SUBAGENT_MAX_CONCURRENCY,
+	};
+	const restoreEnv = () => {
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+	};
+
+	try {
+		await withWorkspace(async (dir) => {
+			const eventsFile = join(dir, "concurrency-events.log");
+			const stubPath = join(dir, "stub-pi-limit.mjs");
+			writeFileSync(
+				stubPath,
+				`#!/usr/bin/env node
+import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+const prompt = args[args.indexOf("-p") + 1] || "";
+const tag = prompt.match(/JOB_\\d+/)?.[0] || "UNKNOWN";
+appendFileSync(${JSON.stringify(eventsFile)}, "start:" + tag + "\\n");
+await new Promise((r) => setTimeout(r, 120));
+appendFileSync(${JSON.stringify(eventsFile)}, "end:" + tag + "\\n");
+console.log("done:" + tag);
+`,
+			);
+			chmodSync(stubPath, 0o755);
+			process.env.HARNESS_PI_BIN = stubPath;
+			delete process.env.HARNESS_SUBAGENT_DEPTH;
+
+			// 1. Policy-driven maxConcurrency = 1 serializes 2 workers and aborts a 3rd while queued
+			writeFileSync(
+				join(dir, "harness-policy.json"),
+				JSON.stringify({ schema_version: 1, subagent: { maxConcurrency: 1 } }),
+			);
+			delete process.env.HARNESS_SUBAGENT_MAX_CONCURRENCY;
+
+			const { pi, tools } = createMockPi();
+			subagentExtension(pi);
+			const tool = tools.get("run_subagent");
+			const ctx = makeContext(dir);
+
+			const ac3 = new AbortController();
+			const p1 = tool.execute("tc-c1", { task: "JOB_1", mode: "readonly" }, new AbortController().signal, () => {}, ctx);
+			const p2 = tool.execute("tc-c2", { task: "JOB_2", mode: "readonly" }, new AbortController().signal, () => {}, ctx);
+			const p3 = tool.execute("tc-c3", { task: "JOB_3", mode: "readonly" }, ac3.signal, () => {}, ctx);
+			setTimeout(() => ac3.abort(), 30);
+
+			const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+			assert.equal(r1.details.exitCode, 0);
+			assert.equal(r2.details.exitCode, 0);
+			assert.equal(r3.isError, true);
+			assert.equal(r3.details.aborted, true);
+			assert.match(r3.content[0].text, /aborted while queued/);
+			assert.ok(r2.details.queuedMs >= 80, `expected second worker to wait in queue, got queuedMs=${r2.details.queuedMs}`);
+
+			const events = readFileSync(eventsFile, "utf8").trim().split("\n");
+			assert.deepEqual(events, ["start:JOB_1", "end:JOB_1", "start:JOB_2", "end:JOB_2"]);
+
+			const indexLines = readFileSync(join(dir, ".harness/subagents/index.jsonl"), "utf8")
+				.trim()
+				.split("\n")
+				.map((l) => JSON.parse(l));
+			assert.equal(indexLines.length, 2, "aborted queued worker must never spawn or log");
+			assert.ok(typeof indexLines[1].queuedMs === "number" && indexLines[1].queuedMs >= 80);
+
+			// 2. Env var HARNESS_SUBAGENT_MAX_CONCURRENCY=0 overrides policy cap to unbounded
+			writeFileSync(eventsFile, "");
+			process.env.HARNESS_SUBAGENT_MAX_CONCURRENCY = "0";
+			const [u1, u2] = await Promise.all([
+				tool.execute("tc-u1", { task: "JOB_4", mode: "readonly" }, new AbortController().signal, () => {}, ctx),
+				tool.execute("tc-u2", { task: "JOB_5", mode: "readonly" }, new AbortController().signal, () => {}, ctx),
+			]);
+			assert.equal(u1.details.exitCode, 0);
+			assert.equal(u2.details.exitCode, 0);
+			const unEvents = readFileSync(eventsFile, "utf8").trim().split("\n");
+			assert.equal(unEvents.slice(0, 2).filter((l) => l.startsWith("start:")).length, 2, "env=0 should allow concurrent starts");
+		});
+	} finally {
+		restoreEnv();
+	}
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
