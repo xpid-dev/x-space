@@ -22,6 +22,7 @@ import { clipTail, computeRatchetCeiling, runCommand } from "./lib/verification.
 
 const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
 const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
+const DEFAULT_DEFECT_MAX_CONCURRENCY = 4;
 const DEFAULT_GARDEN_TIMEOUT_SECONDS = 120;
 const DEFAULT_MAX_CONTINUATIONS = 2;
 const DEFAULT_MAX_HANDOFF_CHARS = 4000;
@@ -57,6 +58,7 @@ interface DefectsConfig {
 	registryPath: string;
 	timeoutSeconds: number;
 	maxInjectEntries: number;
+	maxConcurrency: number;
 }
 
 interface BlockingMetric {
@@ -120,7 +122,7 @@ function normalizeCommandWhitespace(command: string): string {
 	return command.replace(/\s+/g, " ").trim();
 }
 
-function matchBareGateCommand(command: string, cwd: string, gates: string[]): string | undefined {
+function normalizeBareCommand(command: string, cwd: string): string | undefined {
 	let body = command.trim();
 	if (!body) return undefined;
 	const cdMatch = CD_PREFIX_RE.exec(body);
@@ -129,7 +131,12 @@ function matchBareGateCommand(command: string, cwd: string, gates: string[]): st
 		if (!target || resolve(cwd, target) !== resolve(cwd)) return undefined;
 		body = cdMatch[4].trim();
 	}
-	const normalized = normalizeCommandWhitespace(body);
+	return normalizeCommandWhitespace(body);
+}
+
+function matchBareGateCommand(command: string, cwd: string, gates: string[]): string | undefined {
+	const normalized = normalizeBareCommand(command, cwd);
+	if (!normalized) return undefined;
 	return gates.find((gate) => normalizeCommandWhitespace(gate) === normalized);
 }
 
@@ -310,6 +317,7 @@ export default function (pi: ExtensionAPI) {
 	let handoffBaseline: HandoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
 	let defectsBaseline: DefectEntry[] = [];
 	const verifiedGateTrees = new Map<string, string>();
+	const verifiedCommandTrees = new Map<string, string>();
 
 	function computeGateCacheKey(cwd: string): string | undefined {
 		const tree = computeWorkspaceTreeHash(cwd);
@@ -364,6 +372,10 @@ export default function (pi: ExtensionAPI) {
 					registryPath: dRegistry,
 					timeoutSeconds: getNumber(dSection, "timeoutSeconds", DEFAULT_DEFECT_TIMEOUT_SECONDS),
 					maxInjectEntries: getNumber(dSection, "maxInjectEntries", DEFAULT_MAX_INJECT_ENTRIES),
+					maxConcurrency: Math.max(
+						1,
+						Math.floor(getNumber(dSection, "maxConcurrency", DEFAULT_DEFECT_MAX_CONCURRENCY)),
+					),
 				}
 			: undefined;
 
@@ -494,6 +506,7 @@ export default function (pi: ExtensionAPI) {
 		policyErrorEnforcement = undefined;
 		injectedThisSession = false;
 		verifiedGateTrees.clear();
+		verifiedCommandTrees.clear();
 		const config = getConfig(ctx.cwd);
 		if (!config) return;
 		getEnforcement(config).reset();
@@ -503,16 +516,21 @@ export default function (pi: ExtensionAPI) {
 	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
 		if (event.toolName !== "bash" || event.isError === true) return undefined;
 		const config = getConfig(ctx.cwd);
-		if (!config?.completion?.reuseVerifiedTree || config.completion.gates.length === 0) {
+		if (!config?.completion?.reuseVerifiedTree) {
 			return undefined;
 		}
 		const command = event.input.command;
 		if (typeof command !== "string" || command.trim() === "") return undefined;
-		const matchedGate = matchBareGateCommand(command, ctx.cwd, config.completion.gates);
-		if (!matchedGate) return undefined;
+		const normalized = normalizeBareCommand(command, ctx.cwd);
+		const matchedGate =
+			config.completion.gates.length > 0
+				? matchBareGateCommand(command, ctx.cwd, config.completion.gates)
+				: undefined;
+		if (!matchedGate && !config.defects) return undefined;
 		const cacheKey = computeGateCacheKey(ctx.cwd);
 		if (cacheKey !== undefined) {
-			verifiedGateTrees.set(matchedGate, cacheKey);
+			if (matchedGate) verifiedGateTrees.set(matchedGate, cacheKey);
+			if (normalized) verifiedCommandTrees.set(normalized, cacheKey);
 		}
 		return undefined;
 	});
@@ -784,28 +802,64 @@ export default function (pi: ExtensionAPI) {
 				}
 
 				if (violations.length === 0) {
-					const gateSet = new Set(config.completion?.gates ?? []);
+					const gateSet = new Set(
+						(config.completion?.gates ?? []).map((g) => normalizeCommandWhitespace(g)),
+					);
+					const defectTree =
+						config.completion?.reuseVerifiedTree && verifiedCommandTrees.size > 0
+							? computeGateCacheKey(ctx.cwd)
+							: undefined;
+					const uniqueChecks: Array<{ check: string; ids: string[] }> = [];
+					const byNormCheck = new Map<string, { check: string; ids: string[] }>();
 					for (const entry of parsed.entries) {
-						if (gateSet.has(entry.check)) continue;
-						const run = await runCommand(
-							pi,
-							ctx.cwd,
-							entry.check,
-							config.defects.timeoutSeconds,
-							ctx.signal,
-						);
-						if (run.error) {
-							violations.push(`defect check \`${entry.id}\` could not run: ${run.error}`);
-						} else if (run.timedOut) {
-							violations.push(
-								`defect check \`${entry.id}\` timed out after ${config.defects.timeoutSeconds}s`,
-							);
-						} else if (run.exitCode !== 0) {
-							violations.push(
-								`defect check \`${entry.id}\` is red (exit ${run.exitCode}):\n` +
-									clipTail(run.output, 20, MAX_LINE_CHARS),
-							);
+						const norm = normalizeCommandWhitespace(entry.check);
+						if (gateSet.has(norm)) continue;
+						if (defectTree !== undefined && verifiedCommandTrees.get(norm) === defectTree) {
+							continue;
 						}
+						const existing = byNormCheck.get(norm);
+						if (existing) {
+							existing.ids.push(entry.id);
+						} else {
+							const group = { check: entry.check, ids: [entry.id] };
+							byNormCheck.set(norm, group);
+							uniqueChecks.push(group);
+						}
+					}
+
+					const results: Array<string | undefined> = new Array(uniqueChecks.length);
+					const concurrency = Math.min(config.defects.maxConcurrency, uniqueChecks.length);
+					let cursor = 0;
+					const worker = async () => {
+						while (cursor < uniqueChecks.length) {
+							const idx = cursor;
+							cursor += 1;
+							const group = uniqueChecks[idx];
+							const label =
+								group.ids.length === 1 ? `\`${group.ids[0]}\`` : `\`${group.ids.join("`, `")}\``;
+							const run = await runCommand(
+								pi,
+								ctx.cwd,
+								group.check,
+								config.defects.timeoutSeconds,
+								ctx.signal,
+							);
+							if (run.error) {
+								results[idx] = `defect check ${label} could not run: ${run.error}`;
+							} else if (run.timedOut) {
+								results[idx] = `defect check ${label} timed out after ${config.defects.timeoutSeconds}s`;
+							} else if (run.exitCode !== 0) {
+								results[idx] =
+									`defect check ${label} is red (exit ${run.exitCode}):\n` +
+									clipTail(run.output, 20, MAX_LINE_CHARS);
+							}
+						}
+					};
+					if (concurrency > 0) {
+						await Promise.all(Array.from({ length: concurrency }, () => worker()));
+					}
+					for (const msg of results) {
+						if (msg) violations.push(msg);
 					}
 				}
 			}

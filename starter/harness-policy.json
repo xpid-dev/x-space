@@ -214,7 +214,20 @@
 				"(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
 			]
 		},
-		"qa": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"qa": {
+			"enabled": true,
+			"timeoutSeconds": 10800,
+			"idleTimeoutSeconds": 1800,
+			"watch": [
+				"src/routes/**",
+				"src/lib/components/**",
+				"src/lib/stores/**",
+				"src/app.css",
+				"src/app.html",
+				"static/**",
+				"tests/e2e/**"
+			]
+		},
 		"remediation": {
 			"enabled": true,
 			"maxRounds": 2,

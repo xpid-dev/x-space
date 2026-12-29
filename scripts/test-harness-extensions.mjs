@@ -4618,5 +4618,89 @@ await test("verification-loop.ts batches deduplicated edited paths into {files} 
 	});
 });
 
+await test("milestone-settle deduplicates defect checks, reuses verified tree commands, and bounds defect concurrency", async () => {
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		mkdirSync(join(dir, ".harness"), { recursive: true });
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n");
+		writeFileSync(
+			join(dir, "defects.json"),
+			JSON.stringify([
+				{ id: "D-1", check: "check-shared" },
+				{ id: "D-2", check: "check-shared   " },
+				{ id: "D-3", check: "check-preverified" },
+				{ id: "D-4", check: "check-fail" },
+			]),
+		);
+		writeFileSync(join(dir, ".harness/handoff.md"), "# initial\n");
+		writePolicy(dir, {
+			schema_version: 1,
+			completion: { gates: [], requireCleanTree: false, reuseVerifiedTree: true },
+			handoff: { path: ".harness/handoff.md" },
+			defects: { registry: "defects.json", maxConcurrency: 2 },
+		});
+		const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+		git("init");
+		git("config", "user.email", "test@example.com");
+		git("config", "user.name", "Test");
+		git("add", "-A");
+		git("commit", "-m", "init");
+
+		const executed = [];
+		let inFlight = 0;
+		let peakInFlight = 0;
+		const { pi, handlers } = createMockPi(async (bin, args) => {
+			if (bin === "git") {
+				const res = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+				return { code: res.status ?? 1, stdout: res.stdout, stderr: res.stderr, killed: false, truncated: false };
+			}
+			const cmd = args[1] ?? "";
+			executed.push(cmd);
+			inFlight += 1;
+			peakInFlight = Math.max(peakInFlight, inFlight);
+			await new Promise((r) => setTimeout(r, 40));
+			inFlight -= 1;
+			if (cmd.includes("check-fail")) {
+				return { code: 1, stdout: "boom\n", stderr: "", killed: false, truncated: false };
+			}
+			return { code: 0, stdout: "ok\n", stderr: "", killed: false, truncated: false };
+		});
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		writeFileSync(join(dir, ".harness/handoff.md"), "# updated\n");
+
+		// Record a passing bare bash run of check-preverified on the current tree
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", input: { command: "check-preverified" }, isError: false, content: [] },
+			ctx,
+		);
+
+		const res = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.ok(res && res.continue === true);
+		assert.equal(executed.filter((c) => c === "check-shared").length, 1, "duplicate defect check must run only once");
+		assert.equal(executed.filter((c) => c === "check-preverified").length, 0, "verified tree command must be reused");
+		assert.equal(executed.filter((c) => c === "check-fail").length, 1);
+		assert.ok(peakInFlight >= 2 && peakInFlight <= 2, `expected bounded concurrency 2, got ${peakInFlight}`);
+		assert.match(res.entries[0].content, /defect check `D-4` is red/);
+	});
+});
+
+await test("run-milestone.sh scopes remediation re-review and skips redundant QA when clean and unwatched", async () => {
+	const scriptPath = join(SCRIPTS_DIR, "run-milestone.sh");
+	const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
+	assert.equal(syntax.status, 0, syntax.stderr);
+	const body = readFileSync(scriptPath, "utf8");
+	assert.match(body, /PRE_FIX_HEAD/);
+	assert.match(body, /should_rerun_qa_after_remediation/);
+	assert.match(body, /First read \.harness\/remediation-brief\.md/);
+	assert.match(body, /WF_QA_WATCH_JSON/);
+	const starterPolicy = JSON.parse(readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"));
+	assert.ok(Array.isArray(starterPolicy.workflow.qa.watch) && starterPolicy.workflow.qa.watch.length > 0);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

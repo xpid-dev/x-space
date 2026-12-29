@@ -121,6 +121,10 @@ const forbidOf = (sec) =>
   sec && typeof sec === "object" && Array.isArray(sec.forbidCommandPatterns)
     ? sec.forbidCommandPatterns.filter((x) => typeof x === "string" && x.trim() !== "")
     : [];
+const watchOf = (sec) =>
+  sec && typeof sec === "object" && Array.isArray(sec.watch)
+    ? sec.watch.filter((x) => typeof x === "string" && x.trim() !== "")
+    : [];
 const wfObj = {
   rfcReview: enabled(wf && wf.rfcReview),
   rfcTimeout: timeoutOf(wf && wf.rfcReview, 10800),
@@ -133,6 +137,7 @@ const wfObj = {
   qaTimeout: timeoutOf(wf && wf.qa, 10800),
   qaIdleTimeout: idleOf(wf && wf.qa, 1800),
   qaForbidCommands: forbidOf(wf && wf.qa),
+  qaWatch: watchOf(wf && wf.qa),
   remediation: remEnabled && remMax > 0,
   remediationTimeout: timeoutOf(rem, 10800),
   remediationIdleTimeout: idleOf(rem, 1800),
@@ -161,6 +166,7 @@ const lines = {
   WF_PROBE: wfObj.hasProbe,
   WF_REVIEW_FORBID_JSON: JSON.stringify(wfObj.codeReviewForbidCommands),
   WF_QA_FORBID_JSON: JSON.stringify(wfObj.qaForbidCommands),
+  WF_QA_WATCH_JSON: JSON.stringify(wfObj.qaWatch),
 };
 console.log(Object.entries(lines).map(([k, v]) => `${k}=${sh(v)}`).join("\n"));
 ' "${WORKSPACE_DIR}/harness-policy.json")"
@@ -382,6 +388,67 @@ consolidate_blocking() {
 	node "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" brief "$WORKSPACE_DIR"
 }
 
+should_rerun_qa_after_remediation() {
+	local prev_summary="$1"
+	local pre_head="$2"
+	local post_head="$3"
+	local changed_files=""
+	if [ -n "$pre_head" ] && [ -n "$post_head" ] && [ "$pre_head" != "$post_head" ]; then
+		changed_files="$(git -C "$WORKSPACE_DIR" diff --name-only "${pre_head}..${post_head}" 2>/dev/null || true)"
+	fi
+	node -e '
+const summary = JSON.parse(process.argv[1]);
+const watchGlobs = JSON.parse(process.argv[2]);
+const preHead = process.argv[3];
+const postHead = process.argv[4];
+const changed = String(process.argv[5] || "").split("\n").map((s) => s.trim()).filter(Boolean);
+
+const qaWasClean =
+  Number(summary.blockingQa || 0) === 0 &&
+  Number(summary.probeHard || 0) === 0 &&
+  summary.qaVerdict === "pass";
+if (!qaWasClean) {
+  console.log("true");
+  process.exit(0);
+}
+if (preHead && postHead && preHead === postHead) {
+  console.log("false");
+  process.exit(0);
+}
+if (!Array.isArray(watchGlobs) || watchGlobs.length === 0) {
+  console.log("true");
+  process.exit(0);
+}
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const globToRe = (glob) => {
+  const p = glob.replace(/\/+$/, "");
+  let out = "";
+  for (let i = 0; i < p.length; ) {
+    const ch = p[i];
+    if (ch === "*") {
+      if (p[i + 1] === "*") {
+        if (p[i + 2] === "/") { out += "(?:.*/)?"; i += 3; continue; }
+        out += ".*"; i += 2; continue;
+      }
+      out += "[^/]*"; i += 1;
+    } else if (ch === "?") {
+      out += "[^/]"; i += 1;
+    } else if (ch === "{") {
+      const end = p.indexOf("}", i);
+      if (end === -1) { out += "\\{"; i += 1; }
+      else { out += `(?:${p.slice(i + 1, end).split(",").map(esc).join("|")})`; i = end + 1; }
+    } else {
+      out += esc(ch); i += 1;
+    }
+  }
+  return new RegExp(`^${out}$`);
+};
+const regexes = watchGlobs.map(globToRe);
+const touched = changed.some((f) => regexes.some((re) => re.test(f)));
+console.log(touched ? "true" : "false");
+' "$prev_summary" "$WF_QA_WATCH_JSON" "$pre_head" "$post_head" "$changed_files"
+}
+
 if [ "$WF_RFC" = "true" ]; then
 	MILESTONE_SPEC="$(cat "$MILESTONE_PROMPT" 2>/dev/null || true)"
 	run_readonly_role "rfc" "m${BENCH_MILESTONE}-rfc" "${PI_AGENT_DIR}/roles/rfc.md" \
@@ -487,27 +554,34 @@ Write .harness/qa-report.json now."
 		if [ "$WF_REM" = "true" ] && [ "$TOTAL_BLOCKING" -gt 0 ]; then
 			for ROUND in $(seq 1 "$WF_MAX_ROUNDS"); do
 				REM_ROUNDS_RUN="$ROUND"
+				PRE_FIX_HEAD="$(git -C "$WORKSPACE_DIR" rev-parse HEAD 2>/dev/null || true)"
 				REM_RC=0
 				run_builder_session "m${BENCH_MILESTONE}-fix-${ROUND}" "${PI_AGENT_DIR}/roles/remediate.md" \
 					"Fix all blocking items in .harness/remediation-brief.md for Milestone ${BENCH_MILESTONE} (round ${ROUND}/${WF_MAX_ROUNDS})." \
 					"${MILESTONE_OUT}/m${BENCH_MILESTONE}-fix-${ROUND}.log" "$WF_REM_TIMEOUT" "$WF_REM_IDLE" || REM_RC=$?
 				record_role "remediate" "$REM_RC" "m${BENCH_MILESTONE}-fix-${ROUND}.jsonl"
 
-				start_probe "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log"
+				POST_FIX_HEAD="$(git -C "$WORKSPACE_DIR" rev-parse HEAD 2>/dev/null || true)"
+				NEED_QA="$(should_rerun_qa_after_remediation "$BLOCKING_AFTER" "$PRE_FIX_HEAD" "$POST_FIX_HEAD")"
+
+				if [ "$NEED_QA" = "true" ]; then
+					start_probe "${MILESTONE_OUT}/probe-runtime-ux-r${ROUND}.log"
+				fi
 
 				if [ "$WF_REVIEW" = "true" ]; then
+					REVIEW_REM_DIFF="${PRE_FIX_HEAD:-${BASE_COMMIT:-HEAD~1}}..HEAD"
 					run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "${PI_AGENT_DIR}/roles/code-review.md" \
 						".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
-						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND} (diff base: ${BASE_COMMIT:-HEAD~1}). Write .harness/review.json now."
+						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. First read .harness/remediation-brief.md and verify whether every prior blocking finding is resolved, then inspect the remediation diff (${REVIEW_REM_DIFF}) for regressions introduced by the fix (use ${BASE_COMMIT:-HEAD~1}..HEAD only for surrounding context — do not expand scope with unrelated fresh nitpicks). Write .harness/review.json now."
 				fi
 				if [ -n "$PROBE_PID" ]; then
 					wait "$PROBE_PID" || true
 					PROBE_PID=""
 				fi
-				if [ "$WF_QA" = "true" ]; then
+				if [ "$WF_QA" = "true" ] && [ "$NEED_QA" = "true" ]; then
 					run_readonly_role "qa" "m${BENCH_MILESTONE}-qa-r${ROUND}" "${PI_AGENT_DIR}/roles/qa.md" \
 						".harness/qa-report.json,.harness/qa-scratch/**" ".harness/qa-report.json" "verdict,summary,defects" "$WF_QA_TIMEOUT" "$WF_QA_IDLE" \
-						"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Write .harness/qa-report.json now."
+						"Re-run exploratory QA for Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. Prioritize verifying any prior QA defects in .harness/remediation-brief.md and flows touched by the remediation diff (${PRE_FIX_HEAD:-${BASE_COMMIT:-HEAD~1}}..HEAD). Write .harness/qa-report.json now."
 				fi
 				BLOCKING_AFTER="$(consolidate_blocking)"
 				TOTAL_BLOCKING="$(node -e "console.log(JSON.parse(process.argv[1]).total)" "$BLOCKING_AFTER")"

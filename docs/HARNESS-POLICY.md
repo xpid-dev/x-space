@@ -184,7 +184,7 @@ Key fields across these sections:
 
 - `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `reuseVerifiedTree` (`true`), `evidence` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
 - `handoff`: `path` (`string`), `maxChars` (`4000`, with concise structured guidance: key files, invariants/gotchas, test seams, next starting points), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
-- `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
+- `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxConcurrency` (`4`, bounded parallel execution of deduplicated checks; checks whose exact command already passed on the current git tree hash are reused when `completion.reuseVerifiedTree` is `true`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `garden`: `include` (`string[]`), `markers` (`["TODO", "FIXME", "HACK"]`), `churn` (`true`), `metrics` (`{name, command, mode}[]` where `mode` is `"signal"` or `"blocking"`), `timeoutSeconds` (`120`). Post-milestone telemetry (`churn`, `markers` with `baselineTotal` and `delta`, and all `metrics`) is collected outside the agent loop by `scripts/collect-garden.mjs`.
 
 ### `architecture` — live architectural boundary enforcement
