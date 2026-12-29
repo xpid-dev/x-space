@@ -14,7 +14,6 @@ export default tseslint.config(
 			"test-results/",
 			"playwright-report/",
 			"static/",
-			"src/lib/components/ui/**",
 		],
 	},
 	js.configs.recommended,
@@ -42,8 +41,24 @@ export default tseslint.config(
 			"@typescript-eslint/no-floating-promises": "error",
 			"@typescript-eslint/no-misused-promises": "error",
 			"@typescript-eslint/no-explicit-any": "error",
+			"@typescript-eslint/no-non-null-assertion": "error",
 			"@typescript-eslint/no-unnecessary-type-assertion": "error",
+			"@typescript-eslint/no-unnecessary-condition": "error",
+			"@typescript-eslint/no-unsafe-assignment": "error",
+			"@typescript-eslint/no-unsafe-call": "error",
+			"@typescript-eslint/no-unsafe-member-access": "error",
+			"@typescript-eslint/no-unsafe-return": "error",
+			"@typescript-eslint/only-throw-error": "error",
 			"@typescript-eslint/consistent-type-imports": "error",
+			"no-console": "error",
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector: "CatchClause > BlockStatement[body.length=0]",
+					message:
+						"Do not silently swallow errors in an empty catch block; handle the failure explicitly (return a fallback/status, record an error, or rethrow).",
+				},
+			],
 		},
 	},
 	{
@@ -59,6 +74,19 @@ export default tseslint.config(
 			"svelte/require-each-key": "error",
 			"svelte/no-at-html-tags": "error",
 			"svelte/no-reactive-reassign": "error",
+			"svelte/no-dupe-style-properties": "error",
+			"svelte/no-shorthand-style-property-overrides": "error",
+			"svelte/button-has-type": "error",
+			"svelte/no-unused-props": "error",
+			"svelte/no-unnecessary-state-wrap": "error",
+			"svelte/no-inspect": "error",
+			"svelte/no-top-level-browser-globals": "error",
+		},
+	},
+	{
+		files: ["src/lib/components/ui/button/button.svelte"],
+		rules: {
+			"svelte/no-navigation-without-resolve": "off",
 		},
 	},
 	{
@@ -75,6 +103,94 @@ export default tseslint.config(
 								"Keep src/lib/engine/ pure TypeScript with zero Svelte, SvelteKit, store, or UI imports. Move reactive/DOM glue to src/lib/stores/ or src/lib/components/.",
 						},
 					],
+				},
+			],
+			"no-restricted-globals": [
+				"error",
+				{
+					name: "Date",
+					message: "Keep src/lib/engine/ deterministic; inject timestamps or clock functions.",
+				},
+				{
+					name: "performance",
+					message:
+						"Keep src/lib/engine/ deterministic; inject clock functions instead of performance.",
+				},
+				{
+					name: "setTimeout",
+					message: "Keep src/lib/engine/ pure and synchronous; move timers to stores or UI.",
+				},
+				{
+					name: "setInterval",
+					message: "Keep src/lib/engine/ pure and synchronous; move timers to stores or UI.",
+				},
+				{
+					name: "requestAnimationFrame",
+					message: "Keep src/lib/engine/ pure; move animation frames to UI components.",
+				},
+			],
+			"no-restricted-properties": [
+				"error",
+				{
+					object: "Math",
+					property: "random",
+					message:
+						"Keep src/lib/engine/ deterministic; accept an injectable rng: () => number parameter.",
+				},
+				{
+					object: "Date",
+					property: "now",
+					message: "Keep src/lib/engine/ deterministic; inject timestamps or clock functions.",
+				},
+				{
+					object: "performance",
+					property: "now",
+					message: "Keep src/lib/engine/ deterministic; inject clock functions.",
+				},
+				{
+					object: "crypto",
+					property: "randomUUID",
+					message: "Keep src/lib/engine/ deterministic; inject ID generators.",
+				},
+			],
+		},
+	},
+	{
+		files: ["tests/**/*.ts"],
+		languageOptions: {
+			parserOptions: {
+				projectService: true,
+				tsconfigRootDir: import.meta.dirname,
+			},
+		},
+		rules: {
+			"@typescript-eslint/no-floating-promises": "error",
+			"@typescript-eslint/no-misused-promises": "error",
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector:
+						"CallExpression[callee.name='expect'] > AwaitExpression > CallExpression[callee.property.name=/^(getAttribute|textContent|innerText|isVisible|isEnabled|isDisabled|count)$/]",
+					message:
+						"Use web-first retrying assertions (e.g. await expect(locator).toHaveAttribute/toHaveText/toBeVisible/toHaveCount) instead of one-shot expect(await locator.<method>()).",
+				},
+				{
+					selector:
+						"CallExpression[callee.object.name=/^(test|it|describe)$/][callee.property.name=/^(skip|only|fixme)$/]",
+					message: "Do not leave .skip, .only, or .fixme in test files.",
+				},
+			],
+		},
+	},
+	{
+		files: ["src/**/*.test.ts", "src/**/*.spec.ts"],
+		rules: {
+			"no-restricted-syntax": [
+				"error",
+				{
+					selector:
+						"CallExpression[callee.object.name=/^(test|it|describe)$/][callee.property.name=/^(skip|only|fixme)$/]",
+					message: "Do not leave .skip, .only, or .fixme in test files.",
 				},
 			],
 		},

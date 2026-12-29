@@ -5217,5 +5217,116 @@ await test("starter policy uses biome lint in inner loop, excludes tests from ma
 	);
 });
 
+await test("starter lint, CSS, determinism, architecture, and ratchet rules catch v4 defect patterns", async () => {
+	const starterDir = join(SCRIPTS_DIR, "../starter");
+	const starterPolicy = JSON.parse(readFileSync(join(starterDir, "harness-policy.json"), "utf8"));
+	const eslintBin = join(starterDir, "node_modules/.bin/eslint");
+	const biomeBin = join(starterDir, "node_modules/.bin/biome");
+	assert.ok(existsSync(eslintBin) && existsSync(biomeBin));
+
+	const tsconfig = JSON.parse(readFileSync(join(starterDir, "tsconfig.json"), "utf8"));
+	assert.equal(tsconfig.compilerOptions.noUncheckedIndexedAccess, true);
+
+	const probes = [
+		join(starterDir, "src/lib/__lint_probe_catch__.ts"),
+		join(starterDir, "src/lib/engine/__lint_probe_rng__.ts"),
+		join(starterDir, "src/lib/__lint_probe_style__.css"),
+		join(starterDir, "tests/e2e/__lint_probe_e2e__.spec.ts"),
+	];
+	try {
+		mkdirSync(join(starterDir, "src/lib/engine"), { recursive: true });
+		// 1. Comment-only empty catch block + console.log in src/
+		writeFileSync(
+			probes[0],
+			"export function risky(fn: () => void): void {\n\ttry {\n\t\tfn();\n\t} catch {\n\t\t// silently swallowed\n\t}\n\tconsole.log('debug');\n}\n",
+		);
+		const catchRes = spawnSync(eslintBin, ["--max-warnings=0", probes[0]], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(catchRes.status, 0, "empty catch with comment must fail eslint");
+		assert.match(catchRes.stdout, /empty catch block/i);
+		assert.match(catchRes.stdout, /no-console/);
+
+		// 2. Math.random() and Date.now() inside pure engine
+		writeFileSync(
+			probes[1],
+			"export function roll(): number {\n\treturn Math.floor(Math.random() * 6) + (Date.now() % 1);\n}\n",
+		);
+		const engineRes = spawnSync(eslintBin, ["--max-warnings=0", probes[1]], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(engineRes.status, 0, "Math.random/Date.now in engine must fail eslint");
+		assert.match(engineRes.stdout, /no-restricted-properties/);
+		assert.match(engineRes.stdout, /no-restricted-globals/);
+
+		// 3. Duplicate CSS property caught by Biome CSS linter
+		writeFileSync(
+			probes[2],
+			".dot {\n\tbox-shadow: 0 0 0 transparent;\n\tbox-shadow: 0 0 10px cyan;\n}\n",
+		);
+		const cssRes = spawnSync(biomeBin, ["lint", "--error-on-warnings", probes[2]], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(cssRes.status, 0, "duplicate CSS property must fail biome lint");
+		assert.match(`${cssRes.stdout}\n${cssRes.stderr}`, /noDuplicateProperties/);
+
+		// 4. One-shot expect(await locator.getAttribute(...)) and test.skip in tests/e2e/
+		writeFileSync(
+			probes[3],
+			"import { expect, test } from '@playwright/test';\ntest.skip('bad', async ({ page }) => {\n\texpect(await page.locator('#a').getAttribute('data-x')).toBe('1');\n});\n",
+		);
+		const e2eRes = spawnSync(eslintBin, ["--max-warnings=0", probes[3]], {
+			cwd: starterDir,
+			encoding: "utf8",
+		});
+		assert.notEqual(e2eRes.status, 0, "one-shot expect(await ...) and test.skip must fail eslint");
+		assert.match(e2eRes.stdout, /web-first retrying assertions/i);
+		assert.match(e2eRes.stdout, /Do not leave \.skip, \.only, or \.fixme/);
+	} finally {
+		for (const p of probes) rmSync(p, { force: true });
+		try {
+			rmSync(join(starterDir, "src/lib/engine"), { recursive: true, force: true });
+		} catch {}
+	}
+
+	// 5. Policy checks: check-test-determinism, check-arch-boundaries, and check-ratchet
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src/lib/engine"), { recursive: true });
+		mkdirSync(join(dir, "tests/e2e"), { recursive: true });
+		writePolicy(dir, starterPolicy);
+
+		writeFileSync(
+			join(dir, "tests/e2e/bad.spec.ts"),
+			"test.only('x', () => { const t = performance.now(); return t; });\n",
+		);
+		const detRes = spawnSync(process.execPath, [CHECKER_SCRIPT, dir], { encoding: "utf8" });
+		assert.notEqual(detRes.status, 0);
+		assert.match(detRes.stdout, /skipped or focused test modifier/);
+		assert.match(detRes.stdout, /wall-clock polling in test code/);
+
+		writeFileSync(
+			join(dir, "src/lib/engine/bad.ts"),
+			"export const r = () => Math.random() + performance.now();\n",
+		);
+		const archRes = spawnSync(process.execPath, [ARCH_SCRIPT, dir], { encoding: "utf8" });
+		assert.notEqual(archRes.status, 0);
+		assert.match(archRes.stdout, /Math\.random/);
+		assert.match(archRes.stdout, /forbidden global 'performance'/);
+
+		writeFileSync(
+			join(dir, "src/lib/escape.ts"),
+			"// @ts-expect-error bypass\nexport const x = (1 as unknown as string);\n",
+		);
+		const tsEscapeMetric = starterPolicy.ratchet.metrics.find((m) => m.id === "ts-escapes");
+		writePolicy(dir, { ratchet: { metrics: [tsEscapeMetric] } });
+		const ratchetRes = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.notEqual(ratchetRes.status, 0);
+		assert.match(ratchetRes.stdout, /ts-escapes: 2 exceeds ratchet ceiling 0/);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
