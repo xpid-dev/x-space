@@ -5147,5 +5147,75 @@ await test("consolidate-blockers carries minor QA advisories into open-advisorie
 	}
 });
 
+await test("starter policy uses biome lint in inner loop, excludes tests from max-file-loc, and screenshot.mjs selects entry CTAs", async () => {
+	const starterDir = join(SCRIPTS_DIR, "../starter");
+	const starterPolicy = JSON.parse(readFileSync(join(starterDir, "harness-policy.json"), "utf8"));
+	assert.match(starterPolicy.verification.command, /\bbiome lint\b/);
+	assert.match(starterPolicy.verification.command, /--error-on-warnings/);
+	assert.doesNotMatch(starterPolicy.verification.command, /\bbiome check\b/);
+
+	// Verify biome lint stays quiet on format-only diffs while catching real lint warnings/errors.
+	const biomeBin = join(starterDir, "node_modules/.bin/biome");
+	assert.ok(existsSync(biomeBin), "starter biome binary must be installed");
+	const fmtProbe = join(starterDir, "src/lib/__biome_lint_probe__.ts");
+	try {
+		// Space-indented (fails biome format) but lint-clean
+		writeFileSync(fmtProbe, "export function add(a: number, b: number): number {\n  return a + b;\n}\n");
+		const lintClean = spawnSync(
+			biomeBin,
+			["lint", "--no-errors-on-unmatched", "--error-on-warnings", fmtProbe],
+			{ cwd: starterDir, encoding: "utf8" },
+		);
+		assert.equal(lintClean.status, 0, `biome lint must pass format-only diff: ${lintClean.stdout} ${lintClean.stderr}`);
+
+		// Unused variable must fail biome lint with --error-on-warnings
+		writeFileSync(fmtProbe, "export function add(a: number, b: number): number {\n  const unused = 1;\n  return a + b;\n}\n");
+		const lintBad = spawnSync(
+			biomeBin,
+			["lint", "--no-errors-on-unmatched", "--error-on-warnings", fmtProbe],
+			{ cwd: starterDir, encoding: "utf8" },
+		);
+		assert.notEqual(lintBad.status, 0, "biome lint must fail on real lint warning/error");
+	} finally {
+		rmSync(fmtProbe, { force: true });
+	}
+
+	// max-file-loc ratchet excludes **/*.test.* and **/*.spec.* while still capping production files.
+	const locMetric = starterPolicy.ratchet.metrics.find((m) => m.id === "max-file-loc");
+	assert.ok(locMetric && Array.isArray(locMetric.exclude));
+	assert.ok(locMetric.exclude.includes("**/*.test.*"));
+	assert.ok(locMetric.exclude.includes("**/*.spec.*"));
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/big.test.ts"), "export const x = 1;\n".repeat(700));
+		writeFileSync(join(dir, "src/small.ts"), "export const y = 1;\n");
+		writePolicy(dir, { ratchet: { metrics: [locMetric] } });
+		const okRes = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.equal(okRes.status, 0, `test file >600 LOC must not fail max-file-loc: ${okRes.stdout} ${okRes.stderr}`);
+
+		writeFileSync(join(dir, "src/big.ts"), "export const z = 1;\n".repeat(650));
+		const badRes = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
+		assert.notEqual(badRes.status, 0, "production file >600 LOC must fail max-file-loc");
+	});
+
+	// starter/scripts/screenshot.mjs entry CTA selection skips help and toggles.
+	const { selectEntryCandidate } = await import(join(starterDir, "scripts/screenshot.mjs"));
+	assert.deepEqual(
+		selectEntryCandidate(
+			[
+				{ label: "How to Play" },
+				{ label: "Quick Start", role: "switch" },
+				{ label: "Launch Match" },
+			],
+			starterPolicy.runtimeProbe,
+		),
+		{ index: 2, label: "Launch Match" },
+	);
+	assert.equal(
+		selectEntryCandidate([{ label: "Help" }, { label: "Quick Start", hasAriaChecked: true }], starterPolicy.runtimeProbe),
+		null,
+	);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

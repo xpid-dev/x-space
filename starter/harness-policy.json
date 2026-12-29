@@ -5,7 +5,7 @@
 		"maxTimeoutSeconds": 1200
 	},
 	"verification": {
-		"command": "npx biome check --no-errors-on-unmatched {files} && npx eslint --no-warn-ignored --max-warnings=0 {files}",
+		"command": "npx biome lint --no-errors-on-unmatched --error-on-warnings {files} && npx eslint --no-warn-ignored --max-warnings=0 {files}",
 		"trigger": "turn_end",
 		"timeoutSeconds": 300,
 		"watch": ["src/**"],
@@ -150,7 +150,7 @@
 				"id": "max-file-loc",
 				"kind": "max-file-lines",
 				"include": ["src/**"],
-				"exclude": ["src/lib/components/ui/**"],
+				"exclude": ["src/lib/components/ui/**", "**/*.test.*", "**/*.spec.*"],
 				"softFloor": 450,
 				"hardMax": 600
 			},
