@@ -9,7 +9,6 @@ OPT_DIR="${BENCH_OPT_DIR:-/opt}"
 
 export PI_OFFLINE="${PI_OFFLINE:-1}"
 export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/ms-playwright}"
-export IMPECCABLE_BIN="${IMPECCABLE_BIN:-/usr/local/bin/impeccable-engine}"
 export HARNESS_SCRIPTS="${HARNESS_SCRIPTS:-${OPT_DIR}/bench-scripts}"
 export PATH="${HARNESS_SCRIPTS}:/usr/local/bin:${PATH}"
 
@@ -30,13 +29,6 @@ cp -a "${OPT_DIR}/pi-config/." "${PI_AGENT_DIR}/"
 rm -f "${PI_AGENT_DIR}/AGENTS.md"
 cp "$MODELS_JSON" "${PI_AGENT_DIR}/models.json"
 
-if [ -z "${IMPECCABLE_BROWSER:-}" ]; then
-	CHROME_BIN="$(ls "${PLAYWRIGHT_BROWSERS_PATH}"/chromium-*/chrome-linux*/chrome 2>/dev/null | head -n 1 || true)"
-	if [ -n "$CHROME_BIN" ]; then
-		export IMPECCABLE_BROWSER="$CHROME_BIN"
-	fi
-fi
-
 if [ ! -e "${WORKSPACE_DIR}/node_modules" ] && [ -d "${OPT_DIR}/starter-deps/node_modules" ]; then
 	ln -s "${OPT_DIR}/starter-deps/node_modules" "${WORKSPACE_DIR}/node_modules"
 fi
@@ -56,7 +48,6 @@ rm -rf \
 	"${WORKSPACE_DIR}/.harness/settle-flagged.json" \
 	"${WORKSPACE_DIR}/.harness/role-*-flagged.json" \
 	"${WORKSPACE_DIR}/.harness/boundary.log" \
-	"${WORKSPACE_DIR}/.harness/garden.json" \
 	"${WORKSPACE_DIR}/.harness/verification.log" \
 	"${WORKSPACE_DIR}/.harness/completion-gates.log" \
 	"${WORKSPACE_DIR}/.harness/test-determinism.log" \
@@ -68,6 +59,7 @@ rm -rf \
 	"${WORKSPACE_DIR}/.harness/remediation-brief.md" \
 	"${WORKSPACE_DIR}/.harness/qa-probe" \
 	"${WORKSPACE_DIR}/.harness/qa-scratch" \
+	"${WORKSPACE_DIR}/.harness/review" \
 	"${WORKSPACE_DIR}/.harness/scratch" \
 	"${WORKSPACE_DIR}/.harness/subagents"
 
@@ -392,61 +384,7 @@ should_rerun_qa_after_remediation() {
 	local prev_summary="$1"
 	local pre_head="$2"
 	local post_head="$3"
-	local changed_files=""
-	if [ -n "$pre_head" ] && [ -n "$post_head" ] && [ "$pre_head" != "$post_head" ]; then
-		changed_files="$(git -C "$WORKSPACE_DIR" diff --name-only "${pre_head}..${post_head}" 2>/dev/null || true)"
-	fi
-	node -e '
-const summary = JSON.parse(process.argv[1]);
-const watchGlobs = JSON.parse(process.argv[2]);
-const preHead = process.argv[3];
-const postHead = process.argv[4];
-const changed = String(process.argv[5] || "").split("\n").map((s) => s.trim()).filter(Boolean);
-
-const qaWasClean =
-  Number(summary.blockingQa || 0) === 0 &&
-  Number(summary.probeHard || 0) === 0 &&
-  summary.qaVerdict === "pass";
-if (!qaWasClean) {
-  console.log("true");
-  process.exit(0);
-}
-if (preHead && postHead && preHead === postHead) {
-  console.log("false");
-  process.exit(0);
-}
-if (!Array.isArray(watchGlobs) || watchGlobs.length === 0) {
-  console.log("true");
-  process.exit(0);
-}
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const globToRe = (glob) => {
-  const p = glob.replace(/\/+$/, "");
-  let out = "";
-  for (let i = 0; i < p.length; ) {
-    const ch = p[i];
-    if (ch === "*") {
-      if (p[i + 1] === "*") {
-        if (p[i + 2] === "/") { out += "(?:.*/)?"; i += 3; continue; }
-        out += ".*"; i += 2; continue;
-      }
-      out += "[^/]*"; i += 1;
-    } else if (ch === "?") {
-      out += "[^/]"; i += 1;
-    } else if (ch === "{") {
-      const end = p.indexOf("}", i);
-      if (end === -1) { out += "\\{"; i += 1; }
-      else { out += `(?:${p.slice(i + 1, end).split(",").map(esc).join("|")})`; i = end + 1; }
-    } else {
-      out += esc(ch); i += 1;
-    }
-  }
-  return new RegExp(`^${out}$`);
-};
-const regexes = watchGlobs.map(globToRe);
-const touched = changed.some((f) => regexes.some((re) => re.test(f)));
-console.log(touched ? "true" : "false");
-' "$prev_summary" "$WF_QA_WATCH_JSON" "$pre_head" "$post_head" "$changed_files"
+	node "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" should-rerun-qa "$WORKSPACE_DIR" "$prev_summary" "$pre_head" "$post_head"
 }
 
 if [ "$WF_RFC" = "true" ]; then
@@ -626,21 +564,19 @@ if [ -d "${WORKSPACE_DIR}/.harness/qa-probe" ]; then
 	cp -a "${WORKSPACE_DIR}/.harness/qa-probe" "${MILESTONE_OUT}/qa-probe" || true
 fi
 
-if [ -f "${OPT_DIR}/bench-scripts/collect-garden.mjs" ]; then
-	if [ -n "${BASE_COMMIT}" ]; then
-		node "${OPT_DIR}/bench-scripts/collect-garden.mjs" "$WORKSPACE_DIR" "${MILESTONE_OUT}/garden.json" --base "${BASE_COMMIT}" || true
-	else
-		node "${OPT_DIR}/bench-scripts/collect-garden.mjs" "$WORKSPACE_DIR" "${MILESTONE_OUT}/garden.json" || true
-	fi
-fi
-
-if [ -f "${OPT_DIR}/bench-scripts/run-probes.sh" ]; then
-	bash "${OPT_DIR}/bench-scripts/run-probes.sh" "$WORKSPACE_DIR" "${MILESTONE_OUT}/evidence" || true
-fi
-
-CHECK_RC=0; timeout 600s npm run check > "${MILESTONE_OUT}/check.log" 2>&1 || CHECK_RC=$?
-LINT_RC=0;  timeout 600s npm run lint  > "${MILESTONE_OUT}/lint.log"  2>&1 || LINT_RC=$?
-TEST_RC=0;  timeout 600s npm test      > "${MILESTONE_OUT}/test.log"  2>&1 || TEST_RC=$?
+# Run independent verification gates concurrently, then build sequentially.
+( rc=0; timeout 600s npm run check > "${MILESTONE_OUT}/check.log" 2>&1 || rc=$?; echo "$rc" > "${RUN_TMP_DIR}/check.rc" ) &
+CHECK_PID=$!
+( rc=0; timeout 600s npm run lint  > "${MILESTONE_OUT}/lint.log"  2>&1 || rc=$?; echo "$rc" > "${RUN_TMP_DIR}/lint.rc" ) &
+LINT_PID=$!
+( rc=0; timeout 600s npm test      > "${MILESTONE_OUT}/test.log"  2>&1 || rc=$?; echo "$rc" > "${RUN_TMP_DIR}/test.rc" ) &
+TEST_PID=$!
+wait "$CHECK_PID" || true
+wait "$LINT_PID" || true
+wait "$TEST_PID" || true
+CHECK_RC="$(cat "${RUN_TMP_DIR}/check.rc" 2>/dev/null || echo 1)"
+LINT_RC="$(cat "${RUN_TMP_DIR}/lint.rc" 2>/dev/null || echo 1)"
+TEST_RC="$(cat "${RUN_TMP_DIR}/test.rc" 2>/dev/null || echo 1)"
 BUILD_RC=0; timeout 600s npm run build > "${MILESTONE_OUT}/build.log" 2>&1 || BUILD_RC=$?
 
 EFFECTIVE_RC="$PI_RC"

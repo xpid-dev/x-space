@@ -341,15 +341,68 @@ export function formatProtectedConfigDiffNote(workspace, baseRef, globsOverride)
 	return lines.join("\n");
 }
 
+export function shouldRerunQaAfterRemediation({
+	prevSummary,
+	watchGlobs,
+	preHead,
+	postHead,
+	changedFiles,
+}) {
+	const qaWasClean =
+		Number(prevSummary?.blockingQa || 0) === 0 &&
+		Number(prevSummary?.probeHard || 0) === 0 &&
+		prevSummary?.qaVerdict === "pass";
+	if (!qaWasClean) return true;
+	if (preHead && postHead && preHead === postHead) return false;
+	if (!Array.isArray(watchGlobs) || watchGlobs.length === 0) return true;
+	return changedFiles.some((file) => matchesAnyGlob(file, watchGlobs));
+}
+
 function main(argv) {
 	const [mode, workspaceArg, milestoneArg, totalArg] = argv;
-	if (!workspaceArg || (mode !== "brief" && mode !== "carry" && mode !== "config-diff")) {
+	if (
+		!workspaceArg ||
+		(mode !== "brief" && mode !== "carry" && mode !== "config-diff" && mode !== "should-rerun-qa")
+	) {
 		console.error(
-			"Usage: consolidate-blockers.mjs <brief <workspace> | carry <workspace> <milestone> <total> | config-diff <workspace> [baseRef]>",
+			"Usage: consolidate-blockers.mjs <brief <workspace> | carry <workspace> <milestone> <total> | config-diff <workspace> [baseRef] | should-rerun-qa <workspace> <summaryJson> <preHead> <postHead>>",
 		);
 		return 2;
 	}
 	const workspace = resolve(workspaceArg);
+	if (mode === "should-rerun-qa") {
+		const [, , summaryJson, preHead = "", postHead = ""] = argv;
+		let prevSummary = {};
+		try {
+			prevSummary = JSON.parse(summaryJson || "{}");
+		} catch {}
+		const loaded = loadPolicy(workspace);
+		const wf = loaded.policy ? getSection(loaded.policy, "workflow") : undefined;
+		const qa = wf ? getSection(wf, "qa") : undefined;
+		const watchGlobs = (qa ? getStringArray(qa, "watch") : undefined) ?? [];
+		let changedFiles = [];
+		if (preHead && postHead && preHead !== postHead) {
+			try {
+				changedFiles = execFileSync("git", ["diff", "--name-only", `${preHead}..${postHead}`], {
+					cwd: workspace,
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "ignore"],
+				})
+					.split("\n")
+					.map((s) => s.trim())
+					.filter(Boolean);
+			} catch {}
+		}
+		const rerun = shouldRerunQaAfterRemediation({
+			prevSummary,
+			watchGlobs,
+			preHead,
+			postHead,
+			changedFiles,
+		});
+		console.log(rerun ? "true" : "false");
+		return 0;
+	}
 	if (mode === "config-diff") {
 		const note = formatProtectedConfigDiffNote(workspace, milestoneArg || "");
 		if (note) console.log(note);

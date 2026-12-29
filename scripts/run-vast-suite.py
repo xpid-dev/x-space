@@ -174,13 +174,8 @@ def load_env_file(path: Path) -> None:
 def ensure_container_env(opt_dir: Path) -> None:
     os.environ.setdefault("PI_OFFLINE", "1")
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/ms-playwright")
-    os.environ.setdefault("IMPECCABLE_BIN", "/usr/local/bin/impeccable-engine")
     scripts_dir = str(opt_dir / "bench-scripts")
     os.environ.setdefault("HARNESS_SCRIPTS", scripts_dir)
-    if not os.environ.get("IMPECCABLE_BROWSER"):
-        candidates = sorted(glob.glob(f"{os.environ['PLAYWRIGHT_BROWSERS_PATH']}/chromium-*/chrome-linux*/chrome"))
-        if candidates:
-            os.environ["IMPECCABLE_BROWSER"] = candidates[0]
     current_path = os.environ.get("PATH", "")
     path_parts = [p for p in current_path.split(":") if p]
     for prefix in ("/usr/local/bin", "/opt/basalt/bin", scripts_dir):

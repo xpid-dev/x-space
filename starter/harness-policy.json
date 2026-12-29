@@ -58,9 +58,9 @@
 		"requireCleanTree": true,
 		"reuseVerifiedTree": true,
 		"evidence": [
-			".impeccable/review/desktop.png",
-			".impeccable/review/tablet.png",
-			".impeccable/review/mobile.png"
+			".harness/review/desktop.png",
+			".harness/review/tablet.png",
+			".harness/review/mobile.png"
 		],
 		"orphanProcessPatterns": ["vite preview"],
 		"maxContinuations": 2,
@@ -90,15 +90,6 @@
 		"registry": "defects.json",
 		"timeoutSeconds": 300,
 		"maxInjectEntries": 10,
-		"maxContinuations": 2,
-		"flagPath": ".harness/settle-flagged.json"
-	},
-	"garden": {
-		"include": ["src/**"],
-		"markers": ["TODO", "FIXME", "HACK", "XXX"],
-		"churn": true,
-		"metrics": [],
-		"timeoutSeconds": 120,
 		"maxContinuations": 2,
 		"flagPath": ".harness/settle-flagged.json"
 	},
@@ -305,12 +296,5 @@
 				"args": ["--stdio"]
 			}
 		]
-	},
-	"probes": [
-		{
-			"name": "runtime",
-			"command": "npm run build && capture_screenshots.mjs \"$HARNESS_WORKSPACE\" \"$HARNESS_PROBE_OUT\"",
-			"timeoutSeconds": 300
-		}
-	]
+	}
 }

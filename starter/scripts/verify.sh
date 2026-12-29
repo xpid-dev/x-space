@@ -94,7 +94,7 @@ print_summary_and_exit() {
 	if [ "$FAST" -eq 1 ]; then
 		printf 'verify:fast: all fast gates passed (check, lint, test, build). Run `npm run verify` once before committing.\n'
 	else
-		printf 'verify: all gates passed. Inspect .impeccable/review/desktop.png, tablet.png, mobile.png (and *-active.png when captured).\n'
+		printf 'verify: all gates passed. Inspect .harness/review/desktop.png, tablet.png, mobile.png (and *-active.png when captured).\n'
 	fi
 	exit 0
 }

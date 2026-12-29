@@ -88,12 +88,12 @@ async function runCli(args) {
 		console.log(`Usage: npm run screenshot [-- --path <route>] [--out <dir>] [--click <selector>] [--wait-for <selector>] [--no-active]
 
 Captures desktop (1440x900), tablet (768x1024), and mobile (390x844, touch)
-screenshots of the built app into .impeccable/review/. When --click is omitted
+screenshots of the built app into .harness/review/. When --click is omitted
 and a primary entry CTA (e.g. Start/Launch Match) is present, also captures
 *-active.png after entering the active view. Run \`npm run build\` first.
 
   --path <route>        Route to capture (default: /)
-  --out <dir>           Output directory (default: .impeccable/review)
+  --out <dir>           Output directory (default: .harness/review)
   --click <selector>    After load, click the first match and settle before
                         capturing (e.g. a "Roll Dice" button or a tile)
   --wait-for <selector> Wait up to 10s for this selector to become visible
@@ -116,7 +116,7 @@ Exits 1 on console/page errors or a failed --click/--wait-for.`);
 		return value;
 	}
 
-	const outDir = resolve(root, readFlag("--out", ".impeccable/review"));
+	const outDir = resolve(root, readFlag("--out", ".harness/review"));
 	const urlPath = readFlag("--path", "/");
 	const clickSelector = requireFlagValue("--click");
 	const waitForSelector = requireFlagValue("--wait-for");

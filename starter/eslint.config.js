@@ -10,7 +10,6 @@ export default tseslint.config(
 			".svelte-kit/",
 			"build/",
 			".harness/",
-			".impeccable/",
 			"test-results/",
 			"playwright-report/",
 			"static/",

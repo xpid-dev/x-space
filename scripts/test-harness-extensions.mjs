@@ -9,8 +9,7 @@
  *   4. boundary-guard.ts (ground-truth FS delta, zero read false positives, compound bypass, masked pipes)
  *   5. milestone-settle.ts (entry injection, Phase 1 fail-fast, hash freshness, defect ratchet, deduplication, single budget)
  *   6. loop-guard.ts (identical block/terminate, 2-cycle oscillation, failed-edit nudge)
- *   7. run-probes.sh & collect-garden.mjs (cwd/abs path resolution, churn & marker delta)
- *   8. Multi-extension portability test on a non-Svelte Node/TS fixture repo (Session 1 -> Session 2)
+ *   7. Multi-extension portability test on a non-Svelte Node/TS fixture repo (Session 1 -> Session 2)
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -34,8 +33,6 @@ const ARCH_SCRIPT = join(SCRIPTS_DIR, "check-arch-boundaries.mjs");
 const RATCHET_SCRIPT = join(SCRIPTS_DIR, "check-ratchet.mjs");
 const RUNTIME_PROBE_SCRIPT = join(SCRIPTS_DIR, "probe-runtime-ux.mjs");
 const WATCHDOG_SCRIPT = join(SCRIPTS_DIR, "run-with-watchdog.mjs");
-const GARDEN_SCRIPT = join(SCRIPTS_DIR, "collect-garden.mjs");
-const PROBES_SCRIPT = join(SCRIPTS_DIR, "run-probes.sh");
 
 const {
 	createCoalescedScheduler,
@@ -775,7 +772,7 @@ await test("milestone-settle catches stale untouched handoff via hash+mtime even
 	});
 });
 
-await test("milestone-settle enforces defect ratchet, deduplicates gates, runs blocking garden metrics, and shares one budget", async () => {
+await test("milestone-settle enforces defect ratchet, deduplicates gates, and shares one budget", async () => {
 	await withWorkspace(async (dir) => {
 		writeFileSync(
 			join(dir, "defects.json"),
@@ -789,18 +786,12 @@ await test("milestone-settle enforces defect ratchet, deduplicates gates, runs b
 				flagPath: ".harness/settle-flagged.json",
 			},
 			defects: { registry: "defects.json" },
-			garden: {
-				metrics: [
-					{ name: "deadcode", command: "npm run deadcode", mode: "blocking" },
-					{ name: "advisory", command: "npm run advisory", mode: "signal" },
-				],
-			},
 		});
 
 		const { pi, handlers, execCalls } = createMockPi((_cmd, args) => {
 			const shellCmd = args[1];
-			if (shellCmd === "npm run deadcode") {
-				return { stdout: "unused export foo", stderr: "", code: 1, killed: false, truncated: false };
+			if (shellCmd === "npm run build") {
+				return { stdout: "build error", stderr: "", code: 1, killed: false, truncated: false };
 			}
 			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
 		});
@@ -810,7 +801,7 @@ await test("milestone-settle enforces defect ratchet, deduplicates gates, runs b
 
 		await fire(handlers, "session_start", {}, ctx);
 
-		// First settle: npm test runs once (deduplicated), deadcode fails (blocking)
+		// First settle: npm test runs once (deduplicated), build fails
 		const res1 = await fire(
 			handlers,
 			"agent_before_settle",
@@ -818,16 +809,11 @@ await test("milestone-settle enforces defect ratchet, deduplicates gates, runs b
 			ctx,
 		);
 		assert.equal(res1.continue, true);
-		assert.match(res1.entries[0].content, /garden metric `deadcode` failed/);
+		assert.match(res1.entries[0].content, /gate `npm run build` failed/);
 		assert.equal(
 			execCalls.filter((c) => c.command === "bash" && c.args[1] === "npm test").length,
 			1,
 			"defect check matching completion.gates is deduplicated",
-		);
-		assert.equal(
-			execCalls.some((c) => c.command === "bash" && c.args[1] === "npm run advisory"),
-			false,
-			"signal garden metrics do not run inside settle",
 		);
 
 		// Agent tries to delete baseline defect entry -> caught by ratchet and exhausts single budget
@@ -1078,81 +1064,7 @@ await test("loop-guard detects identical repeats, 2-call oscillation, and 3 fail
 });
 
 // ---------------------------------------------------------------------------
-// 7. run-probes.sh & collect-garden.mjs tests
-// ---------------------------------------------------------------------------
-
-await test("run-probes.sh resolves relative paths and executes probes with cwd == workspace", async () => {
-	await withWorkspace((root) => {
-		const workspace = join(root, "ws");
-		const callerCwd = join(root, "elsewhere");
-		const outDir = join(root, "out");
-		mkdirSync(workspace, { recursive: true });
-		mkdirSync(callerCwd, { recursive: true });
-		writePolicy(workspace, {
-			probes: [
-				{
-					name: "cwd-check",
-					command: 'pwd > "$HARNESS_PROBE_OUT/cwd.txt" && echo "$HARNESS_WORKSPACE" > "$HARNESS_PROBE_OUT/ws.txt"',
-					timeoutSeconds: 10,
-				},
-			],
-		});
-
-		const res = spawnSync("bash", [PROBES_SCRIPT, "../ws", "../out"], {
-			cwd: callerCwd,
-			encoding: "utf8",
-		});
-		assert.equal(res.status, 0, res.stderr);
-		assert.equal(readFileSync(join(outDir, "artifacts/cwd-check/cwd.txt"), "utf8").trim(), workspace);
-		assert.equal(readFileSync(join(outDir, "artifacts/cwd-check/ws.txt"), "utf8").trim(), workspace);
-	});
-});
-
-await test("collect-garden.mjs computes churn and marker delta against a git base ref", async () => {
-	await withWorkspace((dir) => {
-		gitInitRepo(dir, {
-			"harness-policy.json": `${JSON.stringify(
-				{
-					garden: {
-						include: ["src/**"],
-						markers: ["TODO", "FIXME"],
-						churn: true,
-						metrics: [{ name: "echo-signal", command: "echo ok", mode: "signal" }],
-					},
-				},
-				null,
-				2,
-			)}\n`,
-			"src/a.ts": "// TODO existing marker\nexport const a = 1;\n",
-		});
-		const baseCommit = execFileSync("git", ["rev-parse", "HEAD"], {
-			cwd: dir,
-			encoding: "utf8",
-		}).trim();
-		writeFileSync(
-			join(dir, "src/a.ts"),
-			"// TODO existing marker\n// FIXME added marker\nexport const a = 2;\n",
-		);
-		writeFileSync(join(dir, "src/b.ts"), "// TODO untracked marker\nexport const b = 1;\n");
-
-		const outJson = join(dir, "out/garden.json");
-		const res = spawnSync(process.execPath, [GARDEN_SCRIPT, dir, outJson, "--base", baseCommit], {
-			encoding: "utf8",
-		});
-		assert.equal(res.status, 0, res.stderr);
-		const report = JSON.parse(readFileSync(outJson, "utf8"));
-		assert.equal(report.churn.filesChanged, 1);
-		assert.deepEqual(report.churn.untracked, ["src/b.ts"]);
-		assert.equal(report.markers.total, 3);
-		assert.equal(report.markers.baselineTotal, 1);
-		assert.equal(report.markers.delta, 2);
-		assert.equal(report.metrics.length, 1);
-		assert.equal(report.metrics[0].exitCode, 0);
-	});
-});
-
-// ---------------------------------------------------------------------------
-// 8. Multi-extension portability integration test (non-Svelte Node/TS repo)
+// 7. Multi-extension portability integration test (non-Svelte Node/TS repo)
 // ---------------------------------------------------------------------------
 
 await test("portability: all harness extensions compose cleanly on a non-Svelte Node/TS repo across Session 1 -> Session 2", async () => {
@@ -2041,7 +1953,7 @@ if (args.some((a) => a.includes("SLEEP_FOR_TIMEOUT"))) {
 			// 1. readonly mode happy path
 			const res = await tool.execute(
 				"tc-1",
-				{ task: "Check screenshot", mode: "readonly", files: [".impeccable/review/desktop.png"] },
+				{ task: "Check screenshot", mode: "readonly", files: [".harness/review/desktop.png"] },
 				new AbortController().signal,
 				() => {},
 				ctx,
@@ -4695,17 +4607,48 @@ await test("milestone-settle deduplicates defect checks, reuses verified tree co
 	});
 });
 
-await test("run-milestone.sh scopes remediation re-review and skips redundant QA when clean and unwatched", async () => {
+await test("run-milestone.sh scopes remediation re-review and delegates QA rerun check to consolidate-blockers", async () => {
 	const scriptPath = join(SCRIPTS_DIR, "run-milestone.sh");
 	const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
 	assert.equal(syntax.status, 0, syntax.stderr);
 	const body = readFileSync(scriptPath, "utf8");
 	assert.match(body, /PRE_FIX_HEAD/);
-	assert.match(body, /should_rerun_qa_after_remediation/);
+	assert.match(body, /consolidate-blockers\.mjs" should-rerun-qa/);
 	assert.match(body, /First read \.harness\/remediation-brief\.md/);
-	assert.match(body, /WF_QA_WATCH_JSON/);
 	const starterPolicy = JSON.parse(readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"));
 	assert.ok(Array.isArray(starterPolicy.workflow.qa.watch) && starterPolicy.workflow.qa.watch.length > 0);
+
+	const { shouldRerunQaAfterRemediation } = await import(join(SCRIPTS_DIR, "consolidate-blockers.mjs"));
+	assert.equal(
+		shouldRerunQaAfterRemediation({
+			prevSummary: { blockingQa: 0, probeHard: 0, qaVerdict: "pass" },
+			watchGlobs: ["src/lib/components/**"],
+			preHead: "aaa",
+			postHead: "bbb",
+			changedFiles: ["src/lib/engine/game.ts"],
+		}),
+		false,
+	);
+	assert.equal(
+		shouldRerunQaAfterRemediation({
+			prevSummary: { blockingQa: 0, probeHard: 0, qaVerdict: "pass" },
+			watchGlobs: ["src/lib/components/**"],
+			preHead: "aaa",
+			postHead: "bbb",
+			changedFiles: ["src/lib/components/Board.svelte"],
+		}),
+		true,
+	);
+	assert.equal(
+		shouldRerunQaAfterRemediation({
+			prevSummary: { blockingQa: 1, probeHard: 0, qaVerdict: "fail" },
+			watchGlobs: ["src/lib/components/**"],
+			preHead: "aaa",
+			postHead: "bbb",
+			changedFiles: ["src/lib/engine/game.ts"],
+		}),
+		true,
+	);
 });
 
 await test("analyze_evidence.py uses critical-path batch attribution and assistant durationMs to separate hook/compaction time", async () => {

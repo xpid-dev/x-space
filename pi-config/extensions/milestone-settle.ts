@@ -23,7 +23,6 @@ import { clipTail, computeRatchetCeiling, runCommand } from "./lib/verification.
 const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
 const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
 const DEFAULT_DEFECT_MAX_CONCURRENCY = 4;
-const DEFAULT_GARDEN_TIMEOUT_SECONDS = 120;
 const DEFAULT_MAX_CONTINUATIONS = 2;
 const DEFAULT_MAX_HANDOFF_CHARS = 4000;
 const DEFAULT_MAX_PRECODE_CHARS = 12000;
@@ -65,16 +64,6 @@ interface DefectsConfig {
 	maxConcurrency: number;
 }
 
-interface BlockingMetric {
-	name: string;
-	command: string;
-}
-
-interface GardenBlockingConfig {
-	metrics: BlockingMetric[];
-	timeoutSeconds: number;
-}
-
 interface RatchetMetricSummary {
 	id: string;
 	direction: "lte" | "gte";
@@ -93,7 +82,6 @@ interface SettleConfig {
 	completion: CompletionConfig | undefined;
 	handoff: HandoffConfig | undefined;
 	defects: DefectsConfig | undefined;
-	garden: GardenBlockingConfig | undefined;
 	ratchet: RatchetConfig | undefined;
 	precodeMaxChars: number;
 	maxContinuations: number;
@@ -407,27 +395,6 @@ export default function (pi: ExtensionAPI) {
 				}
 			: undefined;
 
-		const gSection = getSection(policy, "garden");
-		const blockingMetrics: BlockingMetric[] = [];
-		if (gSection && Array.isArray(gSection.metrics)) {
-			for (const raw of gSection.metrics) {
-				if (raw === null || typeof raw !== "object") continue;
-				const rec = raw as Record<string, unknown>;
-				const name = typeof rec.name === "string" ? rec.name.trim() : "";
-				const command = typeof rec.command === "string" ? rec.command.trim() : "";
-				if (name && command && rec.mode === "blocking") {
-					blockingMetrics.push({ name, command });
-				}
-			}
-		}
-		const garden: GardenBlockingConfig | undefined =
-			blockingMetrics.length > 0
-				? {
-						metrics: blockingMetrics,
-						timeoutSeconds: getNumber(gSection, "timeoutSeconds", DEFAULT_GARDEN_TIMEOUT_SECONDS),
-					}
-				: undefined;
-
 		const rSection = getSection(policy, "ratchet");
 		const ratchetMetrics: RatchetMetricSummary[] = [];
 		if (rSection && Array.isArray(rSection.metrics)) {
@@ -466,8 +433,8 @@ export default function (pi: ExtensionAPI) {
 					}
 				: undefined;
 
-		if (!completion && !handoff && !defects && !garden && !ratchet) {
-			disabledReason = `no completion, handoff, defects, blocking garden, or ratchet rules in ${path}`;
+		if (!completion && !handoff && !defects && !ratchet) {
+			disabledReason = `no completion, handoff, defects, or ratchet rules in ${path}`;
 			return undefined;
 		}
 
@@ -475,7 +442,6 @@ export default function (pi: ExtensionAPI) {
 			completion ? cSection : undefined,
 			handoff ? hSection : undefined,
 			defects ? dSection : undefined,
-			garden ? gSection : undefined,
 		];
 		const wfSection = getSection(policy, "workflow");
 		const rfcSection = wfSection ? getSection(wfSection, "rfcReview") : undefined;
@@ -488,7 +454,6 @@ export default function (pi: ExtensionAPI) {
 			completion,
 			handoff,
 			defects,
-			garden,
 			ratchet,
 			precodeMaxChars,
 			maxContinuations: firstSectionNumber(
@@ -1000,30 +965,6 @@ export default function (pi: ExtensionAPI) {
 					if (!existsSync(join(ctx.cwd, relativePath))) {
 						violations.push(`required evidence is missing: ${relativePath}`);
 					}
-				}
-			}
-		}
-
-		if (violations.length === 0 && config.garden) {
-			for (const metric of config.garden.metrics) {
-				const run = await runCommand(
-					pi,
-					ctx.cwd,
-					metric.command,
-					config.garden.timeoutSeconds,
-					ctx.signal,
-				);
-				if (run.error) {
-					violations.push(`garden metric \`${metric.name}\` could not run: ${run.error}`);
-				} else if (run.timedOut) {
-					violations.push(
-						`garden metric \`${metric.name}\` timed out after ${config.garden.timeoutSeconds}s`,
-					);
-				} else if (run.exitCode !== 0) {
-					violations.push(
-						`garden metric \`${metric.name}\` failed (blocking mode, exit ${run.exitCode}):\n` +
-							clipTail(run.output, 20, MAX_LINE_CHARS),
-					);
 				}
 			}
 		}

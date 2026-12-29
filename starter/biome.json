@@ -7,7 +7,6 @@
 			"!**/.svelte-kit",
 			"!**/build",
 			"!**/.harness",
-			"!**/.impeccable",
 			"!**/test-results",
 			"!**/playwright-report",
 			"!**/*.svelte",

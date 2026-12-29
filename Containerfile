@@ -6,7 +6,6 @@ FROM node:24-bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PI_OFFLINE=1 \
-    IMPECCABLE_BIN=/usr/local/bin/impeccable-engine \
     npm_config_update_notifier=false
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -50,22 +49,10 @@ RUN apt-get update \
 
 RUN CHROME_BIN="$(ls /ms-playwright/chromium-*/chrome-linux*/chrome | head -n 1)" \
     && ln -sf "$CHROME_BIN" /usr/local/bin/chromium-playwright
-ENV IMPECCABLE_BROWSER=/usr/local/bin/chromium-playwright
 
-# Bake repo-local Pi config, skills, prompts, and loop-guard into the image
+# Bake repo-local Pi config, skills, prompts, and extensions into the image
 COPY pi-config/ /opt/pi-config/
-RUN chmod -R a+rX /opt/pi-config \
-    && chmod +x /opt/pi-config/skills/impeccable/scripts/impeccable
-
-# Pre-download and SHA256-verify the pinned Impeccable engine binary at build time
-RUN IMPECCABLE_HOME=/opt/impeccable \
-    IMPECCABLE_BIN="" \
-    /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe \
-    && VERSION="$(tr -d ' \t\r\n' < /opt/pi-config/skills/impeccable/scripts/VERSION)" \
-    && cp "/opt/impeccable/bin/${VERSION}/impeccable" /usr/local/bin/impeccable-engine \
-    && chmod 0755 /usr/local/bin/impeccable-engine \
-    && rm -rf /opt/impeccable \
-    && /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+RUN chmod -R a+rX /opt/pi-config
 
 # Bake clean starter template, docs, and evidence scripts so run-bench.sh works standalone
 COPY starter/ /opt/starter/
@@ -77,7 +64,6 @@ RUN rm -rf \
       /opt/starter/build \
       /opt/starter/test-results \
       /opt/starter/playwright-report \
-      /opt/starter/.impeccable \
       /opt/starter/static/version.json \
       /opt/docs/RUNNING.md \
       /opt/docs/RUN-ANATOMY.md \
@@ -86,15 +72,13 @@ RUN rm -rf \
       /opt/docs/VAST.md \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/run-probes.sh /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/collect-garden.mjs /opt/bench-scripts/consolidate-blockers.mjs /opt/bench-scripts/capture_screenshots.mjs /opt/bench-scripts/run-vast-suite.py \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/consolidate-blockers.mjs /opt/bench-scripts/capture_screenshots.mjs /opt/bench-scripts/run-vast-suite.py \
     && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
     && ln -sf /opt/bench-scripts/check-arch-boundaries.mjs /usr/local/bin/check-arch-boundaries.mjs \
     && ln -sf /opt/bench-scripts/check-ratchet.mjs /usr/local/bin/check-ratchet.mjs \
     && ln -sf /opt/bench-scripts/probe-runtime-ux.mjs /usr/local/bin/probe-runtime-ux.mjs \
-    && ln -sf /opt/bench-scripts/collect-garden.mjs /usr/local/bin/collect-garden.mjs \
     && ln -sf /opt/bench-scripts/consolidate-blockers.mjs /usr/local/bin/consolidate-blockers.mjs \
     && ln -sf /opt/bench-scripts/capture_screenshots.mjs /usr/local/bin/capture_screenshots.mjs \
-    && ln -sf /opt/bench-scripts/run-probes.sh /usr/local/bin/run-probes.sh \
     && ln -sf /opt/bench-scripts/run-milestone.sh /usr/local/bin/run-milestone.sh \
     && ln -sf /opt/bench-scripts/run-with-watchdog.mjs /usr/local/bin/run-with-watchdog.mjs
 
