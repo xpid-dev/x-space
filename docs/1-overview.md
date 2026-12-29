@@ -71,14 +71,13 @@ Supporting surfaces: turn-handoff banner/toast (M3), Property Inspector and Resu
 
 ### Motion & Transitions
 
-* Ship movement on the board is **animated** — tokens step or glide to their new space, not teleport (Milestone 1 onward).
-* State changes **animate**: dialogs (e.g., the Buy/Pass prompt after landing on an unclaimed property) transition in and out, and screen-to-screen changes use tasteful transitions.
-* Use **modern browser capabilities** — CSS transitions/keyframes, the Web Animations API, the View Transitions API — as the default for motion, and always respect `prefers-reduced-motion`.
-* Animations live in the view layer; the headless engine stays pure and synchronous (the UI animates toward already-settled engine state).
+* Turn choreography is **deliberate, staged, and 3D** — follow the timing budgets and set-pieces in `docs/DESIGN-BRIEF.md` §5: physical 3D cube dice tumble (`preserve-3d`), tile-by-tile ship flight with Z-lift/banking and an arrival beat (never teleporting or zipping through in a `<200ms` blink), 3D card-flip reveals (`rotateY`), 3D depth-settled dialogs, and staged Wormhole/Black Hole/Earth Flyby effects.
+* Use **modern browser capabilities** — CSS 3D transforms/keyframes, the Web Animations API, the View Transitions API, and `<canvas>`/WebGL (Milestone 5) — and always collapse animations to instant equivalents under `prefers-reduced-motion`.
+* Animations live in the view layer; the headless engine stays pure and synchronous (a view-layer choreography queue plays staged beats over already-settled engine state, cleanly interruptible on rapid input or reset).
 
-### Scope & Creative Freedom
+### Scope & Creative Craft
 
-The milestone docs, `docs/ENGINEERING.md`, and `docs/DESIGN-BRIEF.md` define the **required** behavior and the quality floor. Anything not specified — styling details within the theme, copy, layout choices, micro-interactions, animation flavor, component structure — is the builder's **full creative control**. Be ambitious and bold: unconventional, polished, surprising work is the goal, not minimum-viable compliance. Research freely, try techniques you haven't used before, and make it feel like a real product players would want to keep playing.
+The milestone docs, `docs/ENGINEERING.md`, and `docs/DESIGN-BRIEF.md` define the **required** behavior and the **Orbital Flight Deck** Art & Experience Direction (visual identity, color/sector tokens, self-hosted typography, diegetic iconography, 3D motion pacing, audio palette, and dispatch voice). Execute that creative direction faithfully with AAA strategy-game polish; your creative freedom lies in adaptive spatial composition, bespoke SVG/Canvas visual craft, micro-interactions, and clean component architecture.
 
 ---
 

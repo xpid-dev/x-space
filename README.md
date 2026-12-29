@@ -36,7 +36,7 @@ Space Monopoly, delivered in 8 milestones:
 
 Each milestone runs in a **fresh container** with isolated multi-role sessions (RFC → Skeptical Review → Builder → Runtime UX Probe + Blind Code Review + Exploratory QA → bounded Remediation) backed by architectural boundary checks and monotonic quality ratchets.
 
-**What the agent gets:** the milestone ticket, the product spec, engineering standards, a concise visual design brief, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, LSP tools, engineering & frontend-design skills, and a loop guard (the shipped game stays a static, client-side SPA).
+**What the agent gets:** the milestone ticket, the product spec, engineering standards, an Art & Experience Direction brief (*Orbital Flight Deck*) with pre-wired design tokens and self-hosted fonts, a pre-configured toolchain (SvelteKit 5, TypeScript, Tailwind, shadcn-svelte, Vitest, Playwright, plus an `npm run screenshot` helper), a Svelte MCP server, LSP tools, engineering skill, and a loop guard (the shipped game stays a static, client-side SPA).
 
 **What the agent doesn't get:** anything from the host workstation — no prior runs, no host config, no leaked context. Every model receives the identical pinned multi-arch container image and the identical prompts.
 
@@ -84,7 +84,7 @@ Works with **Podman**, **Docker**, and **Apple Containers**.
 | [eval/RUBRIC.md](eval/RUBRIC.md) | The 100-point grading rubric |
 | [docs/1-overview.md](docs/1-overview.md) – [docs/9-milestone-hardening.md](docs/9-milestone-hardening.md) | The Space Monopoly spec and milestone tickets (what the agent receives) |
 | [docs/ENGINEERING.md](docs/ENGINEERING.md) | Engineering standards (what the agent receives) |
-| [docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) | Product visual floor (what the agent receives) |
+| [docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) | Art & experience direction brief (*Orbital Flight Deck*, 3D motion pacing, audio palette — what the agent receives) |
 
 ---
 

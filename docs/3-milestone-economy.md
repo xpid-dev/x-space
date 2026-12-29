@@ -8,7 +8,7 @@
 
 ### 1. Property Purchasing & Ownership
 * Landing on an unowned Planet/Moon or Galaxy prompts the player to **Buy** or **Pass** using a `shadcn-svelte` `Dialog`.
-* The dialog **transitions in and out** (overlay fade + panel transition — View Transitions API, CSS transitions, or the Web Animations API), and every later action dialog in this milestone (Upgrade, Liquidation) follows the same motion language. Respect `prefers-reduced-motion` with instant equivalents.
+* The dialog **transitions in and out with 3D depth** (overlay fade + `perspective` / `rotateX` / Z-settle + HUD corner-tick framing per `docs/DESIGN-BRIEF.md` §5), opening after the ship's landing arrival beat rather than interrupting flight. Every later action dialog in this milestone (Upgrade, Liquidation, Victory) follows the same motion language. Respect `prefers-reduced-motion` with instant equivalents.
 * Visual ownership indicator on each board tile (colored border or player badge).
 
 ### 2. Rent & Galaxy Scaling
@@ -20,7 +20,7 @@
 * Landing on a Planet/Moon you already own presents an **Upgrade** prompt:
   * Build up to **3 Outposts** on any owned planet (no full color pair required).
   * Unlock the **Starbase** (tier 4) if you own both properties in that color pair.
-* Display Outpost/Starbase icons directly on the board tile.
+* Display crisp SVG Outpost beacons (1–3) and Starbase citadel emblems directly on the board tile, with a brief 3D lock-in construction animation (`docs/DESIGN-BRIEF.md` §5).
 
 ### 4. Liquidation & Bankruptcy
 * If a player cannot afford rent or a fee, trigger a **Liquidation / Bankruptcy** state:
@@ -28,8 +28,8 @@
   * If still unable to pay, mark `bankrupt = true`, transfer remaining credits to the creditor, release properties back to unowned, and skip the player in turn order.
 * Detect **Win Condition** when only 1 active player remains and display a Victory screen.
 
-### 5. Turn Activity Log
-* Add a scrollable `shadcn-svelte` `ScrollArea` in the center HUD logging key events (e.g., *"P2 landed on Europa, paid 80 CR to P1"*).
+### 5. Turn Activity Log (Mission Dispatch)
+* Add a scrollable `shadcn-svelte` `ScrollArea` in the center HUD logging key events in the concise Orbital Operations Dispatch voice from `docs/DESIGN-BRIEF.md` §7 (e.g., *"VANGUARD-2 docked at Europa · 80 CR rent transferred to VANGUARD-1"*).
 
 ---
 

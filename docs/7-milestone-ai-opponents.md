@@ -22,8 +22,8 @@
 * Expose a clean, typed helper (e.g., `chooseAiAction(state, rng)`) that returns an action compatible with the existing engine transitions — never mutate state directly or duplicate game formulas.
 
 ### 3. View-Layer AI Turn Controller & Pacing
-* Drive AI turns from the view/store layer over the pure engine with readable turn pacing so humans can follow what AI Pilots did in the board highlights, dialogs/toasts, and turn activity log.
-* Add a persisted **AI Speed** toggle (`Normal` vs. `Fast`, or equivalent) in the HUD/settings; respect `prefers-reduced-motion` with instant stepping.
+* Drive AI turns from the view/store layer over the pure engine with deliberate, readable turn pacing matching `docs/DESIGN-BRIEF.md` §5 (`Normal` speed spaces Roll → Ship Flight → Decision with `450–750ms` readable pauses so humans can follow every AI Pilot action in board highlights, dialogs/toasts, and the Mission Dispatch log).
+* Add a persisted **AI Speed** toggle (`Normal` vs. `Fast`, with `Fast` compressing beats to `~0.4×`) in the HUD/settings; respect `prefers-reduced-motion` with instant stepping.
 * Ensure **zero orphaned timers or leaked loops** when toggling speed, switching screens, loading a save, or starting a New Game mid-AI-turn.
 * Keep controls safe while an AI turn is executing so human clicks cannot corrupt the active turn state.
 

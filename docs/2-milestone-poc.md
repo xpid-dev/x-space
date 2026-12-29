@@ -39,19 +39,19 @@
   * Black Hole trapping, doubles escape, and paid escape.
 
 ### 5. Minimal POC UI (`src/routes/+page.svelte`)
-* Render the perimeter board with all 28 tiles clearly labeled, **filling the available viewport**: the board scales to use the screen's space (no small fixed square with dead margins), and its geometry adapts to the screen's aspect ratio — a square 8×8 layout is one option, not a requirement. Zero horizontal overflow at desktop (`1440×900`), tablet (`768×1024`), and mobile (`390×844`); interactive targets stay touch-friendly (≥44px) on mobile.
-* Include a **2×2 token sub-grid** inside each tile so up to 4 player ships can occupy the same space without overlapping.
-* Center HUD built with `shadcn-svelte` `Card` and `Button` components showing active player, dice result, and a "Roll Dice" / "End Turn" button. On square layouts it sits in the board's center void; on adaptive geometries it occupies the equivalent reserved region — it never overlaps tiles or drops below the board.
+* Render the perimeter board following the **Orbital Flight Deck** direction in `docs/DESIGN-BRIEF.md` (using the pre-wired `Chakra Petch` / `Spline Sans Mono` fonts and CSS design tokens in `src/app.css`), with all 28 tiles clearly labeled (orbital index `00`–`27`, sector color ribbon, bespoke SVG celestial emblems, price/readout) and **filling the available viewport**: the board scales to use the screen's space (no small fixed square with dead margins), and its geometry adapts to the screen's aspect ratio — a square 8×8 layout is one option, not a requirement. Zero horizontal overflow at desktop (`1440×900`), tablet (`768×1024`), and mobile (`390×844`); interactive targets stay touch-friendly (≥44px) on mobile.
+* Include a **2×2 token sub-grid** inside each tile so up to 4 custom SVG fleet ship tokens (no emoji or unlabeled circles) can occupy the same space without overlapping.
+* Center Command Deck HUD built with `shadcn-svelte` `Card` and `Button` components showing active commander, recessed **3D tumbling dice tray** (`preserve-3d` physical cube dice), and a high-contrast Ion Cyan "Roll Dice" / "End Turn" CTA. On square layouts it sits in the board's center void; on adaptive geometries it occupies the equivalent reserved region — it never overlaps tiles or drops below the board.
 
 ### 6. Setup Screen — App Entry
-* The **first screen** the player sees on load is a New Game Setup screen: choose **2–4 players** and start the match. Milestone 3 extends this screen with custom names, ship colors/icons, and Speed Modifiers.
+* The **first screen** the player sees on load is a **Mission Briefing & Fleet Configuration** Setup screen: choose **2–4 players** and start the match. Milestone 3 extends this screen with custom names, ship colors/icons, and Speed Modifiers.
 * Starting a match calls `createGame(playerCount)` and transitions to the board — there is no path that skips setup.
-* Style it to the `docs/DESIGN-BRIEF.md` floor: no unstyled controls, no blank screens.
+* Execute the `docs/DESIGN-BRIEF.md` art direction from Milestone 1: cohesive anodized flight-deck surfaces, HUD corner accents, crisp typography, and zero unstyled controls.
 
-### 7. Animated Ship Movement
-* On each roll, animate the active player's token from its current space to the destination — tile-by-tile steps or a smooth glide (your choice; CSS transitions or the Web Animations API).
-* The engine stays pure and synchronous: state settles immediately and the view animates toward it. E2E tests assert the **settled** token position (web-first assertions or a settled-state test seam), never a blind sleep.
-* Respect `prefers-reduced-motion`: render the move instantly when motion is reduced.
+### 7. Staged 3D Dice & Ship Flight Choreography
+* Sequence every roll with readable, deliberate pacing per `docs/DESIGN-BRIEF.md` §5: first run the **3D cube dice tumble** (`650–850ms` + brief settle hold), then animate the active ship token **tile-by-tile** around the perimeter (`160–220ms` per tile with 3D Z-lift/banking and arrival pulse — never teleporting or zipping through in `<200ms` total), keeping worst-case single-turn choreography `≤ 3.2s`.
+* The engine stays pure and synchronous: state settles immediately and the view-layer choreography queue animates toward it (cleanly interruptible on reset or rapid input). E2E tests assert the **settled** token position (web-first assertions or a settled-state test seam), never a blind sleep.
+* Respect `prefers-reduced-motion`: collapse all 3D tumbles and stepped flights to instant `0ms` state updates.
 
 ---
 
@@ -59,6 +59,6 @@
 - [ ] App builds cleanly as a static SPA (`build/index.html`, `build/404.html`, `build/version.json`) and includes `.github/workflows/deploy.yml` ready for GitHub Pages (local build + preview verification only; do not push remotely).
 - [ ] The app opens on the Setup screen (2–4 players); starting a match transitions to the board.
 - [ ] All Vitest engine tests pass (`npm test`).
-- [ ] Ship movement is animated, `prefers-reduced-motion` falls back to instant moves, and Playwright asserts settled positions after each roll.
+- [ ] 3D dice tumble and tile-by-tile ship flight execute at readable pacing (`docs/DESIGN-BRIEF.md` §5), `prefers-reduced-motion` falls back to instant moves, and Playwright asserts settled positions after each roll.
 - [ ] 2–4 ships can roll dice, loop the 28-space board, warp via both Wormholes, and get trapped/released by the Black Hole in the browser (verified with Playwright against the built preview).
 - [ ] The board and HUD fill the viewport and adapt to the screen size (non-square geometry allowed), and the app renders with zero horizontal overflow on mobile (`390×844`) as well as desktop and tablet.

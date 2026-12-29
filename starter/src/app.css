@@ -1,29 +1,72 @@
 @import "tailwindcss";
 
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
 :root {
-	--background: oklch(0.13 0.02 260);
-	--foreground: oklch(0.95 0.01 240);
-	--card: oklch(0.17 0.025 260);
-	--card-foreground: oklch(0.95 0.01 240);
-	--popover: oklch(0.17 0.025 260);
-	--popover-foreground: oklch(0.95 0.01 240);
-	--primary: oklch(0.72 0.16 220);
-	--primary-foreground: oklch(0.13 0.02 260);
-	--secondary: oklch(0.24 0.03 260);
-	--secondary-foreground: oklch(0.92 0.01 240);
-	--muted: oklch(0.22 0.02 260);
-	--muted-foreground: oklch(0.7 0.02 250);
-	--accent: oklch(0.28 0.04 260);
-	--accent-foreground: oklch(0.95 0.01 240);
-	--destructive: oklch(0.62 0.22 25);
-	--destructive-foreground: oklch(0.98 0.01 240);
-	--border: oklch(0.3 0.03 260);
-	--input: oklch(0.3 0.03 260);
-	--ring: oklch(0.72 0.16 220);
-	--radius: 0.625rem;
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
 }
 
 @theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -43,10 +86,11 @@
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
+
 	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
 }
 
 @layer base {
@@ -56,5 +100,6 @@
 	body {
 		background-color: var(--background);
 		color: var(--foreground);
+		font-family: var(--font-sans);
 	}
 }

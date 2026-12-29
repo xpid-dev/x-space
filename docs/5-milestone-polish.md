@@ -11,18 +11,18 @@
 * On app load, detect an in-progress match and offer **Resume Game** or **Start New Game**.
 * Include a schema version key so future updates gracefully reset incompatible saves.
 
-### 2. Space-Themed UI & Responsive Layout
-* Apply a cohesive dark sci-fi theme using Tailwind CSS variables and `shadcn-svelte` theming (deep space slate/obsidian surfaces, neon accent borders per color group). The theme and transition polish apply to **every screen** — Setup, Help, Board, Victory — and to all dialogs, not just the board.
-* Add a **Property Inspector** (`Popover` or `Sheet`) so clicking any tile on the board shows its full rent table, upgrade cost, and owner.
+### 2. Orbital Flight Deck Visual Polish & Responsive Layout
+* Elevate every screen (**Setup, Help, Board, Victory**) and dialog to the full **Orbital Flight Deck** standard in `docs/DESIGN-BRIEF.md` (anodized console surfaces, HUD corner reticles, 8-sector ribbon tokens, bespoke SVG icons, tabular mono telemetry).
+* Add a **Property Inspector (Sector Tactical Dossier)** (`Popover` or `Sheet`) so clicking any tile on the board shows its full rent progression table, System Bonus state, upgrade/mortgage values, and owner.
 * Ensure the adaptive board and HUD scale cleanly across desktop monitors, tablets, and phones — including touch interaction at mobile size (`390×844`).
 
 ### 3. Synthesized Web Audio SFX (`src/lib/audio/sfx.ts`)
-* Generate lightweight, zero-asset sound effects using the browser's native **Web Audio API**:
-  * Dice rattle / click
-  * Ship step blip
-  * Wormhole warp whoosh
-  * Black Hole low-frequency rumble
-  * Credit chime & Outpost build confirmation
+* Generate lightweight, zero-asset sound effects using the browser's native **Web Audio API**, following the filtered, envelope-shaped instrument palette in `docs/DESIGN-BRIEF.md` §7 (avoid harsh unfiltered square-wave beeps):
+  * Filtered mechanical dice clicks & lock blip
+  * Ascending pitched ship step hop blips
+  * Resonant Wormhole warp frequency sweep
+  * Deep filtered Black Hole sub-bass rumble
+  * Ascending Earth Grant credit chime & harmonic Outpost/Starbase lock-in chord
 * Add a persistent **Mute / Unmute** toggle in the HUD header.
 
 ### 4. Automated Balance & Simulation Pass
