@@ -1,0 +1,638 @@
+[
+	{
+		"id": "REV-1",
+		"summary": "Setup, tile notes, and board mechanics must derive canonical rule values from the engine.",
+		"check": "npx vitest run src/lib/components/rule-copy.test.ts src/lib/engine/game.test.ts",
+		"found": "Milestone 1 round 1 code review"
+	},
+	{
+		"id": "VIS-1",
+		"summary": "Tile rule notes must wrap and remain contained within their tiles at tablet width.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"tile rule notes\"",
+		"found": "Final visual review during REV-1 remediation"
+	},
+	{
+		"id": "REV-1-MOTION",
+		"summary": "Reduced-motion ship movement must not create CSS transitions or Web Animations.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"reduced motion\"",
+		"found": "Milestone 1 round 2 code review REV-1"
+	},
+	{
+		"id": "REV-2",
+		"summary": "Setup-to-board transitions must overlap in one viewport without normal-flow vertical displacement.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"crossfade\"",
+		"found": "Milestone 1 round 2 code review REV-2"
+	},
+	{
+		"id": "REV-3",
+		"summary": "Dice and player-count rules must derive from canonical engine constants in the controller, setup, and engine.",
+		"check": "npx vitest run src/lib/stores/game.test.ts src/lib/components/rule-copy.test.ts src/lib/engine/game.test.ts",
+		"found": "Milestone 1 round 2 code review REV-3"
+	},
+	{
+		"id": "REV-4",
+		"summary": "Black Hole payment validation must use BLACK_HOLE_MAX_TURNS instead of a hardcoded turn limit.",
+		"check": "npx vitest run src/lib/components/rule-copy.test.ts src/lib/engine/game.test.ts",
+		"found": "Milestone 1 round 2 code review REV-4"
+	},
+	{
+		"id": "QA-1",
+		"summary": "The HUD must not call a moved turn complete while End Turn is still pending.",
+		"check": "npx playwright test tests/e2e/smoke.spec.ts",
+		"found": "Exploratory QA round 1"
+	},
+	{
+		"id": "REV-5",
+		"summary": "Departing and stationary ships must retain distinct stable token slots during animation.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"departing ships|four ships\"",
+		"found": "Milestone 1 code review REV-5"
+	},
+	{
+		"id": "REV-6",
+		"summary": "Final unaffordable Black Hole rolls must leave End Turn pending with accurate HUD wording.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"unaffordable final fuel\"",
+		"found": "Milestone 1 code review REV-6"
+	},
+	{
+		"id": "REV-7",
+		"summary": "Movement motion tests must prove normal WAAPI animation and instant reduced-motion equivalents.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"normal movement animates\"",
+		"found": "Milestone 1 code review REV-7"
+	},
+	{
+		"id": "REV-8",
+		"summary": "Crossfade overlap checks must count actual screen transitions, not nested game content.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"crossfade\"",
+		"found": "Milestone 1 code review REV-8"
+	},
+	{
+		"id": "M2-1",
+		"summary": "Economy phases and debt continuations must prevent fallthrough, duplicate rent, and duplicate upgrades.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts src/lib/stores/game-controller.test.ts",
+		"found": "Milestone 2 RFC blocking review"
+	},
+	{
+		"id": "M2-2",
+		"summary": "Asset invariants and bankruptcy cleanup must release every owned asset and skip eliminated players.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"bankrupt|liquidation\"",
+		"found": "Milestone 2 RFC blocking review"
+	},
+	{
+		"id": "M2-3",
+		"summary": "Economy dialogs and the bounded activity log must remain usable at desktop and mobile sizes.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts tests/e2e/movement.spec.ts -g \"activity log|reduced motion|touch-friendly|four ships\"",
+		"found": "Milestone 2 RFC blocking review"
+	},
+	{
+		"id": "M2-REV-1",
+		"summary": "Bankruptcy must be rejected while cash or legal liquidation can settle the debt.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"bankruptcy|liquidation\" && npx playwright test tests/e2e/economy.spec.ts -g \"Liquidation sells|Bankruptcy eliminates\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-2",
+		"summary": "Action-phase changes must close and reopen dialogs with exit and enter motion.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"Action dialogs|Liquidation exits\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-3",
+		"summary": "Exiting liquidation dialogs must retain the original debtor/assets, disable stale controls, and queue the latest phase.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"Exiting liquidation\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-4",
+		"summary": "Unknown runtime phases must be rejected by validation and endTurn.",
+		"check": "npx vitest run src/lib/engine/game.test.ts -t \"unknown runtime phases\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-5",
+		"summary": "Dice validation and doubles detection must have one canonical implementation.",
+		"check": "npx vitest run src/lib/components/rule-copy.test.ts src/lib/engine/game.test.ts",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-6",
+		"summary": "Changing reduced motion during an active ship animation must cancel and settle it.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"reduced motion change\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-REV-7",
+		"summary": "Ship slot regressions must measure visible marker containers, not only SVG icons.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"departing ships|four ships\"",
+		"found": "Milestone 2 remediation round 1 code review"
+	},
+	{
+		"id": "M2-QA-1",
+		"summary": "Purchase dialog actions must meet the touch-target floor and Escape must resolve Pass.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"Pass leaves|Purchase dialog Escape\"",
+		"found": "Milestone 2 remediation round 1 runtime review"
+	},
+	{
+		"id": "M2-R2-1",
+		"summary": "Upgrade-fee liquidation must offer cancellation instead of permitting bankruptcy while a legal resolution remains.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"cancels an unaffordable pending upgrade\" && npx playwright test tests/e2e/economy.spec.ts -g \"Upgrade liquidation can cancel\"",
+		"found": "Milestone 2 remediation round 2 code review"
+	},
+	{
+		"id": "M2-R2-2",
+		"summary": "Runtime validation must require all buyable assets and canonical tiers, and rent calculations must fail closed on malformed assets.",
+		"check": "npx vitest run src/lib/engine/game.test.ts -t \"buyable asset|invalid asset tier\"",
+		"found": "Milestone 2 remediation round 2 code review"
+	},
+	{
+		"id": "M2-R2-3",
+		"summary": "Dialog entry and exit must use one centered transform without competing Tailwind translations.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"centered transform\"",
+		"found": "Milestone 2 remediation round 2 code review"
+	},
+	{
+		"id": "M2-R2-4",
+		"summary": "Dialog transition regressions must assert exit-before-enter event order.",
+		"check": "npx playwright test tests/e2e/economy.spec.ts -g \"Action dialogs exit|Liquidation exits before\"",
+		"found": "Milestone 2 remediation round 2 code review"
+	},
+	{
+		"id": "M2-R2-5",
+		"summary": "Reduced-motion changes must cancel an active WAAPI ship animation and settle at its target.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"reduced motion change\"",
+		"found": "Milestone 2 remediation round 2 code review"
+	},
+	{
+		"id": "M2-QA-2",
+		"summary": "Mobile ship markers must not paint over wrapped tile labels.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"mobile ship markers\"",
+		"found": "Milestone 2 remediation round 2 runtime review"
+	},
+	{
+		"id": "M3-1",
+		"summary": "Card catalogs, deck cycling, effects, and malformed-state validation must remain deterministic and fail closed.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts",
+		"found": "Milestone 3 RFC review"
+	},
+	{
+		"id": "M3-2",
+		"summary": "Card dialogs must resolve once, return kept cards, and preserve exit-before-enter order for repeated draw instances.",
+		"check": "npx playwright test tests/e2e/twists.spec.ts -g \"drawn card|repeated card|Escape Thrusters\"",
+		"found": "Milestone 3 RFC review"
+	},
+	{
+		"id": "M3-3",
+		"summary": "Custom crews, Help round-trips, and hotseat handoff must preserve setup drafts and active game state.",
+		"check": "npx playwright test tests/e2e/twists.spec.ts -g \"custom crews|Help round-trips\"",
+		"found": "Milestone 3 RFC review"
+	},
+	{
+		"id": "M3-4",
+		"summary": "Quick Start, Turn Limit, and Hostile Takeover must enforce their canonical engine rules in engine and browser flows.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t \"Speed Modifiers\" && npx playwright test tests/e2e/twists.spec.ts -g \"Quick Start|Hostile Takeover|Turn Limit\"",
+		"found": "Milestone 3 RFC review"
+	},
+	{
+		"id": "M3-REV-1",
+		"summary": "Mutated upgrade liquidation must not permit cancellation after asset sales or mortgages.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t \"rejects cancellation after liquidation mutations\"",
+		"found": "Carried Milestone 2 REV-1 closure"
+	},
+	{
+		"id": "M3-REV-2",
+		"summary": "Rent calculations must reject malformed canonical tiers on unowned, mortgaged, and galaxy assets.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t \"fails closed for malformed\"",
+		"found": "Carried Milestone 2 REV-2 closure"
+	},
+	{
+		"id": "M3-R1-1",
+		"summary": "A final failed trapped roll must offer held Escape Thrusters instead of auto-paying fuel or auto-failing.",
+		"check": "npx vitest run src/lib/engine/game.test.ts -t \"final failed trapped roll\" && npx playwright test tests/e2e/twists.spec.ts -g \"final failed trapped roll|Help round-trips\"",
+		"found": "Milestone 3 remediation round 1 code review REV-1"
+	},
+	{
+		"id": "M3-R1-2",
+		"summary": "Escape Thrusters landings must forward the deterministic preferred-card fixture to the controller queue.",
+		"check": "npx vitest run src/lib/stores/game-controller.test.ts -t \"preferred card\"",
+		"found": "Milestone 3 remediation round 1 code review REV-2"
+	},
+	{
+		"id": "M3-R1-3",
+		"summary": "The long deterministic controller game must resolve cards and complete subsequent turns rather than stalling.",
+		"check": "npx vitest run src/lib/stores/game-controller.test.ts -t \"long deterministic game\"",
+		"found": "Milestone 3 remediation round 1 code review REV-3"
+	},
+	{
+		"id": "M3-R1-4",
+		"summary": "Setup color, icon, and modifier controls must provide 44px targets and keep switch thumbs inside their tracks.",
+		"check": "npx playwright test tests/e2e/twists.spec.ts -g \"touch-target floor\"",
+		"found": "Milestone 3 remediation round 1 code review REV-4"
+	},
+	{
+		"id": "M3-R1-5",
+		"summary": "Setup modifier copy and runtime validation must derive from canonical modifier definitions.",
+		"check": "npx vitest run src/lib/components/rule-copy.test.ts src/lib/engine/cards.test.ts",
+		"found": "Milestone 3 remediation round 1 code review REV-5"
+	},
+	{
+		"id": "M3-R1-6",
+		"summary": "Bankruptcy asset cleanup must use the canonical releaseAssets transition without a duplicate path.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"bankrupt|liquidation\"",
+		"found": "Milestone 3 remediation round 1 code review REV-6"
+	},
+	{
+		"id": "M3-R1-QA-1",
+		"summary": "Mobile tile labels and 2x2 token docks must remain contained without clipped tile content.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts -g \"mobile tile contents\"",
+		"found": "Milestone 3 remediation round 1 runtime filmstrip review"
+	},
+	{
+		"id": "M3-R2-1",
+		"summary": "Liquidation validation must enforce canonical rent and upgrade debt amounts and creditors.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts -t \"malformed rent and upgrade liquidation financial terms\"",
+		"found": "Milestone 3 remediation round 2 code review REV-1"
+	},
+	{
+		"id": "M3-R2-2",
+		"summary": "Final failed trapped rolls with held Escape Thrusters must never validate as auto-pay failures.",
+		"check": "npx vitest run src/lib/engine/game.test.ts -t \"auto-pay failure while Escape Thrusters\"",
+		"found": "Milestone 3 remediation round 2 code review REV-2"
+	},
+	{
+		"id": "M3-R2-3",
+		"summary": "Card outpost and Galaxy effects must use canonical economy ownership calculations.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts src/lib/engine/economy.test.ts",
+		"found": "Milestone 3 remediation round 2 code review REV-3"
+	},
+	{
+		"id": "M3-R2-4",
+		"summary": "Turn Limit winner selection and victory validation must share one canonical rule.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t \"Speed Modifiers\"",
+		"found": "Milestone 3 remediation round 2 code review REV-4"
+	},
+	{
+		"id": "M3-R2-5",
+		"summary": "An empty rolls query must select random dice instead of creating a malformed strict queue.",
+		"check": "npx vitest run src/lib/stores/game.test.ts -t \"empty rolls parameter\" && npx playwright test tests/e2e/movement.spec.ts -g \"tile rule notes|mobile tile contents|four ships\"",
+		"found": "Milestone 3 remediation round 2 code review REV-5"
+	},
+	{
+		"id": "M4-REV-1",
+		"summary": "Card liquidation debt must retain canonical provenance and reject coordinated fee, basis, asset, and mutation tampering.",
+		"check": "npx vitest run src/lib/engine/cards.test.ts src/lib/engine/card-debt.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 4 independent code review"
+	},
+	{
+		"id": "M4-QA-1",
+		"summary": "Controller transitions and autosaves must be atomic, preserve remaining dice/card queues, and never restore stale input after storage failure.",
+		"check": "npx vitest run src/lib/stores/game-controller.test.ts && npx playwright test tests/e2e/persistence.spec.ts",
+		"found": "Milestone 4 persistence review"
+	},
+	{
+		"id": "M4-R1-RESUME",
+		"summary": "Resume must remain open until Resume Game or Start New Game is explicitly chosen, including after Escape and outside clicks.",
+		"check": "npx playwright test tests/e2e/persistence.spec.ts -g \"Resume requires\"",
+		"found": "Milestone 4 remediation round 1 (REV-3 and QA-1)"
+	},
+	{
+		"id": "M4-R1-QUEUE",
+		"summary": "Saved card queues must be drawable from the saved decks, including valid reshuffles, or the save is rejected as corrupt.",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts && npx playwright test tests/e2e/persistence.spec.ts -g \"inconsistent saved card queues\"",
+		"found": "Milestone 4 remediation round 1 (REV-4 and QA-3)"
+	},
+	{
+		"id": "M4-R1-RENT",
+		"summary": "Property Inspector rent rows must use the canonical pair System Bonus and Deep Space Escalation calculation.",
+		"check": "npx vitest run src/lib/engine/economy.test.ts && npx playwright test tests/e2e/polish.spec.ts -g \"pair System Bonus\"",
+		"found": "Milestone 4 remediation round 1 (REV-5 and QA-2)"
+	},
+	{
+		"id": "M4-QA-2",
+		"summary": "Mute must cancel scheduled synthesized cues, persist across reloads, and never replay audio during restore.",
+		"check": "npx vitest run src/lib/audio/sfx.test.ts && npx playwright test tests/e2e/persistence.spec.ts -g \"mute\"",
+		"found": "Milestone 4 audio review"
+	},
+	{
+		"id": "M4-BAL-1",
+		"summary": "Standard seeded matches must finish by elimination without a hidden cap when Mission Grant inflation would otherwise stall play.",
+		"check": "npx vitest run src/lib/engine/balance.test.ts",
+		"found": "Milestone 4 deterministic balance simulation"
+	},
+	{
+		"id": "M4-VIS-1",
+		"summary": "Mobile tiles must remain reachable in the grid scroller while the active-player HUD stays docked and every tile remains inspectable.",
+		"check": "npx playwright test tests/e2e/movement.spec.ts tests/e2e/polish.spec.ts -g \"mobile|all 28\"",
+		"found": "Milestone 4 responsive visual review"
+	},
+	{
+		"id": "M4-R2-REV-1",
+		"summary": "Card liquidation must reject dropped or rewritten continuation provenance instead of re-hashing tampered debt into acceptance.",
+		"check": "npx vitest run src/lib/engine/card-debt.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 4 remediation round 2 code review"
+	},
+	{
+		"id": "M4-R2-REV-2",
+		"summary": "Saved deterministic card queues must replay through every definite legal branch, including pending and later draws.",
+		"check": "npx vitest run src/lib/stores/card-queue.test.ts src/lib/stores/persistence.test.ts && npx playwright test tests/e2e/persistence.spec.ts -g \"inconsistent saved card queues\"",
+		"found": "Milestone 4 remediation round 2 code review"
+	},
+	{
+		"id": "M4-R2-REV-3",
+		"summary": "Failed autosaves and marker cleanup must preserve the last valid raw save and its queued inputs across reloads.",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts src/lib/stores/game-controller.test.ts && npx playwright test tests/e2e/persistence.spec.ts -g \"failed autosaves|failed save cleanup\"",
+		"found": "Milestone 4 remediation round 2 code review"
+	},
+	{
+		"id": "M5-REVIEW-1",
+		"summary": "Milestone 5 remediation preserves card-debt replay, bounded liquidation queues, and malformed rent-table validation.",
+		"check": "npx vitest run src/lib/engine/review-regressions.test.ts src/lib/stores/card-queue.test.ts src/lib/engine/economy.test.ts",
+		"found": "Milestone 5 settle remediation"
+	},
+	{
+		"id": "M5-REVIEW-2",
+		"summary": "Default dialog close controls retain a settled 44px touch target on desktop and mobile.",
+		"check": "npx playwright test tests/e2e/polish.spec.ts -g \"Property Inspector shows canonical\"",
+		"found": "Milestone 5 settle remediation"
+	},
+	{
+		"id": "M5-R1-REV-1",
+		"summary": "Enhanced ship keyframes animate tile origins without displacing the stable 2x2 token slots.",
+		"check": "npx playwright test tests/e2e/graphics.spec.ts tests/e2e/movement.spec.ts -g \"enhanced movement keeps tile origins|departing ships keep distinct slots\"",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-2",
+		"summary": "Special effects are centered on their canonical board tiles and remain inside the board.",
+		"check": "npx playwright test tests/e2e/graphics.spec.ts -g \"Beta warp shows\"",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-3",
+		"summary": "Wormhole, Earth, and Black Hole effects start at their shared movement-timeline arrivals.",
+		"check": "npx vitest run src/lib/stores/motion-timeline.test.ts && npx playwright test tests/e2e/graphics.spec.ts -g \"enhanced movement keeps tile origins|landing in the Black Hole\"",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-4",
+		"summary": "Bubbled child animation events cannot clear an entire special-effect plan.",
+		"check": "npx playwright test tests/e2e/graphics.spec.ts -g \"Beta warp shows\"",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-5",
+		"summary": "Legacy card-debt saves migrate losslessly while current missing mutation history remains invalid.",
+		"check": "npx vitest run src/lib/engine/review-regressions.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-6",
+		"summary": "Bounded saved-card-queue replay fails closed when drawability is not proven.",
+		"check": "npx vitest run src/lib/stores/card-queue.test.ts",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-7",
+		"summary": "View-layer movement traces use the engine's canonical wormhole and landing transition.",
+		"check": "npx vitest run src/lib/stores/motion.test.ts",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R1-REV-8",
+		"summary": "Graphics and mute controls still apply when localStorage preference writes fail.",
+		"check": "npx vitest run src/lib/stores/graphics.test.ts src/lib/stores/audio.test.ts",
+		"found": "Milestone 5 remediation round 1 code review"
+	},
+	{
+		"id": "M5-R2-REV-1",
+		"summary": "Enhanced movement keeps visible bottom-row ship markers inside their assigned dock and tile throughout clearance.",
+		"check": "npx playwright test tests/e2e/graphics.spec.ts -g \"enhanced clearance\"",
+		"found": "Milestone 5 remediation round 2 code review"
+	},
+	{
+		"id": "M6-REV-1",
+		"summary": "Tablet setup seat controls must remain contained without color/icon overlap.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"tablet seat controls\"",
+		"found": "Milestone 6 responsive visual review"
+	},
+	{
+		"id": "M6-REV-2",
+		"summary": "AI scheduling must survive reduced-motion changes and stale timer callbacks.",
+		"check": "npx vitest run src/lib/stores/ai-controller.test.ts && npx playwright test tests/e2e/ai.spec.ts -g \"reduced motion changes\"",
+		"found": "Milestone 6 AI audit"
+	},
+	{
+		"id": "M6-REV-3",
+		"summary": "Failed rollback and discard cleanup must never expose an uncommitted save after reload.",
+		"check": "npx vitest run src/lib/stores/persistence-recovery.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 6 persistence audit"
+	},
+	{
+		"id": "M6-REV-4",
+		"summary": "Mutated v1 card-debt saves with owned-only provenance must migrate without weakening v2 validation.",
+		"check": "npx vitest run src/lib/engine/review-regressions.test.ts",
+		"found": "Milestone 6 migration audit"
+	},
+	{
+		"id": "M6-REV-5",
+		"summary": "Settings writes and live dice defaults must verify persistence and use randomness outside the pure engine.",
+		"check": "npx vitest run src/lib/stores/settings.test.ts src/lib/stores/game-controller.test.ts",
+		"found": "Milestone 6 audit"
+	},
+	{
+		"id": "M6-R1-REV-1",
+		"summary": "Reduced-motion AI scheduling must yield between actions and remain cancellable by reset, disposal, and preference changes.",
+		"check": "npx vitest run src/lib/stores/ai-controller.test.ts",
+		"found": "Milestone 6 remediation round 1 code review REV-1"
+	},
+	{
+		"id": "M6-R1-REV-2",
+		"summary": "Starting a match must preserve errors raised by initial AI commit listeners.",
+		"check": "npx vitest run src/lib/stores/ai-controller.test.ts -t \"initial AI commit\"",
+		"found": "Milestone 6 remediation round 1 code review REV-2"
+	},
+	{
+		"id": "M6-R1-REV-3",
+		"summary": "AI-controlled victory must unlock the controller while paced AI action dialogs remain read-only.",
+		"check": "npx vitest run src/lib/stores/ai-controller.test.ts -t \"AI-controlled victory\"",
+		"found": "Milestone 6 remediation round 1 code review REV-3"
+	},
+	{
+		"id": "M6-R1-REV-4",
+		"summary": "Failed transition rollback must restore all prior controller state and lock subsequent actions.",
+		"check": "npx vitest run src/lib/stores/game-controller.test.ts -t \"rollback also fails\"",
+		"found": "Milestone 6 remediation round 1 code review REV-4"
+	},
+	{
+		"id": "M6-R1-REV-5",
+		"summary": "Human/AI balance simulations must use standard modifiers and finish by elimination without a hidden cap.",
+		"check": "npx vitest run src/lib/stores/ai-balance.test.ts",
+		"found": "Milestone 6 remediation round 1 code review REV-5"
+	},
+	{
+		"id": "M6-R1-REV-6",
+		"summary": "Deterministic AI tests must cover upgrade and every liquidation decision branch.",
+		"check": "npx vitest run src/lib/engine/ai.test.ts",
+		"found": "Milestone 6 remediation round 1 code review REV-6"
+	},
+	{
+		"id": "M6-R1-REV-7",
+		"summary": "Browser coverage must exercise AI-owned reloads and New Game during a live pending AI timer.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"reload resumes an AI-owned|starting a new game cancels a pending\"",
+		"found": "Milestone 6 remediation round 1 code review REV-7"
+	},
+	{
+		"id": "M6-R1-REV-8",
+		"summary": "AI browser coverage must run at the mandated 1440x900 desktop viewport.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"AI seat takes a paced turn\"",
+		"found": "Milestone 6 remediation round 1 code review REV-8"
+	},
+	{
+		"id": "M6-R1-QA-1",
+		"summary": "All-AI matches must present the victory dialog and completed handoff in normal and reduced motion.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"All-AI\"",
+		"found": "Milestone 6 remediation round 1 exploratory QA"
+	},
+	{
+		"id": "M6-R1-QA-2",
+		"summary": "The AI Speed selector must retain a touch target of at least 44 by 44 pixels.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"AI seat takes a paced turn\"",
+		"found": "Milestone 6 remediation round 1 exploratory QA"
+	},
+	{
+		"id": "M6-R2-REV-1",
+		"summary": "A failed backup write must not invalidate an unchanged valid save when no backup exists.",
+		"check": "npx vitest run src/lib/stores/persistence-recovery.test.ts -t \"preserves an unchanged valid save\"",
+		"found": "Milestone 6 remediation round 2 code review REV-1"
+	},
+	{
+		"id": "M6-R2-REV-2",
+		"summary": "AI policy fixtures must be valid engine states and chosen actions must dispatch through legal transitions.",
+		"check": "npx vitest run src/lib/engine/ai.test.ts",
+		"found": "Milestone 6 remediation round 2 code review REV-2"
+	},
+	{
+		"id": "M6-R2-QA-1",
+		"summary": "The setup touch-target regression must wait for client-rendered controls before counting them.",
+		"check": "npx playwright test tests/e2e/twists.spec.ts -g \"setup customization controls\"",
+		"found": "Milestone 6 remediation round 2 full verification"
+	},
+	{
+		"id": "M7-REV-1",
+		"summary": "Orbital auctions and direct trades must settle through acting-seat atomic transitions without deadlocks or AI↔AI proposals.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts src/lib/stores/ai-balance.test.ts && npx playwright test tests/e2e/trading.spec.ts",
+		"found": "Milestone 7 engine and browser review"
+	},
+	{
+		"id": "M7-REV-2",
+		"summary": "Schema v3 must preserve pending auction/trade interactions and migrate valid v1/v2 saves without losing seat metadata.",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts src/lib/stores/save-migration.test.ts && npx playwright test tests/e2e/trading.spec.ts -g \"reload\"",
+		"found": "Milestone 7 persistence review"
+	},
+	{
+		"id": "M7-REV-3",
+		"summary": "The carried legacy-v2 owned-only card-debt save-loss blocker must migrate without weakening current provenance or recovery validation.",
+		"check": "npx vitest run src/lib/engine/review-regressions.test.ts src/lib/stores/persistence-recovery.test.ts",
+		"found": "Carried m6/code-review REV-3 remediation"
+	},
+	{
+		"id": "M7-R1-REV-1",
+		"summary": "Card movement must clear the card phase before landing so unaffordable unowned assets open auctions.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts && npx playwright test tests/e2e/trading.spec.ts -g \"Hyperjump\"",
+		"found": "Milestone 7 remediation round 1 code review REV-1 / QA-3"
+	},
+	{
+		"id": "M7-R1-REV-2",
+		"summary": "Auction highest bidders must be validated as auction participants during state validation and parsing.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts src/lib/stores/save-migration.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-2"
+	},
+	{
+		"id": "M7-R1-REV-3",
+		"summary": "Auction actors, bidders, and winners must use player IDs rather than seat indexes.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-3"
+	},
+	{
+		"id": "M7-R1-REV-4",
+		"summary": "Auction and trade transitions must not bypass their required pending-phase flow.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-4"
+	},
+	{
+		"id": "M7-R1-REV-5",
+		"summary": "Invalid auction or trade input must remain retryable without disabling later valid actions.",
+		"check": "npx vitest run src/lib/stores/game-controller.test.ts && npx playwright test tests/e2e/trading.spec.ts -g \"invalid trade offer\"",
+		"found": "Milestone 7 remediation round 1 code review REV-5 / QA-2"
+	},
+	{
+		"id": "M7-R1-REV-6",
+		"summary": "Auction custom-bid drafts must reset when the actor or minimum bid changes.",
+		"check": "npx playwright test tests/e2e/trading.spec.ts -g \"custom auction bid\"",
+		"found": "Milestone 7 remediation round 1 code review REV-6 / QA-1"
+	},
+	{
+		"id": "M7-R1-REV-7",
+		"summary": "Trade composer recipients must be solvent and recipient asset drafts must reset on recipient changes.",
+		"check": "npx playwright test tests/e2e/trading.spec.ts -g \"changing trade recipients|solvent recipient\"",
+		"found": "Milestone 7 remediation round 1 code review REV-7"
+	},
+	{
+		"id": "M7-R1-REV-8",
+		"summary": "Legacy card-debt migration must reject rehashed saves that omit currently debtor-owned assets.",
+		"check": "npx vitest run src/lib/engine/review-regressions.test.ts src/lib/stores/persistence-recovery.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-8"
+	},
+	{
+		"id": "M7-R1-REV-9",
+		"summary": "Legacy v1/v2 envelopes must reject v3-only pending auction and trade phases.",
+		"check": "npx vitest run src/lib/stores/save-migration.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-9"
+	},
+	{
+		"id": "M7-R1-REV-10",
+		"summary": "Deterministic mixed-seat simulations must exercise accepted and declined trades as well as auctions.",
+		"check": "npx vitest run src/lib/engine/balance.test.ts src/lib/stores/ai-balance.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-10"
+	},
+	{
+		"id": "M7-R1-REV-11",
+		"summary": "Playwright must cover a concrete legacy v2 to v3 migration with AI seat metadata preserved.",
+		"check": "npx playwright test tests/e2e/ai.spec.ts -g \"legacy v2\"",
+		"found": "Milestone 7 remediation round 1 code review REV-11"
+	},
+	{
+		"id": "M7-R1-REV-12",
+		"summary": "Help auction increment copy must derive from canonical engine rule values.",
+		"check": "npx vitest run src/lib/components/rule-copy.test.ts",
+		"found": "Milestone 7 remediation round 1 code review REV-12"
+	},
+	{
+		"id": "M7-R1-QA-1",
+		"summary": "A valid custom bid must leave the next bidder able to quick-bid or drop out.",
+		"check": "npx playwright test tests/e2e/trading.spec.ts -g \"custom auction bid\"",
+		"found": "Milestone 7 remediation round 1 exploratory QA"
+	},
+	{
+		"id": "M7-R1-QA-2",
+		"summary": "An over-balance trade offer must not permanently disable Roll Dice or corrected offers.",
+		"check": "npx playwright test tests/e2e/trading.spec.ts -g \"invalid trade offer\"",
+		"found": "Milestone 7 remediation round 1 exploratory QA"
+	},
+	{
+		"id": "M7-R1-QA-3",
+		"summary": "Hyperjump to an unaffordable unclaimed Planet must replace the card dialog with an auction.",
+		"check": "npx playwright test tests/e2e/trading.spec.ts -g \"Hyperjump\"",
+		"found": "Milestone 7 remediation round 1 exploratory QA"
+	},
+	{
+		"id": "M7-R2-REV-1",
+		"summary": "Auction validation must require the canonical all-solvent bidder ring and opening actor.",
+		"check": "npx vitest run src/lib/engine/auction-trading.test.ts src/lib/stores/save-migration.test.ts",
+		"found": "Milestone 7 remediation round 2 code review REV-1"
+	},
+	{
+		"id": "M7-R2-REV-2",
+		"summary": "Current-schema saves must reject seats missing controller or AI metadata instead of defaulting them to Human.",
+		"check": "npx vitest run src/lib/stores/save-migration.test.ts src/lib/stores/persistence.test.ts",
+		"found": "Milestone 7 remediation round 2 code review REV-2"
+	}
+]

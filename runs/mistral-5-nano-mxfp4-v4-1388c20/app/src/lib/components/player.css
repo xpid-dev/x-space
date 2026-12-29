@@ -1,0 +1,19 @@
+:root {
+	--ship-cyan: oklch(0.82 0.16 195);
+	--ship-amber: oklch(0.82 0.17 65);
+	--ship-violet: oklch(0.78 0.16 305);
+	--ship-rose: oklch(0.72 0.19 25);
+}
+
+.ship-marker {
+	background: var(--player-color, var(--primary));
+}
+
+.crew-glyph,
+.icon-choice svg,
+.setup-brand svg {
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}

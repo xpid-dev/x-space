@@ -1,0 +1,312 @@
+.board-shell {
+	position: relative;
+	flex: 1;
+	width: 100%;
+	min-height: 0;
+	padding: clamp(6px, 1vw, 14px);
+}
+
+.board-scroll {
+	height: 100%;
+	min-height: 0;
+}
+
+.reflow .board-scroll {
+	flex: 1;
+	height: auto;
+	overflow-y: auto;
+}
+
+.board-grid {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(var(--board-columns), minmax(0, 1fr));
+	grid-template-rows: repeat(var(--board-rows), minmax(0, 1fr));
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+}
+
+.tile-position {
+	min-width: 0;
+	min-height: 0;
+}
+
+.board-tile {
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	--tile-accent: var(--primary);
+}
+
+.board-tile:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+.tile-surface {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: calc(100% - 6px);
+	height: calc(100% - 6px);
+	min-width: 0;
+	margin: 3px;
+	padding: 6px;
+	overflow: hidden;
+	border: 1px solid color-mix(in oklab, var(--owner-color, var(--tile-accent)) 62%, var(--border));
+	border-radius: 8px;
+	background: linear-gradient(145deg, color-mix(in oklab, var(--tile-accent) 10%, var(--card)), var(--card));
+}
+
+.tile-flags {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.owner-badge {
+	display: inline-grid;
+	place-items: center;
+	min-width: 20px;
+	height: 14px;
+	padding: 0 3px;
+	border-radius: 4px;
+	background: var(--owner-color, var(--tile-accent));
+	color: oklch(0.12 0.025 265);
+	font-size: 8px;
+	font-weight: 850;
+	line-height: 1;
+}
+
+.board-tile[data-owner="0"] { --owner-color: oklch(0.82 0.16 195); }
+.board-tile[data-owner="1"] { --owner-color: oklch(0.82 0.17 25); }
+.board-tile[data-owner="2"] { --owner-color: oklch(0.85 0.16 85); }
+.board-tile[data-owner="3"] { --owner-color: oklch(0.78 0.16 305); }
+.board-tile[data-mortgaged="true"] .tile-surface { border-style: dashed; }
+
+.upgrade-markers {
+	position: absolute;
+	right: 6px;
+	bottom: 35px;
+	display: flex;
+	gap: 2px;
+	color: var(--owner-color, var(--tile-accent));
+	pointer-events: none;
+}
+
+.upgrade-icon {
+	width: 12px;
+	height: 12px;
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.5;
+}
+
+.starbase-icon {
+	fill: currentColor;
+	stroke-width: 1;
+}
+
+.tile-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+}
+
+.space-number {
+	color: var(--tile-accent);
+	font-size: 10px;
+	font-weight: 750;
+	letter-spacing: 0.08em;
+}
+
+.occupant-count {
+	display: grid;
+	place-items: center;
+	min-width: 14px;
+	height: 14px;
+	border-radius: 4px;
+	background: var(--tile-accent);
+	color: var(--primary-foreground);
+	font-size: 8px;
+	font-weight: 800;
+}
+
+.space-name {
+	margin: 4px 0 0;
+	font-size: clamp(10px, 0.85vw, 13px);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.05;
+	overflow-wrap: normal;
+}
+
+.space-note {
+	margin: 3px 0 0;
+	color: var(--tile-accent);
+	font-size: clamp(9px, 0.65vw, 11px);
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	line-height: 1.1;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.tile-heading,
+.space-name,
+.space-note {
+	flex: none;
+}
+
+.token-dock {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-rows: repeat(2, minmax(0, 1fr));
+	gap: 2px;
+	flex: 0 0 28px;
+	height: 28px;
+	margin-top: auto;
+	opacity: 0.28;
+}
+
+.token-slot {
+	min-width: 0;
+	min-height: 0;
+	border: 1px solid color-mix(in oklab, var(--tile-accent) 45%, transparent);
+	border-radius: 3px;
+}
+
+.token-layer {
+	position: absolute;
+	z-index: 4;
+	inset: 0;
+	pointer-events: none;
+}
+
+.ship-token {
+	position: absolute;
+	min-width: 0;
+	min-height: 0;
+	transition: none;
+}
+
+.ship-dock {
+	position: absolute;
+	right: 10px;
+	bottom: 10px;
+	left: 10px;
+	height: 28px;
+	opacity: 1;
+}
+
+.ship-marker {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	min-height: 0;
+	border: 1px solid oklch(0.95 0.01 240 / 0.65);
+	border-radius: 4px;
+	background: var(--player-color, var(--primary));
+	color: oklch(0.12 0.025 265);
+	box-shadow: 0 2px 8px oklch(0.05 0.02 265 / 0.65);
+}
+
+.ship-marker svg {
+	width: 15px;
+	height: 15px;
+	fill: currentColor;
+	stroke: currentColor;
+	stroke-linejoin: round;
+	stroke-width: 1.2;
+}
+
+.ship-number {
+	position: absolute;
+	right: 1px;
+	bottom: 0;
+	font-size: 9px;
+	font-weight: 900;
+	line-height: 1;
+}
+
+.ship-token[data-player="0"] {
+	--player-color: oklch(0.82 0.16 195);
+}
+.ship-token[data-player="1"] {
+	--player-color: oklch(0.82 0.17 25);
+}
+.ship-token[data-player="2"] {
+	--player-color: oklch(0.85 0.16 85);
+}
+.ship-token[data-player="3"] {
+	--player-color: oklch(0.78 0.16 305);
+}
+
+.board-tile[data-group="inner-rock"] { --tile-accent: oklch(0.78 0.14 195); }
+.board-tile[data-group="red-frontier"] { --tile-accent: oklch(0.72 0.18 25); }
+.board-tile[data-group="asteroid-belt"] { --tile-accent: oklch(0.78 0.13 65); }
+.board-tile[data-group="jovian-system"] { --tile-accent: oklch(0.78 0.14 105); }
+.board-tile[data-group="ringed-sector"] { --tile-accent: oklch(0.82 0.14 85); }
+.board-tile[data-group="ice-giants"] { --tile-accent: oklch(0.78 0.13 220); }
+.board-tile[data-group="kuiper-edge"] { --tile-accent: oklch(0.72 0.15 285); }
+.board-tile[data-group="home-orbit"] { --tile-accent: oklch(0.85 0.14 45); }
+.board-tile[data-group="galaxy"] { --tile-accent: oklch(0.75 0.16 305); }
+.board-tile[data-group="anomaly"] { --tile-accent: oklch(0.72 0.18 25); }
+.board-tile[data-group="transmission"] { --tile-accent: oklch(0.78 0.14 160); }
+.board-tile[data-corner="earth"] { --tile-accent: oklch(0.85 0.15 85); }
+.board-tile[data-corner="wormhole-alpha"],
+.board-tile[data-corner="wormhole-beta"] { --tile-accent: oklch(0.75 0.16 305); }
+.board-tile[data-corner="black-hole"] { --tile-accent: oklch(0.65 0.2 25); }
+
+.reflow .token-dock {
+	flex-basis: 22px;
+	height: 22px;
+}
+
+.reflow .ship-dock {
+	right: 8px;
+	bottom: 4px;
+	left: 8px;
+	flex-basis: 22px;
+	height: 22px;
+}
+
+.reflow .ship-marker svg {
+	width: 12px;
+	height: 12px;
+}
+
+.reflow .ship-number {
+	font-size: 8px;
+}
+
+.game-screen {
+	position: relative;
+	isolation: isolate;
+}
+
+.game-header,
+.board-shell {
+	z-index: 1;
+}
+
+.game-header {
+	position: relative;
+}
+
+.ship-token.enhanced .ship-marker {
+	box-shadow: 0 3px 12px color-mix(in oklab, var(--player-color) 55%, transparent);
+}
