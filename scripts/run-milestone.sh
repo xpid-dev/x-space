@@ -451,11 +451,15 @@ console.log(touched ? "true" : "false");
 
 if [ "$WF_RFC" = "true" ]; then
 	MILESTONE_SPEC="$(cat "$MILESTONE_PROMPT" 2>/dev/null || true)"
+	RFC_ADVISORY_NOTE=""
+	if [ -s "${WORKSPACE_DIR}/.harness/open-advisories.json" ]; then
+		RFC_ADVISORY_NOTE=$'\n\nAlso review `.harness/open-advisories.json` for prior minor QA polish notes worth addressing cleanly while touching related UI/flows.'
+	fi
 	run_readonly_role "rfc" "m${BENCH_MILESTONE}-rfc" "${PI_AGENT_DIR}/roles/rfc.md" \
 		".harness/rfc.md" ".harness/rfc.md" "" "$WF_RFC_TIMEOUT" "$WF_RFC_IDLE" \
 		"Milestone ${BENCH_MILESTONE} specification:
 
-${MILESTONE_SPEC}
+${MILESTONE_SPEC}${RFC_ADVISORY_NOTE}
 
 Write .harness/rfc.md now."
 
@@ -595,7 +599,7 @@ Write .harness/qa-report.json now."
 	fi
 fi
 
-for art in settle-flagged.json boundary.log handoff.md rfc.md rfc-review.md review.json qa-report.json remediation-brief.md open-blockers.json; do
+for art in settle-flagged.json boundary.log handoff.md rfc.md rfc-review.md review.json qa-report.json remediation-brief.md open-blockers.json open-advisories.json; do
 	if [ -f "${WORKSPACE_DIR}/.harness/${art}" ]; then
 		cp "${WORKSPACE_DIR}/.harness/${art}" "${MILESTONE_OUT}/${art}" || true
 	fi

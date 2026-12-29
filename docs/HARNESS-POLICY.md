@@ -253,7 +253,10 @@ using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
    re-verifies before finalizing the milestone. Any blocking findings still
    remaining when remediation rounds end are persisted in
    `.harness/open-blockers.json` and carried into the next milestone's
-   Builder, Code Review, and QA sessions until cleared.
+   Builder, Code Review, and QA sessions until cleared; non-blocking `minor`
+   QA polish notes are likewise persisted in `.harness/open-advisories.json`
+   (read-only for Builders) and injected into the next milestone's RFC and
+   Builder entry context.
 
 Each role section accepts `{ enabled: boolean, timeoutSeconds?: number, idleTimeoutSeconds?: number, forbidCommandPatterns?: string[] }`
 (plus `maxRounds` on `remediation`). `forbidCommandPatterns` blocks matching `bash`

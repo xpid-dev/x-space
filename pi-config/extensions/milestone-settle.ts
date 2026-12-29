@@ -30,6 +30,8 @@ const DEFAULT_MAX_PRECODE_CHARS = 12000;
 const DEFAULT_MAX_INJECT_ENTRIES = 10;
 const DEFAULT_FLAG_PATH = ".harness/settle-flagged.json";
 const OPEN_BLOCKERS_PATH = ".harness/open-blockers.json";
+const OPEN_ADVISORIES_PATH = ".harness/open-advisories.json";
+const HARNESS_READONLY_ARTIFACTS = new Set([OPEN_BLOCKERS_PATH, OPEN_ADVISORIES_PATH]);
 const MAX_TAIL_LINES = 40;
 const MAX_LINE_CHARS = 200;
 const MAX_DIRTY_PATHS = 20;
@@ -531,14 +533,15 @@ export default function (pi: ExtensionAPI) {
 		if (typeof rawPath !== "string" || rawPath.trim() === "") return undefined;
 		const rel = rawPath.trim().replace(/\\/g, "/").replace(/^\.\//, "");
 		const absTarget = resolve(ctx.cwd, rawPath);
-		const absBlockers = resolve(ctx.cwd, OPEN_BLOCKERS_PATH);
-		if (rel === OPEN_BLOCKERS_PATH || absTarget === absBlockers) {
-			return {
-				block: true,
-				reason:
-					`\`${OPEN_BLOCKERS_PATH}\` is harness-owned and read-only — it is updated automatically ` +
-					`after independent review and QA. Fix the underlying code and tests instead of editing this file.`,
-			};
+		for (const protectedRel of HARNESS_READONLY_ARTIFACTS) {
+			if (rel === protectedRel || absTarget === resolve(ctx.cwd, protectedRel)) {
+				return {
+					block: true,
+					reason:
+						`\`${protectedRel}\` is harness-owned and read-only — it is updated automatically ` +
+						`after independent review and QA. Fix the underlying code and tests instead of editing this file.`,
+				};
+			}
 		}
 		return undefined;
 	});
@@ -704,6 +707,29 @@ export default function (pi: ExtensionAPI) {
 						parts.push(
 							`[harness open blockers] ${items.length} unresolved blocking finding(s) carried over from the previous milestone (\`${OPEN_BLOCKERS_PATH}\`). ` +
 								`Fix these along with this milestone's scope. Do not edit or clear \`${OPEN_BLOCKERS_PATH}\` manually — the harness updates it automatically after independent review and QA:\n\n${lines.join("\n")}`,
+						);
+					}
+				} catch {}
+			}
+
+			const advisoriesPath = join(ctx.cwd, OPEN_ADVISORIES_PATH);
+			if (!isRemediation && existsSync(advisoriesPath)) {
+				try {
+					const parsed = JSON.parse(readFileSync(advisoriesPath, "utf8")) as {
+						items?: Array<Record<string, unknown>>;
+					};
+					const items = Array.isArray(parsed?.items) ? parsed.items : [];
+					if (items.length > 0) {
+						const lines = items.slice(0, 10).map((item) => {
+							const ms = typeof item.milestone === "string" ? item.milestone : "prior";
+							const id = typeof item.id === "string" ? item.id : "QA";
+							const loc = typeof item.location === "string" ? item.location : "all";
+							const desc = typeof item.description === "string" ? item.description : "";
+							return `- **[${ms}/qa] ${id}** (${loc}): ${desc}`;
+						});
+						parts.push(
+							`[harness open advisories] ${items.length} non-blocking QA polish note(s) from the previous milestone (\`${OPEN_ADVISORIES_PATH}\`, read-only). ` +
+								`Address these cleanly while touching related UI/flows (especially during polish/hardening milestones):\n\n${lines.join("\n")}`,
 						);
 					}
 				} catch {}

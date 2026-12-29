@@ -144,6 +144,9 @@ export function collectConsolidatedBlockers(workspace, milestone = "") {
 	const qaDefects = Array.isArray(qa?.defects)
 		? qa.defects.filter((d) => d && d.severity === "blocking")
 		: [];
+	const qaAdvisories = Array.isArray(qa?.defects)
+		? qa.defects.filter((d) => d && d.severity === "minor")
+		: [];
 	const probeItems = collectProbeHardItems(probe);
 
 	const total = reviewFindings.length + qaDefects.length + probeItems.length;
@@ -170,6 +173,15 @@ export function collectConsolidatedBlockers(workspace, milestone = "") {
 		...probeItems.map(({ briefLine: _b, ...item }) => ({ milestone, ...item })),
 	];
 
+	const advisories = qaAdvisories.slice(0, 15).map((d) => ({
+		milestone,
+		source: "qa",
+		id: d.id || "QA",
+		location: d.viewport || "all",
+		description: d.symptom || "",
+		evidence: d.evidence || "",
+	}));
+
 	return {
 		summary: {
 			blockingReview: reviewFindings.length,
@@ -184,6 +196,7 @@ export function collectConsolidatedBlockers(workspace, milestone = "") {
 		qaDefects,
 		probeHardLines: probeItems.map((item) => item.briefLine),
 		items,
+		advisories,
 	};
 }
 
@@ -251,16 +264,39 @@ function main(argv) {
 
 	const total = Number(totalArg);
 	const outPath = join(workspace, ".harness/open-blockers.json");
+	const advisoriesPath = join(workspace, ".harness/open-advisories.json");
+	const milestone = String(milestoneArg ?? "").startsWith("m")
+		? String(milestoneArg)
+		: `m${milestoneArg}`;
+	const consolidated = collectConsolidatedBlockers(workspace, milestone);
+
+	if (consolidated.advisories.length > 0) {
+		mkdirSync(join(workspace, ".harness"), { recursive: true });
+		writeFileSync(
+			advisoriesPath,
+			`${JSON.stringify(
+				{
+					updatedAt: new Date().toISOString(),
+					milestone,
+					items: consolidated.advisories,
+				},
+				null,
+				2,
+			)}\n`,
+			"utf8",
+		);
+	} else {
+		try {
+			unlinkSync(advisoriesPath);
+		} catch {}
+	}
+
 	if (!Number.isFinite(total) || total <= 0) {
 		try {
 			unlinkSync(outPath);
 		} catch {}
 		return 0;
 	}
-	const milestone = String(milestoneArg ?? "").startsWith("m")
-		? String(milestoneArg)
-		: `m${milestoneArg}`;
-	const consolidated = collectConsolidatedBlockers(workspace, milestone);
 	mkdirSync(join(workspace, ".harness"), { recursive: true });
 	writeFileSync(
 		outPath,

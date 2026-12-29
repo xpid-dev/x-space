@@ -5058,5 +5058,94 @@ await test("loop-guard nudges after 4 consecutive failing runs of the same test 
 	});
 });
 
+await test("consolidate-blockers carries minor QA advisories into open-advisories.json and milestone-settle injects and protects them", async () => {
+	const consolidateScript = join(SCRIPTS_DIR, "consolidate-blockers.mjs");
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	const prevRole = process.env.HARNESS_ROLE;
+	const prevRem = process.env.HARNESS_REMEDIATION;
+	delete process.env.HARNESS_ROLE;
+	delete process.env.HARNESS_REMEDIATION;
+	try {
+		await withWorkspace(async (dir) => {
+			mkdirSync(join(dir, ".harness"), { recursive: true });
+			writeFileSync(
+				join(dir, ".harness/qa-report.json"),
+				JSON.stringify({
+					schema_version: 1,
+					role: "exploratory_qa",
+					verdict: "pass",
+					summary: "pass with polish notes",
+					defects: [
+						{
+							id: "QA-1",
+							severity: "minor",
+							viewport: "mobile",
+							symptom: "Tile labels touch right border at 390px",
+							steps_to_reproduce: ["open board"],
+							expected: "padded",
+							observed: "0px padding",
+							evidence: "mobile-01.png",
+						},
+					],
+				}),
+			);
+
+			// Carry with total=0 clears open-blockers.json but persists open-advisories.json
+			const carryRes = spawnSync(process.execPath, [consolidateScript, "carry", dir, "3", "0"], {
+				encoding: "utf8",
+			});
+			assert.equal(carryRes.status, 0, carryRes.stderr);
+			assert.equal(existsSync(join(dir, ".harness/open-blockers.json")), false);
+			const adv = JSON.parse(readFileSync(join(dir, ".harness/open-advisories.json"), "utf8"));
+			assert.equal(adv.milestone, "m3");
+			assert.equal(adv.items.length, 1);
+			assert.equal(adv.items[0].id, "QA-1");
+
+			// Builder entry receives open advisories and cannot overwrite the file
+			writePolicy(dir, { handoff: { path: ".harness/handoff.md" } });
+			const { pi, handlers } = createMockPi();
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+			const entry = await fire(handlers, "before_agent_start", {}, ctx);
+			assert.match(entry?.message?.content ?? "", /\[harness open advisories\]/);
+			assert.match(entry?.message?.content ?? "", /Tile labels touch right border at 390px/);
+
+			const blockedAdv = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "write", input: { path: ".harness/open-advisories.json", content: "{}" } },
+				ctx,
+			);
+			assert.equal(blockedAdv?.block, true, "Builder writes to .harness/open-advisories.json must be blocked");
+
+			// Remediation session skips open advisories
+			process.env.HARNESS_REMEDIATION = "1";
+			await fire(handlers, "session_start", {}, ctx);
+			const remEntry = await fire(handlers, "before_agent_start", {}, ctx);
+			assert.equal(
+				(remEntry?.message?.content ?? "").includes("[harness open advisories]"),
+				false,
+				"remediation session must skip open advisories",
+			);
+
+			// Carry clears open-advisories.json once minor QA defects are gone
+			writeFileSync(
+				join(dir, ".harness/qa-report.json"),
+				JSON.stringify({ schema_version: 1, role: "exploratory_qa", verdict: "pass", summary: "clean", defects: [] }),
+			);
+			const clearRes = spawnSync(process.execPath, [consolidateScript, "carry", dir, "4", "0"], {
+				encoding: "utf8",
+			});
+			assert.equal(clearRes.status, 0, clearRes.stderr);
+			assert.equal(existsSync(join(dir, ".harness/open-advisories.json")), false);
+		});
+	} finally {
+		if (prevRole !== undefined) process.env.HARNESS_ROLE = prevRole;
+		if (prevRem !== undefined) process.env.HARNESS_REMEDIATION = prevRem;
+		else delete process.env.HARNESS_REMEDIATION;
+	}
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -11,7 +11,7 @@ Read `docs/ENGINEERING.md` (and any milestone or design docs in `docs/`) before 
 
 1. **Inspect First:**
    - Read `git log --oneline -n 10`, `package.json`, `harness-policy.json` (if present), and the existing source and test files around your target before planning or editing.
-   - Understand existing boundaries and conventions before adding new modules.
+   - List unfamiliar directories before reading files instead of guessing filenames; understand existing boundaries and conventions before adding new modules.
 
 2. **Subtract Before You Add & Laziness Protocol:**
    - Before adding a new file, helper, prop, store, or abstraction, delete dead code, unused exports, obsolete adapters, and duplicated logic first. Never leave superseded paths behind alongside replacements.
@@ -28,6 +28,7 @@ Read `docs/ENGINEERING.md` (and any milestone or design docs in `docs/`) before 
 
 5. **Sequence Verifiable Units:**
    - Build and verify in small, cohesive increments using surgical `edit` patches (never rewrite whole files unnecessarily or mutate source files via shell scripts).
+   - Complete and unit-test each pure domain module (covering invalid, out-of-range, and non-terminal boundary cases — not only happy paths) before wiring UI or E2E layers, rather than authoring an entire milestone blind before the first test run.
    - Run the project's fast type/lint/test check after each meaningful unit instead of authoring large blocks blind.
 
 6. **Test Behavior, Not Implementation (Deterministic TDD):**
