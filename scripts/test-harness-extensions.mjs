@@ -5000,5 +5000,63 @@ await test("milestone-settle injects full 8KB RFC/review without 3KB clipping an
 	}
 });
 
+await test("loop-guard nudges after 4 consecutive failing runs of the same test target across edits and resets on pass", async () => {
+	const { default: loopGuard } = await import(`${EXTENSIONS_DIR}loop-guard.ts`);
+	await withWorkspace(async (dir) => {
+		const { pi, handlers } = createMockPi();
+		loopGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const runTest = (command, isError) =>
+			fire(
+				handlers,
+				"tool_result",
+				{
+					toolName: "bash",
+					input: { command },
+					isError,
+					content: [{ type: "text", text: isError ? "FAIL" : "PASS" }],
+				},
+				ctx,
+			);
+
+		// 3 failures interspersed with edits and non-test bash commands stay quiet.
+		assert.equal(
+			await runTest('npx playwright test tests/e2e/economy.spec.ts -g "starbase rent"', true),
+			undefined,
+		);
+		await fire(handlers, "tool_result", editResult("tests/e2e/economy.spec.ts", false), ctx);
+		assert.equal(
+			await runTest('npx playwright test tests/e2e/economy.spec.ts -g "starbase rent" --workers=2', true),
+			undefined,
+		);
+		await runTest("git status -s", false);
+		assert.equal(
+			await runTest('npx playwright test tests/e2e/economy.spec.ts -g "starbase rent" --reporter=list 2>&1 | tail -20', true),
+			undefined,
+		);
+
+		// 4th consecutive failure on the normalized target triggers Attack-the-Premise nudge.
+		const fourth = await runTest(
+			'npx playwright test tests/e2e/economy.spec.ts -g "starbase rent" --workers=1',
+			true,
+		);
+		assert.ok(fourth, "4th consecutive failing run of same test target must trigger nudge");
+		assert.match(fourth.content.map((c) => c.text).join("\n"), /4 consecutive failing run\(s\)/);
+		assert.match(fourth.content.map((c) => c.text).join("\n"), /Attack the premise/);
+
+		// Passing run resets the streak.
+		assert.equal(
+			await runTest('npx playwright test tests/e2e/economy.spec.ts -g "starbase rent"', false),
+			undefined,
+		);
+		assert.equal(
+			await runTest('npx playwright test tests/e2e/economy.spec.ts -g "starbase rent"', true),
+			undefined,
+		);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

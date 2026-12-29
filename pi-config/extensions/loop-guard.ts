@@ -1,12 +1,41 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { appendToolResultText, extractResultText } from "./lib/verification.ts";
+import {
+	appendToolResultText,
+	extractResultText,
+	maskShellQuotedStrings,
+	splitShellPipelineStages,
+	splitShellSegments,
+} from "./lib/verification.ts";
 
 const BLOCK_THRESHOLD = 5;
 const TERMINATE_THRESHOLD = 8;
 const FAILED_EDIT_NUDGE_THRESHOLD = 3;
+const FAILED_TEST_NUDGE_THRESHOLD = 4;
 const UNKNOWN_TOOL_NUDGE_THRESHOLD = 3;
 const OSCILLATION_WINDOW = 6;
 const UNKNOWN_TOOL_RE = /\bTool\s+(\S+)\s+not found\b/i;
+const TEST_RUNNER_STAGE_RE =
+	/\b(?:vitest|jest|mocha|playwright\s+test|node\s+--test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|test:e2e|verify|verify:fast))\b/;
+const VOLATILE_RUNNER_FLAG_RE =
+	/\s+--(?:workers|reporter|project|retries|timeout)(?:=\S+|\s+\S+)/g;
+const SHELL_REDIRECT_RE = /\s*(?:[0-9]*>&[0-9]+|[0-9]*>>?\s*\S+)/g;
+
+function extractTestCommandKey(command: string): string | undefined {
+	let matched: string | undefined;
+	for (const segment of splitShellSegments(command)) {
+		for (const stage of splitShellPipelineStages(segment)) {
+			const masked = maskShellQuotedStrings(stage);
+			if (!TEST_RUNNER_STAGE_RE.test(masked)) continue;
+			const normalized = stage
+				.replace(SHELL_REDIRECT_RE, "")
+				.replace(VOLATILE_RUNNER_FLAG_RE, "")
+				.replace(/\s+/g, " ")
+				.trim();
+			if (normalized) matched = normalized;
+		}
+	}
+	return matched;
+}
 
 function stableStringify(value: unknown): string {
 	if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -23,6 +52,7 @@ export default function (pi: ExtensionAPI) {
 	let consecutiveUnknownToolCount = 0;
 	let recentSignatures: string[] = [];
 	const failedEditCounts = new Map<string, number>();
+	const failedTestCounts = new Map<string, number>();
 
 	pi.on("session_start", () => {
 		lastSignature = "";
@@ -30,6 +60,7 @@ export default function (pi: ExtensionAPI) {
 		consecutiveUnknownToolCount = 0;
 		recentSignatures = [];
 		failedEditCounts.clear();
+		failedTestCounts.clear();
 	});
 
 	pi.on("tool_call", (event) => {
@@ -102,6 +133,27 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 		consecutiveUnknownToolCount = 0;
+
+		if (event.toolName === "bash") {
+			const command = typeof event.input?.command === "string" ? event.input.command : "";
+			const testKey = command ? extractTestCommandKey(command) : undefined;
+			if (!testKey) return undefined;
+			if (event.isError !== true) {
+				failedTestCounts.delete(testKey);
+				if (/\b(?:npm|pnpm|yarn|bun)\s+run\s+verify\b(?!:fast)/.test(testKey)) {
+					failedTestCounts.clear();
+				}
+				return undefined;
+			}
+			const count = (failedTestCounts.get(testKey) ?? 0) + 1;
+			failedTestCounts.set(testKey, count);
+			if (count < FAILED_TEST_NUDGE_THRESHOLD) return undefined;
+			const nudge =
+				`[loop guard] ${count} consecutive failing run(s) of \`${testKey}\`. ` +
+				`Attack the premise — stop editing and re-running blindly; inspect the actual runtime state, ` +
+				`DOM, or failing assertion directly before attempting another fix.`;
+			return appendToolResultText(event, nudge);
+		}
 
 		const rawPath = event.input?.path;
 		const path = typeof rawPath === "string" && rawPath !== "" ? rawPath : undefined;

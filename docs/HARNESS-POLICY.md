@@ -50,7 +50,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/verification-loop.ts` | Fast post-edit check diffing (deduplicated on burst edits), in-run test-determinism, optional targeted test runs | `verification`, `tests` |
 | `pi-config/extensions/boundary-guard.ts` | Ground-truth out-of-band source mutation (created/modified), raw toolchain bypass, and exit-code-masking pipe flags | `boundary` |
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet -> Phase 3 heavy gates/evidence/blocking metrics -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `garden` (blocking) |
-| `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, 3-error edit nudges, and 3-error unknown-tool recovery hints | — |
+| `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking/termination, 2-call oscillation detection, 3-error edit nudges, 4-failure test-loop nudges, and 3-error unknown-tool recovery hints | — |
 | `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
 | `pi-config/extensions/lsp.ts` | Policy-driven 5-tool stdio LSP client (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) with role-scoped `HARNESS_LSP_TOOLS` filtering | `lsp` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard for multi-role sessions (`HARNESS_ROLE` env contract) | — |
