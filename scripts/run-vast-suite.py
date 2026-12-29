@@ -468,9 +468,48 @@ def build_single_run_manifest(raw_manifest: dict[str, Any], run_name: str) -> di
     }
 
 
-def build_basalt_config(spec: dict[str, Any], model_file_path: Path) -> dict[str, Any]:
+def recommended_conversation_cache_mib(hardware: dict[str, Any] | None) -> int:
+    """Scale Basalt RAM conversation parking budget safely by host RAM."""
+    if not isinstance(hardware, dict):
+        return 0
+    ram_mib = hardware.get("ramMiB")
+    if not isinstance(ram_mib, (int, float)) or isinstance(ram_mib, bool) or ram_mib < 64 * 1024:
+        return 0
+    if ram_mib >= 160 * 1024:
+        return 32768
+    if ram_mib >= 96 * 1024:
+        return 16384
+    return 8192
+
+
+def recommended_subagent_concurrency(basalt_config: dict[str, Any] | None) -> int:
+    """Match subagent concurrency to Basalt's configured max-running slots (default 1)."""
+    if isinstance(basalt_config, dict):
+        for section_key in ("engine", "server"):
+            section = basalt_config.get(section_key)
+            if not isinstance(section, dict):
+                continue
+            for key in ("max-running", "max_running"):
+                raw = section.get(key)
+                if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0:
+                    return raw
+    return 1
+
+
+def build_basalt_config(
+    spec: dict[str, Any],
+    model_file_path: Path,
+    hardware: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     engine_cfg = copy.deepcopy(spec.get("basaltEngine") or {})
     gpu = engine_cfg.pop("gpu", 0)
+    has_cache_cfg = "conversation-cache-mib" in engine_cfg or "conversation_cache_mib" in engine_cfg
+    if not has_cache_cfg:
+        cache_mib = recommended_conversation_cache_mib(hardware)
+        if cache_mib > 0:
+            engine_cfg["conversation-cache-mib"] = cache_mib
+            if "conversation-cache-eviction" not in engine_cfg and "conversation_cache_eviction" not in engine_cfg:
+                engine_cfg["conversation-cache-eviction"] = "value"
     server_cfg = copy.deepcopy(spec.get("basaltServer") or {})
     server_cfg.setdefault("host", "127.0.0.1")
     server_cfg.setdefault("port", int(spec["port"]))
@@ -846,6 +885,7 @@ def enrich_run_meta(
     hardware: dict[str, Any],
     basalt_config: dict[str, Any] | None = None,
     playwright_workers: int | None = None,
+    subagent_max_concurrency: int | None = None,
 ) -> None:
     meta_path = run_dir / "meta.json"
     if not meta_path.is_file():
@@ -864,6 +904,7 @@ def enrich_run_meta(
         "hardware": hardware,
         "basaltVersion": hardware.get("basaltVersion"),
         "playwrightWorkers": playwright_workers,
+        "subagentMaxConcurrency": subagent_max_concurrency,
     }
     atomic_write_json(meta_path, meta)
 
@@ -1044,7 +1085,7 @@ def run_suite(args: argparse.Namespace) -> int:
             if spec["backend"] == "basalt":
                 print(f"[suite] Preparing model for {spec['name']} ({spec.get('hfRepo') or spec.get('modelPath')})", flush=True)
                 model_file_path = download_model_files(spec, run_cache_dir, download_log)
-                basalt_cfg = build_basalt_config(spec, model_file_path)
+                basalt_cfg = build_basalt_config(spec, model_file_path, hardware=hardware)
                 atomic_write_json(basalt_cfg_path, basalt_cfg)
 
             server_cmd = build_server_command(spec, basalt_cfg_path if basalt_cfg is not None else None)
@@ -1081,11 +1122,25 @@ def run_suite(args: argparse.Namespace) -> int:
                     bench_cmd = build_bench_command(spec, opt_dir, models_path, run_dir)
                     pw_workers_str = os.environ.get("PLAYWRIGHT_WORKERS") or str(recommended_playwright_workers(hardware))
                     pw_workers_val = int(pw_workers_str) if pw_workers_str.isdigit() else None
-                    print(f"[suite] Running benchmark for {spec['name']} -> {run_dir} (PLAYWRIGHT_WORKERS={pw_workers_str})", flush=True)
+                    subagent_conc_str = os.environ.get("HARNESS_SUBAGENT_MAX_CONCURRENCY")
+                    if subagent_conc_str is None and spec["backend"] == "basalt":
+                        subagent_conc_str = str(recommended_subagent_concurrency(basalt_cfg))
+                    subagent_conc_val = (
+                        int(subagent_conc_str)
+                        if subagent_conc_str is not None and subagent_conc_str.isdigit()
+                        else None
+                    )
+                    print(
+                        f"[suite] Running benchmark for {spec['name']} -> {run_dir} "
+                        f"(PLAYWRIGHT_WORKERS={pw_workers_str}, HARNESS_SUBAGENT_MAX_CONCURRENCY={subagent_conc_str or 'unset'})",
+                        flush=True,
+                    )
                     with bench_log.open("w", encoding="utf-8") as bench_fh:
                         bench_env = dict(os.environ)
                         bench_env["BENCH_OPT_DIR"] = str(opt_dir)
                         bench_env["PLAYWRIGHT_WORKERS"] = pw_workers_str
+                        if subagent_conc_str is not None:
+                            bench_env["HARNESS_SUBAGENT_MAX_CONCURRENCY"] = subagent_conc_str
                         bench_proc = subprocess.Popen(
                             bench_cmd,
                             stdout=bench_fh,
@@ -1105,6 +1160,7 @@ def run_suite(args: argparse.Namespace) -> int:
                         hardware,
                         basalt_config=basalt_cfg,
                         playwright_workers=pw_workers_val,
+                        subagent_max_concurrency=subagent_conc_val,
                     )
                     entry["benchExitCode"] = bench_rc
                     entry["completedAt"] = utc_now()

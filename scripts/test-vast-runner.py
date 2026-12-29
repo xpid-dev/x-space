@@ -1666,6 +1666,35 @@ class PlaywrightWorkersTests(unittest.TestCase):
         self.assertEqual(suite_mod.recommended_playwright_workers({"cpuCount": 4, "ramMiB": 8 * 1024}), 4)
         self.assertEqual(suite_mod.recommended_playwright_workers({}), 4)
 
+    def test_basalt_conversation_cache_and_subagent_concurrency_defaults(self) -> None:
+        suite_mod = load_module("run_vast_suite_basalt_tuning", RUN_SUITE)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib({}), 0)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib({"ramMiB": 48 * 1024}), 0)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib({"ramMiB": 64 * 1024}), 8192)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib({"ramMiB": 128 * 1024}), 16384)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib({"ramMiB": 256 * 1024}), 32768)
+
+        base_spec = {
+            "modelId": "Demo-Model",
+            "port": 8001,
+            "basaltEngine": {"kv": "int8", "max-context": 262144},
+            "basaltServer": {},
+        }
+        cfg_big = suite_mod.build_basalt_config(base_spec, Path("/models/a.basalt"), hardware={"ramMiB": 192 * 1024})
+        self.assertEqual(cfg_big["engine"]["conversation-cache-mib"], 32768)
+        self.assertEqual(cfg_big["engine"]["conversation-cache-eviction"], "value")
+        self.assertEqual(suite_mod.recommended_subagent_concurrency(cfg_big), 1)
+
+        # Explicit 0 in manifest must be preserved (opt-out)
+        opt_out_spec = {
+            **base_spec,
+            "basaltEngine": {"kv": "int8", "conversation-cache-mib": 0, "max-running": 3},
+        }
+        cfg_opt_out = suite_mod.build_basalt_config(opt_out_spec, Path("/models/a.basalt"), hardware={"ramMiB": 256 * 1024})
+        self.assertEqual(cfg_opt_out["engine"]["conversation-cache-mib"], 0)
+        self.assertNotIn("conversation-cache-eviction", cfg_opt_out["engine"])
+        self.assertEqual(suite_mod.recommended_subagent_concurrency(cfg_opt_out), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

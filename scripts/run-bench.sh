@@ -687,7 +687,10 @@ run_milestone() {
 		# Fresh ephemeral container + fresh Pi session for this milestone
 		local pw_env_args=()
 		if [ -n "${PLAYWRIGHT_WORKERS:-}" ]; then
-			pw_env_args=(-e "PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS}")
+			pw_env_args+=(-e "PLAYWRIGHT_WORKERS=${PLAYWRIGHT_WORKERS}")
+		fi
+		if [ -n "${HARNESS_SUBAGENT_MAX_CONCURRENCY:-}" ]; then
+			pw_env_args+=(-e "HARNESS_SUBAGENT_MAX_CONCURRENCY=${HARNESS_SUBAGENT_MAX_CONCURRENCY}")
 		fi
 		"$RUNTIME" run --rm \
 			${NET_RUN_ARGS[@]+"${NET_RUN_ARGS[@]}"} \
