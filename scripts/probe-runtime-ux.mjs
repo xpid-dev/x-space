@@ -15,9 +15,16 @@ const DEFAULT_VIEWPORTS = [
 const DEFAULT_READY_PATH = "/";
 const DEFAULT_MIN_TOUCH_TARGET_PX = 44;
 const DEFAULT_MAX_ACTIONS = 6;
+const DEFAULT_MAX_OVERLAP_RATIO = 0.25;
 const DEFAULT_OUT_DIR = ".harness/qa-probe";
 const DEFAULT_TIMEOUT_SECONDS = 180;
 const READY_TIMEOUT_MS = 20_000;
+const VALID_BLOCKING_CHECKS = new Set([
+	"a11y",
+	"undersizedTouch",
+	"overlap",
+	"dialogEscapeBlocked",
+]);
 
 function slugify(text) {
 	return (
@@ -162,6 +169,21 @@ async function runAxeAudit(page, axeSource, impactLevels) {
 	}
 }
 
+export function parseBlockingChecks(raw, accessibilityMode = "signal") {
+	const set = new Set();
+	if (Array.isArray(raw)) {
+		for (const item of raw) {
+			if (typeof item === "string" && VALID_BLOCKING_CHECKS.has(item.trim())) {
+				set.add(item.trim());
+			}
+		}
+	}
+	if (accessibilityMode === "blocking") {
+		set.add("a11y");
+	}
+	return [...set];
+}
+
 export function summarizeProbeReport(report) {
 	const pageErrors = Array.isArray(report.pageErrors) ? report.pageErrors.length : 0;
 	const consoleErrors = Array.isArray(report.consoleErrors) ? report.consoleErrors.length : 0;
@@ -172,6 +194,7 @@ export function summarizeProbeReport(report) {
 	let offscreenControlCount = 0;
 	let clippedCount = 0;
 	let overlapCount = 0;
+	let overlapBlockingCount = 0;
 	let undersizedTouchCount = 0;
 	let deadControlCount = 0;
 	let blankCanvasCount = 0;
@@ -180,6 +203,14 @@ export function summarizeProbeReport(report) {
 	let dialogEscapeBlockedCount = 0;
 	const a11yRuleCounts = {};
 	const accessibilityMode = report.accessibilityMode === "blocking" ? "blocking" : "signal";
+	const blockingChecks = parseBlockingChecks(report.blockingChecks, accessibilityMode);
+	const blockingSet = new Set(blockingChecks);
+	const maxOverlapRatio =
+		typeof report.maxOverlapRatio === "number" &&
+		Number.isFinite(report.maxOverlapRatio) &&
+		report.maxOverlapRatio > 0
+			? report.maxOverlapRatio
+			: DEFAULT_MAX_OVERLAP_RATIO;
 
 	const perViewport = {};
 	const viewports = report.viewports && typeof report.viewports === "object" ? report.viewports : {};
@@ -211,6 +242,7 @@ export function summarizeProbeReport(report) {
 		let vpOffscreen = 0;
 		let vpClipped = 0;
 		let vpOverlap = 0;
+		let vpOverlapBlocking = 0;
 		let vpTouch = 0;
 		let vpBlankCanvas = 0;
 		let vpCollapsedCanvas = 0;
@@ -225,7 +257,13 @@ export function summarizeProbeReport(report) {
 			vpOccluded = Math.max(vpOccluded, (audit.occludedControls ?? []).length);
 			vpOffscreen = Math.max(vpOffscreen, (audit.offscreenControls ?? []).length);
 			vpClipped = Math.max(vpClipped, (audit.clippedElements ?? []).length);
-			vpOverlap = Math.max(vpOverlap, (audit.overlappingControls ?? []).length);
+			const overlaps = audit.overlappingControls ?? [];
+			vpOverlap = Math.max(vpOverlap, overlaps.length);
+			const blockingOverlaps = overlaps.filter((p) => {
+				const ratio = p?.overlapRatio === undefined ? 1 : Number(p.overlapRatio);
+				return Number.isFinite(ratio) && ratio >= maxOverlapRatio;
+			});
+			vpOverlapBlocking = Math.max(vpOverlapBlocking, blockingOverlaps.length);
 			vpTouch = Math.max(vpTouch, (audit.undersizedTouchTargets ?? []).length);
 			vpBlankCanvas = Math.max(
 				vpBlankCanvas,
@@ -248,6 +286,7 @@ export function summarizeProbeReport(report) {
 		offscreenControlCount += vpOffscreen;
 		clippedCount += vpClipped;
 		overlapCount += vpOverlap;
+		overlapBlockingCount += vpOverlapBlocking;
 		undersizedTouchCount += vpTouch;
 		blankCanvasCount += vpBlankCanvas;
 		collapsedCanvasCount += vpCollapsedCanvas;
@@ -262,6 +301,7 @@ export function summarizeProbeReport(report) {
 			maxOffscreenControls: vpOffscreen,
 			maxClippedElements: vpClipped,
 			maxOverlappingControls: vpOverlap,
+			maxBlockingOverlappingControls: vpOverlapBlocking,
 			maxUndersizedTouchTargets: vpTouch,
 			maxBlankCanvases: vpBlankCanvas,
 			maxCollapsedCanvases: vpCollapsedCanvas,
@@ -272,31 +312,44 @@ export function summarizeProbeReport(report) {
 		};
 	}
 
-	const a11yBlocking = accessibilityMode === "blocking" ? a11yViolationCount : 0;
+	const a11yBlocking = blockingSet.has("a11y") ? a11yViolationCount : 0;
+	const touchBlocking = blockingSet.has("undersizedTouch") ? undersizedTouchCount : 0;
+	const overlapBlocking = blockingSet.has("overlap") ? overlapBlockingCount : 0;
+	const dialogEscapeBlocking = blockingSet.has("dialogEscapeBlocked")
+		? dialogEscapeBlockedCount
+		: 0;
 	const hardFailures =
 		pageErrors +
 		consoleErrors +
 		horizontalOverflowCount +
 		clickBlockedCount +
 		occludedControlCount +
-		a11yBlocking;
+		a11yBlocking +
+		touchBlocking +
+		overlapBlocking +
+		dialogEscapeBlocking;
 	const advisories =
 		offscreenControlCount +
 		clippedCount +
-		overlapCount +
-		undersizedTouchCount +
+		(blockingSet.has("overlap") ? Math.max(0, overlapCount - overlapBlocking) : overlapCount) +
+		(blockingSet.has("undersizedTouch") ? 0 : undersizedTouchCount) +
 		deadControlCount +
 		blankCanvasCount +
 		collapsedCanvasCount +
-		(accessibilityMode === "blocking" ? 0 : a11yViolationCount) +
-		dialogEscapeBlockedCount;
+		(blockingSet.has("a11y") ? 0 : a11yViolationCount) +
+		(blockingSet.has("dialogEscapeBlocked") ? 0 : dialogEscapeBlockedCount);
 
 	return {
 		hardFailures,
 		advisories,
+		blockingChecks,
+		maxOverlapRatio,
 		a11yViolationCount,
 		a11yRuleCounts,
 		a11yBlocking,
+		touchBlocking,
+		overlapBlocking,
+		dialogEscapeBlocking,
 		dialogEscapeBlockedCount,
 		counts: {
 			pageErrors,
@@ -307,6 +360,7 @@ export function summarizeProbeReport(report) {
 			offscreenControlCount,
 			clippedCount,
 			overlapCount,
+			overlapBlockingCount,
 			undersizedTouchCount,
 			deadControlCount,
 			blankCanvasCount,
@@ -321,10 +375,18 @@ export function summarizeProbeReport(report) {
 export function formatProbeSummaryMd(report) {
 	const summary = report.summary ?? summarizeProbeReport(report);
 	const c = summary.counts;
+	const extraHardParts = [];
+	if (summary.a11yBlocking) extraHardParts.push(`a11yBlocking=${summary.a11yBlocking}`);
+	if (summary.touchBlocking) extraHardParts.push(`touchBlocking=${summary.touchBlocking}`);
+	if (summary.overlapBlocking) extraHardParts.push(`overlapBlocking=${summary.overlapBlocking}`);
+	if (summary.dialogEscapeBlocking) {
+		extraHardParts.push(`dialogEscapeBlocking=${summary.dialogEscapeBlocking}`);
+	}
+	const extraHardSuffix = extraHardParts.length > 0 ? `, ${extraHardParts.join(", ")}` : "";
 	const lines = [
 		"# Runtime UX Probe Summary",
 		"",
-		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount}, occluded=${c.occludedControlCount ?? 0}${summary.a11yBlocking ? `, a11yBlocking=${summary.a11yBlocking}` : ""})`,
+		`- Hard failures: **${summary.hardFailures}** (pageErrors=${c.pageErrors}, consoleErrors=${c.consoleErrors}, horizontalOverflow=${c.horizontalOverflowCount}, clickBlocked=${c.clickBlockedCount}, occluded=${c.occludedControlCount ?? 0}${extraHardSuffix})`,
 		`- Advisories: **${summary.advisories}** (offscreen=${c.offscreenControlCount}, clipped=${c.clippedCount}, overlap=${c.overlapCount}, touch<${report.minTouchTargetPx ?? DEFAULT_MIN_TOUCH_TARGET_PX}px=${c.undersizedTouchCount}, deadControls=${c.deadControlCount}, blankCanvas=${c.blankCanvasCount}, collapsedCanvas=${c.collapsedCanvasCount ?? 0}, a11y=${c.a11yViolationCount ?? 0}, dialogEscapeBlocked=${c.dialogEscapeBlockedCount ?? 0})`,
 		"",
 	];
@@ -1169,6 +1231,13 @@ async function main(argv) {
 	mkdirSync(filmstripDir, { recursive: true });
 	const flows = parseProbeFlows(cfg.flows);
 	const accessibility = parseAccessibilityConfig(cfg.accessibility);
+	const blockingChecks = parseBlockingChecks(cfg.blockingChecks, accessibility.mode);
+	const maxOverlapRatio =
+		typeof cfg.maxOverlapRatio === "number" &&
+		Number.isFinite(cfg.maxOverlapRatio) &&
+		cfg.maxOverlapRatio > 0
+			? cfg.maxOverlapRatio
+			: DEFAULT_MAX_OVERLAP_RATIO;
 	const axeSource = accessibility.enabled ? loadAxeSource(workspace) : null;
 	const probeWarnings = [];
 	if (accessibility.enabled && !axeSource) {
@@ -1239,6 +1308,8 @@ async function main(argv) {
 		minTouchTargetPx,
 		maxActionsPerViewport: maxActions,
 		accessibilityMode: accessibility.mode,
+		blockingChecks,
+		maxOverlapRatio,
 		serverReady: false,
 		pageErrors: [],
 		consoleErrors: [],

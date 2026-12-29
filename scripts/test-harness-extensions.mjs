@@ -5287,9 +5287,6 @@ await test("starter lint, CSS, determinism, architecture, and ratchet rules catc
 		assert.match(e2eRes.stdout, /Do not leave \.skip, \.only, or \.fixme/);
 	} finally {
 		for (const p of probes) rmSync(p, { force: true });
-		try {
-			rmSync(join(starterDir, "src/lib/engine"), { recursive: true, force: true });
-		} catch {}
 	}
 
 	// 5. Policy checks: check-test-determinism, check-arch-boundaries, and check-ratchet
@@ -5325,6 +5322,111 @@ await test("starter lint, CSS, determinism, architecture, and ratchet rules catc
 		const ratchetRes = spawnSync(process.execPath, [RATCHET_SCRIPT, "check", dir], { encoding: "utf8" });
 		assert.notEqual(ratchetRes.status, 0);
 		assert.match(ratchetRes.stdout, /ts-escapes: 2 exceeds ratchet ceiling 0/);
+	});
+});
+
+await test("probe-runtime-ux and consolidate-blockers promote policy blockingChecks into deduplicated hard failures", async () => {
+	const { summarizeProbeReport, formatProbeSummaryMd, parseBlockingChecks } = await import(
+		RUNTIME_PROBE_SCRIPT
+	);
+	const { collectConsolidatedBlockers } = await import(join(SCRIPTS_DIR, "consolidate-blockers.mjs"));
+
+	assert.deepEqual(parseBlockingChecks(["undersizedTouch", "bogus"], "signal"), ["undersizedTouch"]);
+	assert.deepEqual(parseBlockingChecks(["overlap"], "blocking").sort(), ["a11y", "overlap"]);
+
+	const baseReport = {
+		minTouchTargetPx: 44,
+		accessibilityMode: "signal",
+		pageErrors: [],
+		consoleErrors: [],
+		viewports: {
+			mobile: {
+				width: 390,
+				height: 844,
+				touch: true,
+				initialAudit: {
+					horizontalOverflow: false,
+					occludedControls: [],
+					undersizedTouchTargets: [{ label: "Quick Start", width: 36, height: 20 }],
+					overlappingControls: [
+						{ a: "HUMAN", b: "Start Match", overlapRatio: 0.96 },
+						{ a: "EdgeA", b: "EdgeB", overlapRatio: 0.1 },
+					],
+					a11yViolations: [
+						{ id: "label-content-name-mismatch", help: "visible text not in accessible name", nodesCount: 4 },
+					],
+				},
+				steps: [
+					{
+						label: "Tap",
+						audit: {
+							horizontalOverflow: false,
+							undersizedTouchTargets: [{ label: "Quick Start", width: 36, height: 20 }],
+							overlappingControls: [{ a: "Start Match", b: "HUMAN", overlapRatio: 0.96 }],
+						},
+					},
+				],
+				flows: [
+					{
+						name: "active-board",
+						dialogEscapeCheck: { hadOpenDialog: true, dismissed: false },
+						steps: [],
+					},
+				],
+				reload: { ok: true, audit: { horizontalOverflow: false } },
+				filmstrip: [],
+			},
+		},
+	};
+
+	// Without blockingChecks (legacy signal mode): all 4 stay advisories.
+	const signalSummary = summarizeProbeReport(baseReport);
+	assert.equal(signalSummary.hardFailures, 0);
+	assert.equal(signalSummary.advisories, 5); // 2 overlaps + 1 touch + 1 a11y + 1 dialogEsc
+
+	// With blockingChecks enabled and maxOverlapRatio 0.25: 0.96 overlap, touch, a11y, and dialogEscape promote; 0.1 overlap stays advisory.
+	const blockingReport = {
+		...baseReport,
+		accessibilityMode: "blocking",
+		blockingChecks: ["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked"],
+		maxOverlapRatio: 0.25,
+	};
+	const hardSummary = summarizeProbeReport(blockingReport);
+	assert.equal(hardSummary.a11yBlocking, 1);
+	assert.equal(hardSummary.touchBlocking, 1);
+	assert.equal(hardSummary.overlapBlocking, 1);
+	assert.equal(hardSummary.dialogEscapeBlocking, 1);
+	assert.equal(hardSummary.hardFailures, 4);
+	assert.equal(hardSummary.advisories, 1); // only the 0.10 overlap below threshold
+
+	const md = formatProbeSummaryMd({ ...blockingReport, summary: hardSummary });
+	assert.match(
+		md,
+		/Hard failures: \*\*4\*\* .*a11yBlocking=1, touchBlocking=1, overlapBlocking=1, dialogEscapeBlocking=1/,
+	);
+
+	// consolidate-blockers deduplicates repeated touch/overlap hits across steps into 4 distinct items.
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, ".harness/qa-probe"), { recursive: true });
+		writeFileSync(join(dir, ".harness/qa-probe/report.json"), JSON.stringify(blockingReport));
+		const consolidated = collectConsolidatedBlockers(dir, "m4");
+		assert.equal(consolidated.summary.probeHard, 4);
+		const ids = consolidated.items.map((i) => i.id).sort();
+		assert.deepEqual(ids, [
+			"A11Y_label-content-name-mismatch",
+			"CONTROL_OVERLAP",
+			"DIALOG_ESCAPE_BLOCKED",
+			"UNDERSIZED_TOUCH",
+		]);
+		assert.ok(
+			consolidated.probeHardLines.some((l) => l.includes('undersized touch target [mobile]') && l.includes("36x20px")),
+		);
+		assert.ok(
+			consolidated.probeHardLines.some((l) => l.includes('overlapping controls [mobile]') && l.includes("0.96")),
+		);
+		assert.ok(
+			consolidated.probeHardLines.some((l) => l.includes('dialog Escape blocked [mobile]') && l.includes("active-board")),
+		);
 	});
 });
 

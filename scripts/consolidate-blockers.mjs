@@ -15,7 +15,31 @@ function collectProbeHardItems(probe) {
 	const items = [];
 	if (!probe) return items;
 
-	const push = (id, location, description, evidence, briefLine) => {
+	const blockingSet = new Set(
+		Array.isArray(probe.blockingChecks)
+			? probe.blockingChecks.filter((c) => typeof c === "string" && c.trim() !== "")
+			: [],
+	);
+	if (probe.accessibilityMode === "blocking") {
+		blockingSet.add("a11y");
+	}
+	const maxOverlapRatio =
+		typeof probe.maxOverlapRatio === "number" &&
+		Number.isFinite(probe.maxOverlapRatio) &&
+		probe.maxOverlapRatio > 0
+			? probe.maxOverlapRatio
+			: 0.25;
+	const minTouchPx =
+		typeof probe.minTouchTargetPx === "number" && Number.isFinite(probe.minTouchTargetPx)
+			? probe.minTouchTargetPx
+			: 44;
+	const seenDedup = new Set();
+
+	const push = (id, location, description, evidence, briefLine, dedupKey) => {
+		if (dedupKey) {
+			if (seenDedup.has(dedupKey)) return;
+			seenDedup.add(dedupKey);
+		}
 		items.push({ source: "runtime-probe", id, location, description, evidence, briefLine });
 	};
 
@@ -52,7 +76,7 @@ function collectProbeHardItems(probe) {
 				`visual occlusion [${vp}] ${briefSuffix}: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`,
 			);
 		}
-		if (probe.accessibilityMode === "blocking") {
+		if (blockingSet.has("a11y")) {
 			for (const v of audit.a11yViolations || []) {
 				push(
 					`A11Y_${v.id}`,
@@ -60,6 +84,34 @@ function collectProbeHardItems(probe) {
 					v.help || v.id,
 					evidence,
 					`a11y [${vp}] ${briefSuffix} (${v.id}): ${v.help || ""}`,
+					`a11y:${vp}:${v.id}`,
+				);
+			}
+		}
+		if (blockingSet.has("undersizedTouch")) {
+			for (const t of audit.undersizedTouchTargets || []) {
+				push(
+					"UNDERSIZED_TOUCH",
+					vp,
+					`touch target "${t.label}" is ${t.width}x${t.height}px (< ${minTouchPx}px)`,
+					evidence,
+					`undersized touch target [${vp}] ${briefSuffix}: "${t.label}" (${t.width}x${t.height}px < ${minTouchPx}px)`,
+					`touch:${vp}:${t.label}`,
+				);
+			}
+		}
+		if (blockingSet.has("overlap")) {
+			for (const p of audit.overlappingControls || []) {
+				const ratio = p?.overlapRatio === undefined ? 1 : Number(p.overlapRatio);
+				if (!Number.isFinite(ratio) || ratio < maxOverlapRatio) continue;
+				const pairKey = [String(p.a || ""), String(p.b || "")].sort().join("|");
+				push(
+					"CONTROL_OVERLAP",
+					vp,
+					`controls "${p.a}" and "${p.b}" overlap (ratio=${ratio})`,
+					evidence,
+					`overlapping controls [${vp}] ${briefSuffix}: "${p.a}" <-> "${p.b}" (ratio=${ratio})`,
+					`overlap:${vp}:${pairKey}`,
 				);
 			}
 		}
@@ -67,28 +119,8 @@ function collectProbeHardItems(probe) {
 
 	for (const [vp, data] of Object.entries(probe.viewports || {})) {
 		pushAuditChecks(vp, data?.initialAudit, "on initial load", "on initial load", "initial load");
-		if (data?.reload?.audit?.horizontalOverflow) {
-			push("OVERFLOW", vp, "horizontal overflow after reload", "", `horizontal overflow [${vp}] after reload`);
-		}
-		for (const o of data?.reload?.audit?.occludedControls || []) {
-			push(
-				"VISUAL_OCCLUSION",
-				vp,
-				`control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`,
-				"after reload",
-				`visual occlusion [${vp}] after reload: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`,
-			);
-		}
+		pushAuditChecks(vp, data?.reload?.audit, "after reload", "after reload", "after reload");
 		for (const s of data?.steps || []) {
-			if (s?.audit?.horizontalOverflow) {
-				push(
-					"OVERFLOW",
-					vp,
-					`horizontal overflow after clicking "${s.label}"`,
-					"",
-					`horizontal overflow [${vp}] after clicking "${s.label}"`,
-				);
-			}
 			if (s?.clickBlocked) {
 				push(
 					"BLOCKED_CLICK",
@@ -98,17 +130,29 @@ function collectProbeHardItems(probe) {
 					`blocked click [${vp}] on "${s.label}": ${s.clickBlocked}`,
 				);
 			}
-			for (const o of s?.audit?.occludedControls || []) {
-				push(
-					"VISUAL_OCCLUSION",
-					vp,
-					`control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`,
-					`after clicking "${s.label}"`,
-					`visual occlusion [${vp}] after clicking "${s.label}": "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`,
-				);
-			}
+			pushAuditChecks(
+				vp,
+				s?.audit,
+				`after clicking "${s.label}"`,
+				`after clicking "${s.label}"`,
+				`after clicking "${s.label}"`,
+			);
 		}
 		for (const flow of data?.flows || []) {
+			if (
+				blockingSet.has("dialogEscapeBlocked") &&
+				flow?.dialogEscapeCheck?.hadOpenDialog &&
+				flow.dialogEscapeCheck.dismissed === false
+			) {
+				push(
+					"DIALOG_ESCAPE_BLOCKED",
+					vp,
+					`open dialog in flow "${flow.name}" did not dismiss on Escape`,
+					`flow ${flow.name}`,
+					`dialog Escape blocked [${vp}] in flow "${flow.name}"`,
+					`dialogEsc:${vp}:${flow.name}`,
+				);
+			}
 			for (const s of flow?.steps || []) {
 				if (s?.clickBlocked) {
 					push(

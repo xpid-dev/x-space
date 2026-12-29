@@ -230,6 +230,8 @@ advisories), optional policy-declared `flows`, and reload checks. Emits
 
 Fields: `buildCommand`, `serveCommand` (supports `{port}`), `readyPath` (`"/"`),
 `viewports`, `minTouchTargetPx` (`44`), `maxActionsPerViewport` (`6`),
+`blockingChecks` (optional subset of `["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked"]` promoting those categories from advisory signals to hard probe failures and remediation blockers),
+`maxOverlapRatio` (default `0.25`, minimum `overlapRatio` required for `"overlap"` blocking checks),
 `accessibility` (`{ enabled?, impactLevels?, mode?: "signal" | "blocking", checkDialogEscape? }` — injects `axe-core` and checks post-flow dialog `Escape` dismissal; defaults to advisory `"signal"` mode),
 `flows` (`{ name, steps: { clickSelector?, clickText?, excludeText?, waitForSelector?, audit? }[] }[]`),
 `entryButtonPattern`, `entryButtonExcludePattern`, `outDir` (`.harness/qa-probe`),

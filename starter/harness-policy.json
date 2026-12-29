@@ -206,12 +206,14 @@
 		],
 		"minTouchTargetPx": 44,
 		"maxActionsPerViewport": 6,
+		"maxOverlapRatio": 0.25,
+		"blockingChecks": ["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked"],
 		"entryButtonPattern": "\\b(start|launch|begin)\\b",
 		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide|quick\\s+start)\\b",
 		"accessibility": {
 			"enabled": true,
 			"impactLevels": ["critical", "serious"],
-			"mode": "signal",
+			"mode": "blocking",
 			"checkDialogEscape": true
 		},
 		"flows": [
