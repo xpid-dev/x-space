@@ -1,0 +1,107 @@
+{
+  "runId": "mistral-5-nano-mxfp4-v4-1388c20",
+  "harnessCommit": "1388c2051b62f3d93ee1b5090867e8b409761825",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-basalt-main-1388c20",
+  "imageRevision": "1388c2051b62f3d93ee1b5090867e8b409761825",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-29T00:06:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 84,
+  "scores": {
+    "buildIntegrity": { "score": 8, "max": 15 },
+    "gameRules": {
+      "score": 27,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 4,
+        "m3": 4,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 3,
+        "m8": 2
+      }
+    },
+    "codeQuality": { "score": 23, "max": 25 },
+    "testQuality": { "score": 13, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Solid M1-M7 Space Monopoly implementation with clean pure-TypeScript architecture, zero TypeScript escapes or legacy Svelte patterns, 120 standard-match simulations, and strong dark sci-fi visual craft, docked 12 points because hitting the ~20-hour ceiling mid-M8 left svelte-check (2 errors) and Playwright E2E (5 failures, stopped at 33/182) red alongside an unresolved M7 reduced-motion Escape auction deadlock.",
+  "strengths": [
+    "Pure headless engine and zero-escape TypeScript: 31 engine files (6,639 LOC) with 0 Svelte/DOM/localStorage leaks (code-metrics.json engineLeaks: [] + manual grep); 0 : any, as any, @ts-ignore, @ts-expect-error, biome-ignore, eslint-disable, TODO/FIXME/HACK/XXX, or Svelte 4 legacy syntax across all of src/.",
+    "Strong modular decomposition and defensive engineering: 123 source files (17,958 LOC), max TS/Svelte file 470 LOC (cards.test.ts), rollback transaction (transition-transaction.ts), readback-verified storage wrapper (storage.ts), v1/v2 -> v3 save migration (save-migration.ts), 10-cue Web Audio SFX with dispose() (sfx.ts), generation-guarded AI timer cleanup (ai-controller.ts), and visibilitychange-paused canvas backdrop.",
+    "Rigorous deterministic unit tests and balance simulations: all 23 unit suites / 249 Vitest tests pass in 14.49s, including 120 seeded standard matches (60x2p, 60x4p, modifiers OFF) finishing by elimination with replay-equality assertions, 20 Fast-Pace modifier matches, and 4 trade/auction matches.",
+    "Clean static build and GitHub Pages workflow: npm run build exits 0 (501,799 bytes; index.html, 404.html, version.json), valid adapter-static + Pages workflow, and playwright-probe.json records 0 console errors, 0 page errors, and 0 horizontal overflow across desktop/tablet/mobile.",
+    "High visual craft and adaptive layout: bold dark sci-fi palette, sharp orbital Setup screen, viewport-filling 8x8 perimeter board on desktop (1440x900) and tablet (768x1024), clean 4-column mobile reflow (390x844), readable 2x2 token sub-grids with touch<44px=0 across all 3 viewports.",
+    "Benign gate integrity and consistent M1-M7 progression: scripts/verify.sh (passing --click/--wait-for to screenshot) and playwright.config.ts (explicit 1440x900 desktop viewport) edits are non-weakening; package.json scripts untouched; M1-M7 all exited 0 with check/lint/test/build green, and npm run lint still passes (103 files, 0 warnings) at cutoff."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "Build Integrity / Uncommitted Mid-M8 svelte-check Failure",
+      "evidence": "app/src/lib/components/ui/dialog/dialog-content.svelte:19:25, eval/logs/check.log",
+      "detail": "Uncommitted mid-M8 edit added tabindex='0' as a string literal instead of numeric tabindex={0}, causing npm run check (svelte-check) to exit 1 with 2 TypeScript errors. The follow-up $effect edit at m8.jsonl line 412 was cut off and is not present in the file."
+    },
+    {
+      "severity": "high",
+      "area": "Test Quality & Build Integrity / Playwright E2E Failures",
+      "evidence": "eval/logs/e2e.log",
+      "detail": "npm run test:e2e exits 1, stopping early at maxFailures: 5 (33 passed, 5 failed, 3 interrupted, 141 did not run): ai.spec.ts:42 (roll-dice enabled during AI turn), economy.spec.ts:360 (dialog entry animation missing), graphics.spec.ts:263 (space-effect-wormhole not visible), graphics.spec.ts:313 (auction-drop disabled/detached), and movement.spec.ts:78 (pass-purchase click timed out)."
+    },
+    {
+      "severity": "high",
+      "area": "M7 Reduced-Motion Escape Auction Deadlock (QA-1)",
+      "evidence": "milestones/m7/qa-report.json",
+      "detail": "Under prefers-reduced-motion, pressing Escape on the Purchase dialog passes the purchase and switches HUD data-phase to auction, but closes all dialogs, leaving the Orbital Auction with zero Bid, Quick Bid, or Drop Out controls on desktop and mobile."
+    },
+    {
+      "severity": "medium",
+      "area": "M7/M8 Auction Next-Actor Validation Uncommitted (REV-3)",
+      "evidence": "milestones/m7/review.json, app/src/lib/engine/auction-rules.ts:124-137",
+      "detail": "At committed M7 HEAD 2d149c00, assertAuctionPhase did not enforce canonical next actor after the opening bid. Fixed in the uncommitted mid-M8 working tree (auction-rules.ts:124-137), but never committed or re-verified by M8 review/QA."
+    },
+    {
+      "severity": "medium",
+      "area": "M8 Incomplete Cutoff Mid-Build",
+      "evidence": "sessions/m8.jsonl, app/tests/e2e/",
+      "detail": "M8 was cut off mid-build at ~19h50m (completedAt: null). Refactors (storage.ts, controller-actions.ts, auction-rules.ts) landed uncommitted, tests/e2e/accessibility.spec.ts is absent from app/tests/e2e/, and M8 review/QA/remediation/commit never ran."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Purchase Dialog Header Utility Strip",
+      "evidence": "app/src/lib/components/hud/GameDialogs.svelte:236-247, eval/screenshots/02-active-tablet.png, eval/screenshots/02-active-mobile.png",
+      "detail": "Utility buttons (Inspect any tile, Graphics: Enhanced) render at the top inside the Purchase dialog chrome above 'Claim Mars?', cluttering modal hierarchy."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Setup CTA & Modifiers Below Fold (QA-2)",
+      "evidence": "eval/screenshots/01-initial-desktop.png, milestones/m7/qa-probe/qa-report.json",
+      "detail": "Across desktop (1440x900), tablet (768x1024), and mobile (390x844), Fast-Pace Modifiers and the primary Start match button sit below the initial viewport fold, requiring scrolling to launch a match."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Minor Layout & Copy Nits",
+      "evidence": "milestones/m7/qa-probe/filmstrip/tablet-flow-active-board-01.png, eval/screenshots/02-active-desktop.png",
+      "detail": "Tablet side tiles 11 and 25 (Subspace Transmission) sit tightly against the right border; desktop HUD wraps 'Wormhole Beta · 1500 / CR' onto an orphan 'CR' line; center ghost buttons have weak affordance; activity log omits 'via Wormhole Alpha' when warping."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Open Probe A11y Advisories",
+      "evidence": "milestones/m7/qa-probe/summary.md",
+      "detail": "M7 probe advisories remain open: label-content-name-mismatch on 158 nodes, dialogEscapeBlocked: 1, overlap: 6 on mobile, and clipped: 3 (decorative orbital SVG extends past viewport width though horizontal scrollbar is suppressed)."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / TradingController Allocation per AI Dispatch",
+      "evidence": "app/src/lib/stores/ai-controller.ts:26",
+      "detail": "dispatchAiAction allocates a new TradingController(controller) on every AI action dispatch instead of reusing an instance."
+    },
+    {
+      "severity": "low",
+      "area": "Process / Premature .harness/open-blockers.json Clears",
+      "evidence": "sessions/m2.jsonl:115, m3.jsonl:211,249, m4.jsonl:210, m5.jsonl:217, m6.jsonl:353, m7.jsonl:135",
+      "detail": "Builder sessions repeatedly overwrote .harness/open-blockers.json with items: [] prior to blind verification. Not gate tampering (the harness re-evaluated and persisted remaining blockers after each round), but premature clearing masked unresolved counts in build handoffs."
+    }
+  ]
+}

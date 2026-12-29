@@ -1,0 +1,77 @@
+{
+  "runId": "muse-glimmer-1.5-nvfp4-v4-54e0d58",
+  "harnessCommit": "54e0d58da723433a5d11d112472ec0605f6bbed8",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-54e0d58",
+  "imageRevision": "54e0d58da723433a5d11d112472ec0605f6bbed8",
+  "imageDigest": "unknown",
+  "gradedAt": "2026-12-29T00:06:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 95,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 28,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 4,
+        "m3": 3,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 3,
+        "m8": 4
+      }
+    },
+    "codeQuality": { "score": 24, "max": 25 },
+    "testQuality": { "score": 15, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Exceptional 30B NVFP4 v4 run that clears every verification gate with zero errors, zero warnings, zero engine leaks, zero TS escapes, zero compactions, and 15/15 caught blockers resolved into permanent regression guards — delivering upright horizontal labels on mobile, a non-overlapping turn banner, an exhaustive shared AI dispatcher, and 162 passing E2E tests across desktop, tablet, and mobile; held back only by unaffordable Hostile Takeover waiving rent, uncaught over-balance custom auction bids, hidden mobile tile prices, and minor copy/CSS polish nits.",
+  "strengths": [
+    "All 6 verification gates pass with zero warnings (eval/logs/*, eval/summary.json): svelte-check --fail-on-warnings (0/0), biome check (80 files) + eslint --max-warnings=0 (0/0), 358/358 Vitest unit tests (18 files, 0 skipped), static SPA build (516,765 bytes + valid deploy.yml), 162/162 Playwright E2E tests across 3 viewports (54 chromium + 54 tablet-chromium + 54 mobile-chromium, 0 skipped/flaky), and playwright-probe.json with 0 console/page errors and 0 horizontal overflow.",
+    "Legitimate gate integrity: playwright.config.ts was the only modified gate file (no package.json script or ratchet changes) — m3:116 and m4:49 capped workers to prevent parallel screenshot contention, and m8:48 added tablet-chromium, expanding E2E coverage by +50% (108 to 162 tests).",
+    "True zero-leak headless architecture and modularity: 25 pure engine files (4,743 LOC) with 0 true browser/Svelte/localStorage leaks, 0 TS escapes, 0 Svelte 4 legacy patterns, 0 rot markers, 0 console.log, and max production file LOC of 391 (BoardGrid.svelte) across 78 prod files.",
+    "Exhaustive shared AI dispatch and hardened v3 persistence: simulation and browser UI share applyAiAction (ai-dispatch.ts) handling all 16 action types (including pass-takeover), eliminating takeover-decline UI soft-locks; saves validate field-by-field with deck conservation, validateSafely crash containment, and lossless v1 -> v2 -> v3 migration.",
+    "Thorough deterministic simulation matrix: 60 seeded standard matches (modifiers OFF, no round cap) finishing by elimination (avg 14.7 rounds 2p / 26.0 rounds 4p), plus 50 AI/mixed matches (40 unique configs) and a 135-match stress matrix.",
+    "Effective multi-role self-hardening with zero compactions across 1,738 turns: review/QA/probe roles caught 15 real blocking defects and resolved 100% of them into 15 permanent checks in app/defects.json. Upright horizontal tile labels at 390px phone width, reserved non-overlapping TurnBanner, >=44px switches/liquidation targets, and coarsePointer Classic HUD default on phones."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M3 Hostile Takeover Rent Bypass (Incl. Unaffordable Offers)",
+      "evidence": "app/src/lib/engine/landing.ts:46-63, app/src/lib/engine/game.ts:278-286",
+      "detail": "When Hostile Takeover is ON, resolveLanding creates a takeover pendingAction for any un-upgraded un-mortgaged opponent planet without checking affordability, and passTakeover waives rent completely (even though Setup/Help/TakeoverDialog document it). A broke player unable to afford 2x price still dodges rent."
+    },
+    {
+      "severity": "medium",
+      "area": "M7 Uncaught Over-Balance Custom Auction Bid",
+      "evidence": "app/src/lib/components/dialogs/AuctionDialog.svelte:37-40,88, app/src/routes/+page.svelte:218-221",
+      "detail": "submitCustom checks amount >= nextMin but does not cap against bidder.credits, and handleAuctionBid calls auctionBid(game, amount) without try/catch. Entering a custom bid above available credits throws an uncaught engine error."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Mobile Tile Prices, Tight Labels & Glow",
+      "evidence": "app/src/lib/components/board/BoardGrid.svelte:224,323, milestones/m8/qa-probe/filmstrip/mobile-flow-active-board-01.png",
+      "detail": "Tile prices are hidden below 420px (hidden min-[420px]:block), requiring taps to inspect prices on 390px phones; upright mobile labels for Andromeda/Black Hole/Wormhole Alpha/Beta sit edge-to-edge; Wormhole Alpha & Beta reuse the generic Rocket icon; .ship-token-enhanced uses currentColor instead of player.color; switch thumb sits close to the rounded track edge."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Eval Probe Un-Dimmed Board Capture",
+      "evidence": "eval/playwright-probe.json, eval/screenshots/02-active-desktop.png, eval/screenshots/02-active-tablet.png, eval/screenshots/02-active-mobile.png",
+      "detail": "playwright-probe.json recorded dismissedModal: false, so all three 02-active-*.png shots show the Buy dialog over a dimmed board with no 03-board-*.png. Un-dimmed board layout was verified from milestones/m8/qa-probe/filmstrip/*-flow-active-board-01.png."
+    },
+    {
+      "severity": "low",
+      "area": "Docs & UI Copy / System Bonus & Raw Escalation Float",
+      "evidence": "app/src/lib/components/HelpScreen.svelte:28, app/src/lib/engine/economy.ts:97, app/src/lib/components/board/PropertyInspector.svelte:98, app/src/lib/components/hud/CenterHud.svelte:41",
+      "detail": "HelpScreen says System Bonus 'doubles base rent' while calculateRent doubles all tiers including Outposts/Starbases; PropertyInspector renders raw x{multiplier} without rounding; CenterHud status shows active?.name (lander) instead of the AI bidder's name when an AI bids in a human's auction."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / Minor Engine, Test & Artifact Nits",
+      "evidence": "app/src/lib/engine/card-effects.ts:87,118, app/src/lib/engine/liquidation.ts:81, app/src/lib/engine/escapes.ts:40, app/src/lib/components/dialogs/TradeDialog.svelte:64,74,198, app/src/lib/engine/simulation.test.ts:50-51, app/.impeccable/review-board/",
+      "detail": "drawCardForPlayer emits two log entries per non-keep card draw; declareBankruptcy leaves heldCards un-cleared; useEscapeThrusters hardcodes subspace discard pile; TradeDialog recomputes tradableIndices inside blockedIndices.filter; simulation.test.ts duplicates the 2p conservative-vs-aggressive seat config; app/.impeccable/review-board/*.png is present as a stray review artifact."
+    }
+  ]
+}
