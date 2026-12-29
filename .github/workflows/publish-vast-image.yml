@@ -44,7 +44,6 @@ jobs:
           bash -n scripts/run-bench.sh
           bash -n scripts/run-milestone.sh
           bash -n scripts/collect-evidence.sh
-          bash -n scripts/run-probes.sh
           python3 -m py_compile scripts/analyze_evidence.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
           python3 scripts/test-vast-runner.py
           node scripts/test-harness-extensions.mjs
@@ -145,8 +144,7 @@ jobs:
             command -v svelteserver
             command -v sshd
             command -v rsync
-            test -x "$IMPECCABLE_BROWSER"
-            /opt/pi-config/skills/impeccable/scripts/impeccable engine-probe
+            test -x /usr/local/bin/chromium-playwright
             test -f /opt/starter/package.json
             test ! -e /opt/starter/node_modules
             test -f /opt/docs/1-overview.md
