@@ -1,0 +1,278 @@
+/* ── M7: Orbital Auction & Direct Asset Trading dialogs ─────────────────── */
+
+.auction-body {
+	gap: 12px;
+}
+
+/* Bidder roster: live seats vs. dropped-out crews. */
+.auction-bidders {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.auction-bidder {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 6px 10px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.3 0.04 260 / 0.6);
+	background: oklch(0.12 0.025 260 / 0.55);
+	font-size: 0.8rem;
+}
+
+.auction-bidder--cursor {
+	border-color: oklch(0.72 0.16 220 / 0.8);
+	box-shadow: 0 0 0 1px oklch(0.72 0.16 220 / 0.35);
+}
+
+.auction-bidder--out {
+	opacity: 0.45;
+}
+
+.auction-bidder-name {
+	font-weight: 600;
+}
+
+.auction-bidder-credits {
+	color: var(--muted-foreground);
+	font-size: 0.74rem;
+	letter-spacing: 0.04em;
+}
+
+/* Rolling bid feed (latest entries). */
+.auction-feed {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	font-size: 0.74rem;
+	color: var(--muted-foreground);
+}
+
+.auction-waiting {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+}
+
+.auction-gavel {
+	width: 16px;
+	height: 16px;
+}
+
+/* Bid controls: amount input + quick bump, then Bid / Drop Out. */
+.auction-controls {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.auction-amount-label,
+.trade-field-label {
+	font-size: 0.72rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+
+.auction-amount-row {
+	display: flex;
+	gap: 8px;
+}
+
+.auction-amount,
+.trade-amount {
+	flex: 1;
+	min-height: 44px;
+	padding: 0 12px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.3 0.04 260 / 0.7);
+	background: oklch(0.12 0.025 260 / 0.7);
+	color: var(--foreground);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.95rem;
+}
+
+.auction-amount:focus-visible,
+.trade-amount:focus-visible {
+	outline: 2px solid oklch(0.72 0.16 220 / 0.8);
+	outline-offset: 1px;
+}
+
+.auction-bump {
+	min-height: 44px;
+	min-width: 56px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ── Trade composer / review ─────────────────────────────────────────────── */
+
+.trade-compose {
+	gap: 12px;
+}
+
+.trade-recipient-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.trade-recipient {
+	min-height: 44px;
+}
+
+.trade-columns {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+@media (max-width: 480px) {
+	.trade-columns {
+		grid-template-columns: 1fr;
+	}
+}
+
+.trade-side {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 10px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.3 0.04 260 / 0.6);
+	background: oklch(0.12 0.025 260 / 0.55);
+	min-width: 0;
+}
+
+.trade-side-title {
+	font-family: var(--font-display);
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	padding: 0 4px;
+}
+
+.trade-estates {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 148px;
+	overflow-y: auto;
+}
+
+.trade-estate label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	font-size: 0.8rem;
+	cursor: pointer;
+}
+
+.trade-estate--locked label {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.trade-estate-name {
+	font-weight: 600;
+}
+
+.trade-estate-note {
+	margin-left: auto;
+	color: var(--muted-foreground);
+	font-size: 0.7rem;
+	letter-spacing: 0.03em;
+	text-align: right;
+}
+
+.trade-estate-empty {
+	font-size: 0.74rem;
+	color: var(--muted-foreground);
+}
+
+.trade-stepper {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.trade-step {
+	min-height: 44px;
+	min-width: 44px;
+}
+
+.trade-step-value {
+	min-width: 52px;
+	text-align: center;
+	font-size: 0.82rem;
+}
+
+.trade-error {
+	color: oklch(0.7 0.18 25);
+}
+
+.trade-review {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+@media (max-width: 480px) {
+	.trade-review {
+		grid-template-columns: 1fr;
+	}
+}
+
+.trade-review-col {
+	padding: 10px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.3 0.04 260 / 0.6);
+	background: oklch(0.12 0.025 260 / 0.55);
+}
+
+.trade-review-title {
+	font-family: var(--font-display);
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	margin: 0 0 6px;
+}
+
+.trade-review-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	font-size: 0.8rem;
+}
+
+.trade-withdraw {
+	align-self: center;
+	min-height: 44px;
+}
+
+.trade-eval-text {
+	margin: 0;
+	font-size: 0.88rem;
+	line-height: 1.5;
+	text-align: center;
+}

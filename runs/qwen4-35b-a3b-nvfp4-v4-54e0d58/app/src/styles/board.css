@@ -1,0 +1,336 @@
+/* ── Board ──────────────────────────────────────────────────────────────── */
+.game-root {
+	height: 100%;
+}
+
+.board-root {
+	position: relative;
+	height: 100%;
+	background: var(--board-seam);
+}
+
+.board-grid {
+	display: grid;
+	grid-template-columns: repeat(8, 1fr);
+	grid-template-rows: repeat(8, 1fr);
+	height: 100%;
+	width: 100%;
+}
+
+.tile {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	/* Inline-size containment lets tile names clamp to the tile width
+	   (cqw below) so long single-word names never overflow narrow cells. */
+	container-type: inline-size;
+	background: var(--tile-surface);
+	border-radius: 4px;
+	box-shadow: inset 0 0 0 1px var(--tile-line);
+	overflow: hidden;
+	/* Tiles are buttons (Property Inspector trigger): reset UA chrome. */
+	appearance: none;
+	border: 0;
+	margin: 0;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: center;
+	cursor: pointer;
+	transition: box-shadow 140ms ease;
+}
+
+.tile:hover {
+	box-shadow:
+		inset 0 0 0 1px oklch(0.55 0.07 250 / 0.75),
+		inset 0 0 18px oklch(0.42 0.09 250 / 0.2);
+}
+
+.tile:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: -2px;
+	z-index: 6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tile {
+		transition: none;
+	}
+}
+
+.tile--corner {
+	background: oklch(0.19 0.045 260);
+	box-shadow:
+		inset 0 0 0 1px oklch(0.48 0.09 250 / 0.5),
+		inset 0 0 22px oklch(0.3 0.07 250 / 0.28);
+}
+
+.tile-band {
+	position: absolute;
+	background: var(--band);
+	box-shadow: 0 0 10px oklch(0.7 0.1 250 / 0.35);
+}
+
+.tile--edge-top .tile-band {
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 3px;
+}
+
+.tile--edge-bottom .tile-band {
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 3px;
+}
+
+.tile--edge-left .tile-band {
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 3px;
+}
+
+.tile--edge-right .tile-band {
+	right: 0;
+	top: 0;
+	bottom: 0;
+	width: 3px;
+}
+
+.tile-body {
+	position: absolute;
+	/* Label strip fills the tile top down to the slot band (SLOT_REGION.top =
+	   54% in geometry.ts — keep in sync). */
+	inset: 0 0 46% 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	padding: 3px 2px 0;
+	text-align: center;
+}
+
+.tile--corner .tile-body {
+	gap: 2px;
+}
+
+.tile-icon {
+	color: var(--band);
+	font-size: 13px;
+	flex: none;
+}
+
+.tile--corner .tile-icon {
+	font-size: 13px;
+}
+
+.tile-name {
+	/* 17.5cqw of a ~44px phone tile ≈ 7.7px floor, capped at 9px: long names
+	   shrink to fit instead of crossing the tile border; wider viewports keep
+	   the fixed size. */
+	font-size: min(9px, 17.5cqw);
+	font-weight: 600;
+	line-height: 1.18;
+	letter-spacing: 0.01em;
+	color: oklch(0.92 0.01 240);
+	text-wrap: balance;
+	hyphens: auto;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+
+.tile--long .tile-name {
+	font-size: 7.5px;
+	letter-spacing: -0.02em;
+}
+
+.tile--corner .tile-name {
+	font-size: 8.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.tile-price {
+	font-size: 8px;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.06em;
+	color: oklch(0.75 0.03 250);
+}
+
+.tile-price--go {
+	color: oklch(0.85 0.13 160);
+	font-weight: 700;
+}
+
+/* 2×2 token sub-grid: slot markers the ship overlay aligns to.
+ * Container query units keep the circles round inside wide-or-tall cells. */
+.tile-slots {
+	position: absolute;
+	left: 8%;
+	right: 8%;
+	/* Band starts below the tile center line so ship discs never cover a
+	   tile's center at rest or in flight (geometry.ts SLOT_REGION.top). */
+	top: 54%;
+	bottom: 4%;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	grid-template-rows: repeat(2, 1fr);
+	place-items: center;
+	container-type: size;
+}
+
+.tile-slots i {
+	width: min(34cqw, 34cqh);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	border: 1px solid oklch(0.55 0.04 260 / 0.3);
+	background: oklch(0.2 0.03 260 / 0.35);
+}
+
+@media (min-width: 700px) {
+	.tile-name {
+		font-size: 10.5px;
+	}
+	.tile--long .tile-name {
+		font-size: 9px;
+	}
+	.tile--corner .tile-name {
+		font-size: 11px;
+	}
+	.tile-price {
+		font-size: 8px;
+	}
+	.tile-icon {
+		font-size: 16px;
+	}
+	.tile--corner .tile-icon {
+		font-size: 20px;
+	}
+	.tile-band {
+		--band-thickness: 4px;
+	}
+	.tile--edge-top .tile-band,
+	.tile--edge-bottom .tile-band {
+		height: 4px;
+	}
+	.tile--edge-left .tile-band,
+	.tile--edge-right .tile-band {
+		width: 4px;
+	}
+	.tile {
+		border-radius: 6px;
+	}
+}
+
+@media (min-width: 1200px) {
+	.tile-name {
+		font-size: 12px;
+	}
+	.tile--long .tile-name {
+		font-size: 11px;
+	}
+	.tile--corner .tile-name {
+		font-size: 13px;
+	}
+	.tile-price {
+		font-size: 9.5px;
+	}
+	.tile-icon {
+		font-size: 20px;
+	}
+	.tile--corner .tile-icon {
+		font-size: 24px;
+	}
+}
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+.token-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 10;
+	pointer-events: none;
+}
+
+.token {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	transition:
+		left 560ms cubic-bezier(0.22, 1, 0.36, 1),
+		top 560ms cubic-bezier(0.22, 1, 0.36, 1);
+	z-index: 1;
+}
+
+.token--active {
+	z-index: 2;
+}
+
+.token--warp {
+	transition-duration: 920ms;
+	transition-timing-function: cubic-bezier(0.62, 0, 0.2, 1);
+}
+
+.token-disc {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: oklch(0.12 0.02 260 / 0.92);
+	box-shadow:
+		0 0 0 1.5px var(--ship),
+		0 0 12px oklch(0.7 0.12 250 / 0.35),
+		0 3px 8px oklch(0.05 0.02 260 / 0.6);
+}
+
+.token-ship {
+	color: var(--ship);
+	filter: drop-shadow(0 0 4px oklch(0.7 0.12 250 / 0.0));
+}
+
+.token--active .token-disc::after {
+	content: "";
+	position: absolute;
+	inset: -4px;
+	border-radius: 50%;
+	border: 1px solid var(--ship);
+	opacity: 0;
+	animation: token-ring 2.1s ease-out infinite;
+}
+
+@keyframes token-ring {
+	0% {
+		transform: scale(0.82);
+		opacity: 0.75;
+	}
+	100% {
+		transform: scale(1.3);
+		opacity: 0;
+	}
+}
+
+.token--trapped .token-disc {
+	box-shadow:
+		0 0 0 1.5px var(--ship),
+		0 0 16px oklch(0.62 0.22 25 / 0.55);
+}
+
+.token--trapped .token-disc::before {
+	content: "";
+	position: absolute;
+	inset: -5px;
+	border-radius: 50%;
+	border: 1px dashed oklch(0.7 0.2 30 / 0.75);
+	animation: swirl 4.5s linear infinite;
+}
+
+@keyframes swirl {
+	to {
+		transform: rotate(360deg);
+	}
+}
+

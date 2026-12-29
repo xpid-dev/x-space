@@ -1,0 +1,362 @@
+/* ── Setup screen extensions (Milestone 3: roster, ship picks, modifiers) ───── */
+
+/* ── Setup screen extensions ───────────────────────────────────────────── */
+
+.setup-pilots {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.setup-pilot-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.4 0.05 260 / 0.6);
+	background: oklch(0.17 0.03 260 / 0.7);
+	animation: screen-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.setup-pilot-avatar {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	flex: none;
+	border-radius: 50%;
+	background: oklch(0.12 0.02 260);
+	box-shadow: 0 0 0 1.5px var(--ship);
+	color: var(--ship);
+}
+
+.setup-pilot-ship {
+	width: 17px;
+	height: 17px;
+}
+
+.setup-name-input {
+	flex: 1;
+	min-width: 96px;
+	height: 44px;
+	padding: 0 12px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.38 0.05 260 / 0.7);
+	background: oklch(0.12 0.025 260 / 0.8);
+	color: var(--foreground);
+	font-size: 0.9rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+}
+
+.setup-name-input::placeholder {
+	color: oklch(0.5 0.03 250);
+}
+
+.setup-name-input:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+	border-color: var(--primary);
+}
+
+.setup-pick-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+/* Swatches: 24px visual dot inside a ≥44px touch target. Every option carries
+   a faint ring so unselected ships still read as interactive. */
+.setup-swatch {
+	position: relative;
+	width: 44px;
+	height: 44px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	border: none;
+	background: none;
+	cursor: pointer;
+	border-radius: 50%;
+}
+
+.setup-swatch::before {
+	content: "";
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--swatch);
+	box-shadow:
+		inset 0 0 0 1px oklch(0.1 0.02 260 / 0.5),
+		0 0 0 2px oklch(0.55 0.06 260 / 0.7);
+	transition:
+		transform 140ms ease,
+		box-shadow 140ms ease;
+}
+
+.setup-swatch--on::before {
+	box-shadow:
+		0 0 0 2px oklch(0.13 0.02 260),
+		0 0 0 3.5px var(--swatch),
+		0 0 12px var(--swatch);
+}
+
+.setup-swatch:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -6px;
+}
+
+/* Icon buttons: 22px glyph inside a ≥44px touch target. Unselected options
+   keep a faint chip outline so they never read as disabled decoration. */
+.setup-icon-btn {
+	position: relative;
+	width: 44px;
+	height: 44px;
+	flex: none;
+	display: grid;
+	place-items: center;
+	border: 1px solid oklch(0.42 0.05 260 / 0.65);
+	border-radius: var(--radius-md);
+	background: oklch(0.15 0.03 260 / 0.5);
+	color: oklch(0.72 0.03 250);
+	cursor: pointer;
+	transition:
+		color 140ms ease,
+		background 140ms ease,
+		border-color 140ms ease;
+}
+
+.setup-icon-btn--on {
+	color: var(--ship);
+	background: oklch(0.24 0.04 260 / 0.8);
+	border-color: oklch(0.5 0.08 260 / 0.8);
+}
+
+.setup-icon-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+.setup-icon-glyph {
+	width: 22px;
+	height: 22px;
+}
+
+@media (max-width: 620px) {
+	.setup-pick-group--icons {
+		flex-basis: 100%;
+		justify-content: center;
+	}
+	/* Swatches get their own centered row so the name input keeps breathing
+	   room on phone-width panels. */
+	.setup-pick-group--swatches {
+		flex-basis: 100%;
+		justify-content: center;
+	}
+	/* The modifiers label stacks its hint instead of wrapping raggedly. */
+	.setup-section-label {
+		flex-wrap: wrap;
+		justify-content: center;
+	}
+	.setup-mods-hint {
+		flex-basis: 100%;
+		text-align: center;
+	}
+	.setup-title-bottom {
+		font-size: clamp(2.2rem, 11vw, 3.4rem);
+	}
+	.setup-title-top {
+		font-size: clamp(1.3rem, 6vw, 1.9rem);
+	}
+	.setup-panel {
+		gap: 14px;
+	}
+}
+
+.setup-mods {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+}
+
+.setup-mods-hint {
+	/* 0.75rem ≈ 12px: the phone-legibility floor applied across setup hints. */
+	font-size: 0.75rem;
+	letter-spacing: 0.08em;
+	text-transform: none;
+	color: oklch(0.7 0.03 250);
+}
+
+.setup-mod {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 9px 12px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.4 0.05 260 / 0.6);
+	background: oklch(0.17 0.03 260 / 0.7);
+	text-align: left;
+}
+
+.setup-mod-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.setup-mod-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-family: var(--font-display);
+	font-size: 0.78rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--foreground);
+}
+
+.setup-mod-name svg {
+	width: 14px;
+	height: 14px;
+	color: var(--primary);
+}
+
+.setup-mod-desc {
+	font-size: 0.76rem;
+	line-height: 1.4;
+	color: var(--muted-foreground);
+}
+
+/* Extend the 36×20 switch to a ≥44px effective touch target. */
+.setup-mod .setup-switch {
+	position: relative;
+	flex: none;
+}
+
+.setup-mod .setup-switch::after {
+	content: "";
+	position: absolute;
+	/* -14px on a 36×20 track → 64×48 effective hit area: clears the 44×44
+	   coarse-pointer floor without inflating the visual switch. */
+	inset: -14px;
+}
+
+.setup-actions {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+	justify-content: center;
+	width: 100%;
+}
+
+.setup-help {
+	height: 56px;
+	padding-inline: 22px;
+	font-family: var(--font-display);
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+}
+
+/* Phone widths: keep Start Match + How to Play on ONE row so the in-flow
+   dock stays slim (~100px) and the roster band keeps as much of the viewport
+   as possible (QA-2: seat toggles stay above the fold at rest). */
+@media (max-width: 480px) {
+	.setup-dock {
+		gap: 6px;
+		padding-top: 10px;
+	}
+	.setup-start {
+		padding-inline: 18px;
+		font-size: 0.85rem;
+	}
+	.setup-help {
+		padding-inline: 14px;
+		font-size: 0.78rem;
+	}
+}
+
+
+/* ── Seat controller picks (Milestone 6: Human / AI Pilot + strategy) ─────── */
+
+/* Segmented pill control: Human | AI Pilot, plus the profile picker that
+   appears when a seat flies AI. 44px-tall targets keep the touch floor;
+   the label type sits at the 12px phone-legibility floor (M8 polish — the
+   0.66rem micro-type measured ~10.6px on phones). */
+.setup-seat {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	margin-left: auto;
+}
+
+.setup-seat-toggle {
+	display: inline-flex;
+	border: 1px solid oklch(0.42 0.05 260 / 0.65);
+	border-radius: var(--radius-md);
+	background: oklch(0.15 0.03 260 / 0.5);
+	overflow: hidden;
+}
+
+.setup-seat-btn {
+	height: 44px;
+	padding-inline: 12px;
+	border: none;
+	background: none;
+	color: oklch(0.72 0.03 250);
+	font-family: var(--font-display);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition:
+		color 140ms ease,
+		background 140ms ease;
+}
+
+.setup-seat-btn + .setup-seat-btn {
+	border-left: 1px solid oklch(0.42 0.05 260 / 0.45);
+}
+
+.setup-seat-btn--on {
+	color: var(--ship);
+	background: oklch(0.24 0.04 260 / 0.85);
+}
+
+.setup-seat-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
+/* The profile picker is slightly quieter than the controller toggle so the
+   Human/AI choice stays the primary read of the row: same type size as the
+   seat buttons (phone legibility floor), quieter dashed border instead. */
+.setup-profile-toggle {
+	border-style: dashed;
+	border-color: oklch(0.45 0.06 260 / 0.55);
+}
+
+.setup-profile-btn {
+	padding-inline: 10px;
+}
+
+@media (max-width: 620px) {
+	/* Phone rows: seat controls get their own centered line under the ship
+	   picks instead of squeezing the name input. */
+	.setup-seat {
+		flex-basis: 100%;
+		justify-content: center;
+		margin-left: 0;
+	}
+}

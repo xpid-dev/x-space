@@ -1,0 +1,423 @@
+/* ── Milestone 2: dialogs, ownership markers, activity log ──────────────── */
+
+/* One motion language for every action dialog: overlay fade + panel
+ * slide/scale. bits-ui keeps the panel mounted during the exit transition
+ * (data-state="closed"), then unmounts once the CSS animation finishes. */
+
+.dialog-overlay {
+	background: oklch(0.07 0.02 260 / 0.78);
+	backdrop-filter: blur(3px);
+	animation: overlay-in 220ms ease-out both;
+}
+
+.dialog-overlay[data-state="closed"] {
+	animation: overlay-out 160ms ease-in both;
+}
+
+@keyframes overlay-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes overlay-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+.dialog-panel {
+	width: min(440px, calc(100vw - 32px));
+	max-height: calc(100dvh - 40px);
+	overflow-y: auto;
+	background: oklch(0.155 0.03 260);
+	border-color: oklch(0.42 0.08 250 / 0.55);
+	box-shadow:
+		0 28px 90px oklch(0.03 0.02 260 / 0.85),
+		inset 0 0 64px oklch(0.3 0.08 250 / 0.1);
+	animation: dialog-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dialog-panel[data-state="closed"] {
+	animation: dialog-out 170ms cubic-bezier(0.55, 0, 0.55, 0.2) both;
+}
+
+/* Accent strip along the top edge, tinted per dialog variant. */
+.dialog-panel::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 12%;
+	right: 12%;
+	height: 2px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, transparent, var(--dialog-accent, var(--primary)), transparent);
+}
+
+.dialog-panel--danger {
+	border-color: oklch(0.55 0.19 25 / 0.55);
+	box-shadow:
+		0 28px 90px oklch(0.03 0.02 260 / 0.85),
+		inset 0 0 64px oklch(0.5 0.18 25 / 0.09);
+	--dialog-accent: oklch(0.66 0.21 25);
+}
+
+.dialog-panel--victory {
+	border-color: oklch(0.78 0.14 85 / 0.55);
+	box-shadow:
+		0 28px 90px oklch(0.03 0.02 260 / 0.85),
+		inset 0 0 80px oklch(0.7 0.14 85 / 0.1);
+	--dialog-accent: oklch(0.83 0.15 85);
+}
+
+@keyframes dialog-in {
+	from {
+		opacity: 0;
+		transform: translateY(22px) scale(0.93);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes dialog-out {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(12px) scale(0.95);
+	}
+}
+
+.dialog-title {
+	font-family: var(--font-display);
+	font-size: 1.05rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.dialog-description {
+	font-size: 0.84rem;
+	line-height: 1.45;
+	color: var(--muted-foreground);
+}
+
+.dialog-body {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.dialog-facts {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 12px;
+	border-radius: var(--radius-md);
+	background: oklch(0.12 0.025 260 / 0.7);
+	border: 1px solid oklch(0.3 0.04 260 / 0.5);
+	font-size: 0.85rem;
+}
+
+.dialog-fact {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.dialog-fact-label {
+	color: var(--muted-foreground);
+	font-size: 0.72rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.dialog-fact-value {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.dialog-fact-value--owner {
+	color: var(--owner, var(--foreground));
+}
+
+.dialog-hint {
+	font-size: 0.72rem;
+	color: var(--muted-foreground);
+	text-align: center;
+	letter-spacing: 0.04em;
+}
+
+/* Pointer-aware hint copy: keyboard shortcuts are meaningless on touch. */
+.hint-coarse {
+	display: none;
+}
+
+@media (pointer: coarse) {
+	.hint-fine {
+		display: none;
+	}
+	.hint-coarse {
+		display: inline;
+	}
+}
+
+.dialog-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.dialog-actions-row {
+	display: flex;
+	gap: 8px;
+}
+
+.dialog-btn {
+	min-height: 46px;
+	font-family: var(--font-display);
+	font-size: 0.85rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+}
+
+.dialog-btn--grow {
+	flex: 1;
+}
+
+/* ── Liquidation asset rows ─────────────────────────────────────────────── */
+
+.dialog-assets {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 30dvh;
+	overflow-y: auto;
+}
+
+.dialog-asset {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: var(--radius-md);
+	background: oklch(0.12 0.025 260 / 0.7);
+	border: 1px solid oklch(0.3 0.04 260 / 0.5);
+}
+
+.dialog-asset-name {
+	flex: 1;
+	min-width: 0;
+	font-size: 0.82rem;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.dialog-asset-btn {
+	min-height: 38px;
+	padding-inline: 10px;
+	font-size: 0.72rem;
+	letter-spacing: 0.05em;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Touch floor: sell/mortgage rows clear 44×44 on coarse pointers (same
+   pattern as the HUD icon buttons — fine-pointer layouts stay denser). */
+@media (pointer: coarse) {
+	.dialog-asset-btn {
+		min-height: 44px;
+	}
+}
+
+.dialog-asset-empty {
+	font-size: 0.8rem;
+	color: var(--muted-foreground);
+	text-align: center;
+	padding: 6px 0;
+}
+
+/* ── Victory ────────────────────────────────────────────────────────────── */
+
+.victory-wrap {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+.victory-ship {
+	display: grid;
+	place-items: center;
+	width: 72px;
+	height: 72px;
+	border-radius: 50%;
+	background: oklch(0.12 0.02 260);
+	box-shadow:
+		0 0 0 2px var(--ship),
+		0 0 34px oklch(0.7 0.14 85 / 0.35);
+	color: var(--ship);
+}
+
+.victory-name {
+	text-align: center;
+	font-family: var(--font-display);
+	font-size: 1.35rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--ship);
+}
+
+.victory-stats {
+	text-align: center;
+	font-size: 0.85rem;
+	color: var(--muted-foreground);
+}
+
+/* ── Tile ownership & structures ────────────────────────────────────────── */
+
+.tile--owned {
+	box-shadow: inset 0 0 0 2px var(--owner);
+	background: color-mix(in oklch, var(--tile-surface) 86%, var(--owner) 14%);
+}
+
+.tile--mortgaged {
+	filter: grayscale(0.75) brightness(0.72);
+}
+
+.tile-owner-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	min-height: 11px;
+	max-width: 100%;
+	overflow: hidden;
+}
+
+.tile-owner-chip {
+	display: grid;
+	place-items: center;
+	width: 11px;
+	height: 11px;
+	flex: none;
+	border-radius: 50%;
+	background: var(--owner);
+	color: oklch(0.14 0.02 260);
+	font-size: 7px;
+	font-weight: 800;
+	line-height: 1;
+}
+
+/* The owner initial renders as a pseudo-element: it is a purely visual
+ * affordance (the accessible name carries "owned by <name>"), and keeping it
+ * out of the DOM text stops axe label-content-name-mismatch from seeing a
+ * stray glyph next to the tile name. */
+.tile-owner-chip::before {
+	content: attr(data-initial);
+}
+
+.tile-structures {
+	display: flex;
+	align-items: center;
+	gap: 1px;
+	color: var(--owner);
+}
+
+.tile-structure-icon {
+	font-size: 8px;
+	flex: none;
+}
+
+.tile-structure-icon--starbase {
+	color: oklch(0.9 0.12 85);
+	filter: drop-shadow(0 0 3px oklch(0.85 0.14 85 / 0.7));
+}
+
+@media (min-width: 700px) {
+	.tile-owner-chip {
+		width: 13px;
+		height: 13px;
+		font-size: 8px;
+	}
+	.tile-structure-icon {
+		font-size: 10px;
+	}
+	.tile-owner-row {
+		min-height: 13px;
+	}
+}
+
+@media (min-width: 1200px) {
+	.tile-owner-chip {
+		width: 15px;
+		height: 15px;
+		font-size: 9px;
+	}
+	.tile-structure-icon {
+		font-size: 12px;
+	}
+	.tile-owner-row {
+		min-height: 15px;
+	}
+}
+
+/* ── HUD activity log ───────────────────────────────────────────────────── */
+
+.hud-log {
+	height: 104px;
+	border-radius: var(--radius-md);
+	border: 1px solid oklch(0.3 0.04 260 / 0.5);
+	background: oklch(0.12 0.025 260 / 0.7);
+	padding: 8px 10px;
+}
+
+.hud-log-list {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.hud-log-line {
+	font-size: 0.78rem;
+	line-height: 1.35;
+	color: oklch(0.8 0.02 240);
+	animation: feed-in 240ms ease-out both;
+}
+
+.hud-log-line[data-tone="good"] {
+	color: oklch(0.85 0.13 160);
+}
+
+.hud-log-line[data-tone="bad"] {
+	color: oklch(0.78 0.16 25);
+}
+
+.hud-log-line[data-tone="warn"] {
+	color: oklch(0.85 0.12 85);
+}
+
+.hud-log-empty {
+	font-size: 0.78rem;
+	color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dialog-overlay,
+	.dialog-panel,
+	.hud-log-line {
+		animation: none !important;
+	}
+}
