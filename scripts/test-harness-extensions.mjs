@@ -3076,19 +3076,31 @@ await test("starter eslint.config.js flags non-exhaustive switch, keyless each, 
 // Distilled stack skills
 // ---------------------------------------------------------------------------
 
-await test("distilled typescript-craft and svelte5-shadcn skills are compact, pinned, and wired into run-milestone.sh", async () => {
-	const skills = [
-		join(SCRIPTS_DIR, "../pi-config/skills/typescript-craft/SKILL.md"),
-		join(SCRIPTS_DIR, "../starter/.pi/skills/svelte5-shadcn/SKILL.md"),
-	];
-	for (const skillPath of skills) {
+await test("distilled engineering and svelte5-shadcn skills are compact, pinned, and wired into run-milestone.sh", async () => {
+	const engSkill = join(SCRIPTS_DIR, "../pi-config/skills/engineering/SKILL.md");
+	const svelteSkill = join(SCRIPTS_DIR, "../starter/.pi/skills/svelte5-shadcn/SKILL.md");
+	for (const skillPath of [engSkill, svelteSkill]) {
 		assert.ok(existsSync(skillPath), `missing skill: ${skillPath}`);
 		const text = readFileSync(skillPath, "utf8");
 		const lines = text.trimEnd().split("\n");
-		assert.ok(lines.length <= 65, `${skillPath} should stay compact (<= 65 lines, got ${lines.length})`);
+		assert.ok(lines.length <= 35, `${skillPath} should stay compact (<= 35 lines, got ${lines.length})`);
 		assert.match(text, /^---\nname:\s*\S+\ndescription:\s*.+\n---/s, `${skillPath} missing frontmatter`);
-		assert.match(text, /will\/docs\.wiki@b2810de/, `${skillPath} missing docs.wiki provenance pin`);
 	}
+	assert.match(
+		readFileSync(svelteSkill, "utf8"),
+		/will\/docs\.wiki@b2810de/,
+		`${svelteSkill} missing docs.wiki provenance pin`,
+	);
+	assert.equal(
+		existsSync(join(SCRIPTS_DIR, "../pi-config/skills/typescript-craft/SKILL.md")),
+		false,
+		"typescript-craft skill should be retired in favor of deterministic ESLint/tsconfig rules",
+	);
+	assert.equal(
+		existsSync(join(SCRIPTS_DIR, "../pi-config/skills/impeccable/SKILL.md")),
+		false,
+		"impeccable skill should be retired in favor of deterministic runtime UX/a11y probes",
+	);
 	const runMilestone = readFileSync(join(SCRIPTS_DIR, "run-milestone.sh"), "utf8");
 	assert.match(runMilestone, /(\$\{?WORKSPACE_DIR\}?|\/workspace)\/\.pi\/skills/, "run-milestone.sh should pass /workspace/.pi/skills when present");
 });

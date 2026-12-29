@@ -16,7 +16,7 @@ grade the run, and publish it to the play gallery.
 Every model gets the **exact same** environment: a pinned multi-arch OCI
 container image (`linux/amd64` + `linux/arm64`) built natively on GitHub
 Actions from [Containerfile](../Containerfile). It pins Node.js 24, `pi`
-1.10.0, `@sveltejs/mcp`, Playwright + Chromium, the `impeccable` binary, and
+1.10.0, `@sveltejs/mcp`, LSP servers, Playwright + Chromium, and
 `starter/node_modules`, and stamps `org.opencontainers.image.revision` to the
 exact Git commit SHA.
 
@@ -27,7 +27,7 @@ Inside the image:
   `@sveltejs/adapter-static` + Vitest + Playwright + Biome with **zero game
   code** (`src/lib/engine/` is empty).
 - **Isolated Pi configuration (`pi-config/`):** settings, Svelte MCP config,
-  vendored `engineering` + `impeccable` skills, harness extensions
+  concise `engineering` skill, harness extensions
   (`loop-guard.ts`, `bash-guard.ts`, `lsp.ts`, `verification-loop.ts`,
   `boundary-guard.ts`, `milestone-settle.ts`, `role-guard.ts`, `subagent.ts`),
   role prompts

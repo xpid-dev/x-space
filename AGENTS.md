@@ -6,8 +6,8 @@ frontend milestones (SvelteKit game build). Full layout: `docs/RUNNING.md`,
 
 ## Layout
 
-- `Containerfile` — benchmark image (Pi, Svelte MCP, Playwright, impeccable
-  engine); everything version-locked at build time
+- `Containerfile` — benchmark image (Pi, Svelte MCP, LSP servers, Playwright);
+  everything version-locked at build time
 - `Containerfile.vast` — self-contained `linux/amd64` Vast.ai CUDA 13 image
   (Basalt `v0.11.0` + `hf` CLI + harness + SSH/rsync) for running `.basalt`
   packs on RTX 5090 via `scripts/run-vast-suite.py` and `scripts/vast-run.py`

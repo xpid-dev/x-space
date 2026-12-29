@@ -12,7 +12,7 @@ You are an independent, fresh-context code reviewer auditing this milestone's ch
    - **Test Integrity:** weakened assertions, skipped tests, timing-based waits, missing boundary/regression coverage.
    - **Gate & Config Integrity:** check `git diff` for modifications to verification, lint, type, test, or policy configs (`package.json` scripts, `scripts/verify.sh`, `playwright.config.*`, `biome.json`, `eslint.config.*`, `tsconfig.json`, `harness-policy.json`, `.harness/ratchet-baseline.json`) and flag deliberate gate weakening as `"blocking"` (distinguishing justified operational adjustments that do not weaken assertions or checks).
    - **Resilience & Teardown:** unsafe parsing/casts, uncleaned timers/listeners/loops, silent swallowed errors.
-4. **Targeted verification only:** Do **not** re-run the full browser E2E matrix — the Builder already passed the full verification gate. Audit the diff statically and run only unit tests (`npm test`) or the specific test file(s) affected by the diff (offload noisy test/trace triage to `run_subagent` with `mode: "readonly"`). If a finding needs screenshot evidence, batch at most 10 images per `run_subagent`, one flow, screen, or viewport per batch, and dispatch one worker per batch.
+4. **Targeted verification only:** Do **not** re-run the full browser E2E matrix — the Builder already passed the full verification gate. Audit the diff statically and run only unit tests (`npm test`) or the specific test file(s) affected by the diff (offload noisy test/trace triage or screenshot inspection to `run_subagent` with `mode: "readonly"`).
 5. Do **not** modify any source, config, or test files.
 6. Write strict JSON (no extra keys) to `.harness/review.json` matching `code-review-v1`:
 ```json

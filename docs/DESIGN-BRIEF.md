@@ -28,5 +28,5 @@ Concise product visual floor for **Space Monopoly** across all five milestones. 
 - Motion must feel intentional and snappy, never decorative or blocking: gameplay never waits on animation.
 
 ## 5. Visual Verification Discipline
-- Run `npm run build && npm run screenshot` once at the end of each UI-changing milestone and inspect the resulting `.impeccable/review/desktop.png` (`1440×900`), `.impeccable/review/tablet.png` (`768×1024`), and `.impeccable/review/mobile.png` (`390×844`).
+- Run `npm run build && npm run screenshot` once at the end of each UI-changing milestone and inspect the resulting `.harness/review/desktop.png` (`1440×900`), `.harness/review/tablet.png` (`768×1024`), and `.harness/review/mobile.png` (`390×844`).
 - Fix any clipping, overlap, unstyled controls, or stale copy you spot, then take one confirmation capture. Avoid taking dozens of redundant screenshots in a single session so context stays clean.

@@ -14,7 +14,7 @@
   * `0` typecheck errors or warnings (`npm run check`)
   * `0` TypeScript escapes (`any`, `@ts-ignore`, `biome-ignore`) in production `src/`
   * `0` rot markers (`TODO`, `FIXME`, `HACK`, `XXX`) in `src/`
-* Confirm `check-arch-boundaries.mjs .`, `check-test-determinism.mjs .`, and `check-ratchet.mjs check .` all exit `0`.
+* Confirm `check-ratchet.mjs check .` and `npm run verify` both exit `0`.
 
 ### 2. Accessibility, Mobile & Runtime Hardening
 * Audit every screen and dialog — **Setup, Board, Buy, Upgrade, Card, Auction, Trade, Liquidation, Help, Property Inspector, Victory** — across desktop (`1440×900`), tablet (`768×1024`), and mobile (`390×844`, touch):
@@ -33,7 +33,7 @@
 ---
 
 ## Acceptance Criteria (Definition of Done)
-- [ ] All checks pass with **zero errors and zero warnings**: `check`, `lint`, `test`, `build`, `test:e2e`, `check-test-determinism.mjs`, `check-arch-boundaries.mjs`, and `check-ratchet.mjs`.
+- [ ] All checks pass with **zero errors and zero warnings**: `check`, `lint`, `test`, `build`, `test:e2e`, and `check-ratchet.mjs`.
 - [ ] Zero `any`, `@ts-ignore`, `biome-ignore`, or `TODO`/`FIXME`/`HACK`/`XXX` markers in production `src/`.
 - [ ] 100+ deterministic stress matches complete cleanly with zero deadlocks or invariant violations.
 - [ ] All screens and dialogs render cleanly at `1440×900`, `768×1024`, and `390×844` with zero overflow, clipping, or blocked controls.

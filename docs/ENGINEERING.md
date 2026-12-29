@@ -41,7 +41,7 @@ npm run lint       # biome check
 npm test           # vitest unit suites
 npm run build      # static production build + static/version.json
 npm run test:e2e   # headless Playwright against built preview
-npm run screenshot # desktop + tablet + mobile captures into .impeccable/review/
+npm run screenshot # desktop + tablet + mobile captures into .harness/review/
 ```
 
 Never weaken assertions, skip failing tests, or fabricate passing results.
@@ -51,5 +51,5 @@ Never weaken assertions, skip failing tests, or fabricate passing results.
 - **Resource Cleanup:** Cleanly cancel `requestAnimationFrame` loops, event listeners, and `visibilitychange` handlers on component unmount or mode switch. Respect `prefers-reduced-motion`.
 - **Use Your Tools Proactively:**
   - Run the **Svelte MCP** `svelte-autofixer` on newly created or non-trivial `.svelte` components, and query `get-documentation` for Svelte 5 directives, runes, or SvelteKit APIs before finalizing a milestone instead of relying on memory.
-  - Follow `docs/DESIGN-BRIEF.md` and the **Impeccable** skill for visual hierarchy, dark sci-fi craft, legibility, and responsive layout. Run `npm run screenshot` (after `npm run build`) once at the end of each UI milestone to inspect `.impeccable/review/desktop.png` (`1440×900`), `.impeccable/review/tablet.png` (`768×1024`), and `.impeccable/review/mobile.png` (`390×844`) — verify zero clipping, overlap, unstyled controls, or stale tile copy, and avoid redundant screenshot loops that bloat context. To capture a post-interaction state (an open dialog, a moved token) without writing an ad-hoc script, use `npm run screenshot -- --click <selector> --wait-for <selector>` (see `npm run screenshot -- --help`).
+  - Follow `docs/DESIGN-BRIEF.md` for visual hierarchy, dark sci-fi craft, legibility, and responsive layout. Run `npm run screenshot` (after `npm run build`) once at the end of each UI milestone to inspect `.harness/review/desktop.png` (`1440×900`), `.harness/review/tablet.png` (`768×1024`), and `.harness/review/mobile.png` (`390×844`) — verify zero clipping, overlap, unstyled controls, or stale tile copy, and avoid redundant screenshot loops that bloat context. To capture a post-interaction state (an open dialog, a moved token) without writing an ad-hoc script, use `npm run screenshot -- --click <selector> --wait-for <selector>` (see `npm run screenshot -- --help`).
 - **Clean Git Checkpoints:** Commit cohesive, verified units of work at milestone completion so the next milestone session can cleanly inspect `git log` and current source.

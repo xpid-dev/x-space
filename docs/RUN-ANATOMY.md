@@ -24,12 +24,12 @@ runs/<model-name>-<bench-version>-<short-sha>/
 ├── git-log.txt             # Commit history written by the model across Milestones 1–8
 ├── history.bundle          # Full git bundle of all commits & milestone tags
 ├── app/                    # Final SvelteKit SPA source tree (plain tracked files)
-├── milestones/m1..m8/      # Per-milestone Pi logs, gate exit codes, diffstats, settle flag, handoff.md, rfc/review/qa artifacts, qa-probe/, ratchet.json, roles.json, garden.json, boundary.log, evidence/
+├── milestones/m1..m8/      # Per-milestone Pi logs, gate exit codes, diffstats, settle flag, handoff.md, rfc/review/qa artifacts, qa-probe/, ratchet.json, roles.json, boundary.log
 ├── sessions/m1..m8*.jsonl  # Full Pi transcripts (Builder + optional rfc/rfc-review/review/qa/fix role sessions)
 └── eval/
     ├── summary.json        # Combined deterministic gate, gate-integrity, code-signal, browser & telemetry summary
     ├── code-metrics.json   # LOC, engine purity, Svelte 4 legacy checks, TS escapes, test counts, gateIntegrity diffs
-    ├── telemetry.json      # Per-session & roleTotals (turns, tool calls, tokens), MCP/impeccable usage, compactions, max gaps, gateFileTouches
+    ├── telemetry.json      # Per-session & roleTotals (turns, tool calls, tokens), MCP usage, compactions, max gaps, gateFileTouches
     ├── playwright-probe.json
     ├── logs/               # Raw check/lint/test/build/e2e logs
     ├── screenshots/        # Desktop (1440×900), tablet (768×1024) & mobile (390×844) rendered captures
