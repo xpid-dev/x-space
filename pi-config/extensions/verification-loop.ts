@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext, TurnEndEvent } from "@earendil-works/pi-coding-agent";
 import {
 	getBoolean,
@@ -103,6 +105,18 @@ interface DiffCheckRunner {
 
 function shellQuote(value: string): string {
 	return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function hasFilePlaceholder(command: string): boolean {
+	return command.includes("{file}");
+}
+
+function hasFilesPlaceholder(command: string): boolean {
+	return command.includes("{files}");
+}
+
+function hasAnyFilePlaceholder(command: string): boolean {
+	return hasFilePlaceholder(command) || hasFilesPlaceholder(command);
 }
 
 function createDiffCheckRunner(pi: ExtensionAPI, spec: DiffCheckSpec): DiffCheckRunner {
@@ -222,6 +236,7 @@ export default function (pi: ExtensionAPI) {
 	let cached: LoadedConfig | undefined;
 	let disabledReason: string | undefined;
 	let pendingVerification = false;
+	const pendingFiles = new Set<string>();
 	let verificationRunner: DiffCheckRunner | undefined;
 	let testsRunner: DiffCheckRunner | undefined;
 	let archRunner: DiffCheckRunner | undefined;
@@ -358,6 +373,7 @@ export default function (pi: ExtensionAPI) {
 
 	function resetRunners(): void {
 		pendingVerification = false;
+		pendingFiles.clear();
 		verificationRunner?.reset();
 		testsRunner?.reset();
 		archRunner?.reset();
@@ -370,7 +386,7 @@ export default function (pi: ExtensionAPI) {
 		resetRunners();
 		const loaded = getConfig(ctx.cwd);
 		if (!loaded) return;
-		if (loaded.verification && !loaded.verification.command.includes("{file}")) {
+		if (loaded.verification && !hasAnyFilePlaceholder(loaded.verification.command)) {
 			ensureVerificationRunner(loaded.verification).enqueue(ctx);
 		}
 		if (loaded.tests) {
@@ -383,6 +399,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_shutdown", async () => {
 		pendingVerification = false;
+		pendingFiles.clear();
 		verificationRunner?.cancel();
 		testsRunner?.cancel();
 		archRunner?.cancel();
@@ -395,9 +412,45 @@ export default function (pi: ExtensionAPI) {
 		if (!pendingVerification) return undefined;
 		pendingVerification = false;
 		const loaded = getConfig(ctx.cwd);
-		if (!loaded?.verification) return undefined;
+		if (!loaded?.verification) {
+			pendingFiles.clear();
+			return undefined;
+		}
 		const vConfig = loaded.verification;
-		if (vConfig.trigger !== "turn_end" || vConfig.command.includes("{file}")) return undefined;
+		if (vConfig.trigger !== "turn_end" || hasFilePlaceholder(vConfig.command)) {
+			pendingFiles.clear();
+			return undefined;
+		}
+		if (hasFilesPlaceholder(vConfig.command)) {
+			const files = [...pendingFiles].filter((f) => existsSync(join(ctx.cwd, f)));
+			pendingFiles.clear();
+			if (files.length === 0) return undefined;
+			const cmd = vConfig.command.replace(/\{files\}/g, files.map(shellQuote).join(" "));
+			const run = await runCommand(pi, ctx.cwd, cmd, vConfig.timeoutSeconds, ctx.signal);
+			writeCheckLog(ctx.cwd, vConfig.logPath, run);
+			let text = "";
+			if (run.error) {
+				text = `[harness verification] \`${cmd}\` could not run: ${run.error}`;
+			} else if (run.timedOut) {
+				text = `[harness verification] \`${cmd}\` timed out after ${vConfig.timeoutSeconds}s.`;
+			} else if (run.exitCode !== 0) {
+				text =
+					`[harness verification] \`${cmd}\` failed (exit ${run.exitCode}):\n` +
+					clipTail(run.output, MAX_RELATED_TAIL_LINES, MAX_LINE_CHARS);
+			}
+			if (!text) return undefined;
+			return {
+				entries: [
+					...(event.entries ?? []),
+					{
+						type: "custom_message",
+						customType: "verification-loop",
+						content: text,
+						display: false,
+					},
+				],
+			};
+		}
 		const verdict = await ensureVerificationRunner(vConfig).schedule(ctx);
 		if (verdict.kind === "disabled" || verdict.text === "") return undefined;
 		return {
@@ -431,7 +484,7 @@ export default function (pi: ExtensionAPI) {
 				vConfig.watch.length === 0 ||
 				matchesAnyGlob(relativePath, vConfig.watch);
 			if (watched) {
-				if (vConfig.command.includes("{file}")) {
+				if (hasFilePlaceholder(vConfig.command)) {
 					const cmd = vConfig.command.replace(/\{file\}/g, shellQuote(relativePath));
 					const run = await runCommand(pi, ctx.cwd, cmd, vConfig.timeoutSeconds, ctx.signal);
 					writeCheckLog(ctx.cwd, vConfig.logPath, run);
@@ -446,6 +499,27 @@ export default function (pi: ExtensionAPI) {
 							`[harness verification] \`${cmd}\` failed (exit ${run.exitCode}):\n` +
 								clipTail(run.output, MAX_RELATED_TAIL_LINES, MAX_LINE_CHARS),
 						);
+					}
+				} else if (hasFilesPlaceholder(vConfig.command)) {
+					if (vConfig.trigger === "turn_end") {
+						pendingFiles.add(relativePath);
+						pendingVerification = true;
+					} else {
+						const cmd = vConfig.command.replace(/\{files\}/g, shellQuote(relativePath));
+						const run = await runCommand(pi, ctx.cwd, cmd, vConfig.timeoutSeconds, ctx.signal);
+						writeCheckLog(ctx.cwd, vConfig.logPath, run);
+						if (run.error) {
+							notes.push(`[harness verification] \`${cmd}\` could not run: ${run.error}`);
+						} else if (run.timedOut) {
+							notes.push(
+								`[harness verification] \`${cmd}\` timed out after ${vConfig.timeoutSeconds}s.`,
+							);
+						} else if (run.exitCode !== 0) {
+							notes.push(
+								`[harness verification] \`${cmd}\` failed (exit ${run.exitCode}):\n` +
+									clipTail(run.output, MAX_RELATED_TAIL_LINES, MAX_LINE_CHARS),
+							);
+						}
 					}
 				} else if (vConfig.trigger === "turn_end") {
 					pendingVerification = true;

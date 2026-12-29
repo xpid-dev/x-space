@@ -4563,5 +4563,60 @@ console.log("done:" + tag);
 	}
 });
 
+await test("verification-loop.ts batches deduplicated edited paths into {files} at turn_end and stays silent when clean", async () => {
+	const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n");
+		writeFileSync(join(dir, "src/b.ts"), "export const b = 2;\n");
+		const calls = [];
+		writeFileSync(
+			join(dir, "harness-policy.json"),
+			JSON.stringify({
+				schema_version: 1,
+				verification: {
+					command: "fake-lint {files}",
+					trigger: "turn_end",
+					watch: ["src/**"],
+					quietWhenClean: true,
+				},
+			}),
+		);
+
+		const { pi, handlers } = createMockPi((_bin, args) => {
+			const cmd = args[1] ?? "";
+			calls.push(cmd);
+			if (cmd.includes("bad.ts")) {
+				return { code: 1, stdout: "src/bad.ts:1:1 lint error\n", stderr: "", killed: false, truncated: false };
+			}
+			return { code: 0, stdout: "", stderr: "", killed: false, truncated: false };
+		});
+		verificationLoop(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+		assert.equal(calls.length, 0, "{files} mode must not run a project-wide baseline at session_start");
+
+		// Multiple edits to a.ts + b.ts + non-existent ghost.ts collapse into one clean turn_end call
+		await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
+		await fire(handlers, "tool_result", { toolName: "write", input: { path: "src/b.ts" }, isError: false, content: [] }, ctx);
+		await fire(handlers, "tool_result", editResult("src/ghost.ts"), ctx);
+		assert.equal(calls.length, 0, "turn_end mode must defer check until turn_end");
+
+		const cleanRes = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 0, entries: [] }, ctx);
+		assert.equal(cleanRes, undefined, "clean {files} check must stay silent");
+		assert.equal(calls.length, 1);
+		assert.equal(calls[0], "fake-lint 'src/a.ts' 'src/b.ts'");
+
+		// Failing edited file emits verification-loop custom_message
+		writeFileSync(join(dir, "src/bad.ts"), "export const bad = 1;\n");
+		await fire(handlers, "tool_result", editResult("src/bad.ts"), ctx);
+		const failRes = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 1, entries: [] }, ctx);
+		assert.ok(failRes && failRes.entries.length === 1);
+		assert.equal(failRes.entries[0].customType, "verification-loop");
+		assert.match(failRes.entries[0].content, /src\/bad\.ts:1:1 lint error/);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

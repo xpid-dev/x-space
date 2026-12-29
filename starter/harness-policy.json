@@ -5,7 +5,7 @@
 		"maxTimeoutSeconds": 1200
 	},
 	"verification": {
-		"command": "npm run lint",
+		"command": "npx biome check --no-errors-on-unmatched {files} && npx eslint --no-warn-ignored --max-warnings=0 {files}",
 		"trigger": "turn_end",
 		"timeoutSeconds": 300,
 		"watch": ["src/**"],

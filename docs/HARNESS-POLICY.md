@@ -104,7 +104,7 @@ context clean.
 | `relatedTestInclude` | string[] | `tests.include` | Globs selecting which edited files trigger `relatedTestCommand` (lets projects run fast unit tests without triggering full browser E2E suites). |
 | `logPath` | string | `.harness/verification.log` | Workspace-relative path for the full check output. |
 
-When `verification.command` itself contains `{file}`, it runs per watched edited file with `{file}` shell-quoted and reports output only on non-zero exit (skipping project-wide baseline diffing).
+When `verification.command` contains `{file}`, it runs per watched edited file with `{file}` shell-quoted and reports output only on non-zero exit (skipping project-wide baseline diffing). When it contains `{files}` with `trigger: "turn_end"`, watched edited files in the turn are deduplicated, filtered to existing paths, shell-quoted as a space-separated list, and checked once at `turn_end` (silent on exit 0; emits a `verification-loop` custom message on failure).
 
 ### `tests` — deterministic-test enforcement
 
