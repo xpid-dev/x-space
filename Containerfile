@@ -72,9 +72,7 @@ RUN rm -rf \
       /opt/docs/VAST.md \
     && (rmdir /opt/starter/static 2>/dev/null || true) \
     && chmod -R a+rX /opt/starter /opt/docs /opt/bench-scripts \
-    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/check-test-determinism.mjs /opt/bench-scripts/check-arch-boundaries.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/consolidate-blockers.mjs /opt/bench-scripts/capture_screenshots.mjs /opt/bench-scripts/run-vast-suite.py \
-    && ln -sf /opt/bench-scripts/check-test-determinism.mjs /usr/local/bin/check-test-determinism.mjs \
-    && ln -sf /opt/bench-scripts/check-arch-boundaries.mjs /usr/local/bin/check-arch-boundaries.mjs \
+    && chmod +x /opt/bench-scripts/collect-evidence.sh /opt/bench-scripts/run-bench.sh /opt/bench-scripts/run-milestone.sh /opt/bench-scripts/run-with-watchdog.mjs /opt/bench-scripts/check-ratchet.mjs /opt/bench-scripts/probe-runtime-ux.mjs /opt/bench-scripts/consolidate-blockers.mjs /opt/bench-scripts/capture_screenshots.mjs /opt/bench-scripts/run-vast-suite.py \
     && ln -sf /opt/bench-scripts/check-ratchet.mjs /usr/local/bin/check-ratchet.mjs \
     && ln -sf /opt/bench-scripts/probe-runtime-ux.mjs /usr/local/bin/probe-runtime-ux.mjs \
     && ln -sf /opt/bench-scripts/consolidate-blockers.mjs /usr/local/bin/consolidate-blockers.mjs \

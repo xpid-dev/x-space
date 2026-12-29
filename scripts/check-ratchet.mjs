@@ -7,9 +7,9 @@ import {
 	computeRatchetCeiling,
 	isEntrypointModule,
 	stripAnsi,
+	stripJsLexical,
 	walkWorkspaceFiles,
 } from "../pi-config/extensions/lib/verification.ts";
-import { stripJsCommentsOnly } from "./check-arch-boundaries.mjs";
 
 const DEFAULT_BASELINE_PATH = ".harness/ratchet-baseline.json";
 const DEFAULT_TIMEOUT_SECONDS = 120;
@@ -57,7 +57,7 @@ function measureCodePatternCount(workspace, metric) {
 		let fileCount = 0;
 		if (rawPatterns.length > 0) fileCount += countMatches(text, rawPatterns);
 		if (codePatterns.length > 0) {
-			fileCount += countMatches(stripJsCommentsOnly(text), codePatterns);
+			fileCount += countMatches(stripJsLexical(text, { keepStrings: true }).code, codePatterns);
 		}
 		if (fileCount > 0) {
 			total += fileCount;

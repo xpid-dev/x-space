@@ -3,13 +3,12 @@
  * Behavioral tests for the Node/Bun/TS/JS harness extensions and helper scripts.
  *
  * Covers:
- *   1. Shared verification libs (diff, ANSI strip, noise filter, globs, scheduler, runCommand)
- *   2. check-test-determinism.mjs (lexical comment/string stripping, directives, pruning)
- *   3. verification-loop.ts (quiet when clean, isError skip, coalescing, in-run determinism, relatedTestCommand)
- *   4. boundary-guard.ts (ground-truth FS delta, zero read false positives, compound bypass, masked pipes)
- *   5. milestone-settle.ts (entry injection, Phase 1 fail-fast, hash freshness, defect ratchet, deduplication, single budget)
- *   6. loop-guard.ts (identical block/terminate, 2-cycle oscillation, failed-edit nudge)
- *   7. Multi-extension portability test on a non-Svelte Node/TS fixture repo (Session 1 -> Session 2)
+ *   1. Shared verification libs (ANSI strip, globs, runCommand, lexical comment/string stripping)
+ *   2. verification-loop.ts (quiet when clean, isError skip, {file}/{files}, turn_end, relatedTestCommand)
+ *   3. boundary-guard.ts (ground-truth FS delta, zero read false positives, compound bypass, masked pipes)
+ *   4. milestone-settle.ts (entry injection, Phase 1 fail-fast, hash freshness, defect ratchet, deduplication, single budget)
+ *   5. loop-guard.ts (identical block/terminate, 2-cycle oscillation, failed-edit nudge)
+ *   6. Multi-extension portability test on a non-Svelte Node/TS fixture repo (Session 1 -> Session 2)
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -28,23 +27,13 @@ import { join } from "node:path";
 
 const SCRIPTS_DIR = new URL(".", import.meta.url).pathname;
 const EXTENSIONS_DIR = new URL("../pi-config/extensions/", import.meta.url).pathname;
-const CHECKER_SCRIPT = join(SCRIPTS_DIR, "check-test-determinism.mjs");
-const ARCH_SCRIPT = join(SCRIPTS_DIR, "check-arch-boundaries.mjs");
 const RATCHET_SCRIPT = join(SCRIPTS_DIR, "check-ratchet.mjs");
 const RUNTIME_PROBE_SCRIPT = join(SCRIPTS_DIR, "probe-runtime-ux.mjs");
 const WATCHDOG_SCRIPT = join(SCRIPTS_DIR, "run-with-watchdog.mjs");
 
-const {
-	createCoalescedScheduler,
-	diffOutputLines,
-	filterDiagnosticNoise,
-	globToRegExp,
-	runCommand,
-	stripAnsi,
-	toRelativePosix,
-} = await import(`${EXTENSIONS_DIR}lib/verification.ts`);
-
-const { stripJsCommentsAndStrings } = await import(CHECKER_SCRIPT);
+const { globToRegExp, runCommand, stripAnsi, stripJsLexical, toRelativePosix } = await import(
+	`${EXTENSIONS_DIR}lib/verification.ts`
+);
 
 let passed = 0;
 let failed = 0;
@@ -221,27 +210,8 @@ function gitInitRepo(dir, initialFiles = { "README.md": "init\n" }) {
 // 1. Shared verification library tests
 // ---------------------------------------------------------------------------
 
-await test("diffOutputLines is a multiset diff (repeats and resolutions)", () => {
-	const grew = diffOutputLines(["x"], ["x", "x", "y"]);
-	assert.deepEqual(grew.added, ["x", "y"]);
-	assert.deepEqual(grew.removed, []);
-	const shrank = diffOutputLines(["x", "x", "y"], ["x"]);
-	assert.deepEqual(shrank.added, []);
-	assert.deepEqual(shrank.removed, ["x", "y"]);
-});
-
-await test("stripAnsi and filterDiagnosticNoise strip colors and volatile counters", () => {
+await test("stripAnsi removes ANSI color escape sequences", () => {
 	assert.equal(stripAnsi("\x1b[31mError\x1b[0m: bad type"), "Error: bad type");
-	const filtered = filterDiagnosticNoise([
-		"Loading svelte-check in workspace: /app",
-		"Getting Svelte diagnostics...",
-		"src/a.ts:10:5 Error: Type mismatch",
-		"svelte-check found 1 error and 0 warnings",
-		"Found 3 errors in 2 files.",
-		"Checked 12 files in 45ms",
-		"Duration 1.23s",
-	]);
-	assert.deepEqual(filtered, ["src/a.ts:10:5 Error: Type mismatch"]);
 });
 
 await test("globToRegExp handles **/, **, *, and {a,b} accurately", () => {
@@ -269,43 +239,13 @@ await test("runCommand distinguishes maxBuffer truncation from timeout", async (
 	assert.equal(run.timedOut, false);
 });
 
-await test("createCoalescedScheduler handles debounceMs: 0, deduplicate bursts, and resolves cancelled callers", async () => {
-	const immediate = createCoalescedScheduler(0, "cancelled");
-	const v = await immediate.schedule(async () => "ok");
-	assert.equal(v, "ok");
-
-	const delayed = createCoalescedScheduler(5000, "cancelled");
-	const pendingPromise = delayed.schedule(async () => "late");
-	delayed.cancel();
-	assert.equal(await pendingPromise, "cancelled");
-
-	let runs = 0;
-	const dedup = createCoalescedScheduler(15, "silent", { deduplicate: true });
-	const [r1, r2, r3] = await Promise.all([
-		dedup.schedule(async () => {
-			runs += 1;
-			return "real-verdict";
-		}),
-		dedup.schedule(async () => "ignored"),
-		dedup.schedule(async () => "ignored"),
-	]);
-	assert.equal(runs, 1);
-	assert.equal(r1, "silent");
-	assert.equal(r2, "silent");
-	assert.equal(r3, "real-verdict");
-});
-
 await test("toRelativePosix normalizes tool paths against the workspace", () => {
 	assert.equal(toRelativePosix("src/a.ts", "/repo"), "src/a.ts");
 	assert.equal(toRelativePosix("/repo/src/a.ts", "/repo"), "src/a.ts");
 	assert.equal(toRelativePosix("/etc/hosts", "/repo"), "/etc/hosts");
 });
 
-// ---------------------------------------------------------------------------
-// 2. check-test-determinism.mjs tests
-// ---------------------------------------------------------------------------
-
-await test("stripJsCommentsAndStrings ignores comments/strings but scans template expressions", () => {
+await test("stripJsLexical ignores comments/strings but scans template expressions and honors directives", () => {
 	const src = [
 		"// avoid waitForTimeout(100) in tests",
 		"/* sleep(50) inside block comment */",
@@ -317,7 +257,10 @@ await test("stripJsCommentsAndStrings ignores comments/strings but scans templat
 		"setTimeout(cb, 100);",
 	].join("\n");
 
-	const { codeLines, ignoredLines } = stripJsCommentsAndStrings(src);
+	const { codeLines, ignoredLines } = stripJsLexical(src, {
+		keepStrings: false,
+		ignoreDirective: "determinism-ignore",
+	});
 	assert.equal(codeLines.length, 8);
 	assert.equal(codeLines[0].includes("waitForTimeout"), false);
 	assert.equal(codeLines[1].includes("sleep"), false);
@@ -329,55 +272,8 @@ await test("stripJsCommentsAndStrings ignores comments/strings but scans templat
 	assert.equal(ignoredLines.has(8), false);
 });
 
-await test("check-test-determinism.mjs CLI scans tests, skips node_modules, supports --json and directives", async () => {
-	await withWorkspace((dir) => {
-		writePolicy(dir, {
-			tests: {
-				include: ["tests/**/*.spec.ts"],
-				forbidden: [
-					{ pattern: "waitForTimeout\\s*\\(", message: "timing-based wait" },
-					{ pattern: "\\bsleep\\s*\\(", message: "blind sleep" },
-				],
-				syncPrimitive: "web-first assertions",
-			},
-		});
-		mkdirSync(join(dir, "tests"), { recursive: true });
-		mkdirSync(join(dir, "node_modules/pkg"), { recursive: true });
-		writeFileSync(join(dir, "node_modules/pkg/bad.spec.ts"), "sleep(999);\n");
-		writeFileSync(
-			join(dir, "tests/ui.spec.ts"),
-			[
-				"// comment mentioning waitForTimeout(100)",
-				'test("forbids sleep(50)", async () => {',
-				"  // determinism-ignore",
-				"  await page.waitForTimeout(5);",
-				"  await page.waitForTimeout(50);",
-				"  const x = `${sleep(1)}`;",
-				"});",
-			].join("\n"),
-		);
-
-		const res = spawnSync(process.execPath, [CHECKER_SCRIPT, dir, "--json"], {
-			encoding: "utf8",
-		});
-		assert.equal(res.status, 1);
-		const parsed = JSON.parse(res.stdout);
-		assert.equal(parsed.violations.length, 2);
-		assert.equal(parsed.violations[0].line, 5);
-		assert.match(parsed.violations[0].message, /web-first assertions/);
-		assert.equal(parsed.violations[1].line, 6);
-	});
-});
-
-await test("check-test-determinism.mjs disables cleanly without policy", async () => {
-	await withWorkspace((dir) => {
-		const res = spawnSync(process.execPath, [CHECKER_SCRIPT, dir], { encoding: "utf8" });
-		assert.equal(res.status, 0);
-	});
-});
-
 // ---------------------------------------------------------------------------
-// 3. verification-loop.ts tests
+// 2. verification-loop.ts tests
 // ---------------------------------------------------------------------------
 
 const verificationPolicy = {
@@ -385,9 +281,6 @@ const verificationPolicy = {
 		command: "npm run check",
 		timeoutSeconds: 5,
 		watch: ["src/**"],
-		maxNewErrors: 20,
-		debounceMs: 5,
-		quietWhenClean: true,
 		logPath: ".harness/verification.log",
 	},
 };
@@ -405,44 +298,34 @@ await test("verification-loop stays disabled without policy", async () => {
 	});
 });
 
-await test("verification-loop stays silent when clean and filters ANSI + summary noise", async () => {
+await test("verification-loop stays silent when clean and reports ANSI-stripped failure output", async () => {
 	await withWorkspace(async (dir) => {
 		writePolicy(dir, verificationPolicy);
 		const { pi, handlers } = createMockPi(
 			scriptedExec([
-				{ text: "Loading svelte-check\nsvelte-check found 0 errors", exitCode: 0 },
-				{ text: "Loading svelte-check\nsvelte-check found 0 errors", exitCode: 0 },
-				{
-					text: "\x1b[31msrc/a.ts:1:1 Error: bad type\x1b[0m\nsvelte-check found 1 error",
-					exitCode: 1,
-				},
-				{ text: "svelte-check found 0 errors", exitCode: 0 },
+				{ text: "0 errors", exitCode: 0 },
+				{ text: "\x1b[31msrc/a.ts:1:1 Error: bad type\x1b[0m", exitCode: 1 },
+				{ text: "0 errors", exitCode: 0 },
 			]),
 		);
 		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
 		verificationLoop(pi);
 		const ctx = makeContext(dir);
-
 		await fire(handlers, "session_start", {}, ctx);
-		await new Promise((r) => setTimeout(r, 15));
 
 		// Clean edit -> silent (undefined)
-		const cleanRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
-		assert.equal(cleanRes, undefined);
+		assert.equal(await fire(handlers, "tool_result", editResult("src/a.ts"), ctx), undefined);
 
-		// Error edit -> reports stripped diagnostic line, not summary noise
+		// Error edit -> reports stripped diagnostic line
 		const errRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
 		assert.ok(errRes);
 		const errText = errRes.content.at(-1).text;
-		assert.match(errText, /1 new output line\(s\)/);
+		assert.match(errText, /\[harness verification\].*failed \(exit 1\)/);
 		assert.match(errText, /src\/a\.ts:1:1 Error: bad type/);
-		assert.doesNotMatch(errText, /svelte-check found/);
 		assert.doesNotMatch(errText, /\x1b/);
 
-		// Fix edit -> reports resolution concisely
-		const fixedRes = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
-		assert.ok(fixedRes);
-		assert.match(fixedRes.content.at(-1).text, /1 line\(s\) resolved/);
+		// Fix edit -> silent again
+		assert.equal(await fire(handlers, "tool_result", editResult("src/a.ts"), ctx), undefined);
 	});
 });
 
@@ -453,59 +336,29 @@ await test("verification-loop skips failed (isError) edits and unwatched paths",
 		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
 		verificationLoop(pi);
 		const ctx = makeContext(dir);
-
 		await fire(handlers, "session_start", {}, ctx);
-		await new Promise((r) => setTimeout(r, 15));
-		const callsAfterWarm = execCalls.length;
 
 		const errEdit = await fire(handlers, "tool_result", editResult("src/a.ts", true), ctx);
 		assert.equal(errEdit, undefined);
 		const unwatched = await fire(handlers, "tool_result", editResult("README.md"), ctx);
 		assert.equal(unwatched, undefined);
-		assert.equal(execCalls.length, callsAfterWarm);
+		assert.equal(execCalls.length, 0);
 	});
 });
 
-await test("verification-loop coalesces burst edits (deduplicating parallel output) and runs in-run test-determinism + relatedTestCommand", async () => {
+await test("verification-loop runs relatedTestCommand on matching test edits and reports failures", async () => {
 	await withWorkspace(async (dir) => {
 		writePolicy(dir, {
 			verification: {
 				command: "npm run check",
 				timeoutSeconds: 5,
 				watch: ["src/**"],
-				debounceMs: 30,
 				relatedTestCommand: "npx vitest run {file}",
-			},
-			tests: {
-				include: ["tests/**/*.spec.ts", "src/**/*.test.ts"],
-				command: "check-test-determinism.mjs .",
-				timeoutSeconds: 5,
+				relatedTestInclude: ["tests/**/*.spec.ts", "src/**/*.test.ts"],
 			},
 		});
-		let checkRuns = 0;
-		const { pi, handlers, execCalls } = createMockPi((_cmd, args) => {
+		const { pi, handlers } = createMockPi((_cmd, args) => {
 			const shellCmd = args[1];
-			if (shellCmd === "npm run check") {
-				checkRuns += 1;
-				return {
-					stdout: checkRuns === 1 ? "" : "src/b.ts:2:1 Error: burst failure\n",
-					stderr: "",
-					code: checkRuns === 1 ? 0 : 1,
-					killed: false,
-					truncated: false,
-				};
-			}
-			if (shellCmd.includes("check-test-determinism")) {
-				return {
-					stdout: execCalls.filter((c) => c.args[1].includes("check-test-determinism")).length > 1
-						? "tests/a.spec.ts:4: timing-based wait\n"
-						: "",
-					stderr: "",
-					code: 1,
-					killed: false,
-					truncated: false,
-				};
-			}
 			if (shellCmd.includes("vitest run")) {
 				return {
 					stdout: "FAIL tests/a.spec.ts\nAssertionError: expected 1 to equal 2",
@@ -520,26 +373,11 @@ await test("verification-loop coalesces burst edits (deduplicating parallel outp
 		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
 		verificationLoop(pi);
 		const ctx = makeContext(dir);
-
 		await fire(handlers, "session_start", {}, ctx);
-		await new Promise((r) => setTimeout(r, 20));
-		const baseCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
-
-		const [burst1, burst2] = await Promise.all([
-			fire(handlers, "tool_result", editResult("src/a.ts"), ctx),
-			fire(handlers, "tool_result", editResult("src/b.ts"), ctx),
-		]);
-		const afterCheckCount = execCalls.filter((c) => c.args[1] === "npm run check").length;
-		assert.equal(afterCheckCount - baseCheckCount, 1, "burst edits coalesce into 1 check");
-		assert.equal(burst1, undefined, "earlier edit in coalesced burst is deduplicated");
-		assert.ok(burst2, "last edit in coalesced burst carries the verification summary");
-		assert.match(burst2.content.at(-1).text, /\[harness verification\].*1 new output line\(s\)/);
-		assert.match(burst2.content.at(-1).text, /src\/b\.ts:2:1 Error: burst failure/);
 
 		const testEditRes = await fire(handlers, "tool_result", editResult("tests/a.spec.ts"), ctx);
 		assert.ok(testEditRes);
 		const text = testEditRes.content.at(-1).text;
-		assert.match(text, /\[harness determinism\] 1 new violation/);
 		assert.match(text, /\[harness related-test\]/);
 		assert.match(text, /npx vitest run 'tests\/a\.spec\.ts'/);
 	});
@@ -1075,9 +913,8 @@ await test("portability: all harness extensions compose cleanly on a non-Svelte 
 			"tests/server.test.ts": "import assert from 'node:assert';\n",
 		});
 		writePolicy(dir, {
-			verification: { command: "npm run check", watch: ["src/**"], debounceMs: 0, quietWhenClean: true },
+			verification: { command: "npm run check", watch: ["src/**"] },
 			boundary: { sourceGlobs: ["src/**"], checkCommand: "npm run check", verifyCommand: "npm test" },
-			tests: { include: ["tests/**/*.test.ts"], command: `node ${CHECKER_SCRIPT} .` },
 			completion: { gates: ["npm run check", "npm test"], requireCleanTree: true },
 			handoff: { path: ".harness/handoff.md" },
 		});
@@ -1152,119 +989,6 @@ await test("portability: all harness extensions compose cleanly on a non-Svelte 
 			ctx,
 		);
 		assert.equal(s2Settle, undefined);
-	});
-});
-
-await test("check-arch-boundaries.mjs checks imports, relative paths, globals, SFC scripts, and arch-ignore", async () => {
-	await withWorkspace(async (dir) => {
-		// Disabled cleanly without policy
-		const noPolicy = spawnSync(process.execPath, [ARCH_SCRIPT, dir], { encoding: "utf8" });
-		assert.equal(noPolicy.status, 0);
-
-		mkdirSync(join(dir, "src/core"), { recursive: true });
-		mkdirSync(join(dir, "src/ui"), { recursive: true });
-		writeFileSync(join(dir, "src/ui/button.ts"), "export const btn = 1;\n");
-		writeFileSync(
-			join(dir, "src/core/engine.ts"),
-			[
-				"// import { bad } from 'react';",
-				"import { btn } from '../ui/button';",
-				"import 'svelte/store';",
-				"const safe = { window: 1 };",
-				"const alsoSafe = safe.window;",
-				"const badGlobal = window.location;",
-				"const ignored = document.body; // arch-ignore",
-				"export { btn, alsoSafe, badGlobal, ignored };",
-			].join("\n"),
-		);
-		writeFileSync(
-			join(dir, "src/core/engine.test.ts"),
-			"import { btn } from '../ui/button';\nexport const t = window;\n",
-		);
-		writeFileSync(
-			join(dir, "src/ui/View.svelte"),
-			[
-				"<script lang=\"ts\">",
-				"\timport { writable } from 'svelte/store';",
-				"\texport let count = 0;",
-				"\t// export let commented = 1;",
-				"\tconst ok = writable(count);",
-				"</script>",
-				"<!-- <slot /> -->",
-				"<div class=\"note\">window is mentioned in markup text only</div>",
-				"<slot />",
-			].join("\n"),
-		);
-
-		writePolicy(dir, {
-			architecture: {
-				rules: [
-					{
-						id: "core-purity",
-						from: ["src/core/**"],
-						exclude: ["**/*.test.*"],
-						forbidImports: ["svelte", "svelte/**", "src/ui/**"],
-						forbidGlobals: ["window", "document"],
-					},
-					{
-						id: "svelte-modern",
-						from: ["src/**/*.svelte"],
-						forbidGlobals: ["window"],
-						forbidPatterns: [
-							{ pattern: "\\bexport\\s+let\\b", message: "use $props" },
-							{ pattern: "<slot\\b", message: "use snippets" },
-						],
-					},
-				],
-			},
-		});
-
-		const res = spawnSync(process.execPath, [ARCH_SCRIPT, dir, "--json"], { encoding: "utf8" });
-		assert.equal(res.status, 1, `expected exit 1, got ${res.status}: ${res.stdout} ${res.stderr}`);
-		const parsed = JSON.parse(res.stdout);
-		const summary = parsed.violations.map((v) => `${v.file}:${v.line}:${v.rule}:${v.message}`);
-		assert.equal(
-			parsed.violations.some((v) => v.file === "src/core/engine.test.ts"),
-			false,
-			"excluded test files must not be flagged",
-		);
-		assert.ok(
-			summary.some((s) => s.includes("src/core/engine.ts:2:core-purity") && s.includes("../ui/button")),
-			`expected resolved relative import violation, got:\n${summary.join("\n")}`,
-		);
-		assert.ok(
-			summary.some((s) => s.includes("src/core/engine.ts:3:core-purity") && s.includes("svelte/store")),
-		);
-		assert.ok(
-			summary.some((s) => s.includes("src/core/engine.ts:6:core-purity") && s.includes("window")),
-		);
-		assert.equal(
-			summary.some((s) => s.includes("src/core/engine.ts:4:") || s.includes("src/core/engine.ts:5:")),
-			false,
-			"object keys and property accesses must not trigger forbidGlobals",
-		);
-		assert.equal(
-			summary.some((s) => s.includes("src/core/engine.ts:7:")),
-			false,
-			"arch-ignore must suppress the line",
-		);
-		assert.equal(
-			summary.some((s) => s.includes("src/core/engine.ts:1:")),
-			false,
-			"commented-out import must not be flagged",
-		);
-		assert.ok(summary.some((s) => s.includes("src/ui/View.svelte:3:svelte-modern:use $props")));
-		assert.ok(summary.some((s) => s.includes("src/ui/View.svelte:9:svelte-modern:use snippets")));
-		assert.equal(
-			summary.some((s) => s.includes("src/ui/View.svelte:4:") || s.includes("src/ui/View.svelte:7:")),
-			false,
-			"commented-out SFC patterns must not be flagged",
-		);
-		assert.equal(
-			summary.some((s) => s.includes("src/ui/View.svelte:8:")),
-			false,
-			"markup text outside <script> must not trigger forbidGlobals",
-		);
 	});
 });
 
@@ -1387,45 +1111,6 @@ await test("check-ratchet.mjs enforces initialMax, softFloor, monotonic updates,
 		const base2 = JSON.parse(readFileSync(join(dir, ".harness/ratchet-baseline.json"), "utf8"));
 		assert.equal(base2.metrics["ts-escapes"], 0, "improvement tightens ceiling to 0");
 		assert.equal(base2.metrics["lint-warnings"], 12, "regression must not loosen ceiling");
-	});
-});
-
-await test("verification-loop reports in-run architecture violations on watched edits and stays silent when clean", async () => {
-	await withWorkspace(async (dir) => {
-		writePolicy(dir, {
-			architecture: {
-				command: "check-arch",
-				watch: ["src/**"],
-			},
-		});
-		let archOut = "";
-		let archCode = 0;
-		const { pi, handlers } = createMockPi((cmd, args) => {
-			if (cmd === "bash" && args[1] === "check-arch") {
-				return { stdout: archOut, stderr: "", code: archCode, killed: false, truncated: false };
-			}
-			return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
-		});
-		const { default: verificationLoop } = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
-		verificationLoop(pi);
-		const ctx = makeContext(dir);
-
-		await fire(handlers, "session_start", {}, ctx);
-		const cleanEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
-		assert.equal(cleanEdit, undefined);
-
-		archOut = "src/core/a.ts:1: [core-purity] forbidden import 'svelte'\n";
-		archCode = 1;
-		const badEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
-		assert.ok(badEdit);
-		assert.match(badEdit.content[1].text, /\[harness architecture\] 1 new boundary violation/);
-		assert.match(badEdit.content[1].text, /core-purity/);
-
-		archOut = "";
-		archCode = 0;
-		const fixedEdit = await fire(handlers, "tool_result", editResult("src/core/a.ts"), ctx);
-		assert.ok(fixedEdit);
-		assert.match(fixedEdit.content[1].text, /1 boundary violation\(s\) resolved/);
 	});
 });
 
@@ -1797,26 +1482,23 @@ await test("verification-loop.ts defers check to turn_end, respects relatedTestI
 		const calls = [];
 		const { pi, handlers } = createMockPi((_cmd, args) => {
 			calls.push(args.join(" "));
-			if (calls.length === 1) return { stdout: "", stderr: "", code: 0, killed: false, truncated: false };
 			return { stdout: "src/a.ts:1 lint error\n", stderr: "", code: 1, killed: false, truncated: false };
 		});
 		verificationLoop(pi);
 		const ctx = makeContext(dir);
 		await fire(handlers, "session_start", {}, ctx);
-		// Let baseline queued promise settle
-		await new Promise((r) => setTimeout(r, 30));
-		assert.equal(calls.length, 1);
+		assert.equal(calls.length, 0);
 
 		// Two watched edits produce zero tool_result verification runs
 		const r1 = await fire(handlers, "tool_result", editResult("src/a.ts"), ctx);
 		const r2 = await fire(handlers, "tool_result", editResult("src/b.ts"), ctx);
 		assert.equal(r1, undefined);
 		assert.equal(r2, undefined);
-		assert.equal(calls.length, 1);
+		assert.equal(calls.length, 0);
 
 		// turn_end runs once and returns custom_message entry
 		const turnRes = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 0, entries: [] }, ctx);
-		assert.equal(calls.length, 2);
+		assert.equal(calls.length, 1);
 		assert.ok(turnRes?.entries?.length === 1);
 		assert.equal(turnRes.entries[0].type, "custom_message");
 		assert.equal(turnRes.entries[0].customType, "verification-loop");
@@ -1825,7 +1507,7 @@ await test("verification-loop.ts defers check to turn_end, respects relatedTestI
 		// Subsequent turn_end with no watched edits does not re-run
 		const turnRes2 = await fire(handlers, "turn_end", { type: "turn_end", turnIndex: 1, entries: [] }, ctx);
 		assert.equal(turnRes2, undefined);
-		assert.equal(calls.length, 2);
+		assert.equal(calls.length, 1);
 	});
 
 	// 2. relatedTestInclude filters which test files trigger relatedTestCommand
@@ -4265,15 +3947,14 @@ await test("boundary-guard flags custom maskedPipeCommands without pipefail and 
 	});
 });
 
-await test("stripJsCommentsOnly preserves strings and regex literals with // while stripping comments", async () => {
-	const { stripJsCommentsOnly } = await import(ARCH_SCRIPT);
+await test("stripJsLexical(keepStrings: true) preserves strings and regex literals with // while stripping comments", async () => {
 	const source = [
 		'const url = "https://example.com"; // trailing comment',
 		"const re = /foo\\/\\/bar/; /* block comment */",
 		"import { x } from 'pkg/mod';",
 		"// import { ignored } from 'bad/mod';",
 	].join("\n");
-	const stripped = stripJsCommentsOnly(source);
+	const stripped = stripJsLexical(source, { keepStrings: true }).code;
 	assert.match(stripped, /"https:\/\/example\.com"/);
 	assert.match(stripped, /\/foo\\\/\\\/bar\//);
 	assert.match(stripped, /import \{ x \} from 'pkg\/mod';/);
@@ -4294,8 +3975,6 @@ await test("loadPolicy explicit path and CLI scripts fail closed on unsupported 
 		assert.equal(loaded.path, altPolicy);
 
 		for (const [script, args] of [
-			[CHECKER_SCRIPT, [dir, "--policy", altPolicy]],
-			[ARCH_SCRIPT, [dir, "--policy", altPolicy]],
 			[RATCHET_SCRIPT, ["check", dir, "--policy", altPolicy]],
 			[RUNTIME_PROBE_SCRIPT, [dir, "--policy", altPolicy]],
 		]) {
@@ -5185,31 +4864,34 @@ await test("starter lint, CSS, determinism, architecture, and ratchet rules catc
 	];
 	try {
 		mkdirSync(join(starterDir, "src/lib/engine"), { recursive: true });
-		// 1. Comment-only empty catch block + console.log in src/
+		// 1. Comment-only empty catch block, console.log, enum, and @ts-ignore in src/
 		writeFileSync(
 			probes[0],
-			"export function risky(fn: () => void): void {\n\ttry {\n\t\tfn();\n\t} catch {\n\t\t// silently swallowed\n\t}\n\tconsole.log('debug');\n}\n",
+			"// @ts-ignore\nexport enum Mode { A }\nexport function risky(fn: () => void): void {\n\ttry {\n\t\tfn();\n\t} catch {\n\t\t// silently swallowed\n\t}\n\tconsole.log('debug');\n}\n",
 		);
 		const catchRes = spawnSync(eslintBin, ["--max-warnings=0", probes[0]], {
 			cwd: starterDir,
 			encoding: "utf8",
 		});
-		assert.notEqual(catchRes.status, 0, "empty catch with comment must fail eslint");
+		assert.notEqual(catchRes.status, 0, "empty catch, console, enum, and @ts-ignore must fail eslint");
 		assert.match(catchRes.stdout, /empty catch block/i);
 		assert.match(catchRes.stdout, /no-console/);
+		assert.match(catchRes.stdout, /TypeScript `enum`/);
+		assert.match(catchRes.stdout, /ban-ts-comment/);
 
-		// 2. Math.random() and Date.now() inside pure engine
+		// 2. Math.random(), Date.now(), and browser globals inside pure engine
 		writeFileSync(
 			probes[1],
-			"export function roll(): number {\n\treturn Math.floor(Math.random() * 6) + (Date.now() % 1);\n}\n",
+			"export function roll(): number {\n\tconst w = window.innerWidth;\n\treturn w + Math.floor(Math.random() * 6) + (Date.now() % 1);\n}\n",
 		);
 		const engineRes = spawnSync(eslintBin, ["--max-warnings=0", probes[1]], {
 			cwd: starterDir,
 			encoding: "utf8",
 		});
-		assert.notEqual(engineRes.status, 0, "Math.random/Date.now in engine must fail eslint");
+		assert.notEqual(engineRes.status, 0, "Math.random/Date.now/window in engine must fail eslint");
 		assert.match(engineRes.stdout, /no-restricted-properties/);
 		assert.match(engineRes.stdout, /no-restricted-globals/);
+		assert.match(engineRes.stdout, /zero browser globals/);
 
 		// 3. Duplicate CSS property caught by Biome CSS linter
 		writeFileSync(
@@ -5223,46 +4905,27 @@ await test("starter lint, CSS, determinism, architecture, and ratchet rules catc
 		assert.notEqual(cssRes.status, 0, "duplicate CSS property must fail biome lint");
 		assert.match(`${cssRes.stdout}\n${cssRes.stderr}`, /noDuplicateProperties/);
 
-		// 4. One-shot expect(await locator.getAttribute(...)) and test.skip in tests/e2e/
+		// 4. One-shot expect(await ...), waitForTimeout, performance.now, and test.skip in tests/e2e/
 		writeFileSync(
 			probes[3],
-			"import { expect, test } from '@playwright/test';\ntest.skip('bad', async ({ page }) => {\n\texpect(await page.locator('#a').getAttribute('data-x')).toBe('1');\n});\n",
+			"import { expect, test } from '@playwright/test';\ntest.skip('bad', async ({ page }) => {\n\tconst t = performance.now();\n\tawait page.waitForTimeout(10);\n\texpect(await page.locator('#a').getAttribute('data-x')).toBe(String(t));\n});\n",
 		);
 		const e2eRes = spawnSync(eslintBin, ["--max-warnings=0", probes[3]], {
 			cwd: starterDir,
 			encoding: "utf8",
 		});
-		assert.notEqual(e2eRes.status, 0, "one-shot expect(await ...) and test.skip must fail eslint");
+		assert.notEqual(e2eRes.status, 0, "non-retrying assertions, waitForTimeout, performance.now, and test.skip must fail eslint");
 		assert.match(e2eRes.stdout, /web-first retrying assertions/i);
 		assert.match(e2eRes.stdout, /Do not leave \.skip, \.only, or \.fixme/);
+		assert.match(e2eRes.stdout, /waitForTimeout/);
+		assert.match(e2eRes.stdout, /no-restricted-properties/);
 	} finally {
 		for (const p of probes) rmSync(p, { force: true });
 	}
 
-	// 5. Policy checks: check-test-determinism, check-arch-boundaries, and check-ratchet
+	// 5. Monotonic ratchet check (ts-escapes)
 	await withWorkspace(async (dir) => {
-		mkdirSync(join(dir, "src/lib/engine"), { recursive: true });
-		mkdirSync(join(dir, "tests/e2e"), { recursive: true });
-		writePolicy(dir, starterPolicy);
-
-		writeFileSync(
-			join(dir, "tests/e2e/bad.spec.ts"),
-			"test.only('x', () => { const t = performance.now(); return t; });\n",
-		);
-		const detRes = spawnSync(process.execPath, [CHECKER_SCRIPT, dir], { encoding: "utf8" });
-		assert.notEqual(detRes.status, 0);
-		assert.match(detRes.stdout, /skipped or focused test modifier/);
-		assert.match(detRes.stdout, /wall-clock polling in test code/);
-
-		writeFileSync(
-			join(dir, "src/lib/engine/bad.ts"),
-			"export const r = () => Math.random() + performance.now();\n",
-		);
-		const archRes = spawnSync(process.execPath, [ARCH_SCRIPT, dir], { encoding: "utf8" });
-		assert.notEqual(archRes.status, 0);
-		assert.match(archRes.stdout, /Math\.random/);
-		assert.match(archRes.stdout, /forbidden global 'performance'/);
-
+		mkdirSync(join(dir, "src/lib"), { recursive: true });
 		writeFileSync(
 			join(dir, "src/lib/escape.ts"),
 			"// @ts-expect-error bypass\nexport const x = (1 as unknown as string);\n",

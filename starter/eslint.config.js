@@ -49,6 +49,7 @@ export default tseslint.config(
 			"@typescript-eslint/no-unsafe-return": "error",
 			"@typescript-eslint/only-throw-error": "error",
 			"@typescript-eslint/consistent-type-imports": "error",
+			"@typescript-eslint/ban-ts-comment": "error",
 			"no-console": "error",
 			"no-restricted-syntax": [
 				"error",
@@ -56,6 +57,10 @@ export default tseslint.config(
 					selector: "CatchClause > BlockStatement[body.length=0]",
 					message:
 						"Do not silently swallow errors in an empty catch block; handle the failure explicitly (return a fallback/status, record an error, or rethrow).",
+				},
+				{
+					selector: "TSEnumDeclaration",
+					message: "Prefer `as const` objects or string literal unions over TypeScript `enum`.",
 				},
 			],
 		},
@@ -80,6 +85,18 @@ export default tseslint.config(
 			"svelte/no-unnecessary-state-wrap": "error",
 			"svelte/no-inspect": "error",
 			"svelte/no-top-level-browser-globals": "error",
+			"no-restricted-imports": [
+				"error",
+				{
+					paths: [
+						{
+							name: "svelte",
+							importNames: ["createEventDispatcher"],
+							message: "Use callback props instead of createEventDispatcher in Svelte 5.",
+						},
+					],
+				},
+			],
 		},
 	},
 	{
@@ -97,7 +114,18 @@ export default tseslint.config(
 				{
 					patterns: [
 						{
-							group: ["svelte", "svelte/*", "$app", "$app/*", "$lib/stores/*", "$lib/components/*"],
+							group: [
+								"svelte",
+								"svelte/*",
+								"$app",
+								"$app/*",
+								"$lib/stores/*",
+								"$lib/components/*",
+								"../stores*",
+								"../../stores*",
+								"../components*",
+								"../../components*",
+							],
 							message:
 								"Keep src/lib/engine/ pure TypeScript with zero Svelte, SvelteKit, store, or UI imports. Move reactive/DOM glue to src/lib/stores/ or src/lib/components/.",
 						},
@@ -106,6 +134,22 @@ export default tseslint.config(
 			],
 			"no-restricted-globals": [
 				"error",
+				{
+					name: "window",
+					message: "Keep src/lib/engine/ pure TypeScript with zero browser globals.",
+				},
+				{
+					name: "document",
+					message: "Keep src/lib/engine/ pure TypeScript with zero browser globals.",
+				},
+				{
+					name: "localStorage",
+					message: "Keep src/lib/engine/ pure TypeScript; move persistence to src/lib/stores/.",
+				},
+				{
+					name: "sessionStorage",
+					message: "Keep src/lib/engine/ pure TypeScript; move persistence to src/lib/stores/.",
+				},
 				{
 					name: "Date",
 					message: "Keep src/lib/engine/ deterministic; inject timestamps or clock functions.",
@@ -165,6 +209,28 @@ export default tseslint.config(
 		rules: {
 			"@typescript-eslint/no-floating-promises": "error",
 			"@typescript-eslint/no-misused-promises": "error",
+			"no-restricted-globals": [
+				"error",
+				{
+					name: "setTimeout",
+					message:
+						"Do not use wall-clock timers in tests; use web-first assertions or the test seam.",
+				},
+				{
+					name: "setInterval",
+					message:
+						"Do not use wall-clock timers in tests; use web-first assertions or the test seam.",
+				},
+			],
+			"no-restricted-properties": [
+				"error",
+				{
+					object: "performance",
+					property: "now",
+					message:
+						"Do not poll wall-clock time in tests; use web-first assertions or the test seam.",
+				},
+			],
 			"no-restricted-syntax": [
 				"error",
 				{
@@ -178,18 +244,50 @@ export default tseslint.config(
 						"CallExpression[callee.object.name=/^(test|it|describe)$/][callee.property.name=/^(skip|only|fixme)$/]",
 					message: "Do not leave .skip, .only, or .fixme in test files.",
 				},
+				{
+					selector: "CallExpression[callee.property.name='waitForTimeout']",
+					message:
+						"Do not use timing-based waitForTimeout(); assert settled observable state instead.",
+				},
+				{
+					selector: "CallExpression[callee.name='sleep']",
+					message: "Do not use blind sleep() in tests; assert settled observable state instead.",
+				},
 			],
 		},
 	},
 	{
 		files: ["src/**/*.test.ts", "src/**/*.spec.ts"],
 		rules: {
+			"no-restricted-globals": [
+				"error",
+				{
+					name: "setTimeout",
+					message: "Do not use wall-clock timers in unit tests; inject clocks or fake timers.",
+				},
+				{
+					name: "setInterval",
+					message: "Do not use wall-clock timers in unit tests; inject clocks or fake timers.",
+				},
+			],
+			"no-restricted-properties": [
+				"error",
+				{
+					object: "performance",
+					property: "now",
+					message: "Do not poll wall-clock time in unit tests; inject clocks or fake timers.",
+				},
+			],
 			"no-restricted-syntax": [
 				"error",
 				{
 					selector:
 						"CallExpression[callee.object.name=/^(test|it|describe)$/][callee.property.name=/^(skip|only|fixme)$/]",
 					message: "Do not leave .skip, .only, or .fixme in test files.",
+				},
+				{
+					selector: "CallExpression[callee.name='sleep']",
+					message: "Do not use blind sleep() in unit tests.",
 				},
 			],
 		},

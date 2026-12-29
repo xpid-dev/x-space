@@ -84,46 +84,6 @@ export function stripAnsi(text: string): string {
 	return text.replace(ANSI_ESCAPE_RE, "");
 }
 
-export function normalizeOutputLines(output: string): string[] {
-	return stripAnsi(output)
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line.length > 0);
-}
-
-const DIAGNOSTIC_NOISE_PATTERNS: RegExp[] = [
-	/^\S+\s+found \d+ errors?\b/i,
-	/^Found \d+ errors?\b/i,
-	/^Checked \d+ files? in /i,
-	/^(?:Duration|Time|Start at)\s+/i,
-	/^(?:Loading \S+|Getting \S+ diagnostics)/i,
-];
-
-export function filterDiagnosticNoise(lines: string[]): string[] {
-	return lines.filter((line) => !DIAGNOSTIC_NOISE_PATTERNS.some((re) => re.test(line)));
-}
-
-export interface OutputDiff {
-	added: string[];
-	removed: string[];
-}
-
-export function diffOutputLines(baseline: string[], current: string[]): OutputDiff {
-	const remaining = new Map<string, number>();
-	for (const line of baseline) remaining.set(line, (remaining.get(line) ?? 0) + 1);
-	const added: string[] = [];
-	for (const line of current) {
-		const count = remaining.get(line) ?? 0;
-		if (count > 0) remaining.set(line, count - 1);
-		else added.push(line);
-	}
-	const removed: string[] = [];
-	for (const [line, count] of remaining) {
-		for (let i = 0; i < count; i++) removed.push(line);
-	}
-	return { added, removed };
-}
-
 const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
 export function escapeRegExp(source: string): string {
@@ -723,84 +683,6 @@ export function clipTail(output: string, maxLines: number, maxChars: number): st
 		clipped.unshift(`… ${lines.length - shown.length} earlier line(s) omitted`);
 	}
 	return clipped.join("\n");
-}
-
-export interface CoalescedScheduler<T> {
-	schedule(fn: () => Promise<T>): Promise<T>;
-	enqueue(fn: () => Promise<T>): Promise<T>;
-	cancel(): void;
-}
-
-export interface CoalescedSchedulerOptions {
-	deduplicate?: boolean;
-}
-
-export function createCoalescedScheduler<T>(
-	debounceMs: number,
-	cancelledValue?: T,
-	options?: CoalescedSchedulerOptions,
-): CoalescedScheduler<T> {
-	let queue: Promise<unknown> = Promise.resolve();
-	let pending:
-		| {
-				fn: () => Promise<T>;
-				resolvers: Array<(value: T) => void>;
-				timer: ReturnType<typeof setTimeout>;
-		  }
-		| undefined;
-
-	function enqueue(fn: () => Promise<T>): Promise<T> {
-		const result = queue.then(fn);
-		queue = result.then(
-			() => undefined,
-			() => undefined,
-		);
-		return result;
-	}
-
-	return {
-		schedule(fn) {
-			if (debounceMs <= 0) return enqueue(fn);
-			let resolve!: (value: T) => void;
-			const promise = new Promise<T>((resolver) => {
-				resolve = resolver;
-			});
-			if (pending) {
-				pending.resolvers.push(resolve);
-				return promise;
-			}
-			const timer = setTimeout(() => {
-				const batch = pending;
-				pending = undefined;
-				if (!batch) return;
-				const run = queue.then(async () => {
-					const value = await batch.fn();
-					const dedup = options?.deduplicate === true && cancelledValue !== undefined;
-					const lastIndex = batch.resolvers.length - 1;
-					batch.resolvers.forEach((resolver, index) => {
-						resolver(dedup && index < lastIndex ? cancelledValue : value);
-					});
-				});
-				queue = run.then(
-					() => undefined,
-					() => undefined,
-				);
-			}, debounceMs);
-			pending = { fn, resolvers: [resolve], timer };
-			return promise;
-		},
-		enqueue,
-		cancel() {
-			if (pending) {
-				clearTimeout(pending.timer);
-				const batch = pending;
-				pending = undefined;
-				if (cancelledValue !== undefined) {
-					for (const resolver of batch.resolvers) resolver(cancelledValue);
-				}
-			}
-		},
-	};
 }
 
 export function splitShellSegments(command: string): string[] {

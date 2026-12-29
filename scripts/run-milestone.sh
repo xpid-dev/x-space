@@ -50,8 +50,6 @@ rm -rf \
 	"${WORKSPACE_DIR}/.harness/boundary.log" \
 	"${WORKSPACE_DIR}/.harness/verification.log" \
 	"${WORKSPACE_DIR}/.harness/completion-gates.log" \
-	"${WORKSPACE_DIR}/.harness/test-determinism.log" \
-	"${WORKSPACE_DIR}/.harness/arch-boundaries.log" \
 	"${WORKSPACE_DIR}/.harness/rfc.md" \
 	"${WORKSPACE_DIR}/.harness/rfc-review.md" \
 	"${WORKSPACE_DIR}/.harness/review.json" \

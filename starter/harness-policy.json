@@ -48,12 +48,7 @@
 		"logPath": ".harness/boundary.log"
 	},
 	"completion": {
-		"gates": [
-			"check-test-determinism.mjs .",
-			"check-arch-boundaries.mjs .",
-			"check-ratchet.mjs check .",
-			"npm run verify"
-		],
+		"gates": ["check-ratchet.mjs check .", "npm run verify"],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
 		"reuseVerifiedTree": true,
@@ -67,25 +62,6 @@
 		"logPath": ".harness/completion-gates.log",
 		"flagPath": ".harness/settle-flagged.json"
 	},
-	"tests": {
-		"include": ["tests/**", "src/**/*.test.ts", "src/**/*.spec.ts"],
-		"forbidden": [
-			{ "pattern": "waitForTimeout\\s*\\(", "message": "timing-based wait" },
-			{ "pattern": "\\bsleep\\s*\\(", "message": "blind sleep" },
-			{ "pattern": "\\bsetTimeout\\s*\\(", "message": "wall-clock timer in test code" },
-			{ "pattern": "\\bsetInterval\\s*\\(", "message": "wall-clock timer in test code" },
-			{ "pattern": "\\bperformance\\.now\\s*\\(", "message": "wall-clock polling in test code" },
-			{
-				"pattern": "\\b(?:test|it|describe)\\.(?:skip|only|fixme)\\b",
-				"message": "skipped or focused test modifier"
-			}
-		],
-		"syncPrimitive": "the test seam (force outcomes, assert settled state)",
-		"command": "check-test-determinism.mjs .",
-		"timeoutSeconds": 60,
-		"maxViolations": 20,
-		"logPath": ".harness/test-determinism.log"
-	},
 	"defects": {
 		"registry": "defects.json",
 		"timeoutSeconds": 300,
@@ -98,68 +74,6 @@
 		"maxChars": 4000,
 		"maxContinuations": 2,
 		"flagPath": ".harness/settle-flagged.json"
-	},
-	"architecture": {
-		"command": "check-arch-boundaries.mjs .",
-		"watch": ["src/**"],
-		"timeoutSeconds": 60,
-		"maxViolations": 20,
-		"logPath": ".harness/arch-boundaries.log",
-		"rules": [
-			{
-				"id": "engine-purity",
-				"description": "Game engine must remain pure TypeScript with zero framework, UI, or browser globals",
-				"from": ["src/lib/engine/**"],
-				"exclude": ["**/*.test.*", "**/*.spec.*"],
-				"forbidImports": [
-					"svelte",
-					"svelte/**",
-					"$app",
-					"$app/**",
-					"src/lib/components/**",
-					"src/lib/stores/**"
-				],
-				"forbidGlobals": [
-					"window",
-					"document",
-					"localStorage",
-					"sessionStorage",
-					"Date",
-					"performance",
-					"setTimeout",
-					"setInterval",
-					"requestAnimationFrame"
-				],
-				"forbidPatterns": [
-					{
-						"pattern": "\\bMath\\.random\\s*\\(",
-						"message": "inject an RNG function instead of calling Math.random() in engine code"
-					},
-					{
-						"pattern": "\\bcrypto\\.randomUUID\\s*\\(",
-						"message": "inject an ID generator instead of calling crypto.randomUUID() in engine code"
-					}
-				]
-			},
-			{
-				"id": "no-svelte4-legacy",
-				"description": "Use Svelte 5 runes instead of legacy Svelte 4 syntax",
-				"from": ["src/**/*.svelte"],
-				"exclude": ["src/lib/components/ui/**"],
-				"forbidPatterns": [
-					{ "pattern": "\\bexport\\s+let\\b", "message": "use $props() instead of export let" },
-					{
-						"pattern": "^\\s*\\$:",
-						"message": "use $derived() / $effect() instead of reactive $:"
-					},
-					{ "pattern": "<slot\\b", "message": "use snippets ({@render ...}) instead of <slot>" },
-					{
-						"pattern": "\\bcreateEventDispatcher\\b",
-						"message": "use callback props instead of createEventDispatcher"
-					}
-				]
-			}
-		]
 	},
 	"ratchet": {
 		"baselinePath": ".harness/ratchet-baseline.json",
@@ -194,14 +108,6 @@
 				"exclude": ["src/lib/components/ui/**", "**/*.test.*", "**/*.spec.*"],
 				"softFloor": 450,
 				"hardMax": 600
-			},
-			{
-				"id": "lint-warnings",
-				"kind": "command-number-match",
-				"command": "npm run lint",
-				"regex": "Found (\\d+) warnings?",
-				"missingValue": 0,
-				"initialMax": 0
 			}
 		]
 	},
