@@ -1,7 +1,9 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { isEntrypointModule } from "../pi-config/extensions/lib/verification.ts";
+import { getSection, getStringArray, loadPolicy } from "../pi-config/extensions/lib/policy.ts";
+import { isEntrypointModule, matchesAnyGlob } from "../pi-config/extensions/lib/verification.ts";
 
 function readJson(filePath) {
 	try {
@@ -290,15 +292,69 @@ function writeRemediationBrief(workspace, consolidated) {
 	writeFileSync(join(workspace, ".harness/remediation-brief.md"), `${lines.join("\n")}\n`, "utf8");
 }
 
+export function collectProtectedConfigDiff(workspace, baseRef, globsOverride) {
+	let globs = Array.isArray(globsOverride) ? globsOverride : [];
+	if (!Array.isArray(globsOverride)) {
+		const loaded = loadPolicy(workspace);
+		const boundary = loaded.policy ? getSection(loaded.policy, "boundary") : undefined;
+		globs = (boundary ? getStringArray(boundary, "protectedConfigGlobs") : undefined) ?? [];
+	}
+	if (globs.length === 0) return { range: "", changes: [] };
+
+	const range = baseRef && baseRef.trim() ? `${baseRef.trim()}..HEAD` : "HEAD~1..HEAD";
+	let raw = "";
+	try {
+		raw = execFileSync("git", ["diff", "--name-status", range], {
+			cwd: workspace,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		});
+	} catch {
+		return { range, changes: [] };
+	}
+
+	const changes = [];
+	for (const line of raw.split("\n")) {
+		const trimmed = line.trim();
+		if (!trimmed) continue;
+		const parts = trimmed.split("\t");
+		const status = parts[0] || "";
+		const path = (parts[parts.length - 1] || "").trim();
+		const oldPath = parts.length >= 3 ? (parts[1] || "").trim() : "";
+		if (!path) continue;
+		if (matchesAnyGlob(path, globs) || (oldPath && matchesAnyGlob(oldPath, globs))) {
+			changes.push({ status, path, ...(oldPath ? { oldPath } : {}) });
+		}
+	}
+	return { range, changes };
+}
+
+export function formatProtectedConfigDiffNote(workspace, baseRef, globsOverride) {
+	const { range, changes } = collectProtectedConfigDiff(workspace, baseRef, globsOverride);
+	if (changes.length === 0) return "";
+	const lines = [
+		`Protected gate/config file(s) changed in \`${range}\` — audit each diff explicitly for weakened checks, scripts, or lint/type/test rules:`,
+		...changes.map((c) =>
+			c.oldPath ? `- \`${c.status}\` \`${c.oldPath}\` -> \`${c.path}\`` : `- \`${c.status}\` \`${c.path}\``,
+		),
+	];
+	return lines.join("\n");
+}
+
 function main(argv) {
 	const [mode, workspaceArg, milestoneArg, totalArg] = argv;
-	if (!workspaceArg || (mode !== "brief" && mode !== "carry")) {
+	if (!workspaceArg || (mode !== "brief" && mode !== "carry" && mode !== "config-diff")) {
 		console.error(
-			"Usage: consolidate-blockers.mjs <brief <workspace> | carry <workspace> <milestone> <total>>",
+			"Usage: consolidate-blockers.mjs <brief <workspace> | carry <workspace> <milestone> <total> | config-diff <workspace> [baseRef]>",
 		);
 		return 2;
 	}
 	const workspace = resolve(workspaceArg);
+	if (mode === "config-diff") {
+		const note = formatProtectedConfigDiffNote(workspace, milestoneArg || "");
+		if (note) console.log(note);
+		return 0;
+	}
 	if (mode === "brief") {
 		const consolidated = collectConsolidatedBlockers(workspace);
 		writeRemediationBrief(workspace, consolidated);

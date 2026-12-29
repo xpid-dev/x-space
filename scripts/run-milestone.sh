@@ -522,11 +522,18 @@ if [ "$RUN_ROLES_AFTER_BUILDER" = "true" ]; then
 		if [ -s "${WORKSPACE_DIR}/.harness/open-blockers.json" ]; then
 			REVIEW_OPEN_BLOCKERS_NOTE=$'\n\nAlso verify whether every carried-over item in `.harness/open-blockers.json` is resolved; re-report any that still persist as blocking.'
 		fi
+		REVIEW_GATE_DIFF_NOTE=""
+		if [ -f "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" ]; then
+			GATE_DIFF_OUT="$(node "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" config-diff "$WORKSPACE_DIR" "${BASE_COMMIT:-HEAD~1}" 2>/dev/null || true)"
+			if [ -n "$GATE_DIFF_OUT" ]; then
+				REVIEW_GATE_DIFF_NOTE=$'\n\n'"${GATE_DIFF_OUT}"
+			fi
+		fi
 		run_readonly_role "code-review" "m${BENCH_MILESTONE}-review" "${PI_AGENT_DIR}/roles/code-review.md" \
 			".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
 			"Audit Milestone ${BENCH_MILESTONE} changes (diff base: ${BASE_COMMIT:-HEAD~1}). Milestone spec:
 
-${MILESTONE_SPEC}${REVIEW_OPEN_BLOCKERS_NOTE}
+${MILESTONE_SPEC}${REVIEW_OPEN_BLOCKERS_NOTE}${REVIEW_GATE_DIFF_NOTE}
 
 Write .harness/review.json now."
 	fi
@@ -574,9 +581,16 @@ Write .harness/qa-report.json now."
 
 				if [ "$WF_REVIEW" = "true" ]; then
 					REVIEW_REM_DIFF="${PRE_FIX_HEAD:-${BASE_COMMIT:-HEAD~1}}..HEAD"
+					REM_GATE_DIFF_NOTE=""
+					if [ -f "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" ]; then
+						REM_GATE_DIFF_OUT="$(node "${OPT_DIR}/bench-scripts/consolidate-blockers.mjs" config-diff "$WORKSPACE_DIR" "${PRE_FIX_HEAD:-${BASE_COMMIT:-HEAD~1}}" 2>/dev/null || true)"
+						if [ -n "$REM_GATE_DIFF_OUT" ]; then
+							REM_GATE_DIFF_NOTE=$'\n\n'"${REM_GATE_DIFF_OUT}"
+						fi
+					fi
 					run_readonly_role "code-review" "m${BENCH_MILESTONE}-review-r${ROUND}" "${PI_AGENT_DIR}/roles/code-review.md" \
 						".harness/review.json" ".harness/review.json" "verdict,summary,findings" "$WF_REVIEW_TIMEOUT" "$WF_REVIEW_IDLE" \
-						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. First read .harness/remediation-brief.md and verify whether every prior blocking finding is resolved, then inspect the remediation diff (${REVIEW_REM_DIFF}) for regressions introduced by the fix (use ${BASE_COMMIT:-HEAD~1}..HEAD only for surrounding context — do not expand scope with unrelated fresh nitpicks). Write .harness/review.json now."
+						"Re-audit Milestone ${BENCH_MILESTONE} after remediation round ${ROUND}. First read .harness/remediation-brief.md and verify whether every prior blocking finding is resolved, then inspect the remediation diff (${REVIEW_REM_DIFF}) for regressions introduced by the fix (use ${BASE_COMMIT:-HEAD~1}..HEAD only for surrounding context — do not expand scope with unrelated fresh nitpicks).${REM_GATE_DIFF_NOTE} Write .harness/review.json now."
 				fi
 				if [ -n "$PROBE_PID" ]; then
 					wait "$PROBE_PID" || true

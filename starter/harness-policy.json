@@ -18,6 +18,22 @@
 	},
 	"boundary": {
 		"sourceGlobs": ["src/**", "tests/**"],
+		"readOnlyPaths": [
+			".harness/open-blockers.json",
+			".harness/open-advisories.json",
+			".harness/ratchet-baseline.json",
+			".harness/qa-probe/**"
+		],
+		"protectedConfigGlobs": [
+			"package.json",
+			"scripts/verify.sh",
+			"playwright.config.*",
+			"biome.json",
+			"eslint.config.*",
+			"tsconfig.json",
+			"harness-policy.json",
+			".harness/ratchet-baseline.json"
+		],
 		"checkCommand": "npm run check",
 		"verifyCommand": "npm run verify",
 		"maskedPipeCommands": ["npm run verify:fast", "npm run test:e2e", "playwright test"],

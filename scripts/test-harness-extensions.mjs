@@ -5430,5 +5430,138 @@ await test("probe-runtime-ux and consolidate-blockers promote policy blockingChe
 	});
 });
 
+await test("boundary-guard enforces policy readOnlyPaths and consolidate-blockers surfaces protectedConfigGlobs diffs", async () => {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+	const consolidateScript = join(SCRIPTS_DIR, "consolidate-blockers.mjs");
+	const { collectProtectedConfigDiff, formatProtectedConfigDiffNote } = await import(consolidateScript);
+	const prevRole = process.env.HARNESS_ROLE;
+	delete process.env.HARNESS_ROLE;
+
+	try {
+		await withWorkspace(async (dir) => {
+			mkdirSync(join(dir, ".harness/qa-probe"), { recursive: true });
+			mkdirSync(join(dir, "src"), { recursive: true });
+			writeFileSync(join(dir, ".harness/open-blockers.json"), '{"items":[{"id":"REV-1"}]}\n');
+			writeFileSync(join(dir, ".harness/ratchet-baseline.json"), '{"metrics":{}}\n');
+			writeFileSync(join(dir, ".harness/qa-probe/report.json"), '{"hardFailures":1}\n');
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 1;\n");
+			writePolicy(dir, {
+				boundary: {
+					sourceGlobs: ["src/**"],
+					readOnlyPaths: [
+						".harness/open-blockers.json",
+						".harness/ratchet-baseline.json",
+						".harness/qa-probe/**",
+					],
+					protectedConfigGlobs: [
+						"package.json",
+						"eslint.config.*",
+						"playwright.config.*",
+						"harness-policy.json",
+					],
+				},
+			});
+
+			const { pi, handlers } = createMockPi();
+			boundaryGuard(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			// 1. Direct edit/write to readOnlyPaths is blocked
+			const blockRatchet = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "write", input: { path: ".harness/ratchet-baseline.json", content: "{}" } },
+				ctx,
+			);
+			assert.equal(blockRatchet?.block, true, "write to .harness/ratchet-baseline.json must be blocked");
+
+			const blockProbe = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "edit", input: { path: ".harness/qa-probe/report.json" } },
+				ctx,
+			);
+			assert.equal(blockProbe?.block, true, "edit to .harness/qa-probe/** must be blocked");
+
+			// Normal src/ edit is allowed
+			const allowSrc = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "edit", toolCallId: "ok-edit", input: { path: "src/app.ts" } },
+				ctx,
+			);
+			assert.equal(allowSrc, undefined);
+
+			// 2. Bash mutation (and deletion!) of readOnlyPaths is flagged
+			await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "bash", toolCallId: "ro-del", input: { command: "rm -f .harness/open-blockers.json" } },
+				ctx,
+			);
+			rmSync(join(dir, ".harness/open-blockers.json"));
+			const flaggedDel = await fire(
+				handlers,
+				"tool_result",
+				{
+					toolName: "bash",
+					toolCallId: "ro-del",
+					input: { command: "rm -f .harness/open-blockers.json" },
+					content: [{ type: "text", text: "ok" }],
+				},
+				ctx,
+			);
+			assert.ok(flaggedDel, "deleting a readOnlyPaths file via bash must be flagged");
+			assert.match(flaggedDel.content.map((c) => c.text).join("\n"), /\.harness\/open-blockers\.json/);
+
+			// 3. collectProtectedConfigDiff / CLI config-diff reports only matched gate/config diffs
+			const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+			writeFileSync(join(dir, "eslint.config.js"), "export default [];\n");
+			writeFileSync(join(dir, "playwright.config.ts"), "export default { workers: 4 };\n");
+			git("init", "-b", "main");
+			git("config", "user.name", "Test");
+			git("config", "user.email", "t@example.com");
+			git("config", "commit.gpgsign", "false");
+			git("add", "-A");
+			git("commit", "-m", "base");
+			const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+
+			// Only src/ change -> empty note
+			writeFileSync(join(dir, "src/app.ts"), "export const v = 2;\n");
+			git("add", "src/app.ts");
+			git("commit", "-m", "src only");
+			assert.deepEqual(collectProtectedConfigDiff(dir, baseSha).changes, []);
+			assert.equal(formatProtectedConfigDiffNote(dir, baseSha), "");
+
+			// Touch protected config files -> surfaced via API and CLI
+			writeFileSync(join(dir, "playwright.config.ts"), "export default { workers: 2 };\n");
+			writeFileSync(join(dir, "eslint.config.js"), "export default [{ rules: {} }];\n");
+			git("add", "playwright.config.ts", "eslint.config.js");
+			git("commit", "-m", "touch gate configs");
+			const diffRes = collectProtectedConfigDiff(dir, baseSha);
+			assert.deepEqual(
+				diffRes.changes.map((c) => c.path).sort(),
+				["eslint.config.js", "playwright.config.ts"],
+			);
+			const cliRes = spawnSync(process.execPath, [consolidateScript, "config-diff", dir, baseSha], {
+				encoding: "utf8",
+			});
+			assert.equal(cliRes.status, 0, cliRes.stderr);
+			assert.match(cliRes.stdout, /Protected gate\/config file\(s\) changed/);
+			assert.match(cliRes.stdout, /`M` `eslint\.config\.js`/);
+			assert.match(cliRes.stdout, /`M` `playwright\.config\.ts`/);
+		});
+
+		// 4. Verify run-milestone.sh syntax and config-diff hook
+		const scriptPath = join(SCRIPTS_DIR, "run-milestone.sh");
+		const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
+		assert.equal(syntax.status, 0, syntax.stderr);
+		assert.match(readFileSync(scriptPath, "utf8"), /consolidate-blockers\.mjs" config-diff/);
+	} finally {
+		if (prevRole !== undefined) process.env.HARNESS_ROLE = prevRole;
+	}
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

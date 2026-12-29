@@ -145,6 +145,8 @@ shell bypasses on `bash` tool calls:
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `sourceGlobs` | string[] | none | Globs of protected source files. |
+| `readOnlyPaths` | string[] | none | Globs of harness-owned read-only paths (including `.harness/**`) blocked from Builder `edit`/`write` calls and flagged on shell mutation/deletion. |
+| `protectedConfigGlobs` | string[] | none | Globs of verification/lint/type/test config files whose changes in `BASE..HEAD` are deterministically surfaced in the `code-review` prompt. |
 | `checkCommand` | string | none | Blessed check command; exempted from raw-bypass flags and checked for masked pipes. |
 | `verifyCommand` | string | none | Blessed full verify command; checked for masked pipes. |
 | `bypassPatterns` | string[] (regex) | none | Raw-toolchain patterns to flag per command segment. |

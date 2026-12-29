@@ -5,8 +5,10 @@ import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./
 import {
 	appendToolResultText,
 	clipLine,
+	DEFAULT_IGNORE_DIRS,
 	diffSnapshots,
 	maskShellQuotedStrings,
+	matchesAnyGlob,
 	readGitHeadSha,
 	snapshotMatchingFiles,
 	splitShellPipelineStages,
@@ -18,6 +20,7 @@ const DEFAULT_MAX_FLAGS = 5;
 const DEFAULT_MAX_VERIFY_WITHOUT_COMMIT = 3;
 const MAX_LOGGED_COMMAND_CHARS = 300;
 const FALLBACK_CALL_KEY = "__default__";
+const READONLY_IGNORE_DIRS = new Set([...DEFAULT_IGNORE_DIRS].filter((dir) => dir !== ".harness"));
 
 const DEFAULT_ALLOW_MUTATING_PATTERNS: RegExp[] = [
 	/\b(?:biome\s+(?:check|format|lint)\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format|svelte-kit\s+sync)\b/,
@@ -28,6 +31,7 @@ const PIPEFAIL_RE = /\bset\b[^\n;]*\bpipefail\b/;
 
 interface BoundaryConfig {
 	sourceGlobs: string[] | undefined;
+	readOnlyPaths: string[];
 	checkCommand: string | undefined;
 	verifyCommand: string | undefined;
 	maskedPipeCommands: string[];
@@ -38,12 +42,24 @@ interface BoundaryConfig {
 	logPath: string;
 }
 
+function diffReadOnlySnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
+	const changed = new Set<string>(diffSnapshots(before, after));
+	for (const path of before.keys()) {
+		if (!after.has(path)) changed.add(path);
+	}
+	return [...changed].sort();
+}
+
 export default function (pi: ExtensionAPI) {
 	let cached: BoundaryConfig | undefined;
 	let disabledReason: string | undefined;
 	const pendingBash = new Map<
 		string,
-		{ before: Map<string, string>; touchedByEditTools: Set<string> }
+		{
+			before: Map<string, string>;
+			readOnlyBefore: Map<string, string>;
+			touchedByEditTools: Set<string>;
+		}
 	>();
 	const activeEdits = new Map<string, string>();
 	let verifyCountSinceCommit = 0;
@@ -83,6 +99,7 @@ export default function (pi: ExtensionAPI) {
 
 		cached = {
 			sourceGlobs: getStringArray(section, "sourceGlobs"),
+			readOnlyPaths: getStringArray(section, "readOnlyPaths") ?? [],
 			checkCommand: getString(section, "checkCommand"),
 			verifyCommand: getString(section, "verifyCommand"),
 			maskedPipeCommands: getStringArray(section, "maskedPipeCommands") ?? [],
@@ -172,6 +189,20 @@ export default function (pi: ExtensionAPI) {
 			const rawPath = event.input.path;
 			if (typeof rawPath === "string" && rawPath.trim() !== "") {
 				const rel = toRelativePosix(rawPath, ctx.cwd);
+				const config = getConfig(ctx.cwd);
+				if (
+					!process.env.HARNESS_ROLE &&
+					config &&
+					config.readOnlyPaths.length > 0 &&
+					matchesAnyGlob(rel, config.readOnlyPaths)
+				) {
+					return {
+						block: true,
+						reason:
+							`[harness boundary] \`${rel}\` is protected as read-only by policy (boundary.readOnlyPaths). ` +
+							`Do not edit or overwrite harness-owned state; fix the underlying code and tests instead.`,
+					};
+				}
 				activeEdits.set(key, rel);
 				for (const pending of pendingBash.values()) {
 					pending.touchedByEditTools.add(rel);
@@ -181,9 +212,14 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (event.toolName !== "bash") return undefined;
 		const config = getConfig(ctx.cwd);
-		if (!config?.sourceGlobs || config.sourceGlobs.length === 0) return undefined;
+		const hasSource = Boolean(config?.sourceGlobs && config.sourceGlobs.length > 0);
+		const hasReadOnly = Boolean(config && config.readOnlyPaths.length > 0);
+		if (!config || (!hasSource && !hasReadOnly)) return undefined;
 		pendingBash.set(key, {
-			before: snapshotMatchingFiles(ctx.cwd, config.sourceGlobs),
+			before: hasSource ? snapshotMatchingFiles(ctx.cwd, config.sourceGlobs ?? []) : new Map(),
+			readOnlyBefore: hasReadOnly
+				? snapshotMatchingFiles(ctx.cwd, config.readOnlyPaths, READONLY_IGNORE_DIRS)
+				: new Map(),
 			touchedByEditTools: new Set(activeEdits.values()),
 		});
 		return undefined;
@@ -220,6 +256,22 @@ export default function (pi: ExtensionAPI) {
 		if (typeof command !== "string" || command === "") return undefined;
 
 		const flags: string[] = [];
+
+		if (pending && config.readOnlyPaths.length > 0) {
+			const readOnlyAfter = snapshotMatchingFiles(
+				ctx.cwd,
+				config.readOnlyPaths,
+				READONLY_IGNORE_DIRS,
+			);
+			const readOnlyMutated = diffReadOnlySnapshots(pending.readOnlyBefore, readOnlyAfter);
+			if (readOnlyMutated.length > 0) {
+				flags.push(
+					`[harness boundary] this shell command modified or deleted read-only policy path(s) ` +
+						`(${readOnlyMutated.slice(0, 5).join(", ")}${readOnlyMutated.length > 5 ? ", …" : ""}). ` +
+						`Restore harness-owned state and fix the underlying code/tests instead.`,
+				);
+			}
+		}
 
 		if (pending && config.sourceGlobs && config.sourceGlobs.length > 0) {
 			const after = snapshotMatchingFiles(ctx.cwd, config.sourceGlobs);
