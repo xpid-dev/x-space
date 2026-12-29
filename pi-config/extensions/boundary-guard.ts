@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getNumber, getSection, getString, getStringArray, loadPolicy } from "./lib/policy.ts";
@@ -10,10 +10,10 @@ import {
 	maskShellQuotedStrings,
 	matchesAnyGlob,
 	readGitHeadSha,
-	snapshotMatchingFiles,
 	splitShellPipelineStages,
 	splitShellSegments,
 	toRelativePosix,
+	walkWorkspaceFiles,
 } from "./lib/verification.ts";
 
 const DEFAULT_MAX_FLAGS = 5;
@@ -23,7 +23,7 @@ const FALLBACK_CALL_KEY = "__default__";
 const READONLY_IGNORE_DIRS = new Set([...DEFAULT_IGNORE_DIRS].filter((dir) => dir !== ".harness"));
 
 const DEFAULT_ALLOW_MUTATING_PATTERNS: RegExp[] = [
-	/\b(?:biome\s+(?:check|format|lint)\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format|svelte-kit\s+sync)\b/,
+	/\b(?:biome\s+(?:check|format|lint)\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format)\b/,
 	/\bgit\s+(?:checkout|restore|reset|stash|revert|apply|cherry-pick|merge|rebase)\b/,
 ];
 
@@ -40,6 +40,33 @@ interface BoundaryConfig {
 	maxVerifyWithoutCommit: number;
 	maxFlags: number;
 	logPath: string;
+}
+
+function snapshotBoundaryTargets(
+	root: string,
+	sourceGlobs: string[],
+	readOnlyPaths: string[],
+): { source: Map<string, string>; readOnly: Map<string, string> } {
+	const source = new Map<string, string>();
+	const readOnly = new Map<string, string>();
+	const hasSource = sourceGlobs.length > 0;
+	const hasReadOnly = readOnlyPaths.length > 0;
+	if (!hasSource && !hasReadOnly) return { source, readOnly };
+
+	const ignoreDirs = hasReadOnly ? READONLY_IGNORE_DIRS : DEFAULT_IGNORE_DIRS;
+	for (const rel of walkWorkspaceFiles(root, { ignoreDirs, sort: false })) {
+		const isHarnessPath = rel === ".harness" || rel.startsWith(".harness/");
+		const matchSource = hasSource && !isHarnessPath && matchesAnyGlob(rel, sourceGlobs);
+		const matchReadOnly = hasReadOnly && matchesAnyGlob(rel, readOnlyPaths);
+		if (!matchSource && !matchReadOnly) continue;
+		try {
+			const st = statSync(join(root, rel));
+			const sig = `${st.mtimeMs}:${st.size}`;
+			if (matchSource) source.set(rel, sig);
+			if (matchReadOnly) readOnly.set(rel, sig);
+		} catch {}
+	}
+	return { source, readOnly };
 }
 
 function diffReadOnlySnapshots(before: Map<string, string>, after: Map<string, string>): string[] {
@@ -215,11 +242,14 @@ export default function (pi: ExtensionAPI) {
 		const hasSource = Boolean(config?.sourceGlobs && config.sourceGlobs.length > 0);
 		const hasReadOnly = Boolean(config && config.readOnlyPaths.length > 0);
 		if (!config || (!hasSource && !hasReadOnly)) return undefined;
+		const { source, readOnly } = snapshotBoundaryTargets(
+			ctx.cwd,
+			config.sourceGlobs ?? [],
+			config.readOnlyPaths,
+		);
 		pendingBash.set(key, {
-			before: hasSource ? snapshotMatchingFiles(ctx.cwd, config.sourceGlobs ?? []) : new Map(),
-			readOnlyBefore: hasReadOnly
-				? snapshotMatchingFiles(ctx.cwd, config.readOnlyPaths, READONLY_IGNORE_DIRS)
-				: new Map(),
+			before: source,
+			readOnlyBefore: readOnly,
 			touchedByEditTools: new Set(activeEdits.values()),
 		});
 		return undefined;
@@ -257,33 +287,36 @@ export default function (pi: ExtensionAPI) {
 
 		const flags: string[] = [];
 
-		if (pending && config.readOnlyPaths.length > 0) {
-			const readOnlyAfter = snapshotMatchingFiles(
+		if (pending && ((config.sourceGlobs && config.sourceGlobs.length > 0) || config.readOnlyPaths.length > 0)) {
+			const checkSource =
+				Boolean(config.sourceGlobs && config.sourceGlobs.length > 0) &&
+				!isAllowedMutation(command, config);
+			const after = snapshotBoundaryTargets(
 				ctx.cwd,
+				checkSource ? (config.sourceGlobs ?? []) : [],
 				config.readOnlyPaths,
-				READONLY_IGNORE_DIRS,
 			);
-			const readOnlyMutated = diffReadOnlySnapshots(pending.readOnlyBefore, readOnlyAfter);
-			if (readOnlyMutated.length > 0) {
-				flags.push(
-					`[harness boundary] this shell command modified or deleted read-only policy path(s) ` +
-						`(${readOnlyMutated.slice(0, 5).join(", ")}${readOnlyMutated.length > 5 ? ", …" : ""}). ` +
-						`Restore harness-owned state and fix the underlying code/tests instead.`,
-				);
+			if (config.readOnlyPaths.length > 0) {
+				const readOnlyMutated = diffReadOnlySnapshots(pending.readOnlyBefore, after.readOnly);
+				if (readOnlyMutated.length > 0) {
+					flags.push(
+						`[harness boundary] this shell command modified or deleted read-only policy path(s) ` +
+							`(${readOnlyMutated.slice(0, 5).join(", ")}${readOnlyMutated.length > 5 ? ", …" : ""}). ` +
+							`Restore harness-owned state and fix the underlying code/tests instead.`,
+					);
+				}
 			}
-		}
-
-		if (pending && config.sourceGlobs && config.sourceGlobs.length > 0) {
-			const after = snapshotMatchingFiles(ctx.cwd, config.sourceGlobs);
-			const mutated = diffSnapshots(pending.before, after).filter(
-				(p) => !pending.touchedByEditTools.has(p),
-			);
-			if (mutated.length > 0 && !isAllowedMutation(command, config)) {
-				flags.push(
-					`[harness boundary] this shell command mutated source file(s) directly ` +
-						`(${mutated.slice(0, 5).join(", ")}${mutated.length > 5 ? ", …" : ""}). ` +
-						`Edit source files with the edit/write tools so the harness can verify the change.`,
+			if (checkSource) {
+				const mutated = diffSnapshots(pending.before, after.source).filter(
+					(p) => !pending.touchedByEditTools.has(p),
 				);
+				if (mutated.length > 0) {
+					flags.push(
+						`[harness boundary] this shell command mutated source file(s) directly ` +
+							`(${mutated.slice(0, 5).join(", ")}${mutated.length > 5 ? ", …" : ""}). ` +
+							`Edit source files with the edit/write tools so the harness can verify the change.`,
+					);
+				}
 			}
 		}
 

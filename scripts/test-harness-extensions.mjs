@@ -4946,8 +4946,9 @@ await test("boundary-guard and role-guard use quote-aware shell parsing and allo
 	}
 });
 
-await test("milestone-settle injects full 8KB RFC/review without 3KB clipping and blocks builder writes to open-blockers.json", async () => {
+await test("milestone-settle injects full 8KB RFC/review without 3KB clipping and boundary-guard blocks writes to open-blockers.json", async () => {
 	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
 	const prevRole = process.env.HARNESS_ROLE;
 	delete process.env.HARNESS_ROLE;
 	try {
@@ -4966,10 +4967,12 @@ await test("milestone-settle injects full 8KB RFC/review without 3KB clipping an
 			);
 			writePolicy(dir, {
 				handoff: { path: ".harness/handoff.md" },
+				boundary: { readOnlyPaths: [".harness/open-blockers.json"] },
 				workflow: { rfcReview: { enabled: true } },
 			});
 			const { pi, handlers } = createMockPi();
 			milestoneSettle(pi);
+			boundaryGuard(pi);
 			const ctx = makeContext(dir);
 			await fire(handlers, "session_start", {}, ctx);
 			const entry = await fire(handlers, "before_agent_start", {}, ctx);
@@ -5058,9 +5061,10 @@ await test("loop-guard nudges after 4 consecutive failing runs of the same test 
 	});
 });
 
-await test("consolidate-blockers carries minor QA advisories into open-advisories.json and milestone-settle injects and protects them", async () => {
+await test("consolidate-blockers carries minor QA advisories into open-advisories.json and milestone-settle + boundary-guard inject and protect them", async () => {
 	const consolidateScript = join(SCRIPTS_DIR, "consolidate-blockers.mjs");
 	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
 	const prevRole = process.env.HARNESS_ROLE;
 	const prevRem = process.env.HARNESS_REMEDIATION;
 	delete process.env.HARNESS_ROLE;
@@ -5101,10 +5105,14 @@ await test("consolidate-blockers carries minor QA advisories into open-advisorie
 			assert.equal(adv.items.length, 1);
 			assert.equal(adv.items[0].id, "QA-1");
 
-			// Builder entry receives open advisories and cannot overwrite the file
-			writePolicy(dir, { handoff: { path: ".harness/handoff.md" } });
+			// Builder entry receives open advisories and boundary-guard blocks overwrites
+			writePolicy(dir, {
+				handoff: { path: ".harness/handoff.md" },
+				boundary: { readOnlyPaths: [".harness/open-advisories.json"] },
+			});
 			const { pi, handlers } = createMockPi();
 			milestoneSettle(pi);
+			boundaryGuard(pi);
 			const ctx = makeContext(dir);
 			await fire(handlers, "session_start", {}, ctx);
 			const entry = await fire(handlers, "before_agent_start", {}, ctx);
@@ -5561,6 +5569,82 @@ await test("boundary-guard enforces policy readOnlyPaths and consolidate-blocker
 	} finally {
 		if (prevRole !== undefined) process.env.HARNESS_ROLE = prevRole;
 	}
+});
+
+await test("milestone-settle skips tree hashing on unrelated bash commands while caching declared defect checks", async () => {
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	await withWorkspace(async (dir) => {
+		const git = (...args) =>
+			execFileSync("git", args, { cwd: dir, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" }).trim();
+		git("init", "-b", "main");
+		git("config", "user.name", "Test");
+		git("config", "user.email", "test@example.com");
+		git("config", "commit.gpgsign", "false");
+		writeFileSync(join(dir, "defects.json"), `${JSON.stringify([{ id: "D-1", check: "npm test" }])}\n`);
+		writePolicy(dir, {
+			completion: { gates: ["npm run verify"], requireCleanTree: false, reuseVerifiedTree: true },
+			defects: { registry: "defects.json" },
+		});
+		git("add", "-A");
+		git("commit", "-m", "init");
+
+		const { pi, handlers, execCalls } = createMockPi();
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		// Unrelated bash command succeeds before an edit to defects.json adds it later:
+		// because it wasn't a declared defect check when run, it must NOT be cached.
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", input: { command: "echo unrelated" }, isError: false, content: [] },
+			ctx,
+		);
+		// Now run the actual declared defect check ("npm test") — this MUST be cached.
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", input: { command: "npm test" }, isError: false, content: [] },
+			ctx,
+		);
+
+		// Add the unrelated command to defects.json AFTER it ran (tree unchanged? no, defects.json changed,
+		// so let's also verify directly: re-run "npm test" after updating defects.json -> cached, while "echo unrelated" runs).
+		writeFileSync(
+			join(dir, "defects.json"),
+			`${JSON.stringify([
+				{ id: "D-1", check: "npm test" },
+				{ id: "D-2", check: "echo later" },
+			])}\n`,
+		);
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", input: { command: "npm test" }, isError: false, content: [] },
+			ctx,
+		);
+		await fire(
+			handlers,
+			"tool_result",
+			{ toolName: "bash", input: { command: "npm run verify" }, isError: false, content: [] },
+			ctx,
+		);
+
+		execCalls.length = 0;
+		const res = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(res, undefined);
+		const ranCmds = execCalls.map((c) => c.args.join(" "));
+		assert.ok(
+			ranCmds.some((c) => c.includes("echo later")),
+			`expected unverified defect check to run, got: ${JSON.stringify(ranCmds)}`,
+		);
+		assert.equal(
+			ranCmds.some((c) => c.includes("npm test")),
+			false,
+			`expected cached defect check to be skipped, got: ${JSON.stringify(ranCmds)}`,
+		);
+	});
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

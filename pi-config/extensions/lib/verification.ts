@@ -92,11 +92,11 @@ export function normalizeOutputLines(output: string): string[] {
 }
 
 const DIAGNOSTIC_NOISE_PATTERNS: RegExp[] = [
-	/^svelte-check found \d+ error/i,
+	/^\S+\s+found \d+ errors?\b/i,
 	/^Found \d+ errors?\b/i,
 	/^Checked \d+ files? in /i,
 	/^(?:Duration|Time|Start at)\s+/i,
-	/^(?:Loading svelte-check|Getting Svelte diagnostics)/i,
+	/^(?:Loading \S+|Getting \S+ diagnostics)/i,
 ];
 
 export function filterDiagnosticNoise(lines: string[]): string[] {

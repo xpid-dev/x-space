@@ -31,12 +31,12 @@ const DEFAULT_MAX_INJECT_ENTRIES = 10;
 const DEFAULT_FLAG_PATH = ".harness/settle-flagged.json";
 const OPEN_BLOCKERS_PATH = ".harness/open-blockers.json";
 const OPEN_ADVISORIES_PATH = ".harness/open-advisories.json";
-const HARNESS_READONLY_ARTIFACTS = new Set([OPEN_BLOCKERS_PATH, OPEN_ADVISORIES_PATH]);
 const MAX_TAIL_LINES = 40;
 const MAX_LINE_CHARS = 200;
 const MAX_DIRTY_PATHS = 20;
 
-const FORBIDDEN_PKILL_PATTERNS = new Set(["", ".", "node", "pi", "svelte-mcp", "bash", "sh"]);
+const FORBIDDEN_PKILL_PATTERNS = new Set(["", ".", "node", "pi", "bash", "sh"]);
+const PROTECTED_PROCESS_RE = /\bpi\b|-mcp\b/;
 const CD_PREFIX_RE = /^cd\s+(?:'([^']*)'|"([^"]*)"|(\S+))\s*&&\s*(.+)$/s;
 const HANDOFF_FORMAT_GUIDANCE =
 	"Keep it under ~30 lines (bullet list, no narrative changelog — `git log` covers history): " +
@@ -321,8 +321,31 @@ export default function (pi: ExtensionAPI) {
 	let injectedThisSession = false;
 	let handoffBaseline: HandoffBaseline = { exists: false, mtimeMs: 0, sha256: "" };
 	let defectsBaseline: DefectEntry[] = [];
+	let defectCheckCacheSig = "";
+	let defectCheckCacheSet = new Set<string>();
 	const verifiedGateTrees = new Map<string, string>();
 	const verifiedCommandTrees = new Map<string, string>();
+
+	function matchesDeclaredDefectCheck(cwd: string, registryPath: string, normalizedCmd: string): boolean {
+		const fullPath = join(cwd, registryPath);
+		let sig = "";
+		try {
+			const st = statSync(fullPath);
+			sig = `${st.mtimeMs}:${st.size}`;
+		} catch {
+			defectCheckCacheSig = "";
+			defectCheckCacheSet.clear();
+			return false;
+		}
+		if (sig !== defectCheckCacheSig) {
+			defectCheckCacheSig = sig;
+			const parsed = parseDefectRegistry(cwd, registryPath);
+			defectCheckCacheSet = new Set(
+				parsed.error ? [] : parsed.entries.map((entry) => normalizeCommandWhitespace(entry.check)),
+			);
+		}
+		return defectCheckCacheSet.has(normalizedCmd);
+	}
 
 	function computeGateCacheKey(cwd: string): string | undefined {
 		const tree = computeWorkspaceTreeHash(cwd);
@@ -518,32 +541,14 @@ export default function (pi: ExtensionAPI) {
 		enforcement = undefined;
 		policyErrorEnforcement = undefined;
 		injectedThisSession = false;
+		defectCheckCacheSig = "";
+		defectCheckCacheSet.clear();
 		verifiedGateTrees.clear();
 		verifiedCommandTrees.clear();
 		const config = getConfig(ctx.cwd);
 		if (!config) return;
 		getEnforcement(config).reset();
 		captureBaselines(ctx.cwd, config);
-	});
-
-	pi.on("tool_call", async (event, ctx: ExtensionContext) => {
-		if (event.toolName !== "edit" && event.toolName !== "write") return undefined;
-		if (process.env.HARNESS_ROLE) return undefined;
-		const rawPath = event.input.path;
-		if (typeof rawPath !== "string" || rawPath.trim() === "") return undefined;
-		const rel = rawPath.trim().replace(/\\/g, "/").replace(/^\.\//, "");
-		const absTarget = resolve(ctx.cwd, rawPath);
-		for (const protectedRel of HARNESS_READONLY_ARTIFACTS) {
-			if (rel === protectedRel || absTarget === resolve(ctx.cwd, protectedRel)) {
-				return {
-					block: true,
-					reason:
-						`\`${protectedRel}\` is harness-owned and read-only — it is updated automatically ` +
-						`after independent review and QA. Fix the underlying code and tests instead of editing this file.`,
-				};
-			}
-		}
-		return undefined;
 	});
 
 	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
@@ -559,11 +564,15 @@ export default function (pi: ExtensionAPI) {
 			config.completion.gates.length > 0
 				? matchBareGateCommand(command, ctx.cwd, config.completion.gates)
 				: undefined;
-		if (!matchedGate && !config.defects) return undefined;
+		const matchedDefect =
+			normalized !== undefined &&
+			config.defects !== undefined &&
+			matchesDeclaredDefectCheck(ctx.cwd, config.defects.registryPath, normalized);
+		if (!matchedGate && !matchedDefect) return undefined;
 		const cacheKey = computeGateCacheKey(ctx.cwd);
 		if (cacheKey !== undefined) {
 			if (matchedGate) verifiedGateTrees.set(matchedGate, cacheKey);
-			if (normalized) verifiedCommandTrees.set(normalized, cacheKey);
+			if (matchedDefect && normalized) verifiedCommandTrees.set(normalized, cacheKey);
 		}
 		return undefined;
 	});
@@ -770,7 +779,7 @@ export default function (pi: ExtensionAPI) {
 		if (config.completion?.orphanProcessPatterns) {
 			for (const pattern of config.completion.orphanProcessPatterns) {
 				const trimmed = pattern.trim();
-				if (FORBIDDEN_PKILL_PATTERNS.has(trimmed) || /\b(?:pi|svelte-mcp)\b/.test(trimmed)) {
+				if (FORBIDDEN_PKILL_PATTERNS.has(trimmed) || PROTECTED_PROCESS_RE.test(trimmed)) {
 					continue;
 				}
 				try {

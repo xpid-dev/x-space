@@ -199,10 +199,10 @@ cleanup_orphans() {
 	local patterns
 	patterns="$(node -e '
 const o = JSON.parse(process.argv[1]);
-const banned = new Set(["", ".", "node", "pi", "svelte-mcp", "bash", "sh"]);
+const banned = new Set(["", ".", "node", "pi", "bash", "sh"]);
 for (const pat of o.orphanPatterns || []) {
   const t = String(pat).trim();
-  if (!banned.has(t) && !/\b(?:pi|svelte-mcp)\b/.test(t)) console.log(t);
+  if (!banned.has(t) && !/(?:\bpi\b|-mcp\b)/.test(t)) console.log(t);
 }
 ' "$WF_JSON" 2>/dev/null || true)"
 	while IFS= read -r pat; do
