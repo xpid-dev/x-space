@@ -242,7 +242,8 @@ Consumed by `scripts/run-milestone.sh` (disabled cleanly when absent or when
 using `pi-config/extensions/role-guard.ts` and `pi-config/roles/*.md`:
 
 1. **RFC + Skeptical Review** (`rfcReview`): writes `.harness/rfc.md` and
-   `.harness/rfc-review.md`, injected into the Builder session on entry.
+   `.harness/rfc-review.md`, injected into the Builder session on entry (up to
+   `workflow.rfcReview.maxInjectChars`, default `12000` characters per file).
 2. **Builder**: full V3 extensions + verification/boundary/settle guards.
 3. **Runtime Probe + Blind Code Review + Exploratory QA** (`codeReview`, `qa`):
    emits `.harness/qa-probe/`, `.harness/review.json`, and

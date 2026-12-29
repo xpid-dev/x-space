@@ -802,3 +802,142 @@ export function createCoalescedScheduler<T>(
 		},
 	};
 }
+
+export function splitShellSegments(command: string): string[] {
+	const segments: string[] = [];
+	let current = "";
+	let quote: "'" | '"' | null = null;
+	for (let i = 0; i < command.length; i += 1) {
+		const ch = command[i];
+		if (quote === "'") {
+			current += ch;
+			if (ch === "'") quote = null;
+			continue;
+		}
+		if (quote === '"') {
+			current += ch;
+			if (ch === "\\" && i + 1 < command.length) {
+				current += command[i + 1];
+				i += 1;
+				continue;
+			}
+			if (ch === '"') quote = null;
+			continue;
+		}
+		if (ch === "\\" && i + 1 < command.length) {
+			current += ch + command[i + 1];
+			i += 1;
+			continue;
+		}
+		if (ch === "'" || ch === '"') {
+			quote = ch;
+			current += ch;
+			continue;
+		}
+		if (ch === ";" || ch === "\n") {
+			const trimmed = current.trim();
+			if (trimmed !== "") segments.push(trimmed);
+			current = "";
+			continue;
+		}
+		if ((ch === "&" || ch === "|") && command[i + 1] === ch) {
+			const trimmed = current.trim();
+			if (trimmed !== "") segments.push(trimmed);
+			current = "";
+			i += 1;
+			continue;
+		}
+		current += ch;
+	}
+	const trimmed = current.trim();
+	if (trimmed !== "") segments.push(trimmed);
+	return segments;
+}
+
+export function splitShellPipelineStages(segment: string): string[] {
+	const stages: string[] = [];
+	let current = "";
+	let quote: "'" | '"' | null = null;
+	for (let i = 0; i < segment.length; i += 1) {
+		const ch = segment[i];
+		if (quote === "'") {
+			current += ch;
+			if (ch === "'") quote = null;
+			continue;
+		}
+		if (quote === '"') {
+			current += ch;
+			if (ch === "\\" && i + 1 < segment.length) {
+				current += segment[i + 1];
+				i += 1;
+				continue;
+			}
+			if (ch === '"') quote = null;
+			continue;
+		}
+		if (ch === "\\" && i + 1 < segment.length) {
+			current += ch + segment[i + 1];
+			i += 1;
+			continue;
+		}
+		if (ch === "'" || ch === '"') {
+			quote = ch;
+			current += ch;
+			continue;
+		}
+		if (ch === "|" && segment[i - 1] !== "|" && segment[i - 1] !== ">" && segment[i + 1] !== "|") {
+			const trimmed = current.trim();
+			if (trimmed !== "") stages.push(trimmed);
+			current = "";
+			if (segment[i + 1] === "&") i += 1;
+			continue;
+		}
+		current += ch;
+	}
+	const trimmed = current.trim();
+	if (trimmed !== "") stages.push(trimmed);
+	return stages;
+}
+
+export function maskShellQuotedStrings(text: string): string {
+	let out = "";
+	let quote: "'" | '"' | null = null;
+	for (let i = 0; i < text.length; i += 1) {
+		const ch = text[i];
+		if (quote === "'") {
+			if (ch === "'") {
+				quote = null;
+				out += ch;
+			} else {
+				out += " ";
+			}
+			continue;
+		}
+		if (quote === '"') {
+			if (ch === "\\" && i + 1 < text.length) {
+				out += "  ";
+				i += 1;
+				continue;
+			}
+			if (ch === '"') {
+				quote = null;
+				out += ch;
+			} else {
+				out += " ";
+			}
+			continue;
+		}
+		if (ch === "\\" && i + 1 < text.length) {
+			out += ch + text[i + 1];
+			i += 1;
+			continue;
+		}
+		if (ch === "'" || ch === '"') {
+			quote = ch;
+			out += ch;
+			continue;
+		}
+		out += ch;
+	}
+	return out;
+}

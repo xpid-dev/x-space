@@ -26,8 +26,10 @@ const DEFAULT_DEFECT_MAX_CONCURRENCY = 4;
 const DEFAULT_GARDEN_TIMEOUT_SECONDS = 120;
 const DEFAULT_MAX_CONTINUATIONS = 2;
 const DEFAULT_MAX_HANDOFF_CHARS = 4000;
+const DEFAULT_MAX_PRECODE_CHARS = 12000;
 const DEFAULT_MAX_INJECT_ENTRIES = 10;
 const DEFAULT_FLAG_PATH = ".harness/settle-flagged.json";
+const OPEN_BLOCKERS_PATH = ".harness/open-blockers.json";
 const MAX_TAIL_LINES = 40;
 const MAX_LINE_CHARS = 200;
 const MAX_DIRTY_PATHS = 20;
@@ -91,6 +93,7 @@ interface SettleConfig {
 	defects: DefectsConfig | undefined;
 	garden: GardenBlockingConfig | undefined;
 	ratchet: RatchetConfig | undefined;
+	precodeMaxChars: number;
 	maxContinuations: number;
 	flagPath: string;
 }
@@ -449,12 +452,20 @@ export default function (pi: ExtensionAPI) {
 			defects ? dSection : undefined,
 			garden ? gSection : undefined,
 		];
+		const wfSection = getSection(policy, "workflow");
+		const rfcSection = wfSection ? getSection(wfSection, "rfcReview") : undefined;
+		const precodeMaxChars = Math.max(
+			1000,
+			Math.floor(getNumber(rfcSection, "maxInjectChars", DEFAULT_MAX_PRECODE_CHARS)),
+		);
+
 		cached = {
 			completion,
 			handoff,
 			defects,
 			garden,
 			ratchet,
+			precodeMaxChars,
 			maxContinuations: firstSectionNumber(
 				activeSections,
 				"maxContinuations",
@@ -511,6 +522,25 @@ export default function (pi: ExtensionAPI) {
 		if (!config) return;
 		getEnforcement(config).reset();
 		captureBaselines(ctx.cwd, config);
+	});
+
+	pi.on("tool_call", async (event, ctx: ExtensionContext) => {
+		if (event.toolName !== "edit" && event.toolName !== "write") return undefined;
+		if (process.env.HARNESS_ROLE) return undefined;
+		const rawPath = event.input.path;
+		if (typeof rawPath !== "string" || rawPath.trim() === "") return undefined;
+		const rel = rawPath.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+		const absTarget = resolve(ctx.cwd, rawPath);
+		const absBlockers = resolve(ctx.cwd, OPEN_BLOCKERS_PATH);
+		if (rel === OPEN_BLOCKERS_PATH || absTarget === absBlockers) {
+			return {
+				block: true,
+				reason:
+					`\`${OPEN_BLOCKERS_PATH}\` is harness-owned and read-only — it is updated automatically ` +
+					`after independent review and QA. Fix the underlying code and tests instead of editing this file.`,
+			};
+		}
+		return undefined;
 	});
 
 	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
@@ -621,7 +651,7 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		if (!process.env.HARNESS_ROLE) {
-			const MAX_PRECODE_CHARS = 3000;
+			const maxPrecodeChars = config.precodeMaxChars;
 			const precodeFiles: { label: string; rel: string }[] = [
 				{ label: "Pre-code RFC (.harness/rfc.md)", rel: ".harness/rfc.md" },
 				{
@@ -637,8 +667,8 @@ export default function (pi: ExtensionAPI) {
 					const raw = readFileSync(full, "utf8").trim();
 					if (!raw) continue;
 					const clipped =
-						raw.length > MAX_PRECODE_CHARS
-							? `${raw.slice(0, MAX_PRECODE_CHARS)}\n… [clipped at ${MAX_PRECODE_CHARS} characters]`
+						raw.length > maxPrecodeChars
+							? `${raw.slice(0, maxPrecodeChars)}\n… [clipped at ${maxPrecodeChars} characters]`
 							: raw;
 					precodeSections.push(`### ${item.label}\n\n${clipped}`);
 				} catch {}
@@ -646,7 +676,8 @@ export default function (pi: ExtensionAPI) {
 			if (precodeSections.length > 0) {
 				parts.push(
 					`[harness pre-code review] Pre-code design plan and skeptical review from this milestone — ` +
-						`incorporate valid blocking critiques and note any intentional deviations:\n\n` +
+						`treat this as your starting plan, incorporate valid blocking critiques (noting any intentional deviations), ` +
+						`do not re-derive the full architecture from scratch, and begin implementing the first verifiable unit after reading only the files it touches:\n\n` +
 						precodeSections.join("\n\n"),
 				);
 			}
@@ -654,7 +685,7 @@ export default function (pi: ExtensionAPI) {
 			const isRemediation =
 				process.env.HARNESS_REMEDIATION === "1" ||
 				existsSync(join(ctx.cwd, ".harness/remediation-brief.md"));
-			const blockersPath = join(ctx.cwd, ".harness/open-blockers.json");
+			const blockersPath = join(ctx.cwd, OPEN_BLOCKERS_PATH);
 			if (!isRemediation && existsSync(blockersPath)) {
 				try {
 					const parsed = JSON.parse(readFileSync(blockersPath, "utf8")) as {
@@ -671,7 +702,8 @@ export default function (pi: ExtensionAPI) {
 							return `- **[${ms}/${src}] ${id}** (\`${loc}\`): ${desc}`;
 						});
 						parts.push(
-							`[harness open blockers] ${items.length} unresolved blocking finding(s) carried over from the previous milestone (\`.harness/open-blockers.json\`). Fix these along with this milestone's scope:\n\n${lines.join("\n")}`,
+							`[harness open blockers] ${items.length} unresolved blocking finding(s) carried over from the previous milestone (\`${OPEN_BLOCKERS_PATH}\`). ` +
+								`Fix these along with this milestone's scope. Do not edit or clear \`${OPEN_BLOCKERS_PATH}\` manually — the harness updates it automatically after independent review and QA:\n\n${lines.join("\n")}`,
 						);
 					}
 				} catch {}

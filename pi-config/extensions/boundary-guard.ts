@@ -6,8 +6,11 @@ import {
 	appendToolResultText,
 	clipLine,
 	diffSnapshots,
+	maskShellQuotedStrings,
 	readGitHeadSha,
 	snapshotMatchingFiles,
+	splitShellPipelineStages,
+	splitShellSegments,
 	toRelativePosix,
 } from "./lib/verification.ts";
 
@@ -17,7 +20,7 @@ const MAX_LOGGED_COMMAND_CHARS = 300;
 const FALLBACK_CALL_KEY = "__default__";
 
 const DEFAULT_ALLOW_MUTATING_PATTERNS: RegExp[] = [
-	/\b(?:biome\s+check\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format|svelte-kit\s+sync)\b/,
+	/\b(?:biome\s+(?:check|format|lint)\s+--write|prettier\s+--write|npm\s+run\s+format|pnpm\s+(?:run\s+)?format|bun\s+run\s+format|svelte-kit\s+sync)\b/,
 	/\bgit\s+(?:checkout|restore|reset|stash|revert|apply|cherry-pick|merge|rebase)\b/,
 ];
 
@@ -33,29 +36,6 @@ interface BoundaryConfig {
 	maxVerifyWithoutCommit: number;
 	maxFlags: number;
 	logPath: string;
-}
-
-function splitCommandSegments(command: string): string[] {
-	return command
-		.split(/&&|\|\||[;\n]+/)
-		.map((s) => s.trim())
-		.filter((s) => s !== "");
-}
-
-function splitPipelineStages(segment: string): string[] {
-	const stages: string[] = [];
-	let current = "";
-	for (let i = 0; i < segment.length; i += 1) {
-		const ch = segment[i];
-		if (ch === "|" && segment[i - 1] !== "|" && segment[i + 1] !== "|") {
-			stages.push(current.trim());
-			current = "";
-		} else {
-			current += ch;
-		}
-	}
-	if (current.trim() !== "") stages.push(current.trim());
-	return stages.filter((s) => s !== "");
 }
 
 export default function (pi: ExtensionAPI) {
@@ -124,11 +104,12 @@ export default function (pi: ExtensionAPI) {
 
 	function findRawBypass(command: string, config: BoundaryConfig): string | undefined {
 		if (config.bypassPatterns.length === 0) return undefined;
-		for (const segment of splitCommandSegments(command)) {
-			for (const stage of splitPipelineStages(segment)) {
-				if (config.checkCommand && stage.includes(config.checkCommand)) continue;
+		for (const segment of splitShellSegments(command)) {
+			for (const stage of splitShellPipelineStages(segment)) {
+				const masked = maskShellQuotedStrings(stage);
+				if (config.checkCommand && masked.includes(config.checkCommand)) continue;
 				for (const { pattern, source } of config.bypassPatterns) {
-					if (pattern.test(stage)) return source;
+					if (pattern.test(masked)) return source;
 				}
 			}
 		}
@@ -144,13 +125,14 @@ export default function (pi: ExtensionAPI) {
 			),
 		].sort((a, b) => b.length - a.length);
 		if (watched.length === 0) return undefined;
-		if (PIPEFAIL_RE.test(command)) return undefined;
-		for (const segment of splitCommandSegments(command)) {
-			const stages = splitPipelineStages(segment);
+		if (PIPEFAIL_RE.test(maskShellQuotedStrings(command))) return undefined;
+		for (const segment of splitShellSegments(command)) {
+			const stages = splitShellPipelineStages(segment);
 			if (stages.length < 2) continue;
 			for (let i = 0; i < stages.length - 1; i += 1) {
+				const masked = maskShellQuotedStrings(stages[i]);
 				for (const cmd of watched) {
-					if (stages[i].includes(cmd)) return cmd;
+					if (masked.includes(cmd)) return cmd;
 				}
 			}
 		}
@@ -271,8 +253,10 @@ export default function (pi: ExtensionAPI) {
 
 		const verifyCmd = config.verifyCommand;
 		if (verifyCmd && config.maxVerifyWithoutCommit > 0) {
-			const invokesVerify = splitCommandSegments(command).some((segment) =>
-				splitPipelineStages(segment).some((stage) => stage.includes(verifyCmd)),
+			const invokesVerify = splitShellSegments(command).some((segment) =>
+				splitShellPipelineStages(segment).some((stage) =>
+					maskShellQuotedStrings(stage).includes(verifyCmd),
+				),
 			);
 			if (invokesVerify) {
 				const headSha = readGitHeadSha(ctx.cwd);

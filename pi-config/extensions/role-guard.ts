@@ -9,9 +9,12 @@ import { createSettleEnforcement } from "./lib/settle.ts";
 import {
 	appendToolResultText,
 	diffSnapshots,
+	maskShellQuotedStrings,
 	matchesAnyGlob,
 	readGitHeadSha,
 	snapshotMatchingFiles,
+	splitShellPipelineStages,
+	splitShellSegments,
 	toRelativePosix,
 } from "./lib/verification.ts";
 
@@ -38,6 +41,34 @@ function splitCsv(raw: string | undefined): string[] {
 		.split(",")
 		.map((s) => s.trim())
 		.filter((s) => s !== "");
+}
+
+const SHELL_EVAL_RE =
+	/^(?:(?:[A-Z_][A-Z0-9_]*=\S+\s+)*)?(?:\S*\/)?(?:ba|z|da)?sh\b[^\n]*\s-[a-zA-Z]*c\s+(?:'([^']*)'|"([^"]*)")/;
+
+function matchesForbiddenCommand(
+	cmd: string,
+	rules: { source: string; regex: RegExp }[],
+	depth = 0,
+): string | undefined {
+	if (depth > 2) return undefined;
+	for (const segment of splitShellSegments(cmd)) {
+		for (const stage of splitShellPipelineStages(segment)) {
+			const masked = maskShellQuotedStrings(stage);
+			for (const rule of rules) {
+				if (rule.regex.test(masked)) return rule.source;
+			}
+			const shellEval = SHELL_EVAL_RE.exec(stage);
+			if (shellEval) {
+				const inner = shellEval[1] ?? shellEval[2] ?? "";
+				if (inner) {
+					const innerMatch = matchesForbiddenCommand(inner, rules, depth + 1);
+					if (innerMatch) return innerMatch;
+				}
+			}
+		}
+	}
+	return undefined;
 }
 
 function parseForbidCommands(raw: string | undefined): { source: string; regex: RegExp }[] {
@@ -409,15 +440,14 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName === "bash") {
 			const cmd = typeof event.input.command === "string" ? event.input.command : "";
 			if (cmd && cfg.forbidCommands.length > 0) {
-				for (const rule of cfg.forbidCommands) {
-					if (rule.regex.test(cmd)) {
-						return {
-							block: true,
-							reason:
-								`Role guard (${cfg.role}): command blocked by role policy (matched \`${rule.source}\`). ` +
-								`Use static diff inspection, LSP tools, and targeted unit tests within this role.`,
-						};
-					}
+				const matchedSource = matchesForbiddenCommand(cmd, cfg.forbidCommands);
+				if (matchedSource !== undefined) {
+					return {
+						block: true,
+						reason:
+							`Role guard (${cfg.role}): command blocked by role policy (matched \`${matchedSource}\`). ` +
+							`Use static diff inspection, LSP tools, and targeted unit tests within this role.`,
+					};
 				}
 			}
 			if (cfg.protectedGlobs.length > 0) {

@@ -4784,5 +4784,221 @@ await test("analyze_evidence.py uses critical-path batch attribution and assista
 	});
 });
 
+await test("boundary-guard and role-guard use quote-aware shell parsing and allow biome format --write", async () => {
+	const { default: boundaryGuard } = await import(`${EXTENSIONS_DIR}boundary-guard.ts`);
+	const { default: roleGuard } = await import(`${EXTENSIONS_DIR}role-guard.ts`);
+	const starterPolicy = JSON.parse(
+		readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"),
+	);
+
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 1;\n");
+		writePolicy(dir, {
+			boundary: {
+				sourceGlobs: ["src/**"],
+				checkCommand: "npm run check",
+				verifyCommand: "npm run verify",
+				maskedPipeCommands: ["playwright test"],
+				bypassPatterns: ["(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b"],
+			},
+		});
+		const { pi, handlers } = createMockPi();
+		boundaryGuard(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		// Quoted regex alternation inside playwright -g must NOT trigger maskedPipe.
+		const quotedGrep = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				toolCallId: "q1",
+				input: {
+					command: 'npm run build && npx playwright test tests/e2e/movement.spec.ts -g "reduced motion|crossfade"',
+				},
+				content: [{ type: "text", text: "ok" }],
+			},
+			ctx,
+		);
+		assert.equal(quotedGrep, undefined, "quoted regex | inside -g must not trigger maskedPipe");
+
+		// Quoted pattern inside grep must NOT trigger raw bypass.
+		const quotedBypass = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				toolCallId: "q2",
+				input: { command: 'grep -E "svelte-check|tsc" package.json' },
+				content: [{ type: "text", text: "ok" }],
+			},
+			ctx,
+		);
+		assert.equal(quotedBypass, undefined, "quoted svelte-check in grep must not trigger raw bypass");
+
+		// Actual unquoted pipe after playwright -g "a|b" MUST still trigger maskedPipe.
+		const realPipe = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				toolCallId: "q3",
+				input: {
+					command: 'npx playwright test tests/e2e/a.spec.ts -g "a|b" | tail -20',
+				},
+				content: [{ type: "text", text: "ok" }],
+			},
+			ctx,
+		);
+		assert.ok(realPipe, "real unquoted pipe on playwright test must still trigger maskedPipe");
+		assert.match(realPipe.content.map((c) => c.text).join("\n"), /piped without `set -o pipefail`/);
+
+		// biome format --write mutating src/a.ts must be allowed without sourceMutation flag.
+		await fire(
+			handlers,
+			"tool_call",
+			{ toolName: "bash", toolCallId: "q4", input: { command: "npx biome format --write src/a.ts" } },
+			ctx,
+		);
+		writeFileSync(join(dir, "src/a.ts"), "export const a = 2;\n");
+		const fmtRes = await fire(
+			handlers,
+			"tool_result",
+			{
+				toolName: "bash",
+				toolCallId: "q4",
+				input: { command: "npx biome format --write src/a.ts" },
+				content: [{ type: "text", text: "formatted" }],
+			},
+			ctx,
+		);
+		assert.equal(fmtRes, undefined, "biome format --write must be whitelisted");
+	});
+
+	// role-guard must allow grep/rg auditing playwright.config.* while still blocking real & bash -c invocations.
+	const saved = {
+		HARNESS_ROLE: process.env.HARNESS_ROLE,
+		HARNESS_ROLE_FORBID_COMMANDS: process.env.HARNESS_ROLE_FORBID_COMMANDS,
+	};
+	try {
+		process.env.HARNESS_ROLE = "code-review";
+		process.env.HARNESS_ROLE_FORBID_COMMANDS = JSON.stringify(
+			starterPolicy.workflow.codeReview.forbidCommandPatterns,
+		);
+		await withWorkspace(async (dir) => {
+			const { pi, handlers } = createMockPi();
+			roleGuard(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			const allowGrep = await fire(
+				handlers,
+				"tool_call",
+				{
+					toolName: "bash",
+					input: {
+						command: 'git diff HEAD~1..HEAD --name-only | grep -E "package.json|playwright|biome|tsconfig"',
+					},
+				},
+				ctx,
+			);
+			assert.equal(allowGrep, undefined, "grep -E with |playwright inside quotes must be allowed");
+
+			const allowRg = await fire(
+				handlers,
+				"tool_call",
+				{
+					toolName: "bash",
+					input: {
+						command: "git diff --name-only HEAD~1..HEAD | rg '(^|/)(package.json|playwright.config.ts)'",
+					},
+				},
+				ctx,
+			);
+			assert.equal(allowRg, undefined, "rg with |playwright.config.ts inside single quotes must be allowed");
+
+			const blockDirect = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "bash", input: { command: 'npx playwright test -g "a|b"' } },
+				ctx,
+			);
+			assert.equal(blockDirect?.block, true, "direct playwright invocation must stay blocked");
+
+			const blockSubshell = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "bash", input: { command: 'bash -c "npx playwright test"' } },
+				ctx,
+			);
+			assert.equal(blockSubshell?.block, true, "bash -c wrapped playwright invocation must stay blocked");
+		});
+	} finally {
+		if (saved.HARNESS_ROLE === undefined) delete process.env.HARNESS_ROLE;
+		else process.env.HARNESS_ROLE = saved.HARNESS_ROLE;
+		if (saved.HARNESS_ROLE_FORBID_COMMANDS === undefined) {
+			delete process.env.HARNESS_ROLE_FORBID_COMMANDS;
+		} else {
+			process.env.HARNESS_ROLE_FORBID_COMMANDS = saved.HARNESS_ROLE_FORBID_COMMANDS;
+		}
+	}
+});
+
+await test("milestone-settle injects full 8KB RFC/review without 3KB clipping and blocks builder writes to open-blockers.json", async () => {
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	const prevRole = process.env.HARNESS_ROLE;
+	delete process.env.HARNESS_ROLE;
+	try {
+		await withWorkspace(async (dir) => {
+			mkdirSync(join(dir, ".harness"), { recursive: true });
+			const rfcBody = `${"A".repeat(5000)}\nTAIL_INVARIANT_MARKER\n`;
+			const revBody = `${"B".repeat(4500)}\nTAIL_REVIEW_MARKER\n`;
+			writeFileSync(join(dir, ".harness/rfc.md"), rfcBody);
+			writeFileSync(join(dir, ".harness/rfc-review.md"), revBody);
+			writeFileSync(
+				join(dir, ".harness/open-blockers.json"),
+				JSON.stringify({
+					milestone: "m1",
+					items: [{ milestone: "m1", source: "code-review", id: "REV-1", location: "a.ts:1", description: "fix" }],
+				}),
+			);
+			writePolicy(dir, {
+				handoff: { path: ".harness/handoff.md" },
+				workflow: { rfcReview: { enabled: true } },
+			});
+			const { pi, handlers } = createMockPi();
+			milestoneSettle(pi);
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+			const entry = await fire(handlers, "before_agent_start", {}, ctx);
+			const text = entry?.message?.content ?? "";
+			assert.match(text, /TAIL_INVARIANT_MARKER/, "full 5KB RFC must not be clipped at 3KB");
+			assert.match(text, /TAIL_REVIEW_MARKER/, "full 4.5KB RFC review must not be clipped at 3KB");
+			assert.match(text, /do not re-derive the full architecture from scratch/i);
+			assert.match(text, /Do not edit or clear `\.harness\/open-blockers\.json` manually/);
+
+			const blockedWrite = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "write", input: { path: ".harness/open-blockers.json", content: "{}" } },
+				ctx,
+			);
+			assert.equal(blockedWrite?.block, true, "Builder writes to .harness/open-blockers.json must be blocked");
+
+			const blockedAbs = await fire(
+				handlers,
+				"tool_call",
+				{ toolName: "edit", input: { path: join(dir, ".harness/open-blockers.json") } },
+				ctx,
+			);
+			assert.equal(blockedAbs?.block, true, "Absolute-path edits to .harness/open-blockers.json must be blocked");
+		});
+	} finally {
+		if (prevRole !== undefined) process.env.HARNESS_ROLE = prevRole;
+	}
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
