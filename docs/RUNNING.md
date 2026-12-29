@@ -158,6 +158,32 @@ cleanly extends earlier work while monotonic ratchets and `defects.json`
 prevent regressions. All raw Pi transcripts (`sessions/m1*.jsonl`..`m8*.jsonl`)
 are preserved alongside the generated app.
 
+### Free local E2E against a LAN/local model server
+
+Use `scripts/run-local-e2e.py` to validate the full harness locally against an
+OpenAI-compatible endpoint (for example a LAN omlx/Splash/llama-server model)
+without renting cloud instances. Copy `.env.example` to `.env.local`
+(gitignored) and set the endpoint and exact served model id:
+
+```bash
+cp .env.example .env.local
+$EDITOR .env.local
+./scripts/run-local-e2e.py --check
+./scripts/run-local-e2e.py --name qwen4-35b-oq5e-local --only 1 --skip-roles
+```
+
+The runner generates a uniform-budget `models.json` (`contextWindow: 262144`,
+`maxTokens: 32768`, Qwen sampling defaults) from `.env.local` or flags,
+preflights `/models` and a minimal chat completion from both the host and the
+benchmark container, verifies `contextWindow` does not exceed the server's
+`max_model_len`, and then invokes `scripts/run-bench.sh` with `--strict` and
+the immutable `v4-<short-sha>` image for local `HEAD` (pulling the image if
+needed). Omit `--only 1 --skip-roles` for a full M1–M8 run. Unrecognized options
+are forwarded to `run-bench.sh`, and `--models <file>` can reuse an existing
+single-model config. Do not put literal API keys in `.env.local`; use
+`LOCAL_MODEL_API_KEY` and the runner keeps it out of the generated config and
+container argv.
+
 ---
 
 ## Grade & Compare Runs

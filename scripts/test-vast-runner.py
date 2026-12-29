@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline behavioral tests for --runtime local, run-vast-suite.py (Basalt), and vast-run.py (RTX 5090).
+"""Offline behavioral tests for --runtime local, local E2E preflight, suite, and Vast runners.
 
 Uses only Python stdlib, temp directories, localhost mock HTTP servers, and
 shimmed hf/basalt/ssh/rsync binaries so everything runs fast with zero network or GPU.
@@ -11,6 +11,7 @@ import http.server
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import socket
 import socketserver
@@ -27,6 +28,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 RUN_BENCH = SCRIPTS_DIR / "run-bench.sh"
+RUN_LOCAL_E2E = SCRIPTS_DIR / "run-local-e2e.py"
 RUN_SUITE = SCRIPTS_DIR / "run-vast-suite.py"
 VAST_RUN = SCRIPTS_DIR / "vast-run.py"
 
@@ -486,6 +488,193 @@ class LocalRuntimeTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
             milestones_txt = (run_dir / "app" / "milestones.txt").read_text(encoding="utf-8")
             self.assertIn("m1 model=Qwen4-35B-A3B-NVFP4 apiKey=local", milestones_txt)
+
+
+class LocalE2ETests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.mod = load_module("run_local_e2e", RUN_LOCAL_E2E)
+
+    def test_helpers_generate_uniform_local_model_config(self) -> None:
+        self.assertEqual(
+            self.mod.normalize_base_url("http://192.168.1.144:8003"),
+            "http://192.168.1.144:8003/v1",
+        )
+        self.assertEqual(
+            self.mod.normalize_base_url("http://192.168.1.144:8003/v1/"),
+            "http://192.168.1.144:8003/v1",
+        )
+        with self.assertRaises(self.mod.LocalE2EError):
+            self.mod.normalize_base_url("not-a-url")
+        self.assertEqual(self.mod.slugify_model_id("Qwen4-35B-A3B-oQ5e-mtp"), "qwen4-35b-a3b-oq5e-mtp")
+
+        cfg = self.mod.build_models_config(
+            provider="local",
+            base_url="http://192.168.1.144:8003/v1",
+            model_id="Qwen4-35B-A3B-oQ5e-mtp",
+            model_name="Qwen4 local",
+            context_window=262144,
+            max_tokens=32768,
+        )
+        provider = cfg["providers"]["local"]
+        self.assertEqual(provider["baseUrl"], "http://192.168.1.144:8003/v1")
+        self.assertEqual(provider["apiKey"], "${MODEL_API_KEY}")
+        model = provider["models"][0]
+        self.assertEqual(model["id"], "Qwen4-35B-A3B-oQ5e-mtp")
+        self.assertEqual(model["contextWindow"], 262144)
+        self.assertEqual(model["maxTokens"], 32768)
+        self.assertEqual(model["samplingParams"]["top_k"], 20)
+        self.assertEqual(model["samplingParams"]["temperature"], 1.0)
+
+    def test_cli_preflight_dispatch_and_secret_handling(self) -> None:
+        secret = "local-secret-value"
+        model_id = "Qwen4-35B-A3B-oQ5e-mtp"
+        requests_seen: list[tuple[str, str, str | None]] = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+            def _json(self, code: int, payload: Any) -> None:
+                body = json.dumps(payload).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self) -> None:  # noqa: N802
+                requests_seen.append(("GET", self.path, self.headers.get("Authorization")))
+                if self.path == "/v1/models":
+                    self._json(200, {
+                        "object": "list",
+                        "data": [{"id": model_id, "max_model_len": 262144}],
+                    })
+                else:
+                    self._json(404, {"error": "not found"})
+
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(length)
+                requests_seen.append(("POST", self.path, self.headers.get("Authorization")))
+                if self.path == "/v1/chat/completions":
+                    self._json(200, {"choices": [{"message": {"role": "assistant", "content": "ok"}}]})
+                else:
+                    self._json(404, {"error": "not found"})
+
+        server = ReusableTCPServer(("127.0.0.1", 0), Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                scripts = root / "scripts"
+                scripts.mkdir(parents=True)
+                shutil.copy2(RUN_LOCAL_E2E, scripts / "run-local-e2e.py")
+                (root / "BENCH_VERSION").write_text("v4\n", encoding="utf-8")
+                (scripts / "run-bench.sh").write_text(
+                    textwrap.dedent(
+                        """\
+                        #!/usr/bin/env bash
+                        set -euo pipefail
+                        printf '%s\\n' "$@" > "${RUN_BENCH_ARGS_LOG}"
+                        printf '%s\\n' "${MODEL_API_KEY:-unset}" > "${RUN_BENCH_ENV_LOG}"
+                        cp "$2" "${RUN_BENCH_MODELS_COPY}"
+                        echo fake-run-bench
+                        """
+                    ),
+                    encoding="utf-8",
+                )
+                (scripts / "run-bench.sh").chmod(0o755)
+                bin_dir = root / "bin"
+                bin_dir.mkdir()
+                podman_log = root / "podman.log"
+                write_executable(
+                    bin_dir / "podman",
+                    f"""\
+                    #!/usr/bin/env bash
+                    printf '%s\\n' "$*" >> {shlex.quote(str(podman_log))}
+                    if [ "${{1:-}}" = "image" ] && [ "${{2:-}}" = "inspect" ]; then exit 0; fi
+                    if [ "${{1:-}}" = "run" ]; then echo "container preflight ok"; exit 0; fi
+                    exit 0
+                    """,
+                )
+                args_log = root / "run-bench-args.log"
+                env_log = root / "run-bench-env.log"
+                models_copy = root / "models-copy.json"
+                env = dict(os.environ)
+                env.update(
+                    {
+                        "PATH": f"{bin_dir}:{env.get('PATH', '')}",
+                        "LOCAL_MODEL_API_KEY": secret,
+                        "RUN_BENCH_ARGS_LOG": str(args_log),
+                        "RUN_BENCH_ENV_LOG": str(env_log),
+                        "RUN_BENCH_MODELS_COPY": str(models_copy),
+                    }
+                )
+                base = [
+                    sys.executable,
+                    str(scripts / "run-local-e2e.py"),
+                    "--base-url",
+                    f"http://127.0.0.1:{port}",
+                    "--model-id",
+                    model_id,
+                    "--runtime",
+                    "podman",
+                    "--image",
+                    "test-image:v4-test",
+                ]
+                check = subprocess.run(
+                    [*base, "--check"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(check.returncode, 0, f"stderr:\n{check.stderr}\nstdout:\n{check.stdout}")
+                self.assertIn("Host preflight ok", check.stdout)
+                self.assertIn("Container preflight ok", check.stdout)
+                self.assertIn(("GET", "/v1/models", f"Bearer {secret}"), requests_seen)
+                self.assertIn(("POST", "/v1/chat/completions", f"Bearer {secret}"), requests_seen)
+                podman_calls = podman_log.read_text(encoding="utf-8")
+                self.assertIn("--network=host", podman_calls)
+                self.assertIn("-e MODEL_API_KEY", podman_calls)
+                self.assertNotIn(secret, podman_calls)
+
+                run = subprocess.run(
+                    [*base, "--name", "local-test-run", "--only", "1", "--skip-roles"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(run.returncode, 0, f"stderr:\n{run.stderr}\nstdout:\n{run.stdout}")
+                args = args_log.read_text(encoding="utf-8").splitlines()
+                self.assertIn("--strict", args)
+                self.assertIn("--image", args)
+                self.assertIn("test-image:v4-test", args)
+                self.assertIn("--name", args)
+                self.assertIn("local-test-run", args)
+                self.assertIn("--only", args)
+                self.assertIn("1", args)
+                self.assertIn("--skip-roles", args)
+                self.assertEqual(env_log.read_text(encoding="utf-8").strip(), secret)
+                generated = json.loads(models_copy.read_text(encoding="utf-8"))
+                self.assertEqual(generated["providers"]["local"]["apiKey"], "${MODEL_API_KEY}")
+                self.assertNotIn(secret, models_copy.read_text(encoding="utf-8"))
+
+                too_large = subprocess.run(
+                    [*base, "--check"],
+                    env={**env, "LOCAL_MODEL_CONTEXT_WINDOW": "524288"},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(too_large.returncode, 2)
+                self.assertIn("exceeds the server's max_model_len", too_large.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 class SuiteRunnerTests(unittest.TestCase):

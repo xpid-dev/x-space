@@ -2,6 +2,8 @@
 runs
 .tmp
 models.json
+.env
+.env.*
 *.models.json
 vast-suite.json
 *.vast-suite.json
