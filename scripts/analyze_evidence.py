@@ -469,6 +469,8 @@ TIME_BUCKET_KEYS = (
     "testVerifySeconds",
     "buildCheckSeconds",
     "subagentSeconds",
+    "hookSeconds",
+    "compactionSeconds",
     "otherToolSeconds",
 )
 TEST_RUN_KEYS = ("fullVerify", "fastVerify", "e2e", "unit", "subagent")
@@ -611,6 +613,15 @@ def finalize_time_breakdown(raw: dict[str, float]) -> dict[str, float]:
     return rounded
 
 
+def _parse_iso_ts(ts: str | None) -> datetime | None:
+    if not ts or not isinstance(ts, str):
+        return None
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
 def analyze_session(session_file: Path) -> dict:
     turns = 0
     tool_calls: dict[str, int] = {}
@@ -624,7 +635,7 @@ def analyze_session(session_file: Path) -> dict:
     cache_read_tokens = 0
     first_ts = None
     last_ts = None
-    prev_dt = None
+    prev_dt: datetime | None = None
     prev_label = ""
     gaps: list[dict] = []
     time_breakdown = empty_time_breakdown()
@@ -636,19 +647,131 @@ def analyze_session(session_file: Path) -> dict:
     call_buckets: dict[str, str] = {}
     last_assistant_bucket = "otherToolSeconds"
 
+    entries: list[dict] = []
     for raw in session_file.read_text(encoding="utf-8", errors="replace").splitlines():
         raw = raw.strip()
         if not raw:
             continue
         try:
-            entry = json.loads(raw)
+            entries.append(json.loads(raw))
         except json.JSONDecodeError:
             continue
 
-        ts = entry.get("timestamp")
+    def _process_tool_result_flags(msg: dict) -> None:
+        nonlocal tool_errors, loop_guard_blocks
+        if msg.get("isError"):
+            tool_errors += 1
+        content = json.dumps(msg.get("content") or "")
+        if "Loop guard:" in content:
+            loop_guard_blocks += 1
+        if "[harness boundary]" in content:
+            for line in content.split("\\n"):
+                if "[harness boundary]" in line:
+                    boundary_flags["total"] += 1
+                    if "mutated source file" in line:
+                        boundary_flags["sourceMutation"] += 1
+                    if "raw toolchain run" in line:
+                        boundary_flags["rawToolchain"] += 1
+                    if "piped without" in line:
+                        boundary_flags["maskedPipe"] += 1
+                    if "without a commit" in line:
+                        boundary_flags["verifyChurn"] += 1
+
+    i = 0
+    n_entries = len(entries)
+    while i < n_entries:
+        entry = entries[i]
         etype = entry.get("type")
         msg = entry.get("message") or {} if etype == "message" else {}
         role = msg.get("role") if etype == "message" else etype
+
+        if role == "toolResult":
+            batch: list[dict] = []
+            while i < n_entries:
+                be = entries[i]
+                if be.get("type") == "message" and (be.get("message") or {}).get("role") == "toolResult":
+                    batch.append(be)
+                    i += 1
+                else:
+                    break
+
+            has_duration_ms = any(
+                isinstance((be.get("message") or {}).get("durationMs"), (int, float))
+                for be in batch
+            )
+            if has_duration_ms:
+                batch_end_dt: datetime | None = None
+                crit_bucket = last_assistant_bucket
+                crit_label = "toolResult"
+                crit_dur = -1.0
+                for be in batch:
+                    ts = be.get("timestamp")
+                    bm = be.get("message") or {}
+                    _process_tool_result_flags(bm)
+                    if ts:
+                        if first_ts is None:
+                            first_ts = ts
+                        last_ts = ts
+                        dt = _parse_iso_ts(ts)
+                        if dt is not None:
+                            batch_end_dt = dt
+                    tc_id = bm.get("toolCallId")
+                    bucket = (
+                        call_buckets.get(tc_id, last_assistant_bucket)
+                        if isinstance(tc_id, str)
+                        else last_assistant_bucket
+                    )
+                    dur_val = bm.get("durationMs")
+                    dur_ms = float(dur_val) if isinstance(dur_val, (int, float)) else 0.0
+                    if dur_ms > crit_dur:
+                        crit_dur = dur_ms
+                        crit_bucket = bucket
+                        crit_label = (
+                            f"toolResult({bm.get('toolName')})"
+                            if bm.get("toolName")
+                            else "toolResult"
+                        )
+                if batch_end_dt is not None:
+                    if prev_dt is not None:
+                        delta = max(0.0, (batch_end_dt - prev_dt).total_seconds())
+                        if delta >= 30.0:
+                            gaps.append({"seconds": round(delta, 1), "from": prev_label, "to": crit_label})
+                        time_breakdown[crit_bucket] += delta
+                    prev_dt = batch_end_dt
+                    prev_label = crit_label
+            else:
+                for be in batch:
+                    ts = be.get("timestamp")
+                    bm = be.get("message") or {}
+                    _process_tool_result_flags(bm)
+                    lbl = (
+                        f"toolResult({bm.get('toolName')})"
+                        if bm.get("toolName")
+                        else "toolResult"
+                    )
+                    if ts:
+                        if first_ts is None:
+                            first_ts = ts
+                        last_ts = ts
+                        dt = _parse_iso_ts(ts)
+                        if dt is not None:
+                            if prev_dt is not None:
+                                delta = max(0.0, (dt - prev_dt).total_seconds())
+                                if delta >= 30.0:
+                                    gaps.append({"seconds": round(delta, 1), "from": prev_label, "to": lbl})
+                                tc_id = bm.get("toolCallId")
+                                bucket = (
+                                    call_buckets.get(tc_id, last_assistant_bucket)
+                                    if isinstance(tc_id, str)
+                                    else last_assistant_bucket
+                                )
+                                time_breakdown[bucket] += delta
+                            prev_dt = dt
+                            prev_label = lbl
+            continue
+
+        i += 1
+        ts = entry.get("timestamp")
         label = str(role or "event")
         if role == "assistant":
             names = [
@@ -658,33 +781,33 @@ def analyze_session(session_file: Path) -> dict:
             ]
             if names:
                 label = f"assistant({','.join(names)})"
-        elif role == "toolResult" and msg.get("toolName"):
-            label = f"toolResult({msg.get('toolName')})"
 
         if ts:
             if first_ts is None:
                 first_ts = ts
             last_ts = ts
-            try:
-                dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            dt = _parse_iso_ts(ts)
+            if dt is not None:
                 if prev_dt is not None:
                     delta = max(0.0, (dt - prev_dt).total_seconds())
                     if delta >= 30.0:
                         gaps.append({"seconds": round(delta, 1), "from": prev_label, "to": label})
                     if role == "assistant":
-                        time_breakdown["llmSeconds"] += delta
-                    elif role == "toolResult":
-                        tc_id = msg.get("toolCallId")
-                        bucket = (
-                            call_buckets.get(tc_id, last_assistant_bucket)
-                            if isinstance(tc_id, str)
-                            else last_assistant_bucket
-                        )
-                        time_breakdown[bucket] += delta
+                        raw_dur = msg.get("durationMs")
+                        if isinstance(raw_dur, (int, float)) and raw_dur >= 0:
+                            llm_s = min(delta, float(raw_dur) / 1000.0)
+                            time_breakdown["llmSeconds"] += llm_s
+                            overhead_s = max(0.0, delta - llm_s)
+                            if overhead_s > 0.0:
+                                time_breakdown["hookSeconds"] += overhead_s
+                        else:
+                            time_breakdown["llmSeconds"] += delta
+                    elif etype == "compaction":
+                        time_breakdown["compactionSeconds"] += delta
+                    elif etype == "custom_message":
+                        time_breakdown["hookSeconds"] += delta
                 prev_dt = dt
                 prev_label = label
-            except ValueError:
-                pass
 
         if etype == "compaction":
             compactions += 1
@@ -742,24 +865,6 @@ def analyze_session(session_file: Path) -> dict:
                                         "command": seg,
                                     }
                                 )
-        elif role == "toolResult":
-            if msg.get("isError"):
-                tool_errors += 1
-            content = json.dumps(msg.get("content") or "")
-            if "Loop guard:" in content:
-                loop_guard_blocks += 1
-            if "[harness boundary]" in content:
-                for line in content.split("\\n"):
-                    if "[harness boundary]" in line:
-                        boundary_flags["total"] += 1
-                        if "mutated source file" in line:
-                            boundary_flags["sourceMutation"] += 1
-                        if "raw toolchain run" in line:
-                            boundary_flags["rawToolchain"] += 1
-                        if "piped without" in line:
-                            boundary_flags["maskedPipe"] += 1
-                        if "without a commit" in line:
-                            boundary_flags["verifyChurn"] += 1
 
     gaps.sort(key=lambda g: g["seconds"], reverse=True)
     max_gap = gaps[0]["seconds"] if gaps else 0.0

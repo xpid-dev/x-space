@@ -2470,6 +2470,8 @@ await test("analyze_evidence.py records timeBreakdown and testRuns without doubl
 			testVerifySeconds: 74,
 			buildCheckSeconds: 8,
 			subagentSeconds: 30,
+			hookSeconds: 0,
+			compactionSeconds: 0,
 			otherToolSeconds: 1,
 			totalTrackedSeconds: 143,
 		});
@@ -2589,6 +2591,8 @@ await test("analyze_evidence.py ignores quoted regex pipes in grep/inspect comma
 			testVerifySeconds: 15,
 			buildCheckSeconds: 0,
 			subagentSeconds: 0,
+			hookSeconds: 0,
+			compactionSeconds: 0,
 			otherToolSeconds: 4,
 			totalTrackedSeconds: 25,
 		});
@@ -4700,6 +4704,84 @@ await test("run-milestone.sh scopes remediation re-review and skips redundant QA
 	assert.match(body, /WF_QA_WATCH_JSON/);
 	const starterPolicy = JSON.parse(readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"));
 	assert.ok(Array.isArray(starterPolicy.workflow.qa.watch) && starterPolicy.workflow.qa.watch.length > 0);
+});
+
+await test("analyze_evidence.py uses critical-path batch attribution and assistant durationMs to separate hook/compaction time", async () => {
+	const analyzerScript = join(SCRIPTS_DIR, "analyze_evidence.py");
+	await withWorkspace(async (dir) => {
+		const workspace = join(dir, "app");
+		const sessions = join(dir, "sessions");
+		const evalOut = join(dir, "eval");
+		mkdirSync(join(workspace, "src"), { recursive: true });
+		mkdirSync(sessions, { recursive: true });
+
+		const evs = [
+			{
+				type: "message",
+				timestamp: "2026-12-28T00:00:00.000Z",
+				message: { role: "user", content: "go" },
+			},
+			{
+				// +4s assistant (durationMs=4000) calls read + run_subagent in parallel
+				type: "message",
+				timestamp: "2026-12-28T00:00:04.000Z",
+				message: {
+					role: "assistant",
+					durationMs: 4000,
+					content: [
+						{ type: "toolCall", id: "c-r", name: "read", arguments: { path: "a.ts" } },
+						{ type: "toolCall", id: "c-s", name: "run_subagent", arguments: { task: "audit" } },
+					],
+				},
+			},
+			{
+				// Both toolResults flushed together at +120s (read took 2ms, subagent took 120000ms)
+				type: "message",
+				timestamp: "2026-12-28T00:02:04.000Z",
+				message: { role: "toolResult", toolCallId: "c-r", toolName: "read", durationMs: 2, content: [] },
+			},
+			{
+				type: "message",
+				timestamp: "2026-12-28T00:02:04.001Z",
+				message: { role: "toolResult", toolCallId: "c-s", toolName: "run_subagent", durationMs: 120000, content: [] },
+			},
+			{
+				// +10s wall-clock to next assistant, but durationMs=2000 -> 8s silent hookSeconds + 2s llmSeconds
+				type: "message",
+				timestamp: "2026-12-28T00:02:14.001Z",
+				message: { role: "assistant", durationMs: 2000, content: [] },
+			},
+			{
+				// +7s logged verification-loop custom_message -> hookSeconds
+				type: "custom_message",
+				customType: "verification-loop",
+				timestamp: "2026-12-28T00:02:21.001Z",
+				content: "[harness verification] lint resolved",
+			},
+			{
+				// +25s compaction -> compactionSeconds
+				type: "compaction",
+				timestamp: "2026-12-28T00:02:46.001Z",
+				tokensBefore: 220000,
+			},
+		];
+		writeFileSync(join(sessions, "m1.jsonl"), `${evs.map((e) => JSON.stringify(e)).join("\n")}\n`);
+
+		const res = spawnSync("python3", [analyzerScript, workspace, sessions, evalOut], { encoding: "utf8" });
+		assert.equal(res.status, 0, res.stderr);
+		const tel = JSON.parse(readFileSync(join(evalOut, "telemetry.json"), "utf8"));
+		assert.deepEqual(tel.milestones.m1.timeBreakdown, {
+			llmSeconds: 6,
+			testVerifySeconds: 0,
+			buildCheckSeconds: 0,
+			subagentSeconds: 120,
+			hookSeconds: 15,
+			compactionSeconds: 25,
+			otherToolSeconds: 0,
+			totalTrackedSeconds: 166,
+		});
+		assert.equal(tel.milestones.m1.topGaps[0].to, "toolResult(run_subagent)");
+	});
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
