@@ -126,7 +126,13 @@
 		"maxActionsPerViewport": 6,
 		"maxFilmstripPerViewport": 3,
 		"maxOverlapRatio": 0.25,
-		"blockingChecks": ["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked", "collapsedCanvas"],
+		"blockingChecks": [
+			"a11y",
+			"undersizedTouch",
+			"overlap",
+			"dialogEscapeBlocked",
+			"collapsedCanvas"
+		],
 		"entryButtonPattern": "\\b(start|launch|begin)\\b",
 		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide|quick\\s+start)\\b",
 		"accessibility": {
