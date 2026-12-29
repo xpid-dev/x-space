@@ -62,6 +62,8 @@ interface DefectsConfig {
 	timeoutSeconds: number;
 	maxInjectEntries: number;
 	maxConcurrency: number;
+	maxEntries: number;
+	forbidCheckPatterns: { pattern: RegExp; source: string }[];
 }
 
 interface RatchetMetricSummary {
@@ -383,6 +385,12 @@ export default function (pi: ExtensionAPI) {
 
 		const dSection = getSection(policy, "defects");
 		const dRegistry = getString(dSection, "registry");
+		const forbidCheckPatterns: { pattern: RegExp; source: string }[] = [];
+		for (const source of getStringArray(dSection, "forbidCheckPatterns") ?? []) {
+			try {
+				forbidCheckPatterns.push({ pattern: new RegExp(source), source });
+			} catch {}
+		}
 		const defects: DefectsConfig | undefined = dRegistry
 			? {
 					registryPath: dRegistry,
@@ -392,6 +400,8 @@ export default function (pi: ExtensionAPI) {
 						1,
 						Math.floor(getNumber(dSection, "maxConcurrency", DEFAULT_DEFECT_MAX_CONCURRENCY)),
 					),
+					maxEntries: Math.max(0, Math.floor(getNumber(dSection, "maxEntries", 0))),
+					forbidCheckPatterns,
 				}
 			: undefined;
 
@@ -819,6 +829,7 @@ export default function (pi: ExtensionAPI) {
 			} else if (parsed.error) {
 				violations.push(parsed.error);
 			} else {
+				const baselineIds = new Set(defectsBaseline.map((b) => b.id));
 				const currentById = new Map(parsed.entries.map((e) => [e.id, e]));
 				for (const base of defectsBaseline) {
 					const current = currentById.get(base.id);
@@ -830,6 +841,31 @@ export default function (pi: ExtensionAPI) {
 						violations.push(
 							`defect registry ratchet: baseline entry \`${base.id}\` check command was altered`,
 						);
+					}
+				}
+
+				if (
+					config.defects.maxEntries > 0 &&
+					parsed.entries.length > Math.max(config.defects.maxEntries, defectsBaseline.length)
+				) {
+					violations.push(
+						`defect registry ${config.defects.registryPath} has ${parsed.entries.length} entries ` +
+							`(policy limit: ${config.defects.maxEntries}) — consolidate into one fast unit-test command per bug class`,
+					);
+				}
+
+				if (config.defects.forbidCheckPatterns.length > 0) {
+					for (const entry of parsed.entries) {
+						if (baselineIds.has(entry.id)) continue;
+						const matched = config.defects.forbidCheckPatterns.find(({ pattern }) =>
+							pattern.test(entry.check),
+						);
+						if (matched) {
+							violations.push(
+								`defect entry \`${entry.id}\` check matches forbidden pattern \`${matched.source}\` — ` +
+									`use a fast targeted unit test in ${config.defects.registryPath} (full E2E already runs in completion gates)`,
+							);
+						}
 					}
 				}
 

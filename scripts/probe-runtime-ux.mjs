@@ -15,6 +15,7 @@ const DEFAULT_VIEWPORTS = [
 const DEFAULT_READY_PATH = "/";
 const DEFAULT_MIN_TOUCH_TARGET_PX = 44;
 const DEFAULT_MAX_ACTIONS = 6;
+const DEFAULT_MAX_FILMSTRIP_PER_VIEWPORT = 3;
 const DEFAULT_MAX_OVERLAP_RATIO = 0.25;
 const DEFAULT_OUT_DIR = ".harness/qa-probe";
 const DEFAULT_TIMEOUT_SECONDS = 180;
@@ -24,6 +25,7 @@ const VALID_BLOCKING_CHECKS = new Set([
 	"undersizedTouch",
 	"overlap",
 	"dialogEscapeBlocked",
+	"collapsedCanvas",
 ]);
 
 function slugify(text) {
@@ -184,6 +186,178 @@ export function parseBlockingChecks(raw, accessibilityMode = "signal") {
 	return [...set];
 }
 
+export function collectProbeHardItems(probe) {
+	const items = [];
+	if (!probe) return items;
+
+	const blockingSet = new Set(parseBlockingChecks(probe.blockingChecks, probe.accessibilityMode));
+	const maxOverlapRatio =
+		typeof probe.maxOverlapRatio === "number" &&
+		Number.isFinite(probe.maxOverlapRatio) &&
+		probe.maxOverlapRatio > 0
+			? probe.maxOverlapRatio
+			: DEFAULT_MAX_OVERLAP_RATIO;
+	const minTouchPx =
+		typeof probe.minTouchTargetPx === "number" && Number.isFinite(probe.minTouchTargetPx)
+			? probe.minTouchTargetPx
+			: DEFAULT_MIN_TOUCH_TARGET_PX;
+	const seenDedup = new Set();
+
+	const push = (id, location, description, evidence, briefLine, dedupKey) => {
+		if (dedupKey) {
+			if (seenDedup.has(dedupKey)) return;
+			seenDedup.add(dedupKey);
+		}
+		items.push({ source: "runtime-probe", id, location, description, evidence, briefLine });
+	};
+
+	for (const e of probe.pageErrors || []) {
+		push("PAGEERROR", e.viewport || "all", e.message || "", "", `pageerror [${e.viewport}]: ${e.message}`);
+	}
+	for (const e of probe.consoleErrors || []) {
+		push(
+			"CONSOLE_ERROR",
+			e.viewport || "all",
+			e.text || "",
+			"",
+			`console.error [${e.viewport}]: ${e.text}`,
+		);
+	}
+
+	const pushAuditChecks = (vp, audit, contextLabel, briefSuffix, evidence) => {
+		if (!audit) return;
+		if (audit.horizontalOverflow) {
+			push(
+				"OVERFLOW",
+				vp,
+				`horizontal overflow ${contextLabel}`,
+				"",
+				`horizontal overflow [${vp}] ${briefSuffix}`,
+			);
+		}
+		for (const o of audit.occludedControls || []) {
+			push(
+				"VISUAL_OCCLUSION",
+				vp,
+				`control "${o.label}" occluded by ${o.occluder} (alpha=${o.alpha})`,
+				evidence,
+				`visual occlusion [${vp}] ${briefSuffix}: "${o.label}" covered by ${o.occluder} (alpha=${o.alpha})`,
+			);
+		}
+		if (blockingSet.has("a11y")) {
+			for (const v of audit.a11yViolations || []) {
+				push(
+					`A11Y_${v.id}`,
+					vp,
+					v.help || v.id,
+					evidence,
+					`a11y [${vp}] ${briefSuffix} (${v.id}): ${v.help || ""}`,
+					`a11y:${vp}:${v.id}`,
+				);
+			}
+		}
+		if (blockingSet.has("undersizedTouch")) {
+			for (const t of audit.undersizedTouchTargets || []) {
+				push(
+					"UNDERSIZED_TOUCH",
+					vp,
+					`touch target "${t.label}" is ${t.width}x${t.height}px (< ${minTouchPx}px)`,
+					evidence,
+					`undersized touch target [${vp}] ${briefSuffix}: "${t.label}" (${t.width}x${t.height}px < ${minTouchPx}px)`,
+					`touch:${vp}:${t.label}`,
+				);
+			}
+		}
+		if (blockingSet.has("overlap")) {
+			for (const p of audit.overlappingControls || []) {
+				const ratio = p?.overlapRatio === undefined ? 1 : Number(p.overlapRatio);
+				if (!Number.isFinite(ratio) || ratio < maxOverlapRatio) continue;
+				const pairKey = [String(p.a || ""), String(p.b || "")].sort().join("|");
+				push(
+					"CONTROL_OVERLAP",
+					vp,
+					`controls "${p.a}" and "${p.b}" overlap (ratio=${ratio})`,
+					evidence,
+					`overlapping controls [${vp}] ${briefSuffix}: "${p.a}" <-> "${p.b}" (ratio=${ratio})`,
+					`overlap:${vp}:${pairKey}`,
+				);
+			}
+		}
+		if (blockingSet.has("collapsedCanvas")) {
+			for (const c of audit.canvasHealth || []) {
+				if (!c?.isCollapsed) continue;
+				push(
+					"COLLAPSED_CANVAS",
+					vp,
+					`canvas collapsed to ${c.rectW}x${c.rectH}px inside ${c.parentW}x${c.parentH}px container`,
+					evidence,
+					`collapsed canvas [${vp}] ${briefSuffix}: ${c.rectW}x${c.rectH}px in ${c.parentW}x${c.parentH}px`,
+					`collapsedCanvas:${vp}`,
+				);
+			}
+		}
+	};
+
+	for (const [vp, data] of Object.entries(probe.viewports || {})) {
+		pushAuditChecks(vp, data?.initialAudit, "on initial load", "on initial load", "initial load");
+		pushAuditChecks(vp, data?.reload?.audit, "after reload", "after reload", "after reload");
+		for (const s of data?.steps || []) {
+			if (s?.clickBlocked) {
+				push(
+					"BLOCKED_CLICK",
+					vp,
+					`blocked click on "${s.label}": ${s.clickBlocked}`,
+					"",
+					`blocked click [${vp}] on "${s.label}": ${s.clickBlocked}`,
+				);
+			}
+			pushAuditChecks(
+				vp,
+				s?.audit,
+				`after clicking "${s.label}"`,
+				`after clicking "${s.label}"`,
+				`after clicking "${s.label}"`,
+			);
+		}
+		for (const flow of data?.flows || []) {
+			if (
+				blockingSet.has("dialogEscapeBlocked") &&
+				flow?.dialogEscapeCheck?.hadOpenDialog &&
+				flow.dialogEscapeCheck.dismissed === false
+			) {
+				push(
+					"DIALOG_ESCAPE_BLOCKED",
+					vp,
+					`open dialog in flow "${flow.name}" did not dismiss on Escape`,
+					`flow ${flow.name}`,
+					`dialog Escape blocked [${vp}] in flow "${flow.name}"`,
+					`dialogEsc:${vp}:${flow.name}`,
+				);
+			}
+			for (const s of flow?.steps || []) {
+				if (s?.clickBlocked) {
+					push(
+						"BLOCKED_CLICK",
+						vp,
+						`blocked click in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`,
+						"",
+						`blocked click [${vp}] in flow "${flow.name}" on "${s.label}": ${s.clickBlocked}`,
+					);
+				}
+				pushAuditChecks(
+					vp,
+					s?.audit,
+					`in flow "${flow.name}" after "${s.label}"`,
+					`in flow "${flow.name}" after "${s.label}"`,
+					`flow ${flow.name} after "${s.label}"`,
+				);
+			}
+		}
+	}
+
+	return items;
+}
+
 export function summarizeProbeReport(report) {
 	const pageErrors = Array.isArray(report.pageErrors) ? report.pageErrors.length : 0;
 	const consoleErrors = Array.isArray(report.consoleErrors) ? report.consoleErrors.length : 0;
@@ -318,6 +492,7 @@ export function summarizeProbeReport(report) {
 	const dialogEscapeBlocking = blockingSet.has("dialogEscapeBlocked")
 		? dialogEscapeBlockedCount
 		: 0;
+	const collapsedCanvasBlocking = blockingSet.has("collapsedCanvas") ? collapsedCanvasCount : 0;
 	const hardFailures =
 		pageErrors +
 		consoleErrors +
@@ -327,7 +502,8 @@ export function summarizeProbeReport(report) {
 		a11yBlocking +
 		touchBlocking +
 		overlapBlocking +
-		dialogEscapeBlocking;
+		dialogEscapeBlocking +
+		collapsedCanvasBlocking;
 	const advisories =
 		offscreenControlCount +
 		clippedCount +
@@ -335,7 +511,7 @@ export function summarizeProbeReport(report) {
 		(blockingSet.has("undersizedTouch") ? 0 : undersizedTouchCount) +
 		deadControlCount +
 		blankCanvasCount +
-		collapsedCanvasCount +
+		(blockingSet.has("collapsedCanvas") ? 0 : collapsedCanvasCount) +
 		(blockingSet.has("a11y") ? 0 : a11yViolationCount) +
 		(blockingSet.has("dialogEscapeBlocked") ? 0 : dialogEscapeBlockedCount);
 
@@ -350,6 +526,7 @@ export function summarizeProbeReport(report) {
 		touchBlocking,
 		overlapBlocking,
 		dialogEscapeBlocking,
+		collapsedCanvasBlocking,
 		dialogEscapeBlockedCount,
 		counts: {
 			pageErrors,
@@ -381,6 +558,9 @@ export function formatProbeSummaryMd(report) {
 	if (summary.overlapBlocking) extraHardParts.push(`overlapBlocking=${summary.overlapBlocking}`);
 	if (summary.dialogEscapeBlocking) {
 		extraHardParts.push(`dialogEscapeBlocking=${summary.dialogEscapeBlocking}`);
+	}
+	if (summary.collapsedCanvasBlocking) {
+		extraHardParts.push(`collapsedCanvasBlocking=${summary.collapsedCanvasBlocking}`);
 	}
 	const extraHardSuffix = extraHardParts.length > 0 ? `, ${extraHardParts.join(", ")}` : "";
 	const lines = [
@@ -1218,6 +1398,11 @@ async function main(argv) {
 		typeof cfg.maxActionsPerViewport === "number" && Number.isFinite(cfg.maxActionsPerViewport)
 			? Math.max(0, Math.floor(cfg.maxActionsPerViewport))
 			: DEFAULT_MAX_ACTIONS;
+	const maxFilmstripPerViewport =
+		typeof cfg.maxFilmstripPerViewport === "number" &&
+		Number.isFinite(cfg.maxFilmstripPerViewport)
+			? Math.max(0, Math.floor(cfg.maxFilmstripPerViewport))
+			: DEFAULT_MAX_FILMSTRIP_PER_VIEWPORT;
 	const timeoutSeconds =
 		typeof cfg.timeoutSeconds === "number" && Number.isFinite(cfg.timeoutSeconds)
 			? Math.max(10, Math.floor(cfg.timeoutSeconds))
@@ -1401,8 +1586,13 @@ async function main(argv) {
 							const changed = beforeFp !== afterFp;
 							const deadControl = !clickBlocked && !changed;
 
+							const flowStepSlots = flows.reduce((sum, f) => sum + f.steps.length, 0);
+							const exploratoryShotCap =
+								maxFilmstripPerViewport > 0
+									? Math.max(0, maxFilmstripPerViewport - 1 - flowStepSlots)
+									: Number.POSITIVE_INFINITY;
 							let screenshot = null;
-							if (changed) {
+							if (changed && filmstrip.length - 1 < exploratoryShotCap) {
 								const shotName = `${slugify(vp.name)}-${String(stepNum).padStart(2, "0")}-${slugify(target.label)}.png`;
 								await page.screenshot({ path: join(filmstripDir, shotName), fullPage: true });
 								screenshot = `filmstrip/${shotName}`;
@@ -1495,6 +1685,7 @@ async function main(argv) {
 	}
 
 	report.summary = summarizeProbeReport(report);
+	report.hardFailureItems = collectProbeHardItems(report);
 	writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 	writeFileSync(join(outDir, "summary.md"), formatProbeSummaryMd(report));
 

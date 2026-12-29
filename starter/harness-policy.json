@@ -66,6 +66,8 @@
 		"registry": "defects.json",
 		"timeoutSeconds": 300,
 		"maxInjectEntries": 10,
+		"maxEntries": 20,
+		"forbidCheckPatterns": ["\\bplaywright\\s+test\\b", "\\btest:e2e\\b"],
 		"maxContinuations": 2,
 		"flagPath": ".harness/settle-flagged.json"
 	},
@@ -122,8 +124,9 @@
 		],
 		"minTouchTargetPx": 44,
 		"maxActionsPerViewport": 6,
+		"maxFilmstripPerViewport": 3,
 		"maxOverlapRatio": 0.25,
-		"blockingChecks": ["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked"],
+		"blockingChecks": ["a11y", "undersizedTouch", "overlap", "dialogEscapeBlocked", "collapsedCanvas"],
 		"entryButtonPattern": "\\b(start|launch|begin)\\b",
 		"entryButtonExcludePattern": "\\b(how\\s+to|help|rules|guide|quick\\s+start)\\b",
 		"accessibility": {
@@ -186,6 +189,7 @@
 	},
 	"lsp": {
 		"timeoutSeconds": 20,
+		"diagnosticsWaitMs": 2500,
 		"maxItems": 40,
 		"maxChars": 12000,
 		"servers": [

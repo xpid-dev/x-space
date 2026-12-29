@@ -5296,5 +5296,103 @@ await test("subagent.ts enforces per-session maxCallsPerSession cap and resets o
 	}
 });
 
+await test("milestone-settle enforces defects.maxEntries and defects.forbidCheckPatterns while grandfathering baseline entries", async () => {
+	const { default: milestoneSettle } = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	await withWorkspace(async (dir) => {
+		// Pre-existing baseline entry with playwright test is grandfathered
+		writeFileSync(
+			join(dir, "defects.json"),
+			`${JSON.stringify([{ id: "D-OLD", check: "npx playwright test tests/e2e/legacy.spec.ts" }])}\n`,
+		);
+		writePolicy(dir, {
+			defects: {
+				registry: "defects.json",
+				maxEntries: 2,
+				forbidCheckPatterns: ["\\bplaywright\\s+test\\b", "\\btest:e2e\\b"],
+			},
+		});
+		const { pi, handlers } = createMockPi();
+		milestoneSettle(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		// Baseline alone passes
+		assert.equal(await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx), undefined);
+
+		// Adding a new entry with forbidden playwright pattern fails
+		writeFileSync(
+			join(dir, "defects.json"),
+			`${JSON.stringify([
+				{ id: "D-OLD", check: "npx playwright test tests/e2e/legacy.spec.ts" },
+				{ id: "D-BAD", check: "npx playwright test tests/e2e/new.spec.ts" },
+			])}\n`,
+		);
+		const forbidRes = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(forbidRes?.continue, true);
+		assert.match(forbidRes.entries[0].content, /D-BAD.*forbidden pattern/);
+
+		// Exceeding maxEntries fails
+		writeFileSync(
+			join(dir, "defects.json"),
+			`${JSON.stringify([
+				{ id: "D-OLD", check: "npx playwright test tests/e2e/legacy.spec.ts" },
+				{ id: "D-2", check: "npx vitest run a.test.ts" },
+				{ id: "D-3", check: "npx vitest run b.test.ts" },
+			])}\n`,
+		);
+		const capRes = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(capRes?.continue, true);
+		assert.match(capRes.entries[0].content, /3 entries \(policy limit: 2\)/);
+	});
+});
+
+await test("probe-runtime-ux and consolidate-blockers promote collapsedCanvas via single collectProbeHardItems source", async () => {
+	const { collectProbeHardItems, summarizeProbeReport, formatProbeSummaryMd } = await import(
+		RUNTIME_PROBE_SCRIPT
+	);
+	const { collectConsolidatedBlockers } = await import(join(SCRIPTS_DIR, "consolidate-blockers.mjs"));
+
+	const report = {
+		blockingChecks: ["collapsedCanvas"],
+		viewports: {
+			desktop: {
+				width: 1440,
+				height: 900,
+				touch: false,
+				initialAudit: {
+					horizontalOverflow: false,
+					canvasHealth: [{ rectW: 300, rectH: 150, parentW: 1200, parentH: 800, isCollapsed: true, isBlank: false }],
+				},
+				steps: [],
+				flows: [],
+				reload: { ok: true, audit: null },
+				filmstrip: [],
+			},
+		},
+		pageErrors: [],
+		consoleErrors: [],
+	};
+	const summary = summarizeProbeReport(report);
+	assert.equal(summary.collapsedCanvasBlocking, 1);
+	assert.equal(summary.hardFailures, 1);
+	assert.equal(summary.advisories, 0);
+	assert.match(formatProbeSummaryMd({ ...report, summary }), /collapsedCanvasBlocking=1/);
+
+	const items = collectProbeHardItems(report);
+	assert.equal(items.length, 1);
+	assert.equal(items[0].id, "COLLAPSED_CANVAS");
+
+	await withWorkspace((dir) => {
+		mkdirSync(join(dir, ".harness/qa-probe"), { recursive: true });
+		writeFileSync(
+			join(dir, ".harness/qa-probe/report.json"),
+			`${JSON.stringify({ ...report, summary, hardFailureItems: items }, null, 2)}\n`,
+		);
+		const consolidated = collectConsolidatedBlockers(dir, "m5");
+		assert.equal(consolidated.summary.probeHard, 1);
+		assert.equal(consolidated.items[0].id, "COLLAPSED_CANVAS");
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
