@@ -1,0 +1,152 @@
+[
+	{
+		"id": "QA-1",
+		"class": "token-overflow",
+		"title": "2x2 token slots anchored by top-left corner overflow the bottom edge of bottom-row tiles",
+		"rootCause": "tokenPercent used top-left anchoring with a lower slot at 0.75+0.27 of the cell plus token height, exceeding the cell bottom; overlay also ignored board padding",
+		"fix": "Centre tokens with translate(-50%, -50%) at slot centres 0.27/0.73 x 0.56/0.84, overlay inset matched to board padding",
+		"check": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g QA-1",
+		"checkCommand": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g QA-1",
+		"regressionTests": ["src/lib/components/board/ring.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "QA-2",
+		"class": "tile-name-midword-break",
+		"title": "Tile names break mid-word in narrow (~44px) cells on mobile",
+		"rootCause": "break-words at 9px in a ~38px content box forced overflow-wrap breaks inside long words",
+		"fix": "break-normal (wrap at word boundaries only), px-0 tile padding, 8px narrow labels (7.5px for Andromeda/Triangulum), concise 'Subspace' label below sm with full name at sm+ and via title",
+		"check": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g QA-2",
+		"checkCommand": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g QA-2",
+		"regressionTests": ["src/lib/components/board/ring.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "REV-1",
+		"class": "move-to-earth-payout",
+		"title": "move-to card teleports paid the +200 Earth grant whenever the target index was below the current position",
+		"rootCause": "moveToPosition used `index < position` as a wrap proxy and took a single forward flag for both move-to and move-forward, conflating a teleport with forward travel",
+		"fix": "Split movement: moveToPosition is a pure teleport (warp once, never pays); moveForward pays only when position+steps actually wraps past space 0",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t 'move-to teleports'",
+		"checkCommand": "npx vitest run src/lib/engine/cards.test.ts -t 'move-to teleports'",
+		"regressionTests": ["src/lib/engine/cards.test.ts"]
+	},
+	{
+		"id": "REV-2",
+		"class": "duplicate-player-names",
+		"title": "Duplicate (case/whitespace variant) player names enabled Launch Match and createGame threw uncaught",
+		"rootCause": "SetupScreen canStart only checked non-empty names and +page.svelte start() had no try/catch around createGame",
+		"fix": "canStart requires trimmed, case-insensitive unique names; start() catches validation errors, stays on Setup, and shows the message in a role=alert",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t 'duplicate names' && npx playwright test tests/e2e/remediation.spec.ts -g REV-2",
+		"checkCommand": "npx vitest run src/lib/engine/cards.test.ts -t 'duplicate names' && npx playwright test tests/e2e/remediation.spec.ts -g REV-2",
+		"regressionTests": ["src/lib/engine/cards.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "REV-3",
+		"class": "quick-start-galaxy-deal",
+		"title": "Quick Start dealt 1 property + 1 Galaxy per player instead of 2 random properties",
+		"rootCause": "quickStartDeal shuffled the property and galaxy pools separately and dealt one of each",
+		"fix": "Shuffle only the property pool once and deal slices of 2 per player, without replacement; copy in Setup/Help updated to match",
+		"check": "npx vitest run src/lib/engine/cards.test.ts -t 'Quick Start'",
+		"checkCommand": "npx vitest run src/lib/engine/cards.test.ts -t 'Quick Start'",
+		"regressionTests": ["src/lib/engine/cards.test.ts"]
+	},
+	{
+		"id": "QA-3",
+		"class": "turn-banner-board-occlusion",
+		"title": "Fixed top-centered turn banner overlaid and hid top-row tile names",
+		"rootCause": "TurnBanner was position:fixed over a viewport-filling (h-dvh) board grid with no reserved header space",
+		"fix": "Banner lives in a reserved h-12/h-14 in-flow strip above the board (board is flex-1); constant height while hidden so the board does not jump",
+		"check": "npx playwright test tests/e2e/remediation.spec.ts -g QA-3",
+		"checkCommand": "npx playwright test tests/e2e/remediation.spec.ts -g QA-3",
+		"regressionTests": ["tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "M4-REV-1",
+		"class": "dice-sfx-never-played",
+		"title": "playDice was defined but playTransitionEffects never invoked it, so rolls were silent",
+		"rootCause": "State diff only fired movement/build/credit sounds; hasRolled false->true (the roll seam) was never checked",
+		"fix": "playTransitionEffects plays playDice on every hasRolled false->true transition, including non-moving trapped rolls; factory seam consulted before the window guard so it is testable in Node",
+		"check": "npx vitest run src/lib/audio/sfx.test.ts -t 'playTransitionEffects'",
+		"checkCommand": "npx vitest run src/lib/audio/sfx.test.ts -t 'playTransitionEffects'",
+		"regressionTests": ["src/lib/audio/sfx.test.ts"]
+	},
+	{
+		"id": "M4-REV-2",
+		"class": "wormhole-warp-sfx-unreachable",
+		"title": "Warp sound required net position delta exactly 14, but dice travel plus the +14 warp yields 16-26",
+		"rootCause": "Detection compared settled positions only, ignoring that moveByDice applies the warp after the dice travel",
+		"fix": "Replay movement from the dice landing with applyWarp; card-move warp detection was later corrected by M4-REV-4 (card-effect recomputation), superseding the settled-wormhole heuristic",
+		"check": "npx vitest run src/lib/audio/sfx.test.ts -t 'warp'",
+		"checkCommand": "npx vitest run src/lib/audio/sfx.test.ts -t 'warp'",
+		"regressionTests": ["src/lib/audio/sfx.test.ts"]
+	},
+	{
+		"id": "M4-REV-3",
+		"class": "standard-match-pace",
+		"title": "Standard matches averaged 56.6 rounds (2p) / 110.0 rounds (4p), far beyond a 10-20 minute human match",
+		"rootCause": "Rent escalation capped at 2x from round 11 could not counter Mission Grant inflation against a well-liquidating bot",
+		"fix": "rentMultiplier grows x1.6 per round capped at x20 from round 8 (documented in Help and Property Inspector); simulation suite now asserts per-seed rounds<=60, turns<=200 and average rounds <=20 (2p) / <=35 (4p)",
+		"check": "npx vitest run src/lib/engine/simulation.test.ts",
+		"checkCommand": "npx vitest run src/lib/engine/simulation.test.ts",
+		"regressionTests": ["src/lib/engine/simulation.test.ts"]
+	},
+	{
+		"id": "M4-QA-1",
+		"class": "token-intercepting-tile-inspect",
+		"title": "On mobile, the Earth tile's Inspect trigger was occluded by a starting ship token",
+		"rootCause": "Token overlay relied on inherited pointer-events:none from the overlay container; tokens were not explicitly non-hit-testable and could intercept tile taps",
+		"fix": "Ship tokens carry explicit pointer-events-none; slot x-centres (0.25/0.75, 16px min token) keep the tile centre tap channel clear by >=3px on mobile; E2E asserts elementFromPoint at a token centre falls through to tile-0 and that clicking tile-0 opens inspector-0",
+		"check": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'Earth tile opens'",
+		"checkCommand": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'Earth tile opens'",
+		"regressionTests": ["src/lib/components/board/ring.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "M4-REV-4",
+		"class": "card-move-warp-sfx-false-positive",
+		"title": "Card-move warp detection was unreachable and played playWarp for any card displacement differing from the raw dice landing",
+		"rootCause": "Card effects settle inside rollDiceAndMove (hasRolled false->true), so the settled-position 7/21 branch never fired and the roll branch warped on move-back/move-to displacements; the card-warp unit test fabricated hasRolled:true, a state the engine never produces",
+		"fix": "Replay the dice landing with applyWarp and, when a card is pending, recompute the card move from the dice-settled position using its definition: only a pre-warp landing on a wormhole warps, move-back never does; tests drive the real engine with forced deck tops",
+		"check": "npx vitest run src/lib/audio/sfx.test.ts -t 'playTransitionEffects'",
+		"checkCommand": "npx vitest run src/lib/audio/sfx.test.ts -t 'playTransitionEffects'",
+		"regressionTests": ["src/lib/audio/sfx.test.ts"]
+	},
+	{
+		"id": "M4-QA-2",
+		"class": "token-centre-clearance-hairline",
+		"title": "Mobile token-1 cleared the Earth tile centre by only 0.22px, so the runtime probe flagged Inspect Earth as occluded",
+		"rootCause": "Slot x-centres 0.27/0.73 with 18px tokens on a ~44px mobile cell leave a sub-pixel centre margin that rounding/layout drift flips",
+		"fix": "Slot x-centres 0.25/0.75 with a 16px minimum token (centre margin >=3px, edge inset >=2px); ring.test asserts halfToken+2.5 centre clearance and the Earth E2E asserts geometric centre clearance with 2px spare",
+		"check": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'Earth tile opens'",
+		"checkCommand": "npx vitest run src/lib/components/board/ring.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'Earth tile opens'",
+		"regressionTests": ["src/lib/components/board/ring.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "M5-REV-1",
+		"class": "warp-earth-effects-never-expire",
+		"title": "Warp streak and Earth +200 CR flyby stayed on the board indefinitely and reappeared stale after toggling Classic -> Enhanced",
+		"rootCause": "activeEffects was only overwritten on the next roll (never cleared) and both CSS animations used 'infinite'",
+		"fix": "One-shot effects: shown when stepping completes (or immediately for direct plans), cleared by an expiry timer (effectDurationMs in graphics/effects.ts) kept outside the $effect so dialog commits cannot cancel it; animations are finite (forwards); Black Hole vortex stays persistent while trapped",
+		"check": "npx vitest run src/lib/graphics/effects.test.ts -t 'effectDurationMs' && npx playwright test tests/e2e/graphics.spec.ts -g 'expires'",
+		"checkCommand": "npx vitest run src/lib/graphics/effects.test.ts -t 'effectDurationMs' && npx playwright test tests/e2e/graphics.spec.ts -g 'expires'",
+		"regressionTests": ["src/lib/graphics/effects.test.ts", "tests/e2e/graphics.spec.ts"]
+	},
+	{
+		"id": "M7-QA-1",
+		"class": "pending-trade-validation-throw",
+		"title": "Corrupt v3 save with pendingTrade missing proposerIndices/recipientIndices crashed boot to a blank page instead of discarding the save",
+		"rootCause": "validatePendingTrade dereferenced offer.proposerIndices.length / recipientIndices.length before the Array.isArray guard, and loadSavedGame called validateSavedState without a try/catch",
+		"fix": "Shape-check index arrays and thruster counts before any dereference in validatePendingTrade; route all loadSavedGame validation through validateSafely so any validator throw discards the save as corrupt",
+		"check": "npx vitest run src/lib/stores/persistence.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'M7-QA-1'",
+		"checkCommand": "npx vitest run src/lib/stores/persistence.test.ts && npx playwright test tests/e2e/remediation.spec.ts -g 'M7-QA-1'",
+		"regressionTests": ["src/lib/stores/persistence.test.ts", "tests/e2e/remediation.spec.ts"]
+	},
+	{
+		"id": "M8-QA-1",
+		"class": "undersized-switch-touch-target",
+		"title": "Setup Fast-Pace Modifier switches measured 36x20px, below the 44px mobile touch-target minimum",
+		"rootCause": "Shared ui/switch primitive was fixed at h-5 w-9 with a size-4 thumb; every consumer (modifiers, graphics toggle) inherited the undersized target",
+		"fix": "Enlarge the switch primitive itself to h-11 w-14 with size-8 thumb and translate-x-5 travel so the bounding box is >=44px on both axes; drop redundant min-h/min-w overrides and dead compact prop in GraphicsToggle",
+		"check": "npx playwright test tests/e2e/hardening.spec.ts -g 'modifier switches'",
+		"checkCommand": "npx playwright test tests/e2e/hardening.spec.ts -g 'modifier switches'",
+		"regressionTests": ["tests/e2e/hardening.spec.ts"]
+	}
+]
