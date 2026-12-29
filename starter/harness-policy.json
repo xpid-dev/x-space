@@ -4,6 +4,9 @@
 		"defaultTimeoutSeconds": 600,
 		"maxTimeoutSeconds": 1200
 	},
+	"subagent": {
+		"maxCallsPerSession": 8
+	},
 	"verification": {
 		"command": "npx biome lint --no-errors-on-unmatched --error-on-warnings {files} && npx eslint --no-warn-ignored --max-warnings=0 {files}",
 		"trigger": "turn_end",

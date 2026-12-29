@@ -141,6 +141,21 @@ function resolveMaxConcurrency(cwd: string): number {
 	return 0;
 }
 
+function resolveMaxCallsPerSession(cwd: string): number {
+	const rawEnv = (process.env.HARNESS_SUBAGENT_MAX_CALLS ?? "").trim();
+	if (rawEnv !== "") {
+		const parsed = Number.parseInt(rawEnv, 10);
+		if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+	}
+	const loaded = loadPolicy(cwd);
+	const section = loaded.policy ? getSection(loaded.policy, "subagent") : undefined;
+	if (section) {
+		const fromPolicy = getNumber(section, "maxCallsPerSession", 0);
+		if (Number.isFinite(fromPolicy) && fromPolicy >= 0) return Math.floor(fromPolicy);
+	}
+	return 0;
+}
+
 interface SlotWaiter {
 	resolve: (acquired: boolean) => void;
 	cleanup?: () => void;
@@ -322,6 +337,11 @@ function runWorker(options: {
 export default function subagentExtension(pi: ExtensionAPI) {
 	const extDir = dirname(fileURLToPath(import.meta.url));
 	const limiter = createConcurrencyLimiter();
+	let callsUsed = 0;
+
+	pi.on("session_start", () => {
+		callsUsed = 0;
+	});
 
 	pi.registerTool({
 		name: "run_subagent",
@@ -397,6 +417,22 @@ export default function subagentExtension(pi: ExtensionAPI) {
 					details: { refused: "imageBatch", imageCount: imageFiles.length, imageCap },
 				};
 			}
+
+			const maxCalls = resolveMaxCallsPerSession(ctx.cwd);
+			if (maxCalls > 0 && callsUsed >= maxCalls) {
+				return {
+					content: [
+						{
+							type: "text",
+							text:
+								`run_subagent refused: session call cap (${maxCalls}) reached. ` +
+								"Complete the remaining inspection directly with read/grep/bash tools and synthesize your findings.",
+						},
+					],
+					details: { refused: "callLimit", callsUsed, maxCalls },
+				};
+			}
+			callsUsed += 1;
 
 			const thinking: SubagentThinking = params.thinking ?? "medium";
 			const timeoutSeconds = Math.min(

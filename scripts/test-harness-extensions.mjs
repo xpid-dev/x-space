@@ -623,7 +623,7 @@ await test("boundary-guard flags real out-of-band source mutations and ignores r
 	});
 });
 
-await test("boundary-guard flags compound raw toolchain bypasses and exit-code-masking pipes", async () => {
+await test("boundary-guard blocks compound raw toolchain bypasses and exit-code-masking pipes before execution", async () => {
 	await withWorkspace(async (dir) => {
 		writePolicy(dir, boundaryPolicy);
 		const { pi, handlers } = createMockPi();
@@ -632,33 +632,36 @@ await test("boundary-guard flags compound raw toolchain bypasses and exit-code-m
 		const ctx = makeContext(dir);
 
 		// Blessed bare check is clean
-		assert.equal(await fire(handlers, "tool_result", bashResult("npm run check"), ctx), undefined);
+		assert.equal(
+			await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "b1", input: { command: "npm run check" } }, ctx),
+			undefined,
+		);
 
-		// Compound command with check + raw tsc must still flag tsc
+		// Compound command with check + raw tsc must block before execution
 		const compoundRes = await fire(
 			handlers,
-			"tool_result",
-			bashResult("npm run check && npx tsc --noEmit"),
+			"tool_call",
+			{ toolName: "bash", toolCallId: "b2", input: { command: "npm run check && npx tsc --noEmit" } },
 			ctx,
 		);
-		assert.ok(compoundRes);
-		assert.match(compoundRes.content.at(-1).text, /raw toolchain run detected/);
+		assert.equal(compoundRes?.block, true);
+		assert.match(compoundRes.reason, /raw toolchain run detected/);
 
-		// Exit-code-masking pipe without pipefail is flagged
+		// Exit-code-masking pipe without pipefail is blocked before execution
 		const pipeRes = await fire(
 			handlers,
-			"tool_result",
-			bashResult("npm run verify 2>&1 | tail -n 20"),
+			"tool_call",
+			{ toolName: "bash", toolCallId: "b3", input: { command: "npm run verify 2>&1 | tail -n 20" } },
 			ctx,
 		);
-		assert.ok(pipeRes);
-		assert.match(pipeRes.content.at(-1).text, /piped without `set -o pipefail`/);
+		assert.equal(pipeRes?.block, true);
+		assert.match(pipeRes.reason, /piped without `set -o pipefail`/);
 
 		// Pipe with pipefail is allowed
 		const pipefailRes = await fire(
 			handlers,
-			"tool_result",
-			bashResult("set -o pipefail; npm run verify 2>&1 | tail -n 20"),
+			"tool_call",
+			{ toolName: "bash", toolCallId: "b4", input: { command: "set -o pipefail; npm run verify 2>&1 | tail -n 20" } },
 			ctx,
 		);
 		assert.equal(pipefailRes, undefined);
@@ -1042,19 +1045,18 @@ await test("loop-guard detects identical repeats, 2-call oscillation, and 3 fail
 		assert.equal(oscRes.block, true);
 		assert.match(oscRes.reason, /oscillation/i);
 
-		// Identical repeats: 5 -> block, 8 -> terminate
+		// Identical repeats: 3 -> block, 5 -> terminate
 		await fire(handlers, "session_start", {}, ctx);
-		for (let i = 1; i <= 4; i += 1) {
+		for (let i = 1; i <= 2; i += 1) {
 			assert.equal(await fire(handlers, "tool_call", callA, ctx), undefined);
 		}
-		const block5 = await fire(handlers, "tool_call", callA, ctx);
-		assert.equal(block5.block, true);
-		assert.notEqual(block5.terminate, true);
+		const block3 = await fire(handlers, "tool_call", callA, ctx);
+		assert.equal(block3.block, true);
+		assert.notEqual(block3.terminate, true);
 		await fire(handlers, "tool_call", callA, ctx);
-		await fire(handlers, "tool_call", callA, ctx);
-		const term8 = await fire(handlers, "tool_call", callA, ctx);
-		assert.equal(term8.block, true);
-		assert.equal(term8.terminate, true);
+		const term5 = await fire(handlers, "tool_call", callA, ctx);
+		assert.equal(term5.block, true);
+		assert.equal(term5.terminate, true);
 
 		// 3 consecutive failed edits -> nudge; read resets
 		await fire(handlers, "session_start", {}, ctx);
@@ -4340,12 +4342,12 @@ await test("boundary-guard flags custom maskedPipeCommands without pipefail and 
 		const ctx = makeContext(dir);
 		await fire(handlers, "session_start", {}, ctx);
 
-		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m1", input: { command: "npm run verify:fast 2>&1 | tail -5" } }, ctx);
-		const flagged = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "m1", input: { command: "npm run verify:fast 2>&1 | tail -5" }, content: [{ type: "text", text: "ok" }] }, ctx);
-		assert.ok(flagged, "custom maskedPipeCommands without pipefail must be flagged");
-		assert.match(flagged.content.map((c) => c.text).join("\n"), /npm run verify:fast/);
+		const blocked = await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m1", input: { command: "npm run verify:fast 2>&1 | tail -5" } }, ctx);
+		assert.equal(blocked?.block, true, "custom maskedPipeCommands without pipefail must be blocked");
+		assert.match(blocked.reason, /npm run verify:fast/);
 
-		await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m2", input: { command: "set -o pipefail; npm run verify:fast | tail -5" } }, ctx);
+		const allowedCall = await fire(handlers, "tool_call", { toolName: "bash", toolCallId: "m2", input: { command: "set -o pipefail; npm run verify:fast | tail -5" } }, ctx);
+		assert.equal(allowedCall, undefined, "maskedPipeCommands with pipefail must be allowed at tool_call");
 		const allowed = await fire(handlers, "tool_result", { toolName: "bash", toolCallId: "m2", input: { command: "set -o pipefail; npm run verify:fast | tail -5" }, content: [{ type: "text", text: "ok" }] }, ctx);
 		assert.equal(allowed, undefined, "maskedPipeCommands with pipefail must be allowed");
 	});
@@ -4811,14 +4813,13 @@ await test("boundary-guard and role-guard use quote-aware shell parsing and allo
 		// Quoted regex alternation inside playwright -g must NOT trigger maskedPipe.
 		const quotedGrep = await fire(
 			handlers,
-			"tool_result",
+			"tool_call",
 			{
 				toolName: "bash",
 				toolCallId: "q1",
 				input: {
 					command: 'npm run build && npx playwright test tests/e2e/movement.spec.ts -g "reduced motion|crossfade"',
 				},
-				content: [{ type: "text", text: "ok" }],
 			},
 			ctx,
 		);
@@ -4827,33 +4828,31 @@ await test("boundary-guard and role-guard use quote-aware shell parsing and allo
 		// Quoted pattern inside grep must NOT trigger raw bypass.
 		const quotedBypass = await fire(
 			handlers,
-			"tool_result",
+			"tool_call",
 			{
 				toolName: "bash",
 				toolCallId: "q2",
 				input: { command: 'grep -E "svelte-check|tsc" package.json' },
-				content: [{ type: "text", text: "ok" }],
 			},
 			ctx,
 		);
 		assert.equal(quotedBypass, undefined, "quoted svelte-check in grep must not trigger raw bypass");
 
-		// Actual unquoted pipe after playwright -g "a|b" MUST still trigger maskedPipe.
+		// Actual unquoted pipe after playwright -g "a|b" MUST still block as maskedPipe.
 		const realPipe = await fire(
 			handlers,
-			"tool_result",
+			"tool_call",
 			{
 				toolName: "bash",
 				toolCallId: "q3",
 				input: {
 					command: 'npx playwright test tests/e2e/a.spec.ts -g "a|b" | tail -20',
 				},
-				content: [{ type: "text", text: "ok" }],
 			},
 			ctx,
 		);
-		assert.ok(realPipe, "real unquoted pipe on playwright test must still trigger maskedPipe");
-		assert.match(realPipe.content.map((c) => c.text).join("\n"), /piped without `set -o pipefail`/);
+		assert.equal(realPipe?.block, true, "real unquoted pipe on playwright test must block as maskedPipe");
+		assert.match(realPipe.reason, /piped without `set -o pipefail`/);
 
 		// biome format --write mutating src/a.ts must be allowed without sourceMutation flag.
 		await fire(
@@ -5645,6 +5644,50 @@ await test("milestone-settle skips tree hashing on unrelated bash commands while
 			`expected cached defect check to be skipped, got: ${JSON.stringify(ranCmds)}`,
 		);
 	});
+});
+
+await test("subagent.ts enforces per-session maxCallsPerSession cap and resets on session_start", async () => {
+	const { default: subagentExt } = await import(`${EXTENSIONS_DIR}subagent.ts`);
+	const prevBin = process.env.HARNESS_PI_BIN;
+	const prevDepth = process.env.HARNESS_SUBAGENT_DEPTH;
+	const prevCap = process.env.HARNESS_SUBAGENT_MAX_CALLS;
+	delete process.env.HARNESS_SUBAGENT_DEPTH;
+	delete process.env.HARNESS_SUBAGENT_MAX_CALLS;
+	try {
+		await withWorkspace(async (dir) => {
+			const fakePi = join(dir, "fake-pi.sh");
+			writeFileSync(fakePi, '#!/usr/bin/env bash\necho "subagent ok"\n');
+			chmodSync(fakePi, 0o755);
+			process.env.HARNESS_PI_BIN = fakePi;
+			writePolicy(dir, { subagent: { maxCallsPerSession: 2 } });
+
+			const { pi, handlers, tools } = createMockPi();
+			subagentExt(pi);
+			const tool = tools.get("run_subagent");
+			const ctx = makeContext(dir);
+			await fire(handlers, "session_start", {}, ctx);
+
+			const r1 = await tool.execute("c1", { task: "first" }, new AbortController().signal, undefined, ctx);
+			assert.equal(r1.isError, undefined);
+			const r2 = await tool.execute("c2", { task: "second" }, new AbortController().signal, undefined, ctx);
+			assert.equal(r2.isError, undefined);
+			const r3 = await tool.execute("c3", { task: "third" }, new AbortController().signal, undefined, ctx);
+			assert.equal(r3.details?.refused, "callLimit");
+			assert.match(r3.content[0].text, /session call cap \(2\) reached/);
+
+			// Fresh session resets counter
+			await fire(handlers, "session_start", {}, ctx);
+			const r4 = await tool.execute("c4", { task: "fresh" }, new AbortController().signal, undefined, ctx);
+			assert.equal(r4.isError, undefined);
+		});
+	} finally {
+		if (prevBin === undefined) delete process.env.HARNESS_PI_BIN;
+		else process.env.HARNESS_PI_BIN = prevBin;
+		if (prevDepth === undefined) delete process.env.HARNESS_SUBAGENT_DEPTH;
+		else process.env.HARNESS_SUBAGENT_DEPTH = prevDepth;
+		if (prevCap === undefined) delete process.env.HARNESS_SUBAGENT_MAX_CALLS;
+		else process.env.HARNESS_SUBAGENT_MAX_CALLS = prevCap;
+	}
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -239,9 +239,33 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (event.toolName !== "bash") return undefined;
 		const config = getConfig(ctx.cwd);
-		const hasSource = Boolean(config?.sourceGlobs && config.sourceGlobs.length > 0);
-		const hasReadOnly = Boolean(config && config.readOnlyPaths.length > 0);
-		if (!config || (!hasSource && !hasReadOnly)) return undefined;
+		if (!config) return undefined;
+
+		const command = typeof event.input.command === "string" ? event.input.command : "";
+		if (command !== "") {
+			const bypass = findRawBypass(command, config);
+			if (bypass !== undefined) {
+				const blessed = config.checkCommand
+					? `Run the project's configured check (\`${config.checkCommand}\`) instead of the raw toolchain.`
+					: "This bypasses the project's configured check.";
+				const reason = `[harness boundary] raw toolchain run detected (\`${bypass}\`). ${blessed}`;
+				appendFlagLog(ctx.cwd, config, [command, reason]);
+				return { block: true, reason };
+			}
+
+			const maskedCmd = findMaskedPipe(command, config);
+			if (maskedCmd !== undefined) {
+				const reason =
+					`[harness boundary] \`${maskedCmd}\` was piped without \`set -o pipefail\`, ` +
+					`which masks its exit code. Run \`${maskedCmd}\` bare (or prefix \`set -o pipefail; \`) so failures stay visible.`;
+				appendFlagLog(ctx.cwd, config, [command, reason]);
+				return { block: true, reason };
+			}
+		}
+
+		const hasSource = Boolean(config.sourceGlobs && config.sourceGlobs.length > 0);
+		const hasReadOnly = config.readOnlyPaths.length > 0;
+		if (!hasSource && !hasReadOnly) return undefined;
 		const { source, readOnly } = snapshotBoundaryTargets(
 			ctx.cwd,
 			config.sourceGlobs ?? [],
@@ -318,22 +342,6 @@ export default function (pi: ExtensionAPI) {
 					);
 				}
 			}
-		}
-
-		const bypass = findRawBypass(command, config);
-		if (bypass !== undefined) {
-			const blessed = config.checkCommand
-				? `Run the project's configured check (\`${config.checkCommand}\`) instead of the raw toolchain.`
-				: "This bypasses the project's configured check.";
-			flags.push(`[harness boundary] raw toolchain run detected (\`${bypass}\`). ${blessed}`);
-		}
-
-		const maskedCmd = findMaskedPipe(command, config);
-		if (maskedCmd !== undefined) {
-			flags.push(
-				`[harness boundary] \`${maskedCmd}\` was piped without \`set -o pipefail\`, ` +
-					`which masks its exit code. Run \`${maskedCmd}\` bare so failures stay visible.`,
-			);
 		}
 
 		const verifyCmd = config.verifyCommand;

@@ -7,8 +7,8 @@ import {
 	splitShellSegments,
 } from "./lib/verification.ts";
 
-const BLOCK_THRESHOLD = 5;
-const TERMINATE_THRESHOLD = 8;
+const BLOCK_THRESHOLD = 3;
+const TERMINATE_THRESHOLD = 5;
 const FAILED_EDIT_NUDGE_THRESHOLD = 3;
 const FAILED_TEST_NUDGE_THRESHOLD = 4;
 const UNKNOWN_TOOL_NUDGE_THRESHOLD = 3;
