@@ -2004,7 +2004,7 @@ class ContainerfileVastTests(unittest.TestCase):
         preamble = lines[:first_from_idx]
         self.assertTrue(any(line.startswith("ARG CUDA_TAG=") for line in preamble))
         self.assertIn("ARG BASALT_REF=main", preamble)
-        self.assertIn("ARG BASALT_MODELS=all", preamble)
+        self.assertIn("ARG BASALT_MODELS=qwen4exp;museglimmer;mistral5", preamble)
 
         self.assertIn("FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-devel-ubuntu24.04 AS basalt-builder", lines)
         self.assertIn("FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-runtime-ubuntu24.04", lines)

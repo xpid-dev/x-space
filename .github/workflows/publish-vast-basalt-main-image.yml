@@ -16,7 +16,7 @@ on:
       basalt_models:
         description: "CMake BASALT_MODELS value (all or semicolon list)"
         required: false
-        default: "all"
+        default: "qwen4exp;museglimmer;mistral5"
         type: string
       cuda_tag:
         description: "NVIDIA CUDA image tag"
@@ -73,7 +73,7 @@ jobs:
       - id: meta
         env:
           REQ_REF: ${{ inputs.basalt_ref || 'main' }}
-          REQ_MODELS: ${{ inputs.basalt_models || 'all' }}
+          REQ_MODELS: ${{ inputs.basalt_models || 'qwen4exp;museglimmer;mistral5' }}
           REQ_CUDA: ${{ inputs.cuda_tag || '13.0.2' }}
         run: |
           set -euo pipefail

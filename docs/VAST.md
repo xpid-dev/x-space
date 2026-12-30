@@ -221,7 +221,9 @@ python3 scripts/vast-run.py run \
 
 To test a fix on Basalt `main` before it lands in a prebuilt release, use the
 source-build image produced from `Containerfile.vast.basalt-main` via
-`.github/workflows/publish-vast-basalt-main-image.yml` (also triggerable via
+`.github/workflows/publish-vast-basalt-main-image.yml` (defaults to
+`BASALT_MODELS=qwen4exp;museglimmer;mistral5` for faster builds — Qwen4-35B-A3B,
+Muse Glimmer 1.5, and Mistral 5 Nano — and is also triggerable via
 `workflow_dispatch` with optional `basalt_ref`, `basalt_models`, and `cuda_tag`
 inputs):
 

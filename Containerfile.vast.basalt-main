@@ -8,7 +8,7 @@
 ARG CUDA_TAG=13.0.2
 ARG BASALT_REPO=https://github.com/jesdga95/basalt.git
 ARG BASALT_REF=main
-ARG BASALT_MODELS=all
+ARG BASALT_MODELS=qwen4exp;museglimmer;mistral5
 
 # --------------------------------------------------------------- builder stage
 FROM nvcr.io/nvidia/cuda:${CUDA_TAG}-devel-ubuntu24.04 AS basalt-builder
