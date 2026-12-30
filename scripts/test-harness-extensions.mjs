@@ -4793,6 +4793,7 @@ await test("starter policy uses biome lint in inner loop, excludes tests from ma
 	const starterPolicy = JSON.parse(readFileSync(join(starterDir, "harness-policy.json"), "utf8"));
 	assert.match(starterPolicy.verification.command, /\bbiome lint\b/);
 	assert.match(starterPolicy.verification.command, /--error-on-warnings/);
+	assert.match(starterPolicy.verification.command, /\bcheck-ratchet\.mjs\s+check\s+\./);
 	assert.doesNotMatch(starterPolicy.verification.command, /\bbiome check\b/);
 
 	// Verify biome lint stays quiet on format-only diffs while catching real lint warnings/errors.
@@ -5403,6 +5404,59 @@ await test("probe-runtime-ux and consolidate-blockers promote collapsedCanvas vi
 		const consolidated = collectConsolidatedBlockers(dir, "m5");
 		assert.equal(consolidated.summary.probeHard, 1);
 		assert.equal(consolidated.items[0].id, "COLLAPSED_CANVAS");
+	});
+});
+
+await test("verification-loop.ts catches ratchet violations immediately on turn_end when chained in verification.command", async () => {
+	const vMod = await import(`${EXTENSIONS_DIR}verification-loop.ts`);
+	await withWorkspace(async (dir) => {
+		mkdirSync(join(dir, "src"), { recursive: true });
+		writeFileSync(join(dir, "src/ok.ts"), "export const ok = 1;\n");
+		writePolicy(dir, {
+			verification: {
+				command: `"${process.execPath}" "${RATCHET_SCRIPT}" check .`,
+				trigger: "turn_end",
+				watch: ["src/**"],
+			},
+			ratchet: {
+				metrics: [
+					{
+						id: "max-file-loc",
+						kind: "max-file-lines",
+						include: ["src/**"],
+						softFloor: 10,
+						hardMax: 10,
+					},
+				],
+			},
+		});
+
+		const { pi, handlers } = createMockPi((command, args, options) => {
+			const res = spawnSync(command, args, { cwd: options?.cwd ?? dir, encoding: "utf8" });
+			return {
+				stdout: res.stdout ?? "",
+				stderr: res.stderr ?? "",
+				code: res.status ?? 1,
+				killed: false,
+				truncated: false,
+			};
+		});
+		vMod.default(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		// Clean edit -> silent at turn_end
+		await fire(handlers, "tool_result", editResult("src/ok.ts"), ctx);
+		const cleanTurn = await fire(handlers, "turn_end", { entries: [] }, ctx);
+		assert.equal(cleanTurn, undefined, "clean ratchet edit must stay silent at turn_end");
+
+		// Oversized edit -> surfaces ratchet failure immediately at turn_end
+		writeFileSync(join(dir, "src/ok.ts"), "export const ok = 1;\n".repeat(15));
+		await fire(handlers, "tool_result", editResult("src/ok.ts"), ctx);
+		const failTurn = await fire(handlers, "turn_end", { entries: [] }, ctx);
+		assert.ok(failTurn?.entries?.length === 1, "expected turn_end verification-loop entry on ratchet violation");
+		assert.equal(failTurn.entries[0].customType, "verification-loop");
+		assert.match(failTurn.entries[0].content, /max-file-loc/);
 	});
 });
 

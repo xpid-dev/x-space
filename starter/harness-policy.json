@@ -8,7 +8,7 @@
 		"maxCallsPerSession": 8
 	},
 	"verification": {
-		"command": "npx biome lint --no-errors-on-unmatched --error-on-warnings {files} && npx eslint --no-warn-ignored --max-warnings=0 {files}",
+		"command": "npx biome lint --no-errors-on-unmatched --error-on-warnings {files} && npx eslint --no-warn-ignored --max-warnings=0 {files} && check-ratchet.mjs check .",
 		"trigger": "turn_end",
 		"timeoutSeconds": 300,
 		"watch": ["src/**"],

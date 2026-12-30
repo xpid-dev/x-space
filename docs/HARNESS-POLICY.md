@@ -89,8 +89,10 @@ successful `edit`/`write` calls matching `watch` (batched once at `turn_end`
 when `trigger: "turn_end"`), writes full output to `logPath`, and stays
 completely silent on exit `0` — emitting only an ANSI-stripped failure tail on
 non-zero exit. Static architecture, purity, and test-determinism checks live in
-the repository's own linter config (e.g. `eslint.config.js` + `biome.json`) so
-one fast AST pass enforces them without duplicate regex scanners.
+the repository's own linter config (e.g. `eslint.config.js` + `biome.json`),
+and fast project-wide invariants like `check-ratchet.mjs check .` can be
+chained at the end of `command` so ceiling violations surface on the edit turn
+instead of waiting for `milestone-settle`.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
