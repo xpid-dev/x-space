@@ -5540,5 +5540,117 @@ await test("milestone-settle rejects stale evidence older than watched files and
 	});
 });
 
+await test("lsp.ts auto-surfaces error diagnostics on turn_end after edits, stays silent on clean/warning/disabled/missing server", async () => {
+	const lspMod = await import(`${EXTENSIONS_DIR}lsp.ts`);
+	await withWorkspace(async (dir) => {
+		const mockServerPath = join(dir, "mock-auto-lsp.mjs");
+		const srcFile = join(dir, "sample.ts");
+		writeFileSync(srcFile, "export const ok = 1;\n");
+		writeFileSync(
+			mockServerPath,
+			`function send(obj) {
+	const body = Buffer.from(JSON.stringify({ jsonrpc: "2.0", ...obj }), "utf8");
+	const header = Buffer.from("Content-Length: " + body.length + "\\r\\n\\r\\n", "ascii");
+	process.stdout.write(Buffer.concat([header, body]));
+}
+let buf = Buffer.alloc(0);
+process.stdin.on("data", (chunk) => {
+	buf = Buffer.concat([buf, chunk]);
+	while (true) {
+		const end = buf.indexOf("\\r\\n\\r\\n");
+		if (end === -1) return;
+		const hdr = buf.subarray(0, end).toString("ascii");
+		const m = /Content-Length:\\s*(\\d+)/i.exec(hdr);
+		if (!m) { buf = buf.subarray(end + 4); continue; }
+		const len = Number.parseInt(m[1], 10);
+		if (buf.length < end + 4 + len) return;
+		const msg = JSON.parse(buf.subarray(end + 4, end + 4 + len).toString("utf8"));
+		buf = buf.subarray(end + 4 + len);
+		if (msg.method === "initialize") {
+			send({ id: msg.id, result: { capabilities: {} } });
+		} else if (msg.method === "textDocument/didOpen" || msg.method === "textDocument/didChange") {
+			const uri = msg.params.textDocument.uri;
+			const text = msg.method === "textDocument/didOpen" ? msg.params.textDocument.text : msg.params.contentChanges[0].text;
+			const diags = [];
+			if (text.includes("WARN")) {
+				diags.push({ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, severity: 2, code: "W1", source: "mock", message: "Unused hint" });
+			}
+			if (text.includes("ERR")) {
+				diags.push({ range: { start: { line: 0, character: 2 }, end: { line: 0, character: 5 } }, severity: 1, code: "TS2304", source: "mock", message: "Cannot find name" });
+			}
+			send({ method: "textDocument/publishDiagnostics", params: { uri, diagnostics: diags } });
+		} else if (msg.method === "shutdown") {
+			send({ id: msg.id, result: null });
+		} else if (msg.method === "exit") {
+			process.exit(0);
+		}
+	}
+});
+`,
+		);
+		writePolicy(dir, {
+			lsp: {
+				timeoutSeconds: 10,
+				diagnosticsWaitMs: 1000,
+				servers: [{ id: "mock", extensions: [".ts"], command: process.execPath, args: [mockServerPath] }],
+			},
+		});
+
+		const prevEnv = process.env.HARNESS_LSP_TOOLS;
+		delete process.env.HARNESS_LSP_TOOLS;
+		const { pi, handlers } = createMockPi();
+		lspMod.default(pi);
+		if (prevEnv !== undefined) process.env.HARNESS_LSP_TOOLS = prevEnv;
+		const ctx = makeContext(dir);
+
+		// Clean edit -> silent
+		await fire(handlers, "tool_result", editResult("sample.ts"), ctx);
+		assert.equal(await fire(handlers, "turn_end", { entries: [] }, ctx), undefined);
+
+		// Warning-only edit -> silent (autoDiagnostics surfaces errors only)
+		writeFileSync(srcFile, "// WARN\nexport const ok = 1;\n");
+		await fire(handlers, "tool_result", editResult("sample.ts"), ctx);
+		assert.equal(await fire(handlers, "turn_end", { entries: [] }, ctx), undefined);
+
+		// Error edit -> emits lsp-diagnostics custom message
+		writeFileSync(srcFile, "// ERR\nexport const ok = 1;\n");
+		await fire(handlers, "tool_result", editResult("sample.ts"), ctx);
+		const errTurn = await fire(handlers, "turn_end", { entries: [] }, ctx);
+		assert.equal(errTurn?.entries?.length, 1);
+		assert.equal(errTurn.entries[0].customType, "lsp-diagnostics");
+		assert.match(errTurn.entries[0].content, /sample\.ts:1:3 error \(TS2304\): \[mock\] Cannot find name/);
+
+		// Failed edit (isError=true) or unmatched extension -> skipped
+		await fire(handlers, "tool_result", editResult("sample.ts", true), ctx);
+		await fire(handlers, "tool_result", editResult("README.md", false), ctx);
+		assert.equal(await fire(handlers, "turn_end", { entries: [] }, ctx), undefined);
+
+		await fire(handlers, "session_shutdown", {}, ctx);
+
+		// autoDiagnostics: false -> silent even on error
+		writePolicy(dir, {
+			lsp: {
+				autoDiagnostics: false,
+				servers: [{ id: "mock", extensions: [".ts"], command: process.execPath, args: [mockServerPath] }],
+			},
+		});
+		await fire(handlers, "session_start", {}, ctx);
+		await fire(handlers, "tool_result", editResult("sample.ts"), ctx);
+		assert.equal(await fire(handlers, "turn_end", { entries: [] }, ctx), undefined);
+
+		// Missing binary -> degrades silently on turn_end
+		writePolicy(dir, {
+			lsp: {
+				autoDiagnostics: true,
+				servers: [{ id: "missing", extensions: [".ts"], command: "nonexistent-lsp-xyz" }],
+			},
+		});
+		await fire(handlers, "session_start", {}, ctx);
+		await fire(handlers, "tool_result", editResult("sample.ts"), ctx);
+		assert.equal(await fire(handlers, "turn_end", { entries: [] }, ctx), undefined);
+		await fire(handlers, "session_shutdown", {}, ctx);
+	});
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

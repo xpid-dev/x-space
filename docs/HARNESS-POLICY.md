@@ -51,7 +51,7 @@ rules live in the declared policy.*
 | `pi-config/extensions/milestone-settle.ts` | Entry guidance + ordered settle pipeline (Phase 0 orphan cleanup -> Phase 1 fast local invariants -> Phase 2 defect ratchet & hygiene -> Phase 3 heavy gates & evidence -> Phase 4 single continuation budget) | `completion`, `handoff`, `defects`, `ratchet` |
 | `pi-config/extensions/loop-guard.ts` | Identical-repeat blocking (`3`)/termination (`5`), 2-call oscillation detection, 3-error edit nudges, 4-failure test-loop nudges, and 3-error unknown-tool recovery hints | — |
 | `pi-config/extensions/bash-guard.ts` | Default and max per-command `bash` timeout enforcement plus hung-server recovery hint | `shell` |
-| `pi-config/extensions/lsp.ts` | Policy-driven 5-tool stdio LSP client (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) with role-scoped `HARNESS_LSP_TOOLS` filtering | `lsp` |
+| `pi-config/extensions/lsp.ts` | Policy-driven 5-tool stdio LSP client (`lsp_diagnostics`, `lsp_hover`, `lsp_definition`, `lsp_references`, `lsp_symbols`) with role-scoped `HARNESS_LSP_TOOLS` filtering and automatic `turn_end` error-diagnostic surfacing after edits | `lsp` |
 | `pi-config/extensions/role-guard.ts` | Read-only / artifact-only guard and strict JSON schema validator (`code-review-v1`, `qa-v1`) for multi-role sessions (`HARNESS_ROLE` env contract) | — |
 | `pi-config/extensions/subagent.ts` | Generic `run_subagent` tool for fresh-context screenshot review, noisy test triage, and research (depth-capped at 1, `readonly` default, per-call image cap of 10 via `HARNESS_SUBAGENT_MAX_IMAGES`, FIFO concurrency cap via `HARNESS_SUBAGENT_MAX_CONCURRENCY` or `subagent.maxConcurrency`, per-session call cap via `HARNESS_SUBAGENT_MAX_CALLS` or `subagent.maxCallsPerSession`, logs to `.harness/subagents/index.jsonl`) | `subagent` |
 | `scripts/check-ratchet.mjs` | Monotonic quality ratchet (`check`/`update` with `initialMax`, `softFloor`, `hardMax`, `hardMin`) | `ratchet` |
@@ -235,11 +235,18 @@ Consumed by `pi-config/extensions/lsp.ts` (disabled cleanly when absent).
 Exposes five flat-argument tools (`lsp_diagnostics`, `lsp_hover`,
 `lsp_definition`, `lsp_references`, `lsp_symbols`) with 1-indexed `line`/`col`
 coordinates, lazy stdio startup, `didOpen`/`didChange` syncing, bounded
-responses, and clean `session_shutdown` teardown. `HARNESS_LSP_TOOLS` selects a
-comma-separated subset (or `"none"` to disable registration).
+responses, and clean `session_shutdown` teardown. When `autoDiagnostics` is
+enabled (default `true`), `lsp.ts` also tracks successful `edit`/`write` calls
+to files matching a configured server extension and automatically queries the
+warm language server at `turn_end`, emitting an `lsp-diagnostics` custom
+message only when error-severity diagnostics are found (silent when clean or
+unavailable). `HARNESS_LSP_TOOLS` selects a comma-separated subset (or `"none"`
+to disable registration and auto-diagnostics).
 
 Fields: `timeoutSeconds` (`20`), `maxItems` (`40`), `maxChars` (`12000`),
-`diagnosticsWaitMs` (`1200`), and `servers` (`{ id, extensions, command, args? }[]`).
+`diagnosticsWaitMs` (`1200`), `autoDiagnostics` (`true`),
+`autoDiagnosticsMaxFiles` (`5`), and `servers`
+(`{ id, extensions, command, args? }[]`).
 
 ### `.harness/` workspace directory
 

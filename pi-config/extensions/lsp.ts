@@ -2,14 +2,15 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { extname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, TurnEndEvent } from "@earendil-works/pi-coding-agent";
 import type { TSchema } from "typebox";
-import { getNumber, getSection, loadPolicy } from "./lib/policy.ts";
+import { getBoolean, getNumber, getSection, loadPolicy } from "./lib/policy.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 20;
 const DEFAULT_MAX_ITEMS = 40;
 const DEFAULT_MAX_CHARS = 12_000;
 const DEFAULT_DIAGNOSTICS_WAIT_MS = 1_200;
+const DEFAULT_AUTO_DIAGNOSTICS_MAX_FILES = 5;
 const SHUTDOWN_GRACE_MS = 1_000;
 
 const ALL_TOOL_NAMES = [
@@ -68,6 +69,8 @@ interface LspConfig {
 	maxItems: number;
 	maxChars: number;
 	diagnosticsWaitMs: number;
+	autoDiagnostics: boolean;
+	autoDiagnosticsMaxFiles: number;
 	servers: LspServerConfig[];
 }
 
@@ -214,6 +217,11 @@ function parseLspConfig(cwd: string): { config: LspConfig | undefined; reason: s
 				50,
 				Math.floor(getNumber(section, "diagnosticsWaitMs", DEFAULT_DIAGNOSTICS_WAIT_MS)),
 			),
+			autoDiagnostics: getBoolean(section, "autoDiagnostics", true),
+			autoDiagnosticsMaxFiles: Math.max(
+				1,
+				Math.floor(getNumber(section, "autoDiagnosticsMaxFiles", DEFAULT_AUTO_DIAGNOSTICS_MAX_FILES)),
+			),
 			servers,
 		},
 		reason: undefined,
@@ -223,6 +231,15 @@ function parseLspConfig(cwd: string): { config: LspConfig | undefined; reason: s
 function truncateText(text: string, maxChars: number): string {
 	if (text.length <= maxChars) return text;
 	return `${text.slice(0, maxChars)}\n... [truncated at ${maxChars} chars]`;
+}
+
+function formatDiagnosticLine(rel: string, d: LspDiagnostic): string {
+	const line1 = (d.range?.start.line ?? 0) + 1;
+	const col1 = (d.range?.start.character ?? 0) + 1;
+	const sev = SEVERITY_NAMES[d.severity ?? 1] ?? "info";
+	const code = d.code !== undefined ? ` (${d.code})` : "";
+	const src = d.source ? `[${d.source}] ` : "";
+	return `${rel}:${line1}:${col1} ${sev}${code}: ${src}${d.message.replace(/\s+/g, " ").trim()}`;
 }
 
 function uriToRelPath(uri: string, cwd: string): string {
@@ -668,6 +685,7 @@ export default function (pi: ExtensionAPI) {
 	let cachedConfig: LspConfig | undefined;
 	let cachedReason: string | undefined;
 	const clients = new Map<string, LspClient>();
+	const pendingEditFiles = new Set<string>();
 
 	function resolveConfig(cwd: string): { config: LspConfig | undefined; reason: string | undefined } {
 		if (cachedCwd !== cwd) {
@@ -790,13 +808,79 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async () => {
 		await shutdownAll();
+		pendingEditFiles.clear();
 		cachedCwd = undefined;
 		cachedConfig = undefined;
 		cachedReason = undefined;
 	});
 
 	pi.on("session_shutdown", async () => {
+		pendingEditFiles.clear();
 		await shutdownAll();
+	});
+
+	pi.on("tool_result", async (event, ctx: ExtensionContext) => {
+		if (enabledTools.size === 0) return undefined;
+		if (event.toolName !== "edit" && event.toolName !== "write") return undefined;
+		if (event.isError === true) return undefined;
+		const { config } = resolveConfig(ctx.cwd);
+		if (!config || !config.autoDiagnostics) return undefined;
+		const rawPath = event.input.path;
+		if (typeof rawPath !== "string" || rawPath.trim() === "") return undefined;
+		const absPath = resolve(ctx.cwd, rawPath);
+		const ext = extname(absPath).toLowerCase();
+		if (config.servers.some((s) => s.extensions.includes(ext))) {
+			pendingEditFiles.add(absPath);
+		}
+		return undefined;
+	});
+
+	pi.on("turn_end", async (event: TurnEndEvent, ctx: ExtensionContext) => {
+		if (pendingEditFiles.size === 0 || enabledTools.size === 0) return undefined;
+		const files = [...pendingEditFiles];
+		pendingEditFiles.clear();
+		const { config } = resolveConfig(ctx.cwd);
+		if (!config || !config.autoDiagnostics) return undefined;
+
+		const existing = files.filter((f) => existsSync(f)).slice(0, config.autoDiagnosticsMaxFiles);
+		if (existing.length === 0) return undefined;
+
+		const errorLines: string[] = [];
+		let totalErrors = 0;
+		for (const absPath of existing) {
+			const ready = await getClientForFile(ctx.cwd, absPath);
+			if (ready.error || !ready.client || !ready.absPath) continue;
+			try {
+				const diags = await ready.client.getDiagnostics(ready.absPath, config.diagnosticsWaitMs);
+				const errors = diags.filter((d) => (d.severity ?? 1) <= 1);
+				if (errors.length === 0) continue;
+				const rel = uriToRelPath(pathToFileURL(ready.absPath).href, ctx.cwd);
+				for (const d of errors) {
+					totalErrors += 1;
+					if (errorLines.length < config.maxItems) {
+						errorLines.push(formatDiagnosticLine(rel, d));
+					}
+				}
+			} catch {
+				// Degrade silently on server errors so auto-diagnostics never block a turn.
+			}
+		}
+
+		if (errorLines.length === 0) return undefined;
+		if (totalErrors > errorLines.length) {
+			errorLines.push(`... (${totalErrors - errorLines.length} more error(s) omitted)`);
+		}
+		return {
+			entries: [
+				...(event.entries ?? []),
+				{
+					type: "custom_message",
+					customType: "lsp-diagnostics",
+					content: `[harness lsp] Type/syntax errors in edited file(s):\n${truncateText(errorLines.join("\n"), config.maxChars)}`,
+					display: false,
+				},
+			],
+		};
 	});
 
 	registerLspTool<{ file: string }>({
@@ -809,14 +893,7 @@ export default function (pi: ExtensionAPI) {
 			const diags = await client.getDiagnostics(absPath, config.diagnosticsWaitMs);
 			const rel = uriToRelPath(pathToFileURL(absPath).href, cwd);
 			if (diags.length === 0) return `${rel}: 0 diagnostics.`;
-			const lines = diags.slice(0, config.maxItems).map((d) => {
-				const line1 = (d.range?.start.line ?? 0) + 1;
-				const col1 = (d.range?.start.character ?? 0) + 1;
-				const sev = SEVERITY_NAMES[d.severity ?? 1] ?? "info";
-				const code = d.code !== undefined ? ` (${d.code})` : "";
-				const src = d.source ? `[${d.source}] ` : "";
-				return `${rel}:${line1}:${col1} ${sev}${code}: ${src}${d.message.replace(/\s+/g, " ").trim()}`;
-			});
+			const lines = diags.slice(0, config.maxItems).map((d) => formatDiagnosticLine(rel, d));
 			if (diags.length > config.maxItems) {
 				lines.push(`... (${diags.length - config.maxItems} more diagnostic(s) omitted)`);
 			}
