@@ -1,0 +1,95 @@
+{
+  "runId": "qwen4-35b-a3b-oq5e-low-v4-38035f5",
+  "harnessCommit": "38035f590916faadda9aaf1098834c5a8e6b52e0",
+  "image": "ghcr.io/xpid-dev/x-space:v4-38035f5",
+  "imageRevision": "38035f590916faadda9aaf1098834c5a8e6b52e0",
+  "imageDigest": "9027f706935b48250a461d8821c2d31b0f37ef48026687303995407db70b0be1",
+  "gradedAt": "2026-12-30T01:30:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 92,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 27,
+      "max": 30,
+      "milestones": {
+        "m1": 3,
+        "m2": 3,
+        "m3": 4,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 3,
+        "m8": 4
+      }
+    },
+    "codeQuality": { "score": 23, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Strong v4 completion by Qwen4-35B-A3B-oQ5e at low thinking: 100% clean gates and zero gate tampering (255 Vitest + 110 Playwright desktop/mobile passes, 280 deterministic simulations, 0 TS/Svelte-4/rot/console violations, max 423 LOC) and cohesive full-bleed Orbital Flight Deck visual polish across 10x6 desktop, 7x9 tablet, and 5x11 mobile grids — held back by three medium engine edge-case bugs (conservative AI auction cap formula, Black Hole escape onto Wormhole Beta dropping Earth grant/warp, and building outposts on mortgaged tiles), a broken 3D card-back rotation, and minor defensive/mobile polish gaps.",
+  "strengths": [
+    "All 6 verification gates pass with zero errors, zero warnings, and zero gate tampering (allGatesPassed: true, gateIntegrity.clean: true, 0 session gate touches): svelte-check (0/0), biome check + eslint --max-warnings=0 (88 files, 0/0), 255/255 Vitest tests across 15 files, static SPA build (602,097 bytes + valid GitHub Pages deploy.yml), 110/110 Playwright E2E passes across desktop chromium and mobile-chromium (390x844 touch, 0 skips), and playwright-probe.json with 0 console/page errors and 0 horizontal overflow.",
+    "Clean, well-decomposed TypeScript and Svelte 5 architecture across 104 source files (17,531 LOC, max non-test file 423 LOC in ActionDialog.svelte): 0 engine leaks across 22 pure engine files, 0 TS escapes (: any, as any, @ts-ignore, @ts-expect-error, biome-ignore, eslint-disable), 0 Svelte 4 legacy patterns, 0 TODO/FIXME/HACK/XXX rot markers, and 0 console.* calls.",
+    "Rigorous 280-match deterministic balance and soak simulation suite (simulation.test.ts): 50x2p + 50x4p standard matches (NO_MODIFIERS, converging cleanly by elimination via the transparent, Flight-Manual-documented Deep-Space Tariff: 2p median 48 / max 89, 4p median 63 / max 110), 60 AI-Pilot matches (all-ai-2p, human-vs-ai-2p, all-ai-4p), and 120 M8 mixed-modifier stress matches exercising 2,124 auction beats and 636 trades with per-turn solvency checks and 8-seed replay determinism.",
+    "Faithful Orbital Flight Deck visual execution across all three viewports (eval/screenshots/*.png): crisp adaptive perimeter grids (10x6 desktop with subtle 3D stage tilt + parallax starfield, 7x9 tablet, 5x11 flat mobile), custom SVG ship hulls and celestial emblems (zero emoji), full multi-player Fleet Standings strip inside the Command Deck, and Setup LAUNCH MISSION CTA cleanly above the 844px mobile fold.",
+    "Substantive multi-role remediation in M1-M5: 7 remediation rounds caught and resolved real bugs — unbound game.newGame handler (M1 REV-1/QA-1), Tailwind v4 double-translate dialog clipping (M2 REV-1/QA-1), undersized mobile targets (M1 QA-2, M3 probe), dispatch log overflowing deck footer (M4 QA-1), missing wormhole warp streak and overflow:hidden clipping of Enhanced .tile-fx set-pieces (M5 REV-1/REV-2), and mobile Setup fold regression (M5 QA-1).",
+    "Verified leak-free resource teardown across lifecycle churn (tests/e2e/teardown.spec.ts + graphics.spec.ts): instrumented AudioContext singleton reuse, rAF drain on Enhanced->Classic toggles and New Game, visibilitychange listener balance, and clean mid-AI-turn aborts."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M7 AI Auction Bidding Formula",
+      "evidence": "app/src/lib/engine/ai.ts:361, app/src/lib/engine/auction.test.ts:266-288",
+      "detail": "decideAiAuction computes cap = Math.min(actor.credits, worth - (profile === 'conservative' ? tuning.buyReserve : 0)), subtracting the 250 CR buyReserve from sector worth instead of from actor.credits (contradicting the comment at ai.ts:346). Conservative AI Pilots therefore have cap <= 0 and refuse to bid even 10 CR on any space with worth <= 250 CR (12 of 20 purchasable spaces, including Mercury-Europa and all 4 Galaxies) regardless of cash balance. auction.test.ts:266-288 missed this because it mislabeled Venus (2) as Mars (5)'s pair-mate and switched to the aggressive profile for the high-cash bid assertion."
+    },
+    {
+      "severity": "medium",
+      "area": "M1 Black Hole Escape into Wormhole Beta Drops Grant & Warp",
+      "evidence": "app/src/lib/engine/movement.ts:115-146",
+      "detail": "In the inBlackHole escape branch, resolveLanding((BLACK_HOLE_INDEX + roll.total) % BOARD_SIZE) returns landing.warp and landing.earthPayoff when a trapped ship rolls 7 (14 + 7 = 21 Wormhole Beta -> 7 Wormhole Alpha), but movement.ts never reads landing.warp or landing.earthPayoff there. The ship teleports silently to index 7 without crediting the +200 CR Earth Flyby grant and with events.warp left null."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Upgrades Permitted on Mortgaged Properties",
+      "evidence": "app/src/lib/engine/economy.ts:138-148",
+      "detail": "canBuildOn checks owned.ownerId === ownerId and owned.outposts < 4, but does not check !owned.mortgaged. A commander who mortgages a property and later lands on it is offered an upgrade prompt and can build Outposts 1-3 on a mortgaged tile that still collects 0 rent."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / 3D Card-Flip Back Face Culled",
+      "evidence": "app/src/lib/components/dialogs/CardDialog.svelte:55-88,127-137, app/src/app.css:202-215",
+      "detail": ".od-card-back does not set transform: rotateY(180deg) while .od-card-face sets backface-visibility: hidden. During the 180ms anticipation beat and first half of the rotateY(180deg -> 0deg) flip animation, both card faces are back-face culled so the bespoke geometric Cosmic Anomaly / Subspace Transmission deck back is never visible."
+    },
+    {
+      "severity": "low",
+      "area": "Code Quality / In-Place Mutation on Keepable Card",
+      "evidence": "app/src/lib/engine/actions.ts:113-122",
+      "detail": "resolveCard copies state.players with an identity map (state.players.map((player) => player)) and then mutates held.hand = [...held.hand, card.id] in place when securing Escape Thrusters, breaking headless engine immutability."
+    },
+    {
+      "severity": "low",
+      "area": "Defensive Engineering / Auction Choreography Ordering & Shallow Save Validation",
+      "evidence": "app/src/lib/stores/game.svelte.ts:212-213, app/src/lib/components/dialogs/AuctionDialog.svelte:22-30, app/src/lib/stores/migrate.ts:78-123",
+      "detail": "rollInternal() calls this.apply(result.state) (firing ai.notify() while choreo.settled is still true) before this.choreo.play(result), allowing a seat-0 AI to act synchronously on an unaffordable-landing auction before the human's dice roll animates; AuctionDialog also omits a game.choreo.settled gate. In migrate.ts, isValidStateCore does not validate phase, winnerId, prompt shape, currentPlayerIndex bounds, or ownership entry fields, and isValidSessionFields checks only isRecord() for auction/trade."
+    },
+    {
+      "severity": "low",
+      "area": "M2/M3/M7 Rules Polish (Card Fee Forgiveness, Bankrupt Hand/Tokens, Empty Trades, Victory Copy)",
+      "evidence": "app/src/lib/engine/card-effects.ts:31-47, app/src/lib/engine/actions.ts:242-254, app/src/lib/engine/trading.ts:35-115, app/src/lib/components/board/Board.svelte:75-86, app/src/lib/components/dialogs/VictoryDialog.svelte:79-81",
+      "detail": "Card pay/perOutpost effects clamp at actor.credits instead of triggering bank liquidation on shortfall. declareBankruptcy leaves Escape Thrusters in the eliminated player's hand (permanently removing it from the deck), and Board.svelte does not filter out bankrupt ships from docked tokens. describeTradeRejection accepts empty 0-for-0 offers and openTrade does not guard against an already-pending trade. VictoryDialog hardcodes elimination copy even for Turn Limit victories."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft & Mobile Ergonomics (Switch Borders, Launch-Row Margin, Secondary Dialog Targets, Warp Grant FX)",
+      "evidence": "eval/screenshots/01-initial-mobile.png, app/src/lib/components/setup/SetupScreen.svelte:229-236, app/src/lib/components/dialogs/ActionDialog.svelte:200-217, app/src/lib/components/dialogs/TradeComposer.svelte:155,204, app/src/lib/motion/choreography.svelte.ts:173-183",
+      "detail": "On 390x844 mobile Setup, the 44x44px padding hack on button.mod-switch draws the border around the outer 44x44 circle (reading as hollow circles rather than pill switches) and the LAUNCH MISSION CTA's right edge sits flush over the outer frame's bottom-right corner reticle. Liquidation SELL/MORTGAGE buttons and TradeComposer sector buttons use min-h-9 (36px < 44px) on mobile, and TradeComposer hides upgraded/mortgaged sectors instead of showing disabled rows when other sectors are tradable. Choreographer only fires grantFlash/credit SFX on tile-0 path steps, not on Wormhole Beta (21 -> 7) warps."
+    },
+    {
+      "severity": "low",
+      "area": "Test Quality / Pair-Mate Fixture Mistake in M7 Unit Tests",
+      "evidence": "app/src/lib/engine/auction.test.ts:266-288, app/src/lib/engine/trading.test.ts:276-285",
+      "detail": "Both M7 pair-synergy unit tests mistakenly paired Mercury (1) or Venus (2) (Inner Rock) with Mars (5) (Red Frontier, whose true pair-mate is Phobos 6); trading.test.ts passed only because Mars's 100 CR list price alone met the 100 CR conservative threshold."
+    }
+  ]
+}

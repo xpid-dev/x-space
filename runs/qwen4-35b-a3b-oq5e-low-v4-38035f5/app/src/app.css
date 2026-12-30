@@ -1,0 +1,310 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/* ——— Action dialog depth motion (docs/DESIGN-BRIEF.md §5 beat 8) ———
+ * 3D depth-settle: perspective + rotateX(9°→0°) + scale/Z settle over an overlay fade,
+ * with HUD corner-tick framing. Enter 280–380ms / exit 200–260ms; reduced-motion → 0ms.
+ * Global (not scoped) because bits-ui portals dialog content to <body>.
+ *
+ * CENTERING INVARIANT: dialog-content.svelte centers the panel with Tailwind's
+ * `-translate-x-1/2 -translate-y-1/2`, which Tailwind v4 compiles to the *individual*
+ * CSS `translate` property. Per CSS Transforms L2 that property composes with
+ * `transform`, so these keyframes must NEVER re-apply translate(-50%,-50%) — doing so
+ * shifts the dialog by (-50%,-50%) twice and clips it off-screen (QA-1/REV-1). */
+.od-dialog {
+	transform-origin: 50% 38%;
+	background:
+		linear-gradient(180deg, rgba(75, 225, 255, 0.055), transparent 42%),
+		linear-gradient(180deg, var(--surface-elevated), var(--popover) 72%);
+	border-color: color-mix(in srgb, var(--signal-ion) 32%, var(--border-strong));
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.09),
+		0 26px 64px rgba(0, 0, 0, 0.66),
+		0 0 0 1px rgba(75, 225, 255, 0.1);
+}
+
+/* HUD corner ticks — four L-brackets painted with stacked gradient layers. */
+.od-dialog::before {
+	content: "";
+	position: absolute;
+	inset: 7px;
+	pointer-events: none;
+	color: color-mix(in srgb, var(--signal-ion) 60%, transparent);
+	background:
+		linear-gradient(currentColor, currentColor) left top / 15px 1px,
+		linear-gradient(currentColor, currentColor) left top / 1px 15px,
+		linear-gradient(currentColor, currentColor) right top / 15px 1px,
+		linear-gradient(currentColor, currentColor) right top / 1px 15px,
+		linear-gradient(currentColor, currentColor) left bottom / 15px 1px,
+		linear-gradient(currentColor, currentColor) left bottom / 1px 15px,
+		linear-gradient(currentColor, currentColor) right bottom / 15px 1px,
+		linear-gradient(currentColor, currentColor) right bottom / 1px 15px;
+	background-repeat: no-repeat;
+}
+
+.od-dialog[data-state="open"] {
+	animation: od-dialog-in 320ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.od-dialog[data-state="closed"] {
+	animation: od-dialog-out 220ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+@keyframes od-dialog-in {
+	from {
+		opacity: 0;
+		transform: perspective(1400px) rotateX(9deg) scale(0.92);
+	}
+	to {
+		opacity: 1;
+		transform: perspective(1400px) rotateX(0deg) scale(1);
+	}
+}
+
+@keyframes od-dialog-out {
+	from {
+		opacity: 1;
+		transform: perspective(1400px) rotateX(0deg) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(4%) perspective(1400px) rotateX(-6deg) scale(0.94);
+	}
+}
+
+[data-dialog-overlay] {
+	animation: od-overlay-in 300ms ease-out both;
+}
+
+[data-dialog-overlay][data-ending-style] {
+	animation: od-overlay-out 240ms ease-in both;
+}
+
+@keyframes od-overlay-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes od-overlay-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.od-dialog,
+	.od-dialog[data-state="open"],
+	.od-dialog[data-state="closed"],
+	[data-dialog-overlay],
+	[data-dialog-overlay][data-ending-style] {
+		animation: none;
+	}
+}
+
+/* ——— 3D card-flip reveal (docs/DESIGN-BRIEF.md §5 beat 6, M3) ———
+ * Face-down anticipation (deck back) → rotateY(180° → 0°) flip with a diagonal specular
+ * sheen sweep. Global (not scoped) because bits-ui portals dialog content to <body>.
+ * Centering invariant applies: never re-apply translate(-50%,-50%) here. */
+.od-card-inner {
+	position: absolute;
+	inset: 0;
+	transform-style: preserve-3d;
+	animation: od-card-flip 600ms cubic-bezier(0.3, 0.9, 0.3, 1) 180ms both;
+}
+
+@keyframes od-card-flip {
+	from {
+		transform: rotateY(180deg);
+	}
+	to {
+		transform: rotateY(0deg);
+	}
+}
+
+.od-card-sheen {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(
+		115deg,
+		transparent 32%,
+		rgba(233, 238, 251, 0.16) 46%,
+		transparent 60%
+	);
+	transform: translateX(-130%);
+	animation: od-sheen 520ms ease-out 720ms both;
+}
+
+@keyframes od-sheen {
+	to {
+		transform: translateX(130%);
+	}
+}
+
+/* ——— Turn-handoff banner (docs/DESIGN-BRIEF.md §5 beat 9, M3) ———
+ * Locks in with the incoming commander's livery bar, holds to read, glides out. */
+.od-banner {
+	animation: od-banner-in 320ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.od-banner[data-leaving="true"] {
+	animation: od-banner-out 260ms cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+
+@keyframes od-banner-in {
+	from {
+		opacity: 0;
+		transform: perspective(900px) rotateX(14deg) translateY(-18px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+	}
+}
+
+@keyframes od-banner-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		transform: perspective(900px) rotateX(-8deg) translateY(-12px) scale(0.97);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.od-card-inner,
+	.od-card-sheen,
+	.od-banner,
+	.od-banner[data-leaving="true"] {
+		animation: none;
+	}
+	.od-card-sheen {
+		display: none;
+	}
+}
+
+/* ——— M7 trade composer selection states (docs/8 §2) ———
+   Global on purpose: the selected classes reach bits-ui Button roots through cn(),
+   and component-scoped <style> can't statically link them (unused-selector gate). */
+.counterparty-selected {
+	border-color: color-mix(in srgb, var(--signal-mint) 60%, var(--border));
+	color: var(--foreground);
+	background: color-mix(in srgb, var(--signal-mint) 10%, transparent);
+}
+
+.sector-selected {
+	border-color: color-mix(in srgb, var(--signal-mint) 60%, var(--border));
+	color: var(--foreground);
+	background: color-mix(in srgb, var(--signal-mint) 12%, transparent);
+}

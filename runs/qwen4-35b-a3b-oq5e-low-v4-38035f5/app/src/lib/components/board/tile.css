@@ -1,0 +1,322 @@
+.tile {
+	container-type: inline-size;
+	position: relative;
+	display: grid;
+	/* Ribbon + content-sized plate (name/readout/structures) + flexible docking bay:
+		   the plate can never be squeezed out at short viewports (720p tiles). */
+	grid-template-rows: auto auto minmax(0, 1fr);
+	width: 100%;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	border-radius: calc(var(--radius) - 2px);
+	border: 1px solid var(--border);
+	background:
+		radial-gradient(130% 100% at 50% 0%, rgba(233, 238, 251, 0.045), transparent 42%),
+		linear-gradient(180deg, var(--surface-elevated), var(--card) 78%);
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 2px 6px rgba(0, 0, 0, 0.45);
+	transition:
+		transform 140ms ease-out,
+		box-shadow 140ms ease-out;
+}
+
+/* M5 REV-2: the tile root keeps overflow:hidden (ribbon/badge/stripe paint stays
+   inside the plate), so Enhanced set-pieces that paint *outside* the plate bounds
+   live on this unclipped sibling overlay instead — see .tile-fx in tile-enhanced.css. */
+.tile-wrap {
+	position: relative;
+	width: 100%;
+	height: 100%;
+}
+
+.tile-fx {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	border-radius: calc(var(--radius) - 2px);
+	z-index: 3;
+}
+
+@media (hover: hover) {
+	.tile:hover {
+		transform: translateY(-1px);
+		box-shadow:
+			inset 0 1px 0 rgba(233, 238, 251, 0.1),
+			0 6px 14px rgba(0, 0, 0, 0.55),
+			0 0 0 1px color-mix(in srgb, var(--ribbon) 35%, transparent);
+	}
+}
+
+.tile-corner {
+	border-color: color-mix(in srgb, var(--ribbon) 55%, var(--border-strong));
+	background:
+		radial-gradient(
+			130% 100% at 50% 0%,
+			color-mix(in srgb, var(--ribbon) 14%, transparent),
+			transparent 55%
+		),
+		linear-gradient(180deg, var(--surface-bezel), var(--card) 80%);
+}
+
+.tile-trail {
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 0 0 1px color-mix(in srgb, var(--signal-ion) 45%, transparent),
+		0 0 14px rgba(75, 225, 255, 0.25);
+}
+
+.tile-portal {
+	animation: portal-pulse 750ms ease-out;
+}
+
+.tile-capture {
+	animation: capture-flare 750ms ease-in-out;
+}
+
+.tile-grant {
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 0 0 1px color-mix(in srgb, var(--corner-earth) 60%, transparent),
+		0 0 18px rgba(79, 227, 165, 0.35);
+}
+
+/* Ownership livery: inset commander-color border + soft outward glow (M2 §1). */
+.tile-owned {
+	border-color: color-mix(in srgb, var(--owner) 65%, var(--border-strong));
+	box-shadow:
+		inset 0 0 0 1px color-mix(in srgb, var(--owner) 55%, transparent),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 0 10px color-mix(in srgb, var(--owner) 28%, transparent),
+		0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.tile-mortgaged {
+	border-color: color-mix(in srgb, var(--signal-amber) 55%, var(--border));
+}
+
+.mortgage-stripes {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	border-radius: inherit;
+	background: repeating-linear-gradient(
+		-45deg,
+		rgba(255, 184, 77, 0.14) 0,
+		rgba(255, 184, 77, 0.14) 4px,
+		transparent 4px,
+		transparent 9px
+	);
+}
+
+.tile-hit {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border: none;
+	padding: 0;
+	border-radius: inherit;
+	background: transparent;
+	cursor: pointer;
+}
+
+.tile-hit:focus-visible {
+	outline: 2px solid var(--signal-ion);
+	outline-offset: -2px;
+}
+
+.owner-tab {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: clamp(9px, 12cqw, 14px);
+	height: clamp(9px, 12cqw, 14px);
+	border-radius: 3px;
+	font-size: clamp(6px, 8cqw, 9px);
+	font-weight: 700;
+	color: #060a13;
+	background: var(--owner);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--owner) 60%, transparent);
+}
+
+.ribbon {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	padding: 2px 5px;
+	background: linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--ribbon) 85%, #000),
+		color-mix(in srgb, var(--ribbon) 45%, #000)
+	);
+	color: #060a13;
+	border-bottom: 1px solid rgba(6, 10, 19, 0.6);
+}
+
+.idx {
+	font-size: clamp(7px, 9cqw, 11px);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	font-variant-numeric: tabular-nums;
+}
+
+.emblem-wrap {
+	width: clamp(10px, 14cqw, 18px);
+	height: clamp(10px, 14cqw, 18px);
+	flex: none;
+	color: rgba(6, 10, 19, 0.85);
+}
+
+.plate {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	padding: 3px 4px;
+	min-height: 0;
+	text-align: center;
+}
+
+.name {
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	line-height: 1.12;
+	color: var(--foreground);
+	overflow-wrap: anywhere;
+}
+
+.name-short {
+	font-size: clamp(7px, 10.5cqw, 13px);
+}
+
+.name-full {
+	display: none;
+	font-size: clamp(9px, 9cqw, 15px);
+}
+
+@container (min-width: 118px) {
+	.name-short {
+		display: none;
+	}
+	.name-full {
+		display: block;
+	}
+}
+
+/* Phone-width plates (~74px): shrink the emblem to a legible stamp and tighten
+	   the ribbon so tile typography stays crisp and collision-free while keeping
+	   the §4 emblem language (DESIGN-BRIEF mobile mandate). */
+@container (max-width: 96px) {
+	.emblem-wrap {
+		width: clamp(10px, 13cqw, 12px);
+		height: clamp(10px, 13cqw, 12px);
+	}
+	.ribbon {
+		padding: 2px 4px;
+	}
+	.name-short {
+		font-size: clamp(9px, 11cqw, 12px);
+	}
+	.readout {
+		font-size: clamp(8px, 10cqw, 11px);
+	}
+}
+
+.readout {
+	font-size: clamp(7px, 9.5cqw, 12px);
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	color: color-mix(in srgb, var(--ribbon) 72%, var(--foreground));
+	font-variant-numeric: tabular-nums;
+}
+
+.bay {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-rows: repeat(2, minmax(0, 1fr));
+	padding: 2px 8%;
+	min-height: 0;
+}
+
+.slot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	min-height: 0;
+}
+
+.ship-wrap {
+	width: 86%;
+	height: 86%;
+}
+
+.grant-badge {
+	position: absolute;
+	left: 50%;
+	top: 34%;
+	transform: translateX(-50%);
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: clamp(8px, 10cqw, 13px);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #04120c;
+	background: linear-gradient(180deg, #7df0c0, var(--signal-mint));
+	box-shadow: 0 0 14px rgba(79, 227, 165, 0.6);
+	animation: grant-drift 700ms ease-out both;
+	pointer-events: none;
+	z-index: 2;
+}
+
+@keyframes portal-pulse {
+	0% {
+		box-shadow: 0 0 0 0 rgba(143, 123, 255, 0.7);
+	}
+	100% {
+		box-shadow: 0 0 0 14px rgba(143, 123, 255, 0);
+	}
+}
+
+@keyframes capture-flare {
+	0%,
+	100% {
+		box-shadow: inset 0 0 0 1px rgba(255, 92, 119, 0);
+	}
+	50% {
+		box-shadow:
+			inset 0 0 18px rgba(255, 92, 119, 0.55),
+			0 0 22px rgba(255, 92, 119, 0.4);
+	}
+}
+
+@keyframes grant-drift {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, 10px) rotateX(18deg);
+	}
+	25% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -22px) rotateX(0deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tile,
+	.grant-badge {
+		animation: none;
+		transition: none;
+	}
+}
