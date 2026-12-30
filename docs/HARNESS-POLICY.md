@@ -158,11 +158,12 @@ running settle checks.
    (stopping at first failure) — reusing gates or declared defect checks whose
    exact bare command already exited `0` on the identical workspace git tree +
    policy hash when `completion.reuseVerifiedTree` is `true` — and verifies
-   `completion.evidence` files exist.
+   `completion.evidence` files exist (and, when `completion.evidenceWatch` is
+   configured, are no older than the newest modified watched file).
 
 Key fields:
 
-- `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `reuseVerifiedTree` (`true`), `evidence` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
+- `completion`: `gates` (`string[]`), `timeoutSeconds` (`900`), `requireCleanTree` (`true`), `reuseVerifiedTree` (`true`), `evidence` (`string[]`), `evidenceWatch` (`string[]`), `orphanProcessPatterns` (`string[]`), `maxContinuations` (`2`), `logPath` (`.harness/completion-gates.log`), `flagPath` (`.harness/settle-flagged.json`).
 - `handoff`: `path` (`string`), `maxChars` (`4000`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 - `defects`: `registry` (`string`), `timeoutSeconds` (`300`), `maxInjectEntries` (`10`), `maxEntries` (`0` = uncapped), `forbidCheckPatterns` (`string[]`), `maxConcurrency` (`4`), `maxContinuations` (`2`), `flagPath` (`.harness/settle-flagged.json`).
 
@@ -187,7 +188,10 @@ controls, touch targets on touch viewports, canvas health (`isBlank` and
 `isCollapsed`), `axe-core` accessibility violations, and dialog `Escape`
 dismissal across exploratory clicks, optional policy-declared `flows`, and
 reload checks. Emits `report.json` (including canonical `hardFailureItems`) and
-`summary.md`.
+`summary.md`; with `--fail-on-hard` it prints deduplicated hard-failure lines to
+stderr and exits `1` so Builder / `milestone-settle` can gate on it directly
+using a Builder-owned output directory (e.g. `.harness/builder-probe`, keeping
+`.harness/qa-probe` read-only for QA).
 
 Fields: `buildCommand`, `serveCommand` (supports `{port}`), `readyPath` (`"/"`),
 `viewports`, `minTouchTargetPx` (`44`), `maxActionsPerViewport` (`6`),

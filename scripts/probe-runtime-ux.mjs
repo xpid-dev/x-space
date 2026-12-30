@@ -549,6 +549,23 @@ export function summarizeProbeReport(report) {
 	};
 }
 
+export function formatProbeHardFailureLines(items, outDir, maxLines = 20) {
+	if (!Array.isArray(items) || items.length === 0) return [];
+	const lines = items.slice(0, maxLines).map((item) => {
+		const text =
+			typeof item?.briefLine === "string" && item.briefLine.trim() !== ""
+				? item.briefLine.trim()
+				: `[${item?.id ?? "HARD"}] ${item?.location ?? "all"}: ${item?.description ?? ""}`;
+		return `  - ${text}`;
+	});
+	if (items.length > maxLines) {
+		lines.push(
+			`  - ... (${items.length - maxLines} more in ${outDir ? join(outDir, "summary.md") : "summary.md"})`,
+		);
+	}
+	return lines;
+}
+
 export function formatProbeSummaryMd(report) {
 	const summary = report.summary ?? summarizeProbeReport(report);
 	const c = summary.counts;
@@ -1693,6 +1710,9 @@ async function main(argv) {
 		`probe-runtime-ux: complete (hardFailures=${report.summary.hardFailures}, advisories=${report.summary.advisories}) -> ${outDir}`,
 	);
 	if (parsedArgs.failOnHard && report.summary.hardFailures > 0) {
+		for (const line of formatProbeHardFailureLines(report.hardFailureItems, outDir)) {
+			console.error(line);
+		}
 		return 1;
 	}
 	return 0;

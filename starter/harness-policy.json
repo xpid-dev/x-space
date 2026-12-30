@@ -39,7 +39,12 @@
 		],
 		"checkCommand": "npm run check",
 		"verifyCommand": "npm run verify",
-		"maskedPipeCommands": ["npm run verify:fast", "npm run test:e2e", "playwright test"],
+		"maskedPipeCommands": [
+			"npm run verify:fast",
+			"npm run test:e2e",
+			"playwright test",
+			"probe-runtime-ux.mjs"
+		],
 		"bypassPatterns": [
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?tsc\\b",
 			"(?:^|&&|\\|\\||[;&|]\\s*)\\s*(?:npx\\s+)?svelte-check\\b"
@@ -48,7 +53,11 @@
 		"logPath": ".harness/boundary.log"
 	},
 	"completion": {
-		"gates": ["check-ratchet.mjs check .", "npm run verify"],
+		"gates": [
+			"check-ratchet.mjs check .",
+			"probe-runtime-ux.mjs . .harness/builder-probe --fail-on-hard",
+			"npm run verify"
+		],
 		"timeoutSeconds": 900,
 		"requireCleanTree": true,
 		"reuseVerifiedTree": true,
@@ -56,6 +65,14 @@
 			".harness/review/desktop.png",
 			".harness/review/tablet.png",
 			".harness/review/mobile.png"
+		],
+		"evidenceWatch": [
+			"src/routes/**",
+			"src/lib/components/**",
+			"src/lib/stores/**",
+			"src/app.css",
+			"src/app.html",
+			"static/**"
 		],
 		"orphanProcessPatterns": ["vite preview"],
 		"maxContinuations": 2,

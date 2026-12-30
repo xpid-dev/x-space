@@ -20,6 +20,7 @@ import {
 	readFileSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -5457,6 +5458,85 @@ await test("verification-loop.ts catches ratchet violations immediately on turn_
 		assert.ok(failTurn?.entries?.length === 1, "expected turn_end verification-loop entry on ratchet violation");
 		assert.equal(failTurn.entries[0].customType, "verification-loop");
 		assert.match(failTurn.entries[0].content, /max-file-loc/);
+	});
+});
+
+await test("probe-runtime-ux formats hard failure lines and starter wires builder-probe + evidenceWatch", async () => {
+	const { formatProbeHardFailureLines } = await import(RUNTIME_PROBE_SCRIPT);
+	assert.deepEqual(formatProbeHardFailureLines([], "/tmp/probe"), []);
+	const lines = formatProbeHardFailureLines(
+		[
+			{ id: "TOUCH", location: "mobile", description: "small", briefLine: "undersized touch target [mobile]: btn" },
+			{ id: "A11Y", location: "desktop", description: "bad aria", briefLine: "" },
+			{ id: "OVERLAP", location: "tablet", description: "banner", briefLine: "overlapping controls [tablet]" },
+		],
+		"/tmp/probe",
+		2,
+	);
+	assert.deepEqual(lines, [
+		"  - undersized touch target [mobile]: btn",
+		"  - [A11Y] desktop: bad aria",
+		"  - ... (1 more in /tmp/probe/summary.md)",
+	]);
+
+	const starterPolicy = JSON.parse(readFileSync(join(SCRIPTS_DIR, "../starter/harness-policy.json"), "utf8"));
+	assert.ok(
+		starterPolicy.completion.gates.includes("probe-runtime-ux.mjs . .harness/builder-probe --fail-on-hard"),
+		"starter completion.gates must include builder-owned probe-runtime-ux --fail-on-hard",
+	);
+	assert.ok(
+		starterPolicy.boundary.maskedPipeCommands.includes("probe-runtime-ux.mjs"),
+		"starter boundary.maskedPipeCommands must guard probe-runtime-ux.mjs",
+	);
+	assert.ok(
+		Array.isArray(starterPolicy.completion.evidenceWatch) && starterPolicy.completion.evidenceWatch.length > 0,
+		"starter completion.evidenceWatch must guard screenshot freshness",
+	);
+	const runMilestoneSrc = readFileSync(join(SCRIPTS_DIR, "run-milestone.sh"), "utf8");
+	assert.match(runMilestoneSrc, /\.harness\/builder-probe/, "run-milestone.sh must clear .harness/builder-probe");
+});
+
+await test("milestone-settle rejects stale evidence older than watched files and passes once refreshed", async () => {
+	const settleMod = await import(`${EXTENSIONS_DIR}milestone-settle.ts`);
+	await withWorkspace(async (dir) => {
+		gitInitRepo(dir, {
+			"src/app.css": "body { color: white; }\n",
+			"README.md": "docs\n",
+		});
+		writePolicy(dir, {
+			completion: {
+				gates: [],
+				requireCleanTree: false,
+				evidence: [".harness/review/desktop.png"],
+				evidenceWatch: ["src/**"],
+				maxContinuations: 2,
+			},
+		});
+		mkdirSync(join(dir, ".harness/review"), { recursive: true });
+		const evidencePath = join(dir, ".harness/review/desktop.png");
+		const cssPath = join(dir, "src/app.css");
+		const readmePath = join(dir, "README.md");
+		writeFileSync(evidencePath, "png-bytes");
+
+		const nowSec = Math.floor(Date.now() / 1000);
+		// Evidence older than watched src/app.css by 10s -> stale violation
+		utimesSync(evidencePath, nowSec - 10, nowSec - 10);
+		utimesSync(cssPath, nowSec, nowSec);
+
+		const { pi, handlers } = createMockPi();
+		settleMod.default(pi);
+		const ctx = makeContext(dir);
+		await fire(handlers, "session_start", {}, ctx);
+
+		const staleRes = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(staleRes?.continue, true, "stale evidence should block settle");
+		assert.match(staleRes.entries[0].content, /stale evidence \.harness\/review\/desktop\.png: older than modified watched file src\/app\.css/);
+
+		// Refresh evidence newer than src/app.css; touch unwatched README.md even newer -> must pass
+		utimesSync(evidencePath, nowSec + 5, nowSec + 5);
+		utimesSync(readmePath, nowSec + 20, nowSec + 20);
+		const freshRes = await fire(handlers, "agent_before_settle", { outcome: "completed", entries: [] }, ctx);
+		assert.equal(freshRes, undefined, "refreshed evidence should settle even when unwatched files are newer");
 	});
 });
 

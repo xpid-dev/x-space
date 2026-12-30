@@ -18,7 +18,12 @@ import {
 	loadPolicy,
 } from "./lib/policy.ts";
 import { createSettleEnforcement } from "./lib/settle.ts";
-import { clipTail, computeRatchetCeiling, runCommand } from "./lib/verification.ts";
+import {
+	clipTail,
+	computeRatchetCeiling,
+	runCommand,
+	walkWorkspaceFiles,
+} from "./lib/verification.ts";
 
 const DEFAULT_GATE_TIMEOUT_SECONDS = 900;
 const DEFAULT_DEFECT_TIMEOUT_SECONDS = 300;
@@ -48,6 +53,7 @@ interface CompletionConfig {
 	requireCleanTree: boolean;
 	reuseVerifiedTree: boolean;
 	evidence: string[] | undefined;
+	evidenceWatch: string[] | undefined;
 	orphanProcessPatterns: string[] | undefined;
 	logPath: string;
 }
@@ -361,6 +367,7 @@ export default function (pi: ExtensionAPI) {
 		const cSection = getSection(policy, "completion");
 		const cGates = getStringArray(cSection, "gates");
 		const cEvidence = getStringArray(cSection, "evidence");
+		const cEvidenceWatch = getStringArray(cSection, "evidenceWatch");
 		const completion: CompletionConfig | undefined =
 			cSection && (cGates || cEvidence || typeof cSection.requireCleanTree === "boolean")
 				? {
@@ -369,6 +376,7 @@ export default function (pi: ExtensionAPI) {
 						requireCleanTree: getBoolean(cSection, "requireCleanTree", true),
 						reuseVerifiedTree: getBoolean(cSection, "reuseVerifiedTree", true),
 						evidence: cEvidence,
+						evidenceWatch: cEvidenceWatch,
 						orphanProcessPatterns: getStringArray(cSection, "orphanProcessPatterns"),
 						logPath: getString(cSection, "logPath") ?? ".harness/completion-gates.log",
 					}
@@ -997,9 +1005,35 @@ export default function (pi: ExtensionAPI) {
 			}
 
 			if (violations.length === 0 && config.completion.evidence) {
+				let newestWatchedMtime = 0;
+				let newestWatchedPath = "";
+				const watchGlobs = config.completion.evidenceWatch;
+				if (watchGlobs && watchGlobs.length > 0) {
+					for (const rel of walkWorkspaceFiles(ctx.cwd, { include: watchGlobs, sort: false })) {
+						try {
+							const mtime = statSync(join(ctx.cwd, rel)).mtimeMs;
+							if (mtime > newestWatchedMtime) {
+								newestWatchedMtime = mtime;
+								newestWatchedPath = rel;
+							}
+						} catch {}
+					}
+				}
 				for (const relativePath of config.completion.evidence) {
-					if (!existsSync(join(ctx.cwd, relativePath))) {
+					const fullEvidencePath = join(ctx.cwd, relativePath);
+					if (!existsSync(fullEvidencePath)) {
 						violations.push(`required evidence is missing: ${relativePath}`);
+						continue;
+					}
+					if (newestWatchedMtime > 0) {
+						try {
+							const evidenceMtime = statSync(fullEvidencePath).mtimeMs;
+							if (evidenceMtime < newestWatchedMtime - 1000) {
+								violations.push(
+									`stale evidence ${relativePath}: older than modified watched file ${newestWatchedPath} — regenerate before finishing`,
+								);
+							}
+						} catch {}
 					}
 				}
 			}

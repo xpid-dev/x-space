@@ -55,6 +55,7 @@ rm -rf \
 	"${WORKSPACE_DIR}/.harness/review.json" \
 	"${WORKSPACE_DIR}/.harness/qa-report.json" \
 	"${WORKSPACE_DIR}/.harness/remediation-brief.md" \
+	"${WORKSPACE_DIR}/.harness/builder-probe" \
 	"${WORKSPACE_DIR}/.harness/qa-probe" \
 	"${WORKSPACE_DIR}/.harness/qa-scratch" \
 	"${WORKSPACE_DIR}/.harness/review" \
