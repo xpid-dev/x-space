@@ -2,9 +2,10 @@
 """Local lifecycle orchestrator for running x-space benchmarks on Vast.ai.
 
 Zero external Python dependencies (stdlib + system ssh/rsync). Rents one
-dedicated RTX 5090 instance per selected model (sequentially or concurrently
+dedicated Blackwell GPU instance (RTX 5060 Ti 16GB, RTX 5070 Ti 16GB,
+RTX 5080 16GB, or RTX 5090 32GB) per selected run (sequentially or concurrently
 across separate machines with --concurrency / --parallel) so a failure on one
-model never ruins another run:
+run never ruins another:
   1. Validate the suite manifest locally and slice each model into a
      single-model manifest (before renting any GPU).
   2. Search Vast.ai offers and allocate an unclaimed matching GPU per model
@@ -55,12 +56,61 @@ MINIMAL_ONSTART = f"mkdir -p {REMOTE_OUTPUT_DIR} {REMOTE_CACHE_DIR}"
 
 REQUIRED_GPU = "RTX_5090"
 REQUIRED_GPU_NORM = "rtx_5090"
+SUPPORTED_GPUS: dict[str, dict[str, Any]] = {
+    "rtx_5060_ti": {
+        "canonical": "RTX_5060_Ti",
+        "label": "RTX 5060 Ti 16GB",
+        "slug": "rtx5060ti",
+        "queryNames": ["RTX 5060 Ti", "RTX_5060_Ti"],
+        "defaultMinGpuRamGb": 15.5,
+    },
+    "rtx_5070_ti": {
+        "canonical": "RTX_5070_Ti",
+        "label": "RTX 5070 Ti 16GB",
+        "slug": "rtx5070ti",
+        "queryNames": ["RTX 5070 Ti", "RTX_5070_Ti"],
+        "defaultMinGpuRamGb": 15.5,
+    },
+    "rtx_5080": {
+        "canonical": "RTX_5080",
+        "label": "RTX 5080 16GB",
+        "slug": "rtx5080",
+        "queryNames": ["RTX 5080", "RTX_5080"],
+        "defaultMinGpuRamGb": 15.5,
+    },
+    "rtx_5090": {
+        "canonical": "RTX_5090",
+        "label": "RTX 5090 32GB",
+        "slug": "rtx5090",
+        "queryNames": ["RTX 5090", "RTX_5090"],
+        "defaultMinGpuRamGb": 31.0,
+    },
+}
+GPU_ALIASES: dict[str, str] = {
+    "5060ti": "rtx_5060_ti",
+    "5060_ti": "rtx_5060_ti",
+    "rtx5060ti": "rtx_5060_ti",
+    "rtx_5060ti": "rtx_5060_ti",
+    "rtx_5060_ti_16gb": "rtx_5060_ti",
+    "5070ti": "rtx_5070_ti",
+    "5070_ti": "rtx_5070_ti",
+    "rtx5070ti": "rtx_5070_ti",
+    "rtx_5070ti": "rtx_5070_ti",
+    "rtx_5070_ti_16gb": "rtx_5070_ti",
+    "5080": "rtx_5080",
+    "rtx5080": "rtx_5080",
+    "rtx_5080_16gb": "rtx_5080",
+    "5090": "rtx_5090",
+    "rtx5090": "rtx_5090",
+    "rtx_5090_32gb": "rtx_5090",
+}
 DEFAULT_MIN_CUDA = 13.0
 DEFAULT_MIN_DRIVER = "580.95.05"
 DEFAULT_MIN_RAM_GB = 32.0
 DEFAULT_EXCLUDED_COUNTRIES = ("CN",)
 BUGGY_DRIVER_MIN = (615, 0, 0)
 BUGGY_DRIVER_MAX_EXCL = (615, 71, 9)
+DEFAULT_EST_INGRESS_GB = 35.0
 
 TERMINAL_SUITE_STATES = {"completed", "completed_with_errors", "failed"}
 SYNCABLE_RUN_STATES = {"completed", "failed"}
@@ -103,6 +153,69 @@ def default_image() -> str:
 
 def normalize_gpu_name(name: str) -> str:
     return re.sub(r"[\s_-]+", "_", name.strip().lower())
+
+
+def resolve_gpu_spec(gpu: str | None) -> tuple[str, dict[str, Any]]:
+    """Validate and resolve a Blackwell sm_120 GPU name/alias."""
+    raw = gpu or REQUIRED_GPU
+    norm = normalize_gpu_name(raw)
+    norm = GPU_ALIASES.get(norm, norm)
+    if norm not in SUPPORTED_GPUS:
+        supported = ", ".join(spec["label"] for spec in SUPPORTED_GPUS.values())
+        raise ValueError(
+            f"Unsupported GPU {raw!r} for Basalt (Blackwell sm_120). Supported GPUs: {supported}."
+        )
+    return norm, SUPPORTED_GPUS[norm]
+
+
+def guess_ram_platform(cpu_name: Any, mobo_name: Any) -> str:
+    """Best-effort DDR4/DDR5 platform classification from Vast.ai cpu_name and mobo_name."""
+    c = str(cpu_name or "").lower()
+    m = str(mobo_name or "").lower()
+    both = f"{c} {m}"
+    if "ddr4" in m or re.search(r"\bd4\b", m):
+        return "DDR4 (mobo)"
+    if "ddr5" in m or re.search(r"\bd5\b", m):
+        return "DDR5 (mobo)"
+    if re.search(r"epyc\s+[489]\d{3}|epyc\s+9|genoa|turin|bergamo|\bsp5\b", both):
+        return "DDR5 (EPYC SP5)"
+    if re.search(
+        r"ryzen\s+(?:[3579]\s+)?[789]\d{3}|threadripper\s+(?:pro\s+)?[79]\d{3}|b650|x670|x870|b850|trx50|wrx90",
+        both,
+    ):
+        return "DDR5 (AM5/sTR5)"
+    if re.search(r"ultra\s+[579]\s+2\d{2}|xeon.*(?:84|64|85|65|67|69)\d{2}|z890|b860|h810", both):
+        return "DDR5 (Intel)"
+    if re.search(
+        r"epyc\s+7|rome|milan|h12|b550|x570|x399|trx40|wrx80|xeon.*e5-|xeon.*(?:61|62|63|81|82|83)\d{2}|ryzen\s+[3579]\s+[1-5]\d{3}",
+        both,
+    ):
+        return "DDR4 (platform)"
+    if re.search(r"(?:12|13|14)th\s+gen|i[3579]-1[234]\d{3}|z690|z790|b660|b760", both):
+        return "DDR4/DDR5 (LGA1700)"
+    return "unknown"
+
+
+def offer_effective_dph(offer: dict[str, Any], disk_gb: float) -> float | None:
+    """Compute hourly GPU + requested-disk rate from Vast offer fields."""
+    dph_base = offer.get("dph_base")
+    storage_cost = offer.get("storage_cost")
+    if dph_base is not None:
+        base = float(dph_base)
+        stor = float(storage_cost) * (float(disk_gb) / 730.0) if storage_cost is not None else 0.0
+        return base + stor
+    dph_total = offer.get("dph_total")
+    return float(dph_total) if dph_total is not None else None
+
+
+def parse_id_set(values: list[str] | None) -> set[int]:
+    out: set[int] = set()
+    for raw in values or []:
+        for part in str(raw).split(","):
+            s = part.strip()
+            if s:
+                out.add(int(s))
+    return out
 
 
 def offer_country_code(geolocation: Any) -> str | None:
@@ -364,20 +477,26 @@ class VastClient:
         min_driver: str = DEFAULT_MIN_DRIVER,
         min_inet_down: float = 200.0,
         min_reliability: float = 0.95,
+        min_pcie_bw: float | None = None,
+        min_cpu_cores: float | None = None,
+        max_inet_down_cost: float | None = None,
+        max_storage_cost: float | None = None,
         exclude_countries: tuple[str, ...] = DEFAULT_EXCLUDED_COUNTRIES,
+        exclude_machine_ids: set[int] | None = None,
+        exclude_host_ids: set[int] | None = None,
         verified_only: bool = True,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        if gpu and normalize_gpu_name(gpu) != REQUIRED_GPU_NORM:
-            raise ValueError(
-                f"This runner is restricted to RTX 5090 (Blackwell sm_120) instances for Basalt (got {gpu!r})."
-            )
+        gpu_norm, gpu_spec = resolve_gpu_spec(gpu)
+        effective_min_gpu_ram_gb = (
+            min_gpu_ram_gb if min_gpu_ram_gb is not None else float(gpu_spec["defaultMinGpuRamGb"])
+        )
         query: dict[str, Any] = {
             "limit": limit,
             "type": "on-demand",
             "rentable": {"eq": True},
             "rented": {"eq": False},
-            "gpu_name": {"in": ["RTX 5090", "RTX_5090"]},
+            "gpu_name": {"in": list(gpu_spec["queryNames"])},
             "order": [["dph_total", "asc"]],
             "disk_space": {"gte": disk_gb},
             "cuda_max_good": {"gte": min_cuda},
@@ -390,9 +509,9 @@ class VastClient:
             query["num_gpus"] = {"gte": min_gpus}
         else:
             query["num_gpus"] = {"eq": num_gpus}
-        if min_gpu_ram_gb is not None:
+        if effective_min_gpu_ram_gb is not None:
             # Vast.ai /bundles expects gpu_ram in MB
-            query["gpu_ram"] = {"gte": int(min_gpu_ram_gb * 1000)}
+            query["gpu_ram"] = {"gte": int(effective_min_gpu_ram_gb * 1000)}
         if min_ram_gb is not None:
             # Vast.ai /bundles expects cpu_ram in MB
             query["cpu_ram"] = {"gte": int(min_ram_gb * 1000)}
@@ -401,12 +520,20 @@ class VastClient:
         offers = resp.get("offers", []) if isinstance(resp, dict) else []
 
         excluded_set = {c.upper() for c in exclude_countries if c.strip()}
+        excluded_machines = set(exclude_machine_ids or ())
+        excluded_hosts = set(exclude_host_ids or ())
         filtered: list[dict[str, Any]] = []
         for offer in offers:
             if not isinstance(offer, dict):
                 continue
             offer_gpu = normalize_gpu_name(str(offer.get("gpu_name") or ""))
-            if offer_gpu != REQUIRED_GPU_NORM:
+            if offer_gpu != gpu_norm:
+                continue
+            mid = offer.get("machine_id")
+            if mid is not None and int(mid) in excluded_machines:
+                continue
+            hid = offer.get("host_id")
+            if hid is not None and int(hid) in excluded_hosts:
                 continue
             if excluded_set:
                 cc = offer_country_code(offer.get("geolocation"))
@@ -415,7 +542,7 @@ class VastClient:
             count = int(offer.get("num_gpus") or 1)
             per_gpu_mb = float(offer.get("gpu_ram") or 0.0)
             total_vram_mb = per_gpu_mb * count
-            if min_gpu_ram_gb is not None and per_gpu_mb < min_gpu_ram_gb * 1000:
+            if effective_min_gpu_ram_gb is not None and per_gpu_mb < effective_min_gpu_ram_gb * 1000:
                 continue
             if min_vram_gb is not None and total_vram_mb < min_vram_gb * 1000:
                 continue
@@ -426,6 +553,24 @@ class VastClient:
                 continue
             if not driver_meets_basalt_requirements(offer.get("driver_version"), min_driver=min_driver):
                 continue
+            if min_pcie_bw is not None:
+                pcie_bw = offer.get("pcie_bw")
+                if pcie_bw is None or float(pcie_bw) < min_pcie_bw:
+                    continue
+            if min_cpu_cores is not None:
+                eff_cores = offer.get("cpu_cores_effective")
+                if eff_cores is None:
+                    eff_cores = offer.get("cpu_cores")
+                if eff_cores is None or float(eff_cores) < min_cpu_cores:
+                    continue
+            if max_inet_down_cost is not None:
+                inet_down_cost = offer.get("inet_down_cost")
+                if inet_down_cost is not None and float(inet_down_cost) > max_inet_down_cost:
+                    continue
+            if max_storage_cost is not None:
+                storage_cost = offer.get("storage_cost")
+                if storage_cost is not None and float(storage_cost) > max_storage_cost:
+                    continue
             dph = float(offer.get("dph_total") if offer.get("dph_total") is not None else float("inf"))
             if max_dph is not None and dph > max_dph:
                 continue
@@ -542,13 +687,16 @@ class VastClient:
 
 
 class OfferAllocator:
-    """Thread-safe offer allocator that avoids offer and machine collisions across concurrent runs."""
+    """Thread-safe offer allocator that avoids offer/machine collisions and supports cross-trial machine diversity."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, avoid_reused_machines: bool = False) -> None:
         self._lock = threading.Lock()
+        self.avoid_reused_machines = avoid_reused_machines
         self.active_offer_ids: set[int] = set()
         self.failed_offer_ids: set[int] = set()
         self.active_machine_counts: dict[int, int] = {}
+        self.used_machine_ids: set[int] = set()
+        self.used_host_ids: set[int] = set()
 
     def acquire(
         self,
@@ -557,6 +705,7 @@ class OfferAllocator:
         *,
         explicit_offer_id: int | None = None,
         prefer_distinct_machines: bool = True,
+        prefer_distinct_hosts: bool = False,
     ) -> dict[str, Any] | None:
         with self._lock:
             if explicit_offer_id is not None:
@@ -575,12 +724,24 @@ class OfferAllocator:
                 oid_int = int(oid)
                 if oid_int in self.active_offer_ids or oid_int in self.failed_offer_ids:
                     continue
+                mid = offer.get("machine_id")
+                if self.avoid_reused_machines and mid is not None and int(mid) in self.used_machine_ids:
+                    continue
                 candidates.append(offer)
             if not candidates:
                 return None
 
             chosen: dict[str, Any] | None = None
-            if prefer_distinct_machines:
+            if prefer_distinct_hosts:
+                for offer in candidates:
+                    mid = offer.get("machine_id")
+                    hid = offer.get("host_id")
+                    mid_free = mid is None or self.active_machine_counts.get(int(mid), 0) == 0
+                    hid_fresh = hid is None or int(hid) not in self.used_host_ids
+                    if mid_free and hid_fresh:
+                        chosen = offer
+                        break
+            if chosen is None and prefer_distinct_machines:
                 for offer in candidates:
                     mid = offer.get("machine_id")
                     if mid is None or self.active_machine_counts.get(int(mid), 0) == 0:
@@ -594,6 +755,10 @@ class OfferAllocator:
             if mid is not None:
                 mid_int = int(mid)
                 self.active_machine_counts[mid_int] = self.active_machine_counts.get(mid_int, 0) + 1
+                self.used_machine_ids.add(mid_int)
+            hid = chosen.get("host_id")
+            if hid is not None:
+                self.used_host_ids.add(int(hid))
             return chosen
 
     def release(self, offer: dict[str, Any] | None, *, failed: bool = False) -> None:
@@ -629,18 +794,35 @@ def effective_host_requirements(args: argparse.Namespace, spec: dict[str, Any]) 
     return min_ram, disk
 
 
+def _combine_opt_max(cli_val: float | None, spec_val: Any) -> float | None:
+    s_val = float(spec_val) if spec_val is not None else None
+    if cli_val is not None and s_val is not None:
+        return max(float(cli_val), s_val)
+    return s_val if s_val is not None else (float(cli_val) if cli_val is not None else None)
+
+
+def _combine_opt_min(cli_val: float | None, spec_val: Any) -> float | None:
+    s_val = float(spec_val) if spec_val is not None else None
+    if cli_val is not None and s_val is not None:
+        return min(float(cli_val), s_val)
+    return s_val if s_val is not None else (float(cli_val) if cli_val is not None else None)
+
+
 def _search_kwargs_for_requirements(
     args: argparse.Namespace,
     *,
     min_ram_gb: float | None,
     disk_gb: float,
+    spec: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    spec = spec or {}
     exclude_countries = tuple(c.strip().upper() for c in (args.exclude_country or "").split(",") if c.strip())
+    gpu = spec.get("gpu") or args.gpu
     return {
-        "gpu": args.gpu,
+        "gpu": gpu,
         "num_gpus": args.num_gpus,
         "min_gpus": args.min_gpus,
-        "min_gpu_ram_gb": args.min_gpu_ram,
+        "min_gpu_ram_gb": _combine_opt_max(getattr(args, "min_gpu_ram", None), spec.get("minGpuRamGb")),
         "min_vram_gb": args.min_vram,
         "min_ram_gb": min_ram_gb,
         "max_dph": args.max_dph,
@@ -649,7 +831,13 @@ def _search_kwargs_for_requirements(
         "min_driver": args.min_driver,
         "min_inet_down": args.min_inet_down,
         "min_reliability": args.min_reliability,
+        "min_pcie_bw": _combine_opt_max(getattr(args, "min_pcie_bw", None), spec.get("minPcieBw")),
+        "min_cpu_cores": _combine_opt_max(getattr(args, "min_cpu_cores", None), spec.get("minCpuCores")),
+        "max_inet_down_cost": _combine_opt_min(getattr(args, "max_inet_down_cost", None), spec.get("maxInetDownCost")),
+        "max_storage_cost": _combine_opt_min(getattr(args, "max_storage_cost", None), spec.get("maxStorageCost")),
         "exclude_countries": exclude_countries,
+        "exclude_machine_ids": parse_id_set(getattr(args, "exclude_machine", None)),
+        "exclude_host_ids": parse_id_set(getattr(args, "exclude_host", None)),
         "verified_only": not args.unverified,
         "limit": args.limit,
     }
@@ -804,7 +992,7 @@ def print_offers_table(offers: list[dict[str, Any]]) -> None:
         return
     header = (
         f"{'ID':>10}  {'GPU':<12}  {'#':>2}  {'VRAM':>6}  {'RAM':>5}  {'$/hr':>7}  "
-        f"{'Disk':>6}  {'Down':>7}  {'CUDA':>5}  {'Driver':<10}  {'Rel':>5}  {'Loc'}"
+        f"{'Disk':>6}  {'PCIe':>7}  {'Down':>7}  {'CUDA':>5}  {'Driver':<10}  {'Rel':>5}  {'Loc'}"
     )
     print(header)
     print("-" * len(header))
@@ -814,6 +1002,8 @@ def print_offers_table(offers: list[dict[str, Any]]) -> None:
         ram_gb = float(o.get("cpu_ram") or 0.0) / 1000.0 if o.get("cpu_ram") is not None else 0.0
         dph = float(o.get("dph_total") or 0.0)
         disk = float(o.get("disk_space") or 0.0)
+        pcie_bw = o.get("pcie_bw")
+        pcie_str = f"{float(pcie_bw):>5.1f}G" if pcie_bw is not None else "    -"
         down = float(o.get("inet_down") or 0.0)
         cuda = float(o.get("cuda_max_good") or 0.0)
         driver = str(o.get("driver_version") or "-")[:10]
@@ -821,7 +1011,7 @@ def print_offers_table(offers: list[dict[str, Any]]) -> None:
         loc = str(o.get("geolocation") or o.get("country") or "")
         print(
             f"{int(o.get('id', 0)):>10}  {str(o.get('gpu_name') or ''):<12}  {count:>2}  "
-            f"{vram_gb:>5.0f}G  {ram_gb:>4.0f}G  ${dph:>6.3f}  {disk:>5.0f}G  {down:>6.0f}M  "
+            f"{vram_gb:>5.0f}G  {ram_gb:>4.0f}G  ${dph:>6.3f}  {disk:>5.0f}G  {pcie_str:>7}  {down:>6.0f}M  "
             f"{cuda:>5.1f}  {driver:<10}  {rel:>5.3f}  {loc}"
         )
 
@@ -1027,10 +1217,11 @@ def teardown_instance(
 
 
 def add_search_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--gpu", default=REQUIRED_GPU, help=f"GPU model (locked to {REQUIRED_GPU} for Basalt).")
+    supported_str = ", ".join(spec["canonical"] for spec in SUPPORTED_GPUS.values())
+    parser.add_argument("--gpu", default=REQUIRED_GPU, help=f"Blackwell GPU model ({supported_str}; default: {REQUIRED_GPU}).")
     parser.add_argument("--num-gpus", type=int, default=1, help="Exact GPU count (default: 1).")
     parser.add_argument("--min-gpus", type=int, default=None, help="Minimum GPU count (overrides --num-gpus).")
-    parser.add_argument("--min-gpu-ram", type=float, default=None, help="Minimum VRAM per GPU in GB.")
+    parser.add_argument("--min-gpu-ram", type=float, default=None, help="Minimum VRAM per GPU in GB (defaults to GPU tier minimum).")
     parser.add_argument("--min-vram", type=float, default=None, help="Minimum total VRAM across all GPUs in GB.")
     parser.add_argument("--min-ram", type=float, default=DEFAULT_MIN_RAM_GB, help=f"Minimum host system RAM in GB (default: {int(DEFAULT_MIN_RAM_GB)}).")
     parser.add_argument("--max-dph", type=float, default=None, help="Maximum total $/hr (client-side filter).")
@@ -1039,7 +1230,13 @@ def add_search_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--min-driver", default=DEFAULT_MIN_DRIVER, help=f"Minimum NVIDIA driver version (default: {DEFAULT_MIN_DRIVER}).")
     parser.add_argument("--min-inet-down", type=float, default=200.0, help="Minimum download Mbps (default: 200).")
     parser.add_argument("--min-reliability", type=float, default=0.95, help="Minimum host reliability 0..1 (default: 0.95).")
+    parser.add_argument("--min-pcie-bw", type=float, default=None, help="Minimum PCIe bandwidth in GB/s (client-side filter).")
+    parser.add_argument("--min-cpu-cores", type=float, default=None, help="Minimum effective CPU cores (client-side filter).")
+    parser.add_argument("--max-inet-down-cost", type=float, default=None, help="Maximum download bandwidth cost in $/GB.")
+    parser.add_argument("--max-storage-cost", type=float, default=None, help="Maximum storage cost in $/GB/month.")
     parser.add_argument("--exclude-country", default=",".join(DEFAULT_EXCLUDED_COUNTRIES), help="Comma-separated 2-letter country codes to exclude (default: CN; pass '' to disable).")
+    parser.add_argument("--exclude-machine", action="append", default=None, help="Vast machine_id(s) to exclude (repeatable or comma-separated).")
+    parser.add_argument("--exclude-host", action="append", default=None, help="Vast host_id(s) to exclude (repeatable or comma-separated).")
     parser.add_argument("--unverified", action="store_true", help="Include unverified Vast.ai hosts.")
     parser.add_argument("--limit", type=int, default=100, help="Maximum offers fetched from API (default: 100).")
 
@@ -1061,7 +1258,13 @@ def cmd_search(args: argparse.Namespace) -> int:
         min_driver=args.min_driver,
         min_inet_down=args.min_inet_down,
         min_reliability=args.min_reliability,
+        min_pcie_bw=args.min_pcie_bw,
+        min_cpu_cores=args.min_cpu_cores,
+        max_inet_down_cost=args.max_inet_down_cost,
+        max_storage_cost=args.max_storage_cost,
         exclude_countries=exclude_countries,
+        exclude_machine_ids=parse_id_set(args.exclude_machine),
+        exclude_host_ids=parse_id_set(args.exclude_host),
         verified_only=not args.unverified,
         limit=args.limit,
     )
@@ -1102,6 +1305,219 @@ def cmd_destroy(args: argparse.Namespace) -> int:
     return 1
 
 
+def _opt_float(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def _opt_int(val: Any) -> int | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def build_vast_meta_record(
+    *,
+    instance_id: int,
+    offer: dict[str, Any],
+    instance_info: dict[str, Any] | None,
+    requested_gpu: str,
+    label: str,
+    disk_gb: float,
+    created_at: str,
+    ssh_ready_at: str | None,
+    destroyed_at: str | None,
+    total_wall_seconds: float,
+    boot_and_ssh_seconds: float | None,
+    run_meta: dict[str, Any] | None = None,
+    est_ingress_gb: float = DEFAULT_EST_INGRESS_GB,
+) -> dict[str, Any]:
+    """Assemble full Vast.ai hardware, pricing, timing, and cost metrics for a synced run."""
+    src = dict(offer)
+    if isinstance(instance_info, dict):
+        for k, v in instance_info.items():
+            if v is not None and src.get(k) is None:
+                src[k] = v
+
+    dph_base = _opt_float(src.get("dph_base"))
+    dph_total_offer = _opt_float(src.get("dph_total"))
+    if dph_base is None:
+        dph_base = dph_total_offer
+    storage_cost = _opt_float(src.get("storage_cost"))
+    effective_dph = offer_effective_dph(src, disk_gb)
+    if effective_dph is None:
+        effective_dph = dph_total_offer or dph_base
+    inet_down_cost = _opt_float(src.get("inet_down_cost"))
+    inet_up_cost = _opt_float(src.get("inet_up_cost"))
+
+    milestones = (run_meta or {}).get("milestones") if isinstance(run_meta, dict) else {}
+    m1_duration: float | None = None
+    if isinstance(milestones, dict) and isinstance(milestones.get("m1"), dict):
+        m1_duration = _opt_float(milestones["m1"].get("durationSeconds"))
+    total_milestone_duration: float | None = None
+    if isinstance(milestones, dict) and milestones:
+        vals = [
+            _opt_float(m_entry.get("durationSeconds"))
+            for m_entry in milestones.values()
+            if isinstance(m_entry, dict)
+        ]
+        present = [v for v in vals if v is not None]
+        if present:
+            total_milestone_duration = round(sum(present), 2)
+
+    local_inf = (run_meta or {}).get("localInference") if isinstance(run_meta, dict) else {}
+    phase_timings = local_inf.get("phaseTimings") if isinstance(local_inf, dict) else None
+    basalt_totals = local_inf.get("basaltTotals") if isinstance(local_inf, dict) else None
+
+    bench_seconds = _opt_float((phase_timings or {}).get("benchSeconds")) if isinstance(phase_timings, dict) else None
+    inference_seconds = _opt_float((basalt_totals or {}).get("inferenceSeconds")) if isinstance(basalt_totals, dict) else None
+
+    ref_duration = m1_duration if m1_duration is not None else total_milestone_duration
+    non_inference_seconds: float | None = None
+    inference_share: float | None = None
+    if ref_duration is not None and inference_seconds is not None and ref_duration > 0:
+        non_inference_seconds = round(max(0.0, ref_duration - inference_seconds), 3)
+        inference_share = round(min(1.0, inference_seconds / ref_duration), 4)
+
+    def _cost(seconds: float | None, rate_per_hr: float | None) -> float | None:
+        if seconds is None or rate_per_hr is None:
+            return None
+        return round((seconds / 3600.0) * rate_per_hr, 5)
+
+    m1_compute_cost = _cost(m1_duration, dph_base)
+    m1_compute_and_disk_cost = _cost(m1_duration, effective_dph)
+    bench_compute_cost = _cost(bench_seconds or total_milestone_duration, dph_base)
+    wall_compute_and_disk_cost = _cost(total_wall_seconds, effective_dph)
+    est_ingress_cost = round(est_ingress_gb * inet_down_cost, 5) if inet_down_cost is not None else None
+    est_all_in_cost = (
+        round(wall_compute_and_disk_cost + (est_ingress_cost or 0.0), 5)
+        if wall_compute_and_disk_cost is not None
+        else None
+    )
+
+    cpu_name = src.get("cpu_name")
+    mobo_name = src.get("mobo_name")
+
+    return {
+        "instanceId": int(instance_id),
+        "offerId": _opt_int(src.get("id")),
+        "machineId": _opt_int(src.get("machine_id")),
+        "hostId": _opt_int(src.get("host_id")),
+        "label": label,
+        "requestedGpu": requested_gpu,
+        "offerHardware": {
+            "gpuName": src.get("gpu_name"),
+            "numGpus": _opt_int(src.get("num_gpus")) or 1,
+            "gpuRamMiB": _opt_float(src.get("gpu_ram")),
+            "gpuMemBwGBs": _opt_float(src.get("gpu_mem_bw")),
+            "cpuName": cpu_name,
+            "cpuCores": _opt_int(src.get("cpu_cores")),
+            "cpuCoresEffective": _opt_float(src.get("cpu_cores_effective")),
+            "cpuGhz": _opt_float(src.get("cpu_ghz")),
+            "cpuRamMiB": _opt_float(src.get("cpu_ram")),
+            "hasAvx": _opt_int(src.get("has_avx")),
+            "moboName": mobo_name,
+            "inferredRamPlatform": guess_ram_platform(cpu_name, mobo_name),
+            "pciGen": _opt_float(src.get("pci_gen")),
+            "gpuLanes": _opt_int(src.get("gpu_lanes")),
+            "pcieBwGBs": _opt_float(src.get("pcie_bw")),
+            "diskName": src.get("disk_name"),
+            "diskBwMBs": _opt_float(src.get("disk_bw")),
+            "inetDownMbps": _opt_float(src.get("inet_down")),
+            "inetUpMbps": _opt_float(src.get("inet_up")),
+            "cudaMaxGood": _opt_float(src.get("cuda_max_good")),
+            "driverVersion": src.get("driver_version"),
+            "reliability": _opt_float(src.get("reliability")),
+            "verification": src.get("verification"),
+            "geolocation": src.get("geolocation"),
+        },
+        "pricing": {
+            "dphBase": round(dph_base, 6) if dph_base is not None else None,
+            "dphTotalOffer": round(dph_total_offer, 6) if dph_total_offer is not None else None,
+            "storageCostPerGbMo": round(storage_cost, 6) if storage_cost is not None else None,
+            "diskGb": float(disk_gb),
+            "effectiveDphWithDisk": round(effective_dph, 6) if effective_dph is not None else None,
+            "inetDownCostPerGb": round(inet_down_cost, 6) if inet_down_cost is not None else None,
+            "inetUpCostPerGb": round(inet_up_cost, 6) if inet_up_cost is not None else None,
+        },
+        "timings": {
+            "createdAt": created_at,
+            "sshReadyAt": ssh_ready_at,
+            "destroyedAt": destroyed_at,
+            "totalWallSeconds": round(total_wall_seconds, 2),
+            "bootAndSshSeconds": round(boot_and_ssh_seconds, 2) if boot_and_ssh_seconds is not None else None,
+            "m1DurationSeconds": m1_duration,
+            "totalMilestoneDurationSeconds": total_milestone_duration,
+            "benchDurationSeconds": bench_seconds,
+            "inferenceSeconds": inference_seconds,
+            "nonInferenceSeconds": non_inference_seconds,
+            "inferenceShare": inference_share,
+        },
+        "costs": {
+            "m1ComputeCostUsd": m1_compute_cost,
+            "m1ComputeAndDiskCostUsd": m1_compute_and_disk_cost,
+            "benchComputeCostUsd": bench_compute_cost,
+            "allInWallComputeAndDiskCostUsd": wall_compute_and_disk_cost,
+            "estIngressGb": est_ingress_gb,
+            "estIngressCostUsd": est_ingress_cost,
+            "estAllInTotalCostUsd": est_all_in_cost,
+        },
+    }
+
+
+def enrich_synced_run_with_vast_meta(
+    run_dir: Path,
+    *,
+    instance_id: int,
+    offer: dict[str, Any],
+    instance_info: dict[str, Any] | None,
+    requested_gpu: str,
+    label: str,
+    disk_gb: float,
+    created_at: str,
+    ssh_ready_at: str | None,
+    destroyed_at: str | None,
+    total_wall_seconds: float,
+    boot_and_ssh_seconds: float | None,
+) -> dict[str, Any] | None:
+    """Merge Vast.ai hardware, pricing, timing, and cost metrics into a synced run's meta.json."""
+    meta_path = run_dir / "meta.json"
+    if not meta_path.is_file():
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            return None
+    except Exception:
+        return None
+    vast_record = build_vast_meta_record(
+        instance_id=instance_id,
+        offer=offer,
+        instance_info=instance_info,
+        requested_gpu=requested_gpu,
+        label=label,
+        disk_gb=disk_gb,
+        created_at=created_at,
+        ssh_ready_at=ssh_ready_at,
+        destroyed_at=destroyed_at,
+        total_wall_seconds=total_wall_seconds,
+        boot_and_ssh_seconds=boot_and_ssh_seconds,
+        run_meta=meta,
+    )
+    meta["vast"] = vast_record
+    tmp_path = meta_path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, meta_path)
+    return vast_record
+
+
 def run_single_model_on_vast(
     *,
     args: argparse.Namespace,
@@ -1115,18 +1531,25 @@ def run_single_model_on_vast(
     output_dir: Path,
     ssh_key: str | None,
     hf_token: str | None,
+    prefer_distinct_hosts: bool = False,
 ) -> dict[str, Any]:
     name = spec["name"]
     log_prefix = f"[vast:{name}]"
     min_ram_gb, disk_gb = effective_host_requirements(args, spec)
+    requested_gpu = str(spec.get("gpu") or args.gpu or REQUIRED_GPU)
+    _, gpu_spec = resolve_gpu_spec(requested_gpu)
     result: dict[str, Any] = {
         "name": name,
+        "gpu": gpu_spec["canonical"],
         "state": "failed",
         "instanceId": None,
         "offerId": None,
+        "machineId": None,
+        "dphBase": None,
         "dphTotal": None,
         "elapsedHours": 0.0,
         "estCost": None,
+        "m1ComputeCostUsd": None,
         "syncedRuns": [],
         "error": None,
     }
@@ -1135,12 +1558,17 @@ def run_single_model_on_vast(
         result["error"] = f"interrupted by {_SHUTDOWN_SIGNAL or 'signal'} before provisioning"
         return result
 
-    search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb)
+    search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb, spec=spec)
     attempts = max(1, int(args.max_provision_attempts))
     instance_id: int | None = None
     claimed_offer: dict[str, Any] | None = None
+    instance_info: dict[str, Any] | None = None
     dph_total: float | None = None
+    dph_base: float | None = None
     start_epoch = time.time()
+    created_at = utc_now()
+    ssh_ready_at: str | None = None
+    boot_and_ssh_seconds: float | None = None
     ssh_host = ""
     ssh_port = 0
 
@@ -1155,10 +1583,11 @@ def run_single_model_on_vast(
             search_kwargs,
             explicit_offer_id=args.offer_id,
             prefer_distinct_machines=True,
+            prefer_distinct_hosts=prefer_distinct_hosts,
         )
         if offer is None:
             msg = (
-                f"No matching unclaimed RTX 5090 offer found "
+                f"No matching unclaimed {gpu_spec['label']} offer found "
                 f"(min_ram={min_ram_gb}G, disk={disk_gb}G)"
             )
             _log(f"{log_prefix} {msg}", err=True)
@@ -1167,10 +1596,11 @@ def run_single_model_on_vast(
 
         offer_id = int(offer["id"])
         dph_total = float(offer["dph_total"]) if offer.get("dph_total") is not None else None
+        dph_base = float(offer["dph_base"]) if offer.get("dph_base") is not None else dph_total
         _log(
             f"{log_prefix} Provisioning attempt {attempt + 1}/{attempts}: "
-            f"offer={offer_id} gpu={offer.get('gpu_name')} dph={dph_total} "
-            f"min_ram={min_ram_gb}G disk={disk_gb}G"
+            f"offer={offer_id} machine={offer.get('machine_id')} gpu={offer.get('gpu_name')} "
+            f"dph_base={dph_base} dph_total={dph_total} min_ram={min_ram_gb}G disk={disk_gb}G"
         )
         try:
             created = client.create_instance(
@@ -1191,22 +1621,26 @@ def run_single_model_on_vast(
         instance_id = int(created["new_contract"])
         claimed_offer = offer
         start_epoch = time.time()
+        created_at = utc_now()
         save_active_state(instance_id, {
             "instanceId": instance_id,
             "offerId": offer_id,
+            "machineId": offer.get("machine_id"),
+            "gpu": gpu_spec["canonical"],
             "model": name,
             "minRamGb": min_ram_gb,
             "diskGb": disk_gb,
             "image": image,
             "label": label,
+            "dphBase": dph_base,
             "dphTotal": dph_total,
-            "createdAt": utc_now(),
+            "createdAt": created_at,
             "outputDir": str(output_dir),
             "suite": str(suite_path),
         })
         _log(f"{log_prefix} Created instance {instance_id}")
         try:
-            ssh_host, ssh_port, _ = wait_for_instance_ssh(
+            ssh_host, ssh_port, instance_info = wait_for_instance_ssh(
                 client,
                 instance_id,
                 args.boot_timeout,
@@ -1230,6 +1664,7 @@ def run_single_model_on_vast(
             claimed_offer = None
             result["instanceId"] = instance_id
             result["offerId"] = offer_id
+            result["dphBase"] = dph_base
             result["dphTotal"] = dph_total
             result["elapsedHours"] = max(0.0, (time.time() - start_epoch) / 3600.0)
             result["estCost"] = result["elapsedHours"] * dph_total if dph_total is not None else None
@@ -1248,6 +1683,8 @@ def run_single_model_on_vast(
         remote = RemoteRunner(ssh_host, ssh_port, ssh_key=ssh_key)
         _log(f"{log_prefix} Waiting for SSH at root@{ssh_host}:{ssh_port}...")
         remote.wait_ready(timeout_seconds=min(args.boot_timeout, 180))
+        ssh_ready_at = utc_now()
+        boot_and_ssh_seconds = max(0.0, time.time() - start_epoch)
         env_text = build_remote_env_content(image, hf_token=hf_token)
         remote.upload_suite_and_env(single_manifest_text, env_text)
         remote.start_detached_suite(resume=args.resume, stop_on_error=args.stop_on_error)
@@ -1289,14 +1726,38 @@ def run_single_model_on_vast(
         )
         allocator.release(claimed_offer, failed=False)
 
-    elapsed_hours = max(0.0, (time.time() - start_epoch) / 3600.0)
+    destroyed_at = utc_now()
+    total_wall_seconds = max(0.0, time.time() - start_epoch)
+    elapsed_hours = total_wall_seconds / 3600.0
+    m1_compute_cost: float | None = None
+    for run_dir_name in synced_runs:
+        vast_meta = enrich_synced_run_with_vast_meta(
+            output_dir / run_dir_name,
+            instance_id=instance_id,
+            offer=claimed_offer,
+            instance_info=instance_info,
+            requested_gpu=gpu_spec["canonical"],
+            label=label,
+            disk_gb=disk_gb,
+            created_at=created_at,
+            ssh_ready_at=ssh_ready_at,
+            destroyed_at=destroyed_at,
+            total_wall_seconds=total_wall_seconds,
+            boot_and_ssh_seconds=boot_and_ssh_seconds,
+        )
+        if vast_meta and vast_meta.get("costs", {}).get("m1ComputeCostUsd") is not None:
+            m1_compute_cost = vast_meta["costs"]["m1ComputeCostUsd"]
+
     result.update({
         "state": final_state,
         "instanceId": instance_id,
         "offerId": int(claimed_offer["id"]),
+        "machineId": claimed_offer.get("machine_id"),
+        "dphBase": dph_base,
         "dphTotal": dph_total,
         "elapsedHours": elapsed_hours,
         "estCost": elapsed_hours * dph_total if dph_total is not None else None,
+        "m1ComputeCostUsd": m1_compute_cost,
         "syncedRuns": synced_runs,
         "error": err_msg,
     })
@@ -1388,7 +1849,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     api_key = load_api_key(args.api_key_file)
     client = VastClient(api_key, args.api_base)
-    allocator = OfferAllocator()
+    distinct_machines = bool(getattr(args, "distinct_machines", False))
+    allocator = OfferAllocator(avoid_reused_machines=distinct_machines)
 
     if args.dry_run:
         # Allocate strictest host requirements first so RAM/disk-constrained models get matching offers.
@@ -1404,16 +1866,19 @@ def cmd_run(args: argparse.Namespace) -> int:
         claimed_for_dry_run: list[dict[str, Any]] = []
         for spec in ordered_specs:
             min_ram_gb, disk_gb = effective_host_requirements(args, spec)
-            search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb)
+            req_gpu = str(spec.get("gpu") or args.gpu or REQUIRED_GPU)
+            _, gpu_spec = resolve_gpu_spec(req_gpu)
+            search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb, spec=spec)
             offer = allocator.acquire(
                 client,
                 search_kwargs,
                 explicit_offer_id=args.offer_id,
-                prefer_distinct_machines=concurrency > 1,
+                prefer_distinct_machines=(concurrency > 1 or distinct_machines),
+                prefer_distinct_hosts=distinct_machines,
             )
             if offer is None:
                 print(
-                    f"No matching Vast.ai RTX 5090 offer found for {spec['name']} "
+                    f"No matching Vast.ai {gpu_spec['label']} offer found for {spec['name']} "
                     f"(min_ram={min_ram_gb}G, disk={disk_gb}G).",
                     file=sys.stderr,
                 )
@@ -1421,22 +1886,36 @@ def cmd_run(args: argparse.Namespace) -> int:
             claimed_for_dry_run.append(offer)
             planned_by_name[spec["name"]] = {
                 "name": spec["name"],
+                "gpu": gpu_spec["canonical"],
                 "label": labels[spec["name"]],
                 "minRamGb": min_ram_gb,
                 "diskGb": disk_gb,
                 "selectedOffer": {
                     "id": offer.get("id"),
                     "machine_id": offer.get("machine_id"),
+                    "host_id": offer.get("host_id"),
                     "gpu_name": offer.get("gpu_name"),
                     "num_gpus": offer.get("num_gpus"),
                     "gpu_ram": offer.get("gpu_ram"),
+                    "cpu_name": offer.get("cpu_name"),
+                    "cpu_cores_effective": offer.get("cpu_cores_effective"),
                     "cpu_ram": offer.get("cpu_ram"),
+                    "mobo_name": offer.get("mobo_name"),
+                    "inferred_ram_platform": guess_ram_platform(offer.get("cpu_name"), offer.get("mobo_name")),
+                    "pci_gen": offer.get("pci_gen"),
+                    "gpu_lanes": offer.get("gpu_lanes"),
+                    "pcie_bw": offer.get("pcie_bw"),
                     "driver_version": offer.get("driver_version"),
                     "cuda_max_good": offer.get("cuda_max_good"),
+                    "dph_base": offer.get("dph_base"),
                     "dph_total": offer.get("dph_total"),
+                    "storage_cost": offer.get("storage_cost"),
+                    "inet_down_cost": offer.get("inet_down_cost"),
+                    "geolocation": offer.get("geolocation"),
+                    "verification": offer.get("verification"),
                 },
             }
-            if concurrency == 1:
+            if concurrency == 1 and not distinct_machines:
                 allocator.release(offer, failed=False)
         for offer in claimed_for_dry_run:
             allocator.release(offer, failed=False)
@@ -1478,6 +1957,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                 output_dir=output_dir,
                 ssh_key=ssh_key,
                 hf_token=hf_token,
+                prefer_distinct_hosts=distinct_machines,
             )
             results_by_name[name] = res
             if _SHUTDOWN_EVENT.is_set() or _SHUTDOWN_SIGNAL is not None:
@@ -1509,6 +1989,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     output_dir=output_dir,
                     ssh_key=ssh_key,
                     hf_token=hf_token,
+                    prefer_distinct_hosts=distinct_machines,
                 )
                 pending[fut] = name
 
@@ -1629,6 +2110,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--run", action="append", default=None, help="Select specific run name(s) from the manifest (repeatable or comma-separated).")
     p_run.add_argument("--concurrency", type=int, default=None, help="Max concurrent Vast.ai instances (default: 1; mutually exclusive with --parallel).")
     p_run.add_argument("--parallel", action="store_true", help="Run all selected models concurrently on separate machines.")
+    p_run.add_argument("--distinct-machines", action="store_true", help="Never reuse the same Vast machine_id across runs (and prefer distinct host_ids).")
     p_run.add_argument("--offer-id", type=int, default=None, help="Explicit Vast.ai offer ID (only allowed when 1 model is selected).")
     p_run.add_argument("--image", default=None, help="Container image (default: ghcr.io/xpid-dev/x-space-vast:<BENCH_VERSION>).")
     p_run.add_argument("--label", default=None, help="Instance label (or prefix when running multiple models) on Vast.ai.")

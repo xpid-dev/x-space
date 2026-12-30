@@ -1,8 +1,8 @@
-# Self-contained Vast.ai CUDA 13 benchmark container for x-space on RTX 5090.
+# Self-contained Vast.ai CUDA 13 benchmark container for x-space on Blackwell GPUs.
 # Bundles Basalt (Blackwell sm_120 inference engine), Hugging Face CLI (`hf`),
 # Node.js 24, Pi, Svelte MCP, LSP servers, Playwright Chromium, Impeccable,
 # OpenSSH + rsync (for Vast.ai runtype: "ssh"), and baked
-# /opt/{starter,docs,pi-config,bench-scripts} so a rented RTX 5090
+# /opt/{starter,docs,pi-config,bench-scripts} so a rented Blackwell GPU
 # container downloads and benchmarks one `.basalt` pack / one model at a time without DinD.
 ARG CUDA_TAG=13.0.2
 FROM node:24-bookworm-slim AS node-runtime
@@ -50,7 +50,7 @@ RUN curl -fsSL https://astral.sh/uv/install.sh \
 # Install pinned Basalt prebuilt linux-x64 release archive into /opt/basalt.
 # Keep the binary at /opt/basalt/bin/basalt (do not symlink into /usr/local/bin):
 # Basalt resolves its install root, data/profiles, and .venv relative to its binary path.
-ARG BASALT_VERSION=v0.11.0
+ARG BASALT_VERSION=v0.12.0
 RUN set -eu; \
     curl -fsSL -o /tmp/basalt.tar.gz "https://github.com/jesdga95/basalt/releases/download/${BASALT_VERSION}/basalt-${BASALT_VERSION}-linux-x64.tar.gz"; \
     tar -xzf /tmp/basalt.tar.gz --strip-components=1 -C /opt/basalt; \

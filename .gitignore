@@ -28,6 +28,12 @@ runs/*/app/build/
 runs/*/app/test-results/
 runs/*/app/playwright-report/
 runs/*/app/static/version.json
+benchmarks/**/app/node_modules/
+benchmarks/**/app/.svelte-kit/
+benchmarks/**/app/build/
+benchmarks/**/app/test-results/
+benchmarks/**/app/playwright-report/
+benchmarks/**/app/static/version.json
 
 # Scratch / temporary workspace files
 .tmp/
@@ -36,5 +42,8 @@ runs/*/app/static/version.json
 !runs/*/eval/logs/*.log
 !runs/*/milestones/m*/boundary.log
 !runs/*/milestones/m*/open-blockers.json
+!benchmarks/**/eval/logs/*.log
+!benchmarks/**/milestones/m*/boundary.log
+!benchmarks/**/milestones/m*/open-blockers.json
 __pycache__/
 *.pyc

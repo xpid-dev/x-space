@@ -1,5 +1,6 @@
 .git
 runs
+benchmarks
 .tmp
 models.json
 .env

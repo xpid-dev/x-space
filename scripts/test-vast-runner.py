@@ -31,6 +31,7 @@ RUN_BENCH = SCRIPTS_DIR / "run-bench.sh"
 RUN_LOCAL_E2E = SCRIPTS_DIR / "run-local-e2e.py"
 RUN_SUITE = SCRIPTS_DIR / "run-vast-suite.py"
 VAST_RUN = SCRIPTS_DIR / "vast-run.py"
+COST_MATRIX = SCRIPTS_DIR / "run-vast-cost-matrix.py"
 
 
 def load_module(name: str, path: Path) -> Any:
@@ -261,17 +262,195 @@ class MockVastState:
             {
                 "id": 111,
                 "machine_id": 3003,
+                "host_id": 4003,
                 "gpu_name": "RTX 5090",
                 "num_gpus": 1,
                 "gpu_ram": 32768,
                 "cpu_ram": 128000,
+                "cpu_name": "AMD Ryzen 9 9950X 16-Core Processor",
+                "cpu_cores": 32,
+                "cpu_cores_effective": 32.0,
+                "mobo_name": "ROG CROSSHAIR X870E HERO",
+                "pci_gen": 5.0,
+                "gpu_lanes": 16,
+                "pcie_bw": 50.6,
+                "dph_base": 0.640,
                 "dph_total": 0.65,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0026,
                 "disk_space": 250,
                 "inet_down": 950,
                 "cuda_max_good": 13.0,
                 "driver_version": "580.95.05",
                 "reliability": 0.99,
+                "verification": "verified",
                 "geolocation": "US",
+            },
+            # 8GB RTX 5060 Ti (must be filtered out by default 15.5GB VRAM minimum)
+            {
+                "id": 201,
+                "machine_id": 3101,
+                "host_id": 4101,
+                "gpu_name": "RTX 5060 Ti",
+                "num_gpus": 1,
+                "gpu_ram": 8192,
+                "cpu_ram": 64000,
+                "cpu_name": "AMD Ryzen 7 7800X3D",
+                "cpu_cores": 16,
+                "cpu_cores_effective": 16.0,
+                "mobo_name": "B650E",
+                "pci_gen": 5.0,
+                "gpu_lanes": 8,
+                "pcie_bw": 25.0,
+                "dph_base": 0.110,
+                "dph_total": 0.112,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0026,
+                "disk_space": 200,
+                "inet_down": 800,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.99,
+                "verification": "verified",
+                "geolocation": "US",
+            },
+            # 16GB RTX 5060 Ti with broken PCIe (must be filtered by --min-pcie-bw 10)
+            {
+                "id": 202,
+                "machine_id": 3102,
+                "host_id": 4102,
+                "gpu_name": "RTX 5060 Ti",
+                "num_gpus": 1,
+                "gpu_ram": 16384,
+                "cpu_ram": 64000,
+                "cpu_name": "Xeon E5-2683 v4",
+                "cpu_cores": 64,
+                "cpu_cores_effective": 16.0,
+                "mobo_name": "X10DRG-Q",
+                "pci_gen": 3.0,
+                "gpu_lanes": 8,
+                "pcie_bw": 6.6,
+                "dph_base": 0.150,
+                "dph_total": 0.155,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0026,
+                "disk_space": 200,
+                "inet_down": 800,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.99,
+                "verification": "verified",
+                "geolocation": "US",
+            },
+            # Two qualifying 16GB RTX 5060 Ti offers on distinct machines/hosts
+            {
+                "id": 203,
+                "machine_id": 3103,
+                "host_id": 4103,
+                "gpu_name": "RTX 5060 Ti",
+                "num_gpus": 1,
+                "gpu_ram": 16384,
+                "cpu_ram": 64000,
+                "cpu_name": "Core Ultra 9 285K",
+                "cpu_cores": 24,
+                "cpu_cores_effective": 12.0,
+                "mobo_name": "ProArt Z890-CREATOR WIFI",
+                "pci_gen": 5.0,
+                "gpu_lanes": 8,
+                "pcie_bw": 25.4,
+                "dph_base": 0.187,
+                "dph_total": 0.188,
+                "storage_cost": 0.07,
+                "inet_down_cost": 0.0026,
+                "disk_space": 200,
+                "inet_down": 900,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.998,
+                "verification": "verified",
+                "geolocation": "US",
+            },
+            {
+                "id": 204,
+                "machine_id": 3104,
+                "host_id": 4104,
+                "gpu_name": "RTX 5060 Ti",
+                "num_gpus": 1,
+                "gpu_ram": 16384,
+                "cpu_ram": 86000,
+                "cpu_name": "AMD EPYC 7402 24-Core Processor",
+                "cpu_cores": 48,
+                "cpu_cores_effective": 16.0,
+                "mobo_name": "ROMED8-2T",
+                "pci_gen": 4.0,
+                "gpu_lanes": 8,
+                "pcie_bw": 13.5,
+                "dph_base": 0.195,
+                "dph_total": 0.197,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0130,
+                "disk_space": 200,
+                "inet_down": 900,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.995,
+                "verification": "verified",
+                "geolocation": "DE",
+            },
+            # Qualifying RTX 5070 Ti & RTX 5080 offers
+            {
+                "id": 205,
+                "machine_id": 3201,
+                "host_id": 4201,
+                "gpu_name": "RTX 5070 Ti",
+                "num_gpus": 1,
+                "gpu_ram": 16384,
+                "cpu_ram": 64000,
+                "cpu_name": "AMD Ryzen 5 7500F 6-Core Processor",
+                "cpu_cores": 12,
+                "cpu_cores_effective": 12.0,
+                "mobo_name": "B850M DS3H",
+                "pci_gen": 5.0,
+                "gpu_lanes": 16,
+                "pcie_bw": 50.7,
+                "dph_base": 0.200,
+                "dph_total": 0.202,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0026,
+                "disk_space": 200,
+                "inet_down": 900,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.987,
+                "verification": "verified",
+                "geolocation": "CA",
+            },
+            {
+                "id": 206,
+                "machine_id": 3301,
+                "host_id": 4301,
+                "gpu_name": "RTX 5080",
+                "num_gpus": 1,
+                "gpu_ram": 16384,
+                "cpu_ram": 64000,
+                "cpu_name": "Core Ultra 5 250KF Plus",
+                "cpu_cores": 18,
+                "cpu_cores_effective": 18.0,
+                "mobo_name": "H810M-X Gen5",
+                "pci_gen": 5.0,
+                "gpu_lanes": 16,
+                "pcie_bw": 46.6,
+                "dph_base": 0.313,
+                "dph_total": 0.316,
+                "storage_cost": 0.20,
+                "inet_down_cost": 0.0026,
+                "disk_space": 200,
+                "inet_down": 900,
+                "cuda_max_good": 13.2,
+                "driver_version": "595.91.07",
+                "reliability": 0.997,
+                "verification": "verified",
+                "geolocation": "KR",
             },
         ]
         self.instances: dict[int, dict[str, Any]] = {}
@@ -1810,6 +1989,7 @@ class ContainerfileVastTests(unittest.TestCase):
         self.assertIn("ARG CUDA_TAG", final_stage[:meta_idx])
         self.assertNotIn("ARG CUDA_TAG=13.0.2", final_stage[:meta_idx])
 
+        self.assertIn("ARG BASALT_VERSION=v0.12.0", text)
         self.assertIn("/etc/profile.d/xspace-env.sh", text)
         self.assertIn("/etc/environment", text)
         self.assertIn("/opt/basalt/bin", text)
@@ -1883,6 +2063,281 @@ class PlaywrightWorkersTests(unittest.TestCase):
         self.assertEqual(cfg_opt_out["engine"]["conversation-cache-mib"], 0)
         self.assertNotIn("conversation-cache-eviction", cfg_opt_out["engine"])
         self.assertEqual(suite_mod.recommended_subagent_concurrency(cfg_opt_out), 3)
+
+    def test_16gb_ram_offload_cgroup_sizing_and_basalt_log_parsing(self) -> None:
+        suite_mod = load_module("run_vast_suite_16gb", RUN_SUITE)
+        # Shared Vast host reports 192 GiB in /proc/meminfo, but container cgroup is capped at 48 GiB on a 16 GB GPU
+        hw_16g_cgroup = {
+            "gpus": [{"name": "NVIDIA GeForce RTX 5060 Ti", "memoryMiB": 16303}],
+            "cpuCount": 64,
+            "cgroupCpuQuota": 12.0,
+            "effectiveCpuCount": 12,
+            "ramMiB": 192 * 1024,
+            "cgroupRamMiB": 48 * 1024,
+            "effectiveRamMiB": 48 * 1024,
+        }
+        self.assertEqual(suite_mod.effective_ram_mib(hw_16g_cgroup), 48 * 1024)
+        self.assertEqual(suite_mod.effective_cpu_count(hw_16g_cgroup), 12)
+        self.assertEqual(suite_mod.recommended_conversation_cache_mib(hw_16g_cgroup), 0)
+        self.assertEqual(suite_mod.recommended_ram_reserve_mib(hw_16g_cgroup), 10240)
+        self.assertEqual(suite_mod.recommended_playwright_workers(hw_16g_cgroup), 6)
+
+        base_spec = {
+            "modelId": "Qwen4-35B-A3B-NVFP4",
+            "port": 8001,
+            "basaltEngine": {"kv": "int8", "max-context": 262144, "vision": "dynamic", "ple-io": "direct"},
+            "basaltServer": {},
+        }
+        cfg_16g = suite_mod.build_basalt_config(base_spec, Path("/models/qwen4.basalt"), hardware=hw_16g_cgroup)
+        self.assertNotIn("conversation-cache-mib", cfg_16g["engine"])
+        self.assertEqual(cfg_16g["engine"]["ram-reserve-mib"], 10240)
+        self.assertEqual(cfg_16g["engine"]["ple-io"], "direct")
+
+        # Cgroup v2/v1 file readers
+        with tempfile.TemporaryDirectory() as tmp:
+            cg = Path(tmp)
+            (cg / "memory.max").write_text(str(48 * 1024 * 1024 * 1024) + "\n", encoding="utf-8")
+            (cg / "cpu.max").write_text("1200000 100000\n", encoding="utf-8")
+            self.assertEqual(suite_mod._read_cgroup_ram_mib(cg), 48 * 1024)
+            self.assertEqual(suite_mod._read_cgroup_cpu_quota(cg), 12.0)
+
+            # Basalt server log + totals.json parsers
+            srv_log = cg / "qwen4-server.log"
+            srv_log.write_text(
+                "\n".join([
+                    "[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2",
+                    "[server] auto     ram-experts=19.2GB pool-affinity=auto pool=11",
+                    "[server] ram      floor 10.0 GiB (0.0 file cache) of 44.0 GiB free, 0.0 GiB experts on SSD",
+                    "[server] loaded   30.9GiB 14.2s  cuda0=11.7GiB ram=19.2GiB",
+                ]) + "\n",
+                encoding="utf-8",
+            )
+            placement = suite_mod.parse_basalt_server_log(srv_log)
+            self.assertEqual(placement["cuda0GiB"], 11.7)
+            self.assertEqual(placement["ramGiB"], 19.2)
+            self.assertEqual(placement["ssdExpertsGiB"], 0.0)
+            self.assertEqual(placement["poolWorkers"], 11)
+            self.assertTrue(placement["cpuAvx512Warning"])
+
+            cfg_file = cg / "qwen4-basalt-config.json"
+            cfg_file.with_suffix(".totals.json").write_text(
+                json.dumps({
+                    "requests": 100,
+                    "prompt": 500000,
+                    "reused": 450000,
+                    "written": 20000,
+                    "prompt_ms": 10000.0,
+                    "decode_ms": 200000.0,
+                }),
+                encoding="utf-8",
+            )
+            totals = suite_mod.read_basalt_totals(cfg_file)
+            self.assertEqual(totals["inferenceSeconds"], 210.0)
+            self.assertEqual(totals["avgDecodeTokPerSec"], 100.0)
+            self.assertEqual(totals["avgPromptTokPerSec"], 5000.0)
+
+
+class MultiGpuAndCostMatrixTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.state = MockVastState()
+        handler_cls = type("BoundMockVastHandlerMatrix", (MockVastHandler,), {"state": self.state})
+        self.server = ReusableTCPServer(("127.0.0.1", 0), handler_cls)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.api_base = f"http://127.0.0.1:{self.port}"
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+    def test_blackwell_multi_gpu_filters_and_cost_matrix_dry_run_and_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            (home / ".ssh").mkdir(parents=True, exist_ok=True)
+            (home / "VAST").write_text("test-vast-secret-key\n", encoding="utf-8")
+            (home / "HF_VAST").write_text("hf_test_secret_token\n", encoding="utf-8")
+            (home / ".ssh" / "id_ed25519").write_text("fake-private-key\n", encoding="utf-8")
+            env = dict(os.environ)
+            env["HOME"] = str(home)
+            env.pop("VAST_API_KEY", None)
+            env.pop("HF_TOKEN", None)
+
+            # Searching 5060ti excludes 8GB (201) and with --min-pcie-bw 10 excludes PCIe 3.0 x8 (202)
+            proc_5060 = subprocess.run(
+                [
+                    sys.executable, str(VAST_RUN),
+                    "--api-base", self.api_base,
+                    "search",
+                    "--gpu", "5060ti",
+                    "--min-ram", "48",
+                    "--min-pcie-bw", "10",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_5060.returncode, 0, proc_5060.stderr)
+            self.assertIn("203", proc_5060.stdout)
+            self.assertIn("204", proc_5060.stdout)
+            self.assertNotIn(" 201 ", f" {proc_5060.stdout} ")
+            self.assertNotIn(" 202 ", f" {proc_5060.stdout} ")
+
+            # Cost matrix dry-run across 5060ti (2 trials) + 5070ti + 5080 + 5090 (1 trial each -> 1 trial across all 4 GPUs)
+            campaign_dir = root / "campaign"
+            proc_dry = subprocess.run(
+                [
+                    sys.executable, str(COST_MATRIX),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--campaign-dir", str(campaign_dir),
+                    "--gpus", "5060ti,5070ti,5080,5090",
+                    "--trials", "1",
+                    "--min-ram", "48",
+                    "--min-pcie-bw", "10",
+                    "--min-cpu-cores", "8",
+                    "--dry-run",
+                    "--json",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_dry.returncode, 0, f"stderr:\n{proc_dry.stderr}\nstdout:\n{proc_dry.stdout}")
+            plan = json.loads(proc_dry.stdout)
+            self.assertTrue(plan["dryRun"])
+            self.assertEqual(len(plan["planned"]), 4)
+            selected_ids = {p["gpu"]: p["selectedOffer"]["id"] for p in plan["planned"]}
+            self.assertEqual(selected_ids["RTX_5060_Ti"], 203)
+            self.assertEqual(selected_ids["RTX_5070_Ti"], 205)
+            self.assertEqual(selected_ids["RTX_5080"], 206)
+            self.assertEqual(selected_ids["RTX_5090"], 111)
+
+            # Two trials on 5060ti pick two DISTINCT physical machines (3103 and 3104)
+            proc_2t = subprocess.run(
+                [
+                    sys.executable, str(COST_MATRIX),
+                    "--api-base", self.api_base,
+                    "run",
+                    "--campaign-dir", str(root / "campaign-2t"),
+                    "--gpus", "5060ti",
+                    "--trials", "2",
+                    "--min-ram", "48",
+                    "--min-pcie-bw", "10",
+                    "--dry-run",
+                    "--json",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_2t.returncode, 0, proc_2t.stderr)
+            plan_2t = json.loads(proc_2t.stdout)
+            machines = [p["selectedOffer"]["machine_id"] for p in plan_2t["planned"]]
+            self.assertEqual(sorted(machines), [3103, 3104])
+
+            # Test report generation on synthetic synced trial runs
+            runs_dir = campaign_dir / "runs"
+            for slug, gpu_req, gpu_name, mach, dph_base, m1_s, inf_s, dec_tps, cuda_g, ram_g in [
+                ("qwen4-rtx5060ti-t1-v4-abc1234", "RTX_5060_Ti", "RTX 5060 Ti", 3103, 0.187, 3600, 2700.0, 95.0, 11.5, 19.4),
+                ("qwen4-rtx5090-t1-v4-abc1234", "RTX_5090", "RTX 5090", 3003, 0.640, 1500, 600.0, 580.0, 19.1, 11.8),
+            ]:
+                rdir = runs_dir / slug
+                (rdir / "eval").mkdir(parents=True, exist_ok=True)
+                (rdir / "eval" / "summary.json").write_text(json.dumps({"allGatesPassed": True}), encoding="utf-8")
+                (rdir / "meta.json").write_text(
+                    json.dumps({
+                        "benchVersion": "v4",
+                        "harnessCommitShort": "abc1234",
+                        "modelId": "Qwen4-35B-A3B-NVFP4",
+                        "completedAt": "2026-12-30T12:00:00+00:00",
+                        "milestones": {
+                            "m1": {
+                                "piExitCode": 0,
+                                "durationSeconds": m1_s,
+                                "checks": {"check": 0, "lint": 0, "test": 0, "build": 0},
+                                "roles": {"remediationRoundsRun": 1},
+                            }
+                        },
+                        "localInference": {
+                            "basaltVersion": "v0.12.0",
+                            "playwrightWorkers": 6,
+                            "hardware": {
+                                "gpus": [{"name": f"NVIDIA GeForce {gpu_name}", "memoryMiB": 16384 if "5060" in gpu_name else 32607}],
+                                "cpuModel": "AMD Ryzen 9 9950X",
+                                "avx512": True,
+                                "ramMiB": 65536,
+                                "effectiveRamMiB": 65536,
+                                "effectiveCpuCount": 16,
+                            },
+                            "basaltPlacement": {"cuda0GiB": cuda_g, "ramGiB": ram_g, "ssdExpertsGiB": 0.0, "poolWorkers": 14},
+                            "basaltTotals": {"inferenceSeconds": inf_s, "writtenTokens": 50000, "avgDecodeTokPerSec": dec_tps, "avgPromptTokPerSec": 10000.0},
+                        },
+                        "vast": {
+                            "instanceId": 9000 + mach,
+                            "offerId": 5000 + mach,
+                            "machineId": mach,
+                            "hostId": 4000,
+                            "requestedGpu": gpu_req,
+                            "offerHardware": {
+                                "gpuName": gpu_name,
+                                "cpuName": "AMD Ryzen 9 9950X",
+                                "cpuCoresEffective": 16.0,
+                                "cpuRamMiB": 64000,
+                                "moboName": "X870E",
+                                "inferredRamPlatform": "DDR5 (AM5/sTR5)",
+                                "pciGen": 5.0,
+                                "gpuLanes": 8 if "5060" in gpu_name else 16,
+                                "pcieBwGBs": 25.4 if "5060" in gpu_name else 50.6,
+                                "verification": "verified",
+                                "geolocation": "US",
+                            },
+                            "pricing": {
+                                "dphBase": dph_base,
+                                "effectiveDphWithDisk": dph_base + 0.03,
+                                "storageCostPerGbMo": 0.20,
+                                "inetDownCostPerGb": 0.0026,
+                            },
+                            "timings": {
+                                "m1DurationSeconds": m1_s,
+                                "inferenceSeconds": inf_s,
+                                "nonInferenceSeconds": m1_s - inf_s,
+                                "inferenceShare": round(inf_s / m1_s, 4),
+                            },
+                            "costs": {
+                                "m1ComputeCostUsd": round((m1_s / 3600.0) * dph_base, 5),
+                                "m1ComputeAndDiskCostUsd": round((m1_s / 3600.0) * (dph_base + 0.03), 5),
+                                "allInWallComputeAndDiskCostUsd": round(((m1_s + 300) / 3600.0) * (dph_base + 0.03), 5),
+                                "estAllInTotalCostUsd": round(((m1_s + 300) / 3600.0) * (dph_base + 0.03) + 0.09, 5),
+                            },
+                        },
+                    }),
+                    encoding="utf-8",
+                )
+
+            proc_rep = subprocess.run(
+                [sys.executable, str(COST_MATRIX), "report", "--campaign-dir", str(campaign_dir)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_rep.returncode, 0, proc_rep.stderr)
+            res_json = json.loads((campaign_dir / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(res_json["totalTrials"], 2)
+            by_gpu = {s["gpuSlug"]: s for s in res_json["summaryByGpu"]}
+            self.assertAlmostEqual(by_gpu["rtx5060ti"]["meanM1ComputeCostUsd"], 0.187, places=3)
+            self.assertAlmostEqual(by_gpu["rtx5090"]["meanM1ComputeCostUsd"], 0.26667, places=3)
+            self.assertAlmostEqual(by_gpu["rtx5060ti"]["meanInferenceShare"], 0.75, places=2)
+            self.assertAlmostEqual(by_gpu["rtx5090"]["meanInferenceShare"], 0.40, places=2)
+            self.assertTrue((campaign_dir / "results.csv").is_file())
+            md_text = (campaign_dir / "RESULTS.md").read_text(encoding="utf-8")
+            self.assertIn("RTX 5060 Ti 16GB", md_text)
+            self.assertIn("RTX 5090 32GB", md_text)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ on:
       basalt_version:
         description: "Basalt release tag (linux-x64 prebuilt archive)"
         required: false
-        default: "v0.11.0"
+        default: "v0.12.0"
         type: string
       cuda_tag:
         description: "NVIDIA CUDA runtime image tag"
@@ -44,7 +44,7 @@ jobs:
           bash -n scripts/run-bench.sh
           bash -n scripts/run-milestone.sh
           bash -n scripts/collect-evidence.sh
-          python3 -m py_compile scripts/analyze_evidence.py scripts/run-local-e2e.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
+          python3 -m py_compile scripts/analyze_evidence.py scripts/run-local-e2e.py scripts/run-vast-suite.py scripts/vast-run.py scripts/run-vast-cost-matrix.py scripts/test-vast-runner.py
           python3 scripts/test-vast-runner.py
           node scripts/test-harness-extensions.mjs
 
@@ -83,7 +83,7 @@ jobs:
           build-args: |
             BENCH_VERSION=${{ steps.meta.outputs.version }}
             HARNESS_SHA=${{ github.sha }}
-            BASALT_VERSION=${{ inputs.basalt_version || 'v0.11.0' }}
+            BASALT_VERSION=${{ inputs.basalt_version || 'v0.12.0' }}
             CUDA_TAG=${{ inputs.cuda_tag || '13.0.2' }}
           tags: |
             ${{ env.IMAGE_NAME }}:latest

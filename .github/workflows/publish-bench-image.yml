@@ -33,7 +33,7 @@ jobs:
           bash -n scripts/run-bench.sh
           bash -n scripts/run-milestone.sh
           bash -n scripts/collect-evidence.sh
-          python3 -m py_compile scripts/analyze_evidence.py scripts/run-local-e2e.py scripts/run-vast-suite.py scripts/vast-run.py scripts/test-vast-runner.py
+          python3 -m py_compile scripts/analyze_evidence.py scripts/run-local-e2e.py scripts/run-vast-suite.py scripts/vast-run.py scripts/run-vast-cost-matrix.py scripts/test-vast-runner.py
           python3 scripts/test-vast-runner.py
           node scripts/test-harness-extensions.mjs
           PATH="$PWD/scripts:$PATH" check-ratchet.mjs check starter

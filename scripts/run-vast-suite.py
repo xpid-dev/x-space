@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""In-container single-model runner for x-space benchmarks using Basalt on RTX 5090.
+"""In-container single-model runner for x-space benchmarks using Basalt on Blackwell GPUs.
 
 Designed to run inside ghcr.io/xpid-dev/x-space-vast (or any container with
 Basalt, `hf` CLI, and baked /opt/{starter,docs,pi-config,bench-scripts}). Each
@@ -45,7 +45,16 @@ SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 ALLOWED_BACKENDS = ("basalt", "custom")
 ALLOWED_THINKING = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 SECRET_ARG_FLAGS = ("--api-key", "--api-key-file", "--hf-token", "-hft")
-HOST_ONLY_RUN_KEYS = ("minRamGb", "minDiskGb")
+HOST_ONLY_RUN_KEYS = (
+    "gpu",
+    "minGpuRamGb",
+    "minRamGb",
+    "minDiskGb",
+    "minPcieBw",
+    "minCpuCores",
+    "maxInetDownCost",
+    "maxStorageCost",
+)
 
 DEFAULT_BASALT_ENGINE: dict[str, Any] = {
     "kv": "int8",
@@ -99,8 +108,14 @@ DEFAULT_SUITE_DEFAULTS: dict[str, Any] = {
     "cleanupModelCache": True,
     "startupTimeoutSeconds": 1800,
     "downloadTimeoutSeconds": 3600,
+    "gpu": None,
+    "minGpuRamGb": None,
     "minRamGb": None,
     "minDiskGb": None,
+    "minPcieBw": None,
+    "minCpuCores": None,
+    "maxInetDownCost": None,
+    "maxStorageCost": None,
     "basaltEngine": DEFAULT_BASALT_ENGINE,
     "basaltServer": {},
     "serverArgs": [],
@@ -255,8 +270,14 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
         "cleanupModelCache",
         "startupTimeoutSeconds",
         "downloadTimeoutSeconds",
+        "gpu",
+        "minGpuRamGb",
         "minRamGb",
         "minDiskGb",
+        "minPcieBw",
+        "minCpuCores",
+        "maxInetDownCost",
+        "maxStorageCost",
         "hfRepo",
         "hfFile",
         "hfExtraFiles",
@@ -326,8 +347,15 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
     _require_int(merged["idleTimeoutSeconds"], f"runs[{index}].idleTimeoutSeconds", 0)
     _require_int(merged["startupTimeoutSeconds"], f"runs[{index}].startupTimeoutSeconds", 1)
     _require_int(merged["downloadTimeoutSeconds"], f"runs[{index}].downloadTimeoutSeconds", 1)
+    if merged.get("gpu") is not None and (not isinstance(merged["gpu"], str) or not merged["gpu"].strip()):
+        raise SuiteValidationError(f"runs[{index}].gpu must be a non-empty string")
+    merged["minGpuRamGb"] = _require_optional_positive_number(merged.get("minGpuRamGb"), f"runs[{index}].minGpuRamGb")
     merged["minRamGb"] = _require_optional_positive_number(merged.get("minRamGb"), f"runs[{index}].minRamGb")
     merged["minDiskGb"] = _require_optional_positive_number(merged.get("minDiskGb"), f"runs[{index}].minDiskGb")
+    merged["minPcieBw"] = _require_optional_positive_number(merged.get("minPcieBw"), f"runs[{index}].minPcieBw")
+    merged["minCpuCores"] = _require_optional_positive_number(merged.get("minCpuCores"), f"runs[{index}].minCpuCores")
+    merged["maxInetDownCost"] = _require_optional_positive_number(merged.get("maxInetDownCost"), f"runs[{index}].maxInetDownCost")
+    merged["maxStorageCost"] = _require_optional_positive_number(merged.get("maxStorageCost"), f"runs[{index}].maxStorageCost")
 
     for bool_key in ("skipRoles", "continueOnError", "keepWork", "cleanupModelCache"):
         if not isinstance(merged[bool_key], bool):
@@ -463,17 +491,75 @@ def build_single_run_manifest(raw_manifest: dict[str, Any], run_name: str) -> di
     }
 
 
-def recommended_conversation_cache_mib(hardware: dict[str, Any] | None) -> int:
-    """Scale Basalt RAM conversation parking budget safely by host RAM."""
+def effective_ram_mib(hardware: dict[str, Any] | None) -> int | None:
+    """Return container-effective RAM in MiB (minimum of host RAM and cgroup limit)."""
     if not isinstance(hardware, dict):
+        return None
+    candidates: list[int] = []
+    for key in ("effectiveRamMiB", "cgroupRamMiB", "ramMiB"):
+        val = hardware.get(key)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+            candidates.append(int(val))
+    return min(candidates) if candidates else None
+
+
+def effective_cpu_count(hardware: dict[str, Any] | None) -> int:
+    """Return container-effective CPU count (respecting cgroup CPU quota when present)."""
+    if not isinstance(hardware, dict):
+        return max(1, int(os.cpu_count() or 4))
+    eff = hardware.get("effectiveCpuCount")
+    if isinstance(eff, (int, float)) and not isinstance(eff, bool) and eff > 0:
+        return max(1, int(eff))
+    host_cpus = hardware.get("cpuCount")
+    quota = hardware.get("cgroupCpuQuota")
+    base = int(host_cpus) if isinstance(host_cpus, (int, float)) and not isinstance(host_cpus, bool) and host_cpus > 0 else int(os.cpu_count() or 4)
+    if isinstance(quota, (int, float)) and not isinstance(quota, bool) and quota > 0:
+        return max(1, min(base, int(math.ceil(float(quota)))))
+    return max(1, base)
+
+
+def primary_gpu_vram_mib(hardware: dict[str, Any] | None) -> int | None:
+    """Return primary GPU VRAM in MiB when detected."""
+    if not isinstance(hardware, dict):
+        return None
+    gpus = hardware.get("gpus")
+    if isinstance(gpus, list) and gpus and isinstance(gpus[0], dict):
+        mem = gpus[0].get("memoryMiB")
+        if isinstance(mem, (int, float)) and not isinstance(mem, bool) and mem > 0:
+            return int(mem)
+    return None
+
+
+def recommended_conversation_cache_mib(hardware: dict[str, Any] | None) -> int:
+    """Scale Basalt RAM conversation parking budget safely by container-effective RAM and GPU VRAM."""
+    ram_mib = effective_ram_mib(hardware)
+    if ram_mib is None or ram_mib < 64 * 1024:
         return 0
-    ram_mib = hardware.get("ramMiB")
-    if not isinstance(ram_mib, (int, float)) or isinstance(ram_mib, bool) or ram_mib < 64 * 1024:
-        return 0
+    vram_mib = primary_gpu_vram_mib(hardware)
+    # 16 GB-class cards spill MoE experts into system RAM; keep RAM free for experts + coding workload
+    if vram_mib is not None and vram_mib < 24 * 1024:
+        if ram_mib < 96 * 1024:
+            return 0
+        if ram_mib < 160 * 1024:
+            return 8192
+        return 16384
     if ram_mib >= 160 * 1024:
         return 32768
     if ram_mib >= 96 * 1024:
         return 16384
+    return 8192
+
+
+def recommended_ram_reserve_mib(hardware: dict[str, Any] | None) -> int | None:
+    """Return a conservative host RAM reserve on 16 GB-class GPUs sharing the container with coding tools."""
+    vram_mib = primary_gpu_vram_mib(hardware)
+    if vram_mib is None or vram_mib >= 24 * 1024:
+        return None
+    ram_mib = effective_ram_mib(hardware)
+    if ram_mib is None:
+        return 8192
+    if ram_mib <= 96 * 1024:
+        return 10240
     return 8192
 
 
@@ -505,6 +591,11 @@ def build_basalt_config(
             engine_cfg["conversation-cache-mib"] = cache_mib
             if "conversation-cache-eviction" not in engine_cfg and "conversation_cache_eviction" not in engine_cfg:
                 engine_cfg["conversation-cache-eviction"] = "value"
+    has_reserve_cfg = "ram-reserve-mib" in engine_cfg or "ram_reserve_mib" in engine_cfg
+    if not has_reserve_cfg:
+        reserve_mib = recommended_ram_reserve_mib(hardware)
+        if reserve_mib is not None:
+            engine_cfg["ram-reserve-mib"] = reserve_mib
     server_cfg = copy.deepcopy(spec.get("basaltServer") or {})
     server_cfg.setdefault("host", "127.0.0.1")
     server_cfg.setdefault("port", int(spec["port"]))
@@ -603,11 +694,105 @@ def build_models_json(spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def detect_hardware() -> dict[str, Any]:
+def _read_cgroup_ram_mib(cgroup_root: Path = Path("/sys/fs/cgroup")) -> int | None:
+    """Read cgroup v2/v1 memory limit in MiB if capped below 1 PiB."""
+    for rel in ("memory.max", "memory/memory.limit_in_bytes"):
+        path = cgroup_root / rel
+        if not path.is_file():
+            continue
+        try:
+            raw = path.read_text(encoding="utf-8").strip()
+            if not raw or raw == "max":
+                continue
+            val = int(raw)
+            if 0 < val < (1 << 50):
+                return val // (1024 * 1024)
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _read_cgroup_cpu_quota(cgroup_root: Path = Path("/sys/fs/cgroup")) -> float | None:
+    """Read cgroup v2/v1 effective CPU quota (number of logical CPUs) if capped."""
+    cpu_max = cgroup_root / "cpu.max"
+    if cpu_max.is_file():
+        try:
+            parts = cpu_max.read_text(encoding="utf-8").strip().split()
+            if len(parts) >= 2 and parts[0] != "max":
+                quota, period = int(parts[0]), int(parts[1])
+                if quota > 0 and period > 0:
+                    return round(quota / period, 2)
+        except (OSError, ValueError):
+            pass
+    quota_v1 = cgroup_root / "cpu/cpu.cfs_quota_us"
+    period_v1 = cgroup_root / "cpu/cpu.cfs_period_us"
+    if quota_v1.is_file() and period_v1.is_file():
+        try:
+            quota = int(quota_v1.read_text(encoding="utf-8").strip())
+            period = int(period_v1.read_text(encoding="utf-8").strip())
+            if quota > 0 and period > 0:
+                return round(quota / period, 2)
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def _parse_cpuinfo(path: Path = Path("/proc/cpuinfo")) -> dict[str, Any]:
+    info: dict[str, Any] = {"cpuModel": None, "avx2": None, "avx512": None}
+    if not path.is_file():
+        return info
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if info["cpuModel"] is None and line.lower().startswith("model name"):
+                _, _, val = line.partition(":")
+                if val.strip():
+                    info["cpuModel"] = val.strip()
+            if info["avx2"] is None and line.lower().startswith("flags"):
+                _, _, val = line.partition(":")
+                flags = set(val.strip().split())
+                info["avx2"] = "avx2" in flags
+                info["avx512"] = "avx512f" in flags
+            if info["cpuModel"] is not None and info["avx2"] is not None:
+                break
+    except OSError:
+        pass
+    return info
+
+
+def _parse_optional_int(raw: str) -> int | None:
+    try:
+        return int(float(raw.strip()))
+    except (ValueError, TypeError):
+        return None
+
+
+def _parse_optional_float(raw: str) -> float | None:
+    try:
+        return float(raw.strip())
+    except (ValueError, TypeError):
+        return None
+
+
+def detect_hardware(cgroup_root: Path = Path("/sys/fs/cgroup")) -> dict[str, Any]:
+    cpu_count = os.cpu_count() or 0
+    cgroup_ram = _read_cgroup_ram_mib(cgroup_root)
+    cgroup_cpu = _read_cgroup_cpu_quota(cgroup_root)
+    cpu_info = _parse_cpuinfo()
     hw: dict[str, Any] = {
         "gpus": [],
-        "cpuCount": os.cpu_count() or 0,
+        "cpuCount": cpu_count,
+        "cgroupCpuQuota": cgroup_cpu,
+        "effectiveCpuCount": (
+            max(1, min(cpu_count, int(math.ceil(cgroup_cpu))))
+            if (cgroup_cpu is not None and cpu_count > 0)
+            else (max(1, int(math.ceil(cgroup_cpu))) if cgroup_cpu is not None else cpu_count)
+        ),
+        "cpuModel": cpu_info["cpuModel"],
+        "avx2": cpu_info["avx2"],
+        "avx512": cpu_info["avx512"],
         "ramMiB": None,
+        "cgroupRamMiB": cgroup_ram,
+        "effectiveRamMiB": None,
         "nvidiaDriver": None,
         "basaltVersion": None,
     }
@@ -622,20 +807,45 @@ def detect_hardware() -> dict[str, Any]:
     except OSError:
         pass
 
+    hw["effectiveRamMiB"] = effective_ram_mib(hw)
+
     if shutil.which("nvidia-smi"):
         try:
             proc = subprocess.run(
-                ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
+                [
+                    "nvidia-smi",
+                    "--query-gpu=name,memory.total,driver_version,pcie.link.gen.current,pcie.link.width.current,power.limit",
+                    "--format=csv,noheader,nounits",
+                ],
                 capture_output=True,
                 text=True,
                 timeout=10,
                 check=False,
             )
+            if proc.returncode != 0 or not proc.stdout.strip():
+                proc = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    check=False,
+                )
             if proc.returncode == 0:
                 for line in proc.stdout.strip().splitlines():
                     cols = [c.strip() for c in line.split(",")]
                     if len(cols) >= 3:
-                        hw["gpus"].append({"name": cols[0], "memoryMiB": int(float(cols[1]))})
+                        gpu_entry: dict[str, Any] = {"name": cols[0], "memoryMiB": int(float(cols[1]))}
+                        if len(cols) >= 6:
+                            pcie_gen = _parse_optional_int(cols[3])
+                            pcie_width = _parse_optional_int(cols[4])
+                            power_limit = _parse_optional_float(cols[5])
+                            if pcie_gen is not None:
+                                gpu_entry["pcieGen"] = pcie_gen
+                            if pcie_width is not None:
+                                gpu_entry["pcieWidth"] = pcie_width
+                            if power_limit is not None:
+                                gpu_entry["powerLimitW"] = power_limit
+                        hw["gpus"].append(gpu_entry)
                         hw["nvidiaDriver"] = cols[2]
         except Exception:
             pass
@@ -867,10 +1077,89 @@ def is_run_completed(run_dir: Path) -> bool:
 
 
 def recommended_playwright_workers(hardware: dict[str, Any]) -> int:
-    cpu_count = int(hardware.get("cpuCount") or os.cpu_count() or 4)
-    ram_mib = int(hardware.get("ramMiB") or 16384)
+    cpu_count = effective_cpu_count(hardware) if isinstance(hardware, dict) and hardware else int(os.cpu_count() or 4)
+    if not isinstance(hardware, dict) or (
+        hardware.get("effectiveCpuCount") is None
+        and hardware.get("cpuCount") is None
+        and hardware.get("cgroupCpuQuota") is None
+    ):
+        cpu_count = 4
+    ram_mib = effective_ram_mib(hardware)
+    if ram_mib is None:
+        ram_mib = 16384
     ram_gib = max(1, ram_mib // 1024)
-    return max(4, min(16, cpu_count // 2, ram_gib // 4))
+    cap = 16
+    vram_mib = primary_gpu_vram_mib(hardware)
+    # 16 GB-class cards offload MoE experts into system RAM; cap Chromium concurrency on <= 96 GiB hosts
+    if vram_mib is not None and vram_mib < 24 * 1024 and ram_mib < 96 * 1024:
+        cap = 6
+    return max(4, min(cap, cpu_count // 2, ram_gib // 4))
+
+
+def parse_basalt_server_log(log_path: Path) -> dict[str, Any] | None:
+    """Extract weight placement, expert pool size, SSD spill, and AVX-512 warnings from Basalt server log."""
+    if not log_path.is_file():
+        return None
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    info: dict[str, Any] = {}
+    for line in text.splitlines():
+        m_loaded = re.search(
+            r"\[server\]\s+loaded\s+([0-9.]+)GiB\s+([0-9.]+)s\s+cuda0=([0-9.]+)GiB(?:\s+ram=([0-9.]+)GiB)?",
+            line,
+        )
+        if m_loaded:
+            info["loadedTotalGiB"] = float(m_loaded.group(1))
+            info["loadSeconds"] = float(m_loaded.group(2))
+            info["cuda0GiB"] = float(m_loaded.group(3))
+            if m_loaded.group(4) is not None:
+                info["ramGiB"] = float(m_loaded.group(4))
+        m_auto = re.search(r"\[server\]\s+auto\s+.*ram-experts=([0-9.]+)GB.*pool=(\d+)", line)
+        if m_auto:
+            info["autoRamExpertsGB"] = float(m_auto.group(1))
+            info["poolWorkers"] = int(m_auto.group(2))
+        m_ssd = re.search(r"([0-9.]+)\s*GiB\s+experts on SSD", line)
+        if m_ssd:
+            info["ssdExpertsGiB"] = float(m_ssd.group(1))
+        if "this CPU has no AVX-512" in line:
+            info["cpuAvx512Warning"] = True
+    return info or None
+
+
+def read_basalt_totals(basalt_cfg_path: Path | None) -> dict[str, Any] | None:
+    """Read Basalt's <config-stem>.totals.json and compute inference timing/throughput metrics."""
+    if basalt_cfg_path is None:
+        return None
+    totals_path = basalt_cfg_path.with_suffix(".totals.json")
+    if not totals_path.is_file():
+        return None
+    try:
+        raw = json.loads(totals_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    prompt_tokens = int(raw.get("prompt") or 0)
+    reused_tokens = int(raw.get("reused") or 0)
+    written_tokens = int(raw.get("written") or 0)
+    prompt_ms = float(raw.get("prompt_ms") or 0.0)
+    decode_ms = float(raw.get("decode_ms") or 0.0)
+    inference_s = (prompt_ms + decode_ms) / 1000.0
+    uncached_prompt = max(0, prompt_tokens - reused_tokens)
+    return {
+        "requests": int(raw.get("requests") or 0),
+        "promptTokens": prompt_tokens,
+        "reusedTokens": reused_tokens,
+        "uncachedPromptTokens": uncached_prompt,
+        "writtenTokens": written_tokens,
+        "promptMs": round(prompt_ms, 2),
+        "decodeMs": round(decode_ms, 2),
+        "inferenceSeconds": round(inference_s, 3),
+        "avgPromptTokPerSec": round(uncached_prompt / (prompt_ms / 1000.0), 2) if prompt_ms > 0 else None,
+        "avgDecodeTokPerSec": round(written_tokens / (decode_ms / 1000.0), 2) if decode_ms > 0 else None,
+    }
 
 
 def enrich_run_meta(
@@ -881,6 +1170,9 @@ def enrich_run_meta(
     basalt_config: dict[str, Any] | None = None,
     playwright_workers: int | None = None,
     subagent_max_concurrency: int | None = None,
+    basalt_placement: dict[str, Any] | None = None,
+    basalt_totals: dict[str, Any] | None = None,
+    phase_timings: dict[str, Any] | None = None,
 ) -> None:
     meta_path = run_dir / "meta.json"
     if not meta_path.is_file():
@@ -889,7 +1181,7 @@ def enrich_run_meta(
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except Exception:
         return
-    meta["localInference"] = {
+    local_inf: dict[str, Any] = {
         "backend": spec["backend"],
         "hfRepo": spec.get("hfRepo"),
         "hfFile": spec.get("hfFile"),
@@ -901,6 +1193,13 @@ def enrich_run_meta(
         "playwrightWorkers": playwright_workers,
         "subagentMaxConcurrency": subagent_max_concurrency,
     }
+    if basalt_placement is not None:
+        local_inf["basaltPlacement"] = basalt_placement
+    if basalt_totals is not None:
+        local_inf["basaltTotals"] = basalt_totals
+    if phase_timings is not None:
+        local_inf["phaseTimings"] = phase_timings
+    meta["localInference"] = local_inf
     atomic_write_json(meta_path, meta)
 
 
@@ -1075,11 +1374,26 @@ def run_suite(args: argparse.Namespace) -> int:
         server_proc: subprocess.Popen[Any] | None = None
         bench_proc: subprocess.Popen[Any] | None = None
         basalt_cfg: dict[str, Any] | None = None
+        phase_timings: dict[str, Any] = {
+            "downloadStartedAt": None,
+            "downloadCompletedAt": None,
+            "downloadSeconds": None,
+            "serverStartedAt": None,
+            "serverReadyAt": None,
+            "serverStartupSeconds": None,
+            "benchStartedAt": None,
+            "benchCompletedAt": None,
+            "benchSeconds": None,
+        }
         try:
             model_file_path: Path | None = None
             if spec["backend"] == "basalt":
                 print(f"[suite] Preparing model for {spec['name']} ({spec.get('hfRepo') or spec.get('modelPath')})", flush=True)
+                dl_t0 = time.monotonic()
+                phase_timings["downloadStartedAt"] = utc_now()
                 model_file_path = download_model_files(spec, run_cache_dir, download_log)
+                phase_timings["downloadCompletedAt"] = utc_now()
+                phase_timings["downloadSeconds"] = round(time.monotonic() - dl_t0, 2)
                 basalt_cfg = build_basalt_config(spec, model_file_path, hardware=hardware)
                 atomic_write_json(basalt_cfg_path, basalt_cfg)
 
@@ -1087,6 +1401,8 @@ def run_suite(args: argparse.Namespace) -> int:
             server_env = dict(os.environ)
 
             print(f"[suite] Starting server for {spec['name']}: {' '.join(sanitize_args(server_cmd))}", flush=True)
+            srv_t0 = time.monotonic()
+            phase_timings["serverStartedAt"] = utc_now()
             with server_log.open("w", encoding="utf-8") as srv_fh:
                 server_proc = subprocess.Popen(
                     server_cmd,
@@ -1108,11 +1424,15 @@ def run_suite(args: argparse.Namespace) -> int:
                     entry["state"] = "failed"
                     entry["error"] = health_err
                     entry["completedAt"] = utc_now()
+                    entry["phaseTimings"] = phase_timings
                     failed = True
                     save_status()
                     print(f"[suite] Server failed for {spec['name']}: {health_err}", file=sys.stderr, flush=True)
                 else:
+                    phase_timings["serverReadyAt"] = utc_now()
+                    phase_timings["serverStartupSeconds"] = round(time.monotonic() - srv_t0, 2)
                     entry["state"] = "running"
+                    entry["phaseTimings"] = phase_timings
                     save_status()
                     bench_cmd = build_bench_command(spec, opt_dir, models_path, run_dir)
                     pw_workers_str = os.environ.get("PLAYWRIGHT_WORKERS") or str(recommended_playwright_workers(hardware))
@@ -1130,6 +1450,8 @@ def run_suite(args: argparse.Namespace) -> int:
                         f"(PLAYWRIGHT_WORKERS={pw_workers_str}, HARNESS_SUBAGENT_MAX_CONCURRENCY={subagent_conc_str or 'unset'})",
                         flush=True,
                     )
+                    bench_t0 = time.monotonic()
+                    phase_timings["benchStartedAt"] = utc_now()
                     with bench_log.open("w", encoding="utf-8") as bench_fh:
                         bench_env = dict(os.environ)
                         bench_env["BENCH_OPT_DIR"] = str(opt_dir)
@@ -1147,7 +1469,15 @@ def run_suite(args: argparse.Namespace) -> int:
                         bench_rc = bench_proc.wait()
                         _unregister_pgid(bench_proc.pid)
                         bench_proc = None
+                    phase_timings["benchCompletedAt"] = utc_now()
+                    phase_timings["benchSeconds"] = round(time.monotonic() - bench_t0, 2)
 
+                    # Stop server cleanly before reading Basalt totals.json / server.log so stats are flushed
+                    terminate_process_group(server_proc)
+                    server_proc = None
+
+                    basalt_placement = parse_basalt_server_log(server_log) if spec["backend"] == "basalt" else None
+                    basalt_totals = read_basalt_totals(basalt_cfg_path) if spec["backend"] == "basalt" else None
                     enrich_run_meta(
                         run_dir,
                         spec,
@@ -1156,9 +1486,13 @@ def run_suite(args: argparse.Namespace) -> int:
                         basalt_config=basalt_cfg,
                         playwright_workers=pw_workers_val,
                         subagent_max_concurrency=subagent_conc_val,
+                        basalt_placement=basalt_placement,
+                        basalt_totals=basalt_totals,
+                        phase_timings=phase_timings,
                     )
                     entry["benchExitCode"] = bench_rc
                     entry["completedAt"] = utc_now()
+                    entry["phaseTimings"] = phase_timings
                     if bench_rc == 0:
                         entry["state"] = "completed"
                         print(f"[suite] Completed {spec['name']} (exit=0)", flush=True)

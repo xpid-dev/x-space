@@ -1,12 +1,14 @@
-# Running Benchmarks on Vast.ai (RTX 5090 + Basalt)
+# Running Benchmarks on Vast.ai (Blackwell GPUs + Basalt)
 
-Run `.basalt` packs on rented **RTX 5090** Vast.ai GPUs — strictly **one
-model per container / one instance per model** for failure isolation — inside a
-self-contained CUDA 13 container (`ghcr.io/xpid-dev/x-space-vast`) bundling the
-**Basalt** engine (`v0.11.0`, Blackwell `sm_120`), retrieve every run directory
-incrementally into `./runs/`, and automatically destroy each instance to stop
-billing. You can run models sequentially or concurrently across separate
-machines (`--parallel` or `--concurrency N`).
+Run `.basalt` packs on rented **NVIDIA Blackwell (`sm_120`)** Vast.ai GPUs
+(**RTX 5060 Ti 16GB**, **RTX 5070 Ti 16GB**, **RTX 5080 16GB**, and
+**RTX 5090 32GB**) — strictly **one model per container / one instance per
+run** for failure isolation — inside a self-contained CUDA 13 container
+(`ghcr.io/xpid-dev/x-space-vast`) bundling the **Basalt** engine (`v0.12.0`,
+Blackwell `sm_120`), retrieve every run directory incrementally, and
+automatically destroy each instance to stop billing. You can run models
+sequentially or concurrently across separate machines (`--parallel` or
+`--concurrency N`).
 
 For standard local/remote OpenAI-compatible runs, see [RUNNING.md](RUNNING.md).
 
@@ -18,10 +20,11 @@ For standard local/remote OpenAI-compatible runs, see [RUNNING.md](RUNNING.md).
 Your machine (scripts/vast-run.py)
   1. Validates vast-suite.json locally and filters by --run (before renting)
   2. For each selected model (sequentially, or up to --concurrency N in parallel):
-     a. Searches RTX 5090 offers with CUDA >= 13.0, driver >= 580.95.05
+     a. Searches Blackwell (`sm_120`) offers (`RTX 5060 Ti 16GB`, `RTX 5070 Ti 16GB`,
+        `RTX 5080 16GB`, or `RTX 5090 32GB`) with CUDA >= 13.0, driver >= 580.95.05
         (excluding buggy Linux 615.<71.09 builds), host RAM >= max(--min-ram,
-        minRamGb), and disk >= max(--disk, minDiskGb), avoiding offer/machine
-        collisions across concurrent runs
+        minRamGb), disk >= max(--disk, minDiskGb), and optional PCIe/CPU/cost
+        floors, avoiding offer/machine collisions across concurrent or multi-trial runs
      b. Rents a dedicated instance running ghcr.io/xpid-dev/x-space-vast
         (runtype: ssh)
      c. Uploads a single-model suite.json (with host-only keys stripped) + 0600
@@ -91,11 +94,18 @@ Key fields:
   `generation_config.json` defaults.
 - `defaults.cleanupModelCache`: `true` by default to delete each downloaded
   `.basalt` pack after its run finishes so disk stays bounded.
-- `minRamGb` / `minDiskGb` (optional, per-run or in `defaults`): host-only
-  offer filters enforced by `scripts/vast-run.py` using
-  `max(--min-ram, minRamGb)` and `max(--disk, minDiskGb)`. Stripped from the
+- `minRamGb` / `minDiskGb` (and optional `gpu`, `minGpuRamGb`, `minPcieBw`,
+  `minCpuCores`, `maxInetDownCost`, `maxStorageCost`, per-run or in `defaults`):
+  host-only offer filters enforced by `scripts/vast-run.py`. Stripped from the
   single-model manifest uploaded to remote containers so older images remain
   compatible.
+- **16 GB VRAM + system RAM offloading:** Inside the container,
+  `run-vast-suite.py` reads cgroup memory/CPU limits (not just `/proc/meminfo`),
+  keeps `ple-io: "direct"` so Qwen4's n-gram table stays on SSD, disables
+  page-locked conversation parking on 16 GB cards with `< 96 GiB` effective RAM,
+  reserves `10240 MiB` (`ram-reserve-mib`) for Pi/Node/LSP/Playwright, and caps
+  Playwright workers so offloaded MoE experts and coding tools fit cleanly inside
+  48 GB+ containers.
 - `runs[]`: each entry requires a unique `name` slug and a source:
   - `basalt`: `hfRepo` **and** `hfFile` (plus optional `hfExtraFiles`), or a
     local `modelPath`. Optional `basaltEngine` / `basaltServer` overrides,
@@ -125,20 +135,30 @@ manifest unless `--run <name>` is supplied.
 
 ---
 
-## 2. Search RTX 5090 offers
+## 2. Search Blackwell GPU offers
 
 ```bash
 python3 scripts/vast-run.py search \
+  --gpu RTX_5090 \
   --disk 150 \
   --min-ram 32 \
   --max-dph 0.80
+
+# 16 GB cards automatically enforce gpu_ram >= 15.5 GB (excludes 8 GB 5060 Ti)
+python3 scripts/vast-run.py search \
+  --gpu 5060ti \
+  --min-ram 48 \
+  --min-pcie-bw 10 \
+  --min-cpu-cores 8
 ```
 
-`vast-run.py` is locked to `RTX_5090` (exact match after normalization),
+`vast-run.py` accepts Blackwell `sm_120` GPUs (`RTX_5060_Ti`, `RTX_5070_Ti`,
+`RTX_5080`, `RTX_5090`, plus short aliases `5060ti`/`5070ti`/`5080`/`5090`),
 requires `cuda_max_good >= 13.0`, checks `driver_version >= 580.95.05` while
 excluding buggy Linux `615.x` builds below `615.71.09`, converts `--min-ram` /
-`--min-gpu-ram` / `--min-vram` from GB to MB for `/bundles/`, and filters
-`--max-dph` client-side against `dph_total`.
+`--min-gpu-ram` / `--min-vram` from GB to MB for `/bundles/`, enforces
+`--min-pcie-bw` / `--min-cpu-cores` / `--max-inet-down-cost` / `--max-storage-cost`
+client-side, and filters `--max-dph` against `dph_total`.
 
 ---
 
@@ -240,3 +260,42 @@ python3 scripts/vast-run.py destroy --instance <INSTANCE_ID>
 > until the instance is gone — on success, on suite failure, on boot failure,
 > on `--max-hours` expiry, and on `SIGINT`/`SIGTERM`. Pass `--keep-instance`
 > or `--keep-on-error` only when intentionally debugging a live container.
+
+---
+
+## 5. Multi-GPU Total-Cost Benchmark Matrix (`run-vast-cost-matrix.py`)
+
+Compare steady-state M1 compute cost (`m1_duration_hours * dph_base`), inference
+vs. coding/Playwright tooling time share, and hardware profiles across
+**RTX 5060 Ti 16GB**, **RTX 5070 Ti 16GB**, **RTX 5080 16GB**, and
+**RTX 5090 32GB** on distinct physical Vast.ai machines, stored cleanly under
+`benchmarks/gpu-cost/<campaign>/` (separate from `./runs/`):
+
+```bash
+# Preview candidate distinct machines across all 4 GPUs without renting
+python3 scripts/run-vast-cost-matrix.py run \
+  --campaign qwen4-35b-m1 \
+  --gpus 5060ti,5070ti,5080,5090 \
+  --trials 3 \
+  --min-ram 48 \
+  --dry-run
+
+# Launch trials (e.g., 4 concurrent instances, pinned to an immutable CI image)
+python3 scripts/run-vast-cost-matrix.py run \
+  --campaign qwen4-35b-m1 \
+  --gpus 5060ti,5070ti,5080,5090 \
+  --trials 3 \
+  --min-ram 48 \
+  --concurrency 4 \
+  --image ghcr.io/xpid-dev/x-space-vast:v4-<short-sha> \
+  --resume
+
+# Regenerate RESULTS.md, results.json, and results.csv from completed runs
+python3 scripts/run-vast-cost-matrix.py report --campaign qwen4-35b-m1
+```
+
+Each synced trial's `meta.json` records both `localInference` (cgroup-aware
+hardware, CPU model/AVX-512, Basalt VRAM/RAM/SSD weight placement, and
+`basaltTotals` prompt/decode timing) and `vast` (full Vast offer hardware
+snapshot, pricing breakdown, phase timings, inference vs. non-inference split,
+and M1 compute / compute+disk / all-in cost metrics).
