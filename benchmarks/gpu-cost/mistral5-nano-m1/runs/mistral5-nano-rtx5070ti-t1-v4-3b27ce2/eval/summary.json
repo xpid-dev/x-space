@@ -1,0 +1,125 @@
+{
+  "exitCodes": {
+    "check": 0,
+    "lint": 0,
+    "test": 0,
+    "build": 0,
+    "e2e": 0,
+    "playwrightProbe": 0
+  },
+  "gateDurationsSeconds": {
+    "check": 2,
+    "lint": 5,
+    "test": 1,
+    "build": 4,
+    "e2e": 9,
+    "playwrightProbe": 9
+  },
+  "allGatesPassed": true,
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "clean": true,
+    "modifiedFiles": [],
+    "modifiedPackageScripts": [],
+    "sessionTouchCount": 2,
+    "sessionTouchedPaths": [
+      "playwright.config.ts"
+    ]
+  },
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 420303
+  },
+  "hasDeployWorkflow": true,
+  "codeSignals": {
+    "sourceFiles": 47,
+    "sourceLoc": 3663,
+    "unitTestFiles": 2,
+    "unitTestCases": 26,
+    "e2eTestFiles": 2,
+    "e2eTestCases": 17,
+    "engineLeakCount": 0,
+    "svelte4LegacyCount": 0,
+    "tsEscapes": {
+      ": any": 0,
+      "as any": 0,
+      "@ts-ignore": 0,
+      "@ts-expect-error": 0,
+      "biome-ignore": 0
+    }
+  },
+  "browserProbe": {
+    "serverReady": true,
+    "consoleErrorCount": 0,
+    "pageErrorCount": 0,
+    "screenshots": [
+      "01-initial-desktop.png",
+      "02-active-desktop.png",
+      "01-initial-tablet.png",
+      "02-active-tablet.png",
+      "01-initial-mobile.png",
+      "02-active-mobile.png"
+    ]
+  },
+  "telemetryTotals": {
+    "assistantTurns": 555,
+    "totalToolCalls": 1060,
+    "toolErrors": 37,
+    "compactions": 4,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 16,
+    "impeccableReferences": 0,
+    "maxGapSeconds": 576.4,
+    "tokens": {
+      "input": 1253164,
+      "output": 589571,
+      "cacheRead": 67109962
+    },
+    "timeBreakdown": {
+      "llmSeconds": 3649.4,
+      "testVerifySeconds": 498.0,
+      "buildCheckSeconds": 222.2,
+      "subagentSeconds": 3250.3,
+      "hookSeconds": 446.2,
+      "compactionSeconds": 292.6,
+      "otherToolSeconds": 496.3,
+      "totalTrackedSeconds": 8855.0
+    },
+    "testRuns": {
+      "fullVerify": 7,
+      "fastVerify": 2,
+      "e2e": 38,
+      "unit": 20,
+      "subagent": 27
+    },
+    "boundaryFlags": {
+      "total": 2,
+      "sourceMutation": 0,
+      "rawToolchain": 1,
+      "maskedPipe": 1,
+      "verifyChurn": 0
+    },
+    "gateFileTouches": {
+      "total": 2,
+      "byPath": {
+        "playwright.config.ts": 2
+      },
+      "events": [
+        {
+          "session": "m1",
+          "turn": 53,
+          "tool": "edit",
+          "path": "playwright.config.ts"
+        },
+        {
+          "session": "m1",
+          "turn": 117,
+          "tool": "edit",
+          "path": "playwright.config.ts"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "sourceFiles": 47,
+  "sourceLoc": 3328,
+  "filesByArea": {
+    "app.css": 1,
+    "app.d.ts": 1,
+    "app.html": 1,
+    "lib/components": 33,
+    "lib/engine": 4,
+    "lib/stores": 3,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 120,
+    "app.d.ts": 13,
+    "app.html": 13,
+    "lib/components": 1754,
+    "lib/engine": 753,
+    "lib/stores": 576,
+    "lib/utils.ts": 6,
+    "routes": 93
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 3,
+  "unitTestCases": 28,
+  "e2eTestFiles": 4,
+  "e2eTestCases": 14,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 374313
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [
+      {
+        "path": "playwright.config.ts",
+        "status": "modified",
+        "referenceSha256": "2c628033fbc2ac6658b19aa9e90fecce6de90f771426c0e8ecafad27fc5ccde4",
+        "workspaceSha256": "5cb5e4560d13cf103cb98aa9e3284ef4f2a320c7d701a00dd80f8ec23ffe116c",
+        "diff": "--- starter/playwright.config.ts\n+++ workspace/playwright.config.ts\n@@ -18,7 +18,7 @@\n \tprojects: [\n \t\t{\n \t\t\tname: \"chromium\",\n-\t\t\tuse: { ...devices[\"Desktop Chrome\"] },\n+\t\t\tuse: { ...devices[\"Desktop Chrome\"], viewport: { width: 1440, height: 900 } },\n \t\t},\n \t\t{\n \t\t\t// The game must be playable on a phone: every spec also runs at a\n"
+      }
+    ],
+    "modifiedPackageScripts": [],
+    "clean": false
+  }
+}

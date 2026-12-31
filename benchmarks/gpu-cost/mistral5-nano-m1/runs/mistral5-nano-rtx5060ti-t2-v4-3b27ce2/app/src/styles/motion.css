@@ -1,0 +1,135 @@
+@keyframes token-hop {
+	0% {
+		transform: translateZ(0) rotate(0);
+		filter: drop-shadow(0 2px 1px #0008);
+	}
+	45% {
+		transform: translateZ(14px) rotate(-8deg) scale(1.12);
+		filter: drop-shadow(0 8px 5px #0008) drop-shadow(0 0 5px currentColor);
+	}
+	100% {
+		transform: translateZ(0) rotate(0) scale(1);
+	}
+}
+@keyframes token-warp {
+	0% {
+		transform: translateZ(0) scale(1);
+		opacity: 1;
+	}
+	35% {
+		transform: translateZ(22px) scale(0.55) rotate(18deg);
+		opacity: 0.8;
+	}
+	100% {
+		transform: translateZ(0) scale(1.2);
+		opacity: 0;
+	}
+}
+@keyframes token-capture {
+	0% {
+		transform: translateZ(0) rotate(0) scale(1);
+	}
+	55% {
+		transform: translateZ(10px) rotate(160deg) scale(0.55);
+	}
+	100% {
+		transform: translateZ(0) rotate(360deg) scale(0.85);
+	}
+}
+@keyframes die-tumble {
+	0% {
+		transform: rotateX(0) rotateY(0) rotateZ(0) translateZ(0);
+	}
+	35% {
+		transform: rotateX(190deg) rotateY(120deg) rotateZ(25deg) translateZ(18px);
+	}
+	70% {
+		transform: rotateX(410deg) rotateY(280deg) rotateZ(-15deg) translateZ(8px);
+	}
+	100% {
+		transform: rotateX(360deg) rotateY(360deg) rotateZ(0) translateZ(0);
+	}
+}
+@keyframes die-tumble-alt {
+	0% {
+		transform: rotateX(0) rotateY(0) rotateZ(0);
+	}
+	40% {
+		transform: rotateX(-160deg) rotateY(210deg) rotateZ(-30deg) translateZ(16px);
+	}
+	75% {
+		transform: rotateX(-350deg) rotateY(420deg) rotateZ(18deg) translateZ(6px);
+	}
+	100% {
+		transform: rotateX(-360deg) rotateY(360deg) rotateZ(0);
+	}
+}
+@keyframes warp-ring {
+	from {
+		opacity: 1;
+		transform: scale(0.2) rotate(-40deg);
+	}
+	to {
+		opacity: 0;
+		transform: scale(3) rotate(40deg);
+	}
+}
+@keyframes warp-streak {
+	from {
+		opacity: 0;
+		stroke-dashoffset: 1;
+	}
+	40% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes accretion-spin {
+	from {
+		opacity: 0;
+		transform: rotateX(65deg) rotateZ(0) scale(0.6);
+	}
+	40% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		transform: rotateX(65deg) rotateZ(300deg) scale(1.25);
+	}
+}
+@keyframes earth-pulse {
+	from {
+		opacity: 1;
+		transform: scale(0.55);
+	}
+	to {
+		opacity: 0;
+		transform: scale(1.35);
+	}
+}
+@keyframes earth-badge {
+	from {
+		opacity: 0;
+		transform: translate(-50%, 8px) rotateX(18deg);
+	}
+	30% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		transform: translate(-50%, -18px) rotateX(18deg);
+	}
+}
+@keyframes arrival-pulse {
+	from {
+		opacity: 1;
+		transform: scale(0.82);
+	}
+	to {
+		opacity: 0;
+		transform: scale(1.12);
+	}
+}

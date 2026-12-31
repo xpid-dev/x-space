@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+		box-sizing: border-box;
+	}
+
+	html,
+	body {
+		margin: 0;
+		min-width: 0;
+	}
+
+	body {
+		min-width: 320px;
+		overflow-x: hidden;
+		background-color: var(--background);
+		background-image:
+			radial-gradient(circle at 15% 20%, rgb(75 225 255 / 8%) 0 1px, transparent 1.5px),
+			radial-gradient(circle at 80% 65%, rgb(143 123 255 / 8%) 0 1px, transparent 1.5px);
+		background-size:
+			97px 97px,
+			143px 143px;
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+
+	button,
+	a {
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	button:focus-visible,
+	a:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 3px;
+	}
+
+	::selection {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+	button {
+		min-width: 44px;
+		min-height: 44px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root *,
+	:root *::before,
+	:root *::after {
+		scroll-behavior: auto;
+		animation-duration: 0ms;
+		animation-iteration-count: 1;
+		transition-duration: 0ms;
+	}
+}

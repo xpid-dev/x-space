@@ -1,0 +1,313 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Mistral-5-Nano-Preview-MXFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 10800,
+  "skipRoles": false,
+  "startedAt": "2026-12-31T11:00:11.964452+00:00",
+  "completedAt": "2026-12-31T13:59:01.302146+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 10696,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 2,
+        "blockingBefore": {
+          "blockingReview": 5,
+          "blockingQa": 3,
+          "probeHard": 0,
+          "total": 8,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 2,
+          "blockingQa": 2,
+          "probeHard": 0,
+          "total": 4,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-2.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r2.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r2.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Mistral-5-Nano-Basalt",
+    "hfFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/mistral5-nano-rtx5070ti-t3-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "fp8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "ple-io": "direct",
+        "conversation-cache-mib": 16384,
+        "conversation-cache-eviction": "value",
+        "ram-reserve-mib": 8192
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/mistral5-nano-rtx5070ti-t3/Mistral-5-Nano-Preview-MXFP4.basalt",
+          "alias": "Mistral-5-Nano-Preview-MXFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 5070 Ti",
+          "memoryMiB": 16303,
+          "pcieGen": 1,
+          "pcieWidth": 16,
+          "powerLimitW": 300.0
+        }
+      ],
+      "cpuCount": 112,
+      "cgroupCpuQuota": 26.88,
+      "effectiveCpuCount": 27,
+      "cpuModel": "Intel(R) Xeon(R) Platinum 8273CL CPU @ 2.20GHz",
+      "avx2": true,
+      "avx512": true,
+      "ramMiB": 3046648,
+      "cgroupRamMiB": 1462391,
+      "effectiveRamMiB": 1462391,
+      "nvidiaDriver": "620.85.02",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 13,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "autoRamExpertsGB": 49.6,
+      "poolWorkers": 25,
+      "loadedTotalGiB": 52.0,
+      "loadSeconds": 16.2,
+      "cuda0GiB": 4.3,
+      "ramGiB": 47.7
+    },
+    "basaltTotals": {
+      "requests": 1086,
+      "promptTokens": 91360695,
+      "reusedTokens": 88221966,
+      "uncachedPromptTokens": 3138729,
+      "writtenTokens": 1192477,
+      "promptMs": 1222598.9,
+      "decodeMs": 6560857.9,
+      "inferenceSeconds": 7783.457,
+      "avgPromptTokPerSec": 2567.26,
+      "avgDecodeTokPerSec": 181.76
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-31T10:57:44.910118+00:00",
+      "downloadCompletedAt": "2026-12-31T10:59:44.978063+00:00",
+      "downloadSeconds": 120.07,
+      "serverStartedAt": "2026-12-31T10:59:45.021742+00:00",
+      "serverReadyAt": "2026-12-31T11:00:11.329178+00:00",
+      "serverStartupSeconds": 26.31,
+      "benchStartedAt": "2026-12-31T11:00:11.334466+00:00",
+      "benchCompletedAt": "2026-12-31T13:59:01.310999+00:00",
+      "benchSeconds": 10729.98
+    }
+  },
+  "vast": {
+    "instanceId": 69164228,
+    "offerId": 64802060,
+    "machineId": 39238,
+    "hostId": 79466,
+    "label": "cost-mistral5-nano-rtx5070ti-t3-1798694692",
+    "requestedGpu": "RTX_5070_Ti",
+    "offerHardware": {
+      "gpuName": "RTX 5070 Ti",
+      "numGpus": 1,
+      "gpuRamMiB": 16303.0,
+      "gpuMemBwGBs": 731.9,
+      "cpuName": "Xeon\u00ae Platinum 8273CL ",
+      "cpuCores": 112,
+      "cpuCoresEffective": 28.0,
+      "cpuGhz": 3.7,
+      "cpuRamMiB": 761662.0,
+      "hasAvx": 1,
+      "moboName": "0RN4PJ",
+      "inferredRamPlatform": "DDR4 (platform)",
+      "pciGen": 3.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 13.1,
+      "diskName": "TEAM TM8FPW004T",
+      "diskBwMBs": 6088.0,
+      "inetDownMbps": 3256.2,
+      "inetUpMbps": 3440.9,
+      "cudaMaxGood": 13.5,
+      "driverVersion": "620.85.02",
+      "reliability": 0.9943873,
+      "verification": "verified",
+      "geolocation": "Quebec, CA"
+    },
+    "pricing": {
+      "dphBase": 0.313333,
+      "dphTotalOffer": 0.314815,
+      "storageCostPerGbMo": 0.133333,
+      "diskGb": 120.0,
+      "effectiveDphWithDisk": 0.335251,
+      "inetDownCostPerGb": 0.003906,
+      "inetUpCostPerGb": 0.003906
+    },
+    "timings": {
+      "createdAt": "2026-12-31T10:55:37.316377+00:00",
+      "sshReadyAt": "2026-12-31T10:57:31.882420+00:00",
+      "destroyedAt": "2026-12-31T14:00:12.877574+00:00",
+      "totalWallSeconds": 11075.56,
+      "bootAndSshSeconds": 114.57,
+      "m1DurationSeconds": 10696.0,
+      "totalMilestoneDurationSeconds": 10696.0,
+      "benchDurationSeconds": 10729.98,
+      "inferenceSeconds": 7783.457,
+      "nonInferenceSeconds": 2912.543,
+      "inferenceShare": 0.7277
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.93095,
+      "m1ComputeAndDiskCostUsd": 0.99607,
+      "benchComputeCostUsd": 0.93391,
+      "allInWallComputeAndDiskCostUsd": 1.03142,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.13672,
+      "estAllInTotalCostUsd": 1.16814
+    }
+  }
+}

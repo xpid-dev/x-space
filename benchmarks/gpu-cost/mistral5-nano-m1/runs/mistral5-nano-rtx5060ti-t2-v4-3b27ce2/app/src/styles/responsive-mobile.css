@@ -1,0 +1,228 @@
+@media (max-width: 640px) {
+	.setup-screen {
+		padding: 16px 12px;
+		overflow: visible;
+	}
+	.setup-header {
+		padding-bottom: 16px;
+	}
+	.setup-version {
+		display: none;
+	}
+	.brand-lockup strong {
+		font-size: 0.9rem;
+	}
+	.setup-content {
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		padding: 20px 0;
+	}
+	.briefing-panel h1 {
+		margin: 14px 0 16px;
+		font-size: 2.4rem;
+	}
+	.briefing-panel > p {
+		font-size: 0.88rem;
+	}
+	.briefing-rule {
+		margin: 20px 0;
+	}
+	.mission-facts {
+		gap: 8px;
+	}
+	.mission-facts strong {
+		font-size: 0.64rem;
+	}
+	.setup-card {
+		order: -1;
+		width: 100%;
+		padding: 16px;
+	}
+	.mission-parameters {
+		margin: 14px 0;
+		padding: 10px 0;
+	}
+	.fleet-seat-grid {
+		grid-template-columns: 1fr;
+	}
+	.fleet-seat-card {
+		min-height: 62px;
+	}
+	.setup-footer {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 7px;
+		font-size: 0.5rem;
+	}
+	.game-screen {
+		height: auto;
+		min-height: 100dvh;
+		overflow: visible;
+	}
+	.board-topline {
+		min-height: 52px;
+		padding: 8px 10px;
+	}
+	.dice-total strong {
+		font-size: 1.45rem;
+	}
+	.ring-status {
+		max-width: 155px;
+		font-size: 0.48rem;
+		line-height: 1.4;
+	}
+	.earth-flyby {
+		font-size: 0.55rem;
+	}
+	.board-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-rows: repeat(12, minmax(63px, auto));
+		flex: none;
+		gap: 2px;
+		padding: 5px;
+		overflow: visible;
+	}
+	.board-cell {
+		grid-column: var(--mobile-grid-column);
+		grid-row: var(--mobile-grid-row);
+	}
+	.board-tile {
+		grid-template-columns: minmax(0, 1fr) 30px;
+		grid-template-rows: 30px minmax(0, 1fr);
+		min-height: 63px;
+	}
+	.board-tile:hover {
+		transform: none;
+	}
+	.tile-ribbon {
+		grid-column: 1;
+		grid-row: 1;
+		height: 30px;
+		padding: 1px 3px;
+	}
+	.space-emblem {
+		width: 14px;
+		height: 14px;
+	}
+	.tile-index {
+		font-size: 0.56rem;
+	}
+	.tile-copy {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		padding: 2px 3px 0;
+	}
+	.tile-copy h3 {
+		font-size: 0.58rem;
+		line-height: 1.02;
+		overflow-wrap: anywhere;
+	}
+	.tile-copy p {
+		margin-top: 2px;
+		font-size: 0.48rem;
+		line-height: 1.05;
+		overflow-wrap: anywhere;
+	}
+	.token-dock {
+		grid-column: 2;
+		grid-row: 1;
+		align-self: start;
+		width: 30px;
+		height: 30px;
+		margin: 0;
+		padding: 1px;
+		gap: 0;
+	}
+	.token-dock .fleet-token {
+		width: 12px;
+		height: 12px;
+	}
+	.command-deck {
+		order: 0;
+		grid-column: 2 / 4;
+		grid-row: 2 / 12;
+		gap: 6px;
+		margin-top: 0;
+		padding: 8px;
+		overflow: auto;
+	}
+	.deck-header {
+		gap: 4px;
+	}
+	.deck-header h2 {
+		font-size: 1rem;
+	}
+	.active-credit strong {
+		font-size: 0.72rem;
+	}
+	.active-credit span {
+		font-size: 0.46rem;
+	}
+	.fleet-standings {
+		grid-template-columns: 1fr;
+		gap: 3px;
+	}
+	.fleet-standing {
+		grid-template-columns: 20px minmax(0, 1fr) auto;
+		min-height: 30px;
+		padding: 2px 4px;
+	}
+	.fleet-standing .fleet-token {
+		width: 20px;
+		height: 20px;
+	}
+	.horizon-badge {
+		font-size: 0.42rem;
+	}
+	.deck-action-grid {
+		grid-template-columns: 1fr;
+		gap: 6px;
+	}
+	.dice-tray {
+		--die-size: 30px;
+		--die-half: 15px;
+		min-height: 72px;
+		gap: 5px;
+		padding: 6px 4px;
+	}
+	.dice-cubes {
+		gap: 5px;
+	}
+	.dice-total strong {
+		font-size: 1.2rem;
+	}
+	.turn-actions {
+		gap: 4px;
+	}
+	.action-hint {
+		font-size: 0.44rem;
+	}
+	.dispatch-log {
+		max-height: 60px;
+		padding: 4px 0;
+	}
+	.dispatch-log p {
+		margin-top: 3px;
+		font-size: 0.58rem;
+	}
+	.deck-utilities {
+		flex-wrap: wrap;
+		gap: 4px;
+		font-size: 0.44rem;
+	}
+	.brand-lockup span:not(.brand-mark) {
+		font-size: 0.48rem;
+	}
+	.brand-lockup.compact strong {
+		font-size: 0.72rem;
+	}
+	.brand-lockup.compact span:not(.brand-mark) {
+		font-size: 0.45rem;
+	}
+	.flight-button,
+	.seat-count-button,
+	.utility-button {
+		min-height: 44px;
+	}
+}

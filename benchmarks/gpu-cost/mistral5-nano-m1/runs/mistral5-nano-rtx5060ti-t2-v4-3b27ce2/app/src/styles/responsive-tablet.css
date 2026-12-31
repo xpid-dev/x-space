@@ -1,0 +1,36 @@
+@media (max-width: 1000px) and (min-width: 641px) {
+	.setup-content {
+		grid-template-columns: minmax(0, 1fr) minmax(330px, 410px);
+		gap: 28px;
+	}
+	.setup-card,
+	.command-deck {
+		padding: 18px;
+	}
+	.command-deck {
+		gap: 7px;
+		padding: 10px;
+	}
+	.deck-action-grid {
+		grid-template-columns: 160px minmax(0, 1fr);
+		gap: 8px;
+	}
+	.dice-tray {
+		--die-size: 42px;
+		--die-half: 21px;
+		min-height: 96px;
+		gap: 7px;
+	}
+	.dice-cubes {
+		gap: 8px;
+	}
+	.fleet-standing {
+		grid-template-columns: 24px minmax(0, 1fr);
+	}
+	.fleet-standing > strong {
+		grid-column: 2;
+	}
+	.dispatch-log {
+		max-height: 70px;
+	}
+}

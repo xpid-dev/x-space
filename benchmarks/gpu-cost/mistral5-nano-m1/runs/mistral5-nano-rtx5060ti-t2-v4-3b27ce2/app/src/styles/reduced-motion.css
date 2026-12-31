@@ -1,0 +1,26 @@
+@media (prefers-reduced-motion: reduce) {
+	.board-tile,
+	.fleet-token,
+	.die-cube,
+	.warp-ring,
+	.warp-streak,
+	.accretion-ring,
+	.earth-ring,
+	.earth-badge,
+	.arrival-pulse {
+		animation: none;
+		transition: none;
+	}
+	.fleet-token.is-hopping,
+	.fleet-token.is-warping,
+	.fleet-token.is-captured,
+	.fleet-token.is-capturing,
+	.board-tile.is-arriving,
+	.dice-tray.is-tumbling .die-cube,
+	.dice-tray.is-tumbling .die-cube:nth-child(2),
+	.warp-ring-one,
+	.warp-ring-two,
+	.warp-streak {
+		animation: none;
+	}
+}
