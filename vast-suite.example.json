@@ -46,8 +46,8 @@
       "modelId": "Mistral-5-Nano-Preview-MXFP4",
       "hfRepo": "jesdga/Mistral-5-Nano-Basalt",
       "hfFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
-      "minRamGb": 64,
-      "minDiskGb": 150,
+      "minRamGb": 80,
+      "minDiskGb": 120,
       "basaltEngine": {
         "kv": "fp8"
       }

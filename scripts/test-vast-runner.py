@@ -971,8 +971,8 @@ class SuiteRunnerTests(unittest.TestCase):
         self.assertEqual(m5["basaltEngine"]["kv"], "fp8")
         self.assertEqual(m5["basaltEngine"]["max-context"], 262144)
         self.assertEqual(m5["basaltEngine"]["vision"], "dynamic")
-        self.assertEqual(m5["minRamGb"], 64.0)
-        self.assertEqual(m5["minDiskGb"], 150.0)
+        self.assertEqual(m5["minRamGb"], 80.0)
+        self.assertEqual(m5["minDiskGb"], 120.0)
         models_json = self.mod.build_models_json(m5)
         model_entry = models_json["providers"]["basalt"]["models"][0]
         self.assertEqual(model_entry["input"], ["text", "image"])

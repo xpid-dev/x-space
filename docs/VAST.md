@@ -117,10 +117,14 @@ Example model notes:
 
 - **Mistral 5 Nano Preview (Nemochonk 95B-A7B MXFP4)** —
   `jesdga/Mistral-5-Nano-Basalt` / `Mistral-5-Nano-Preview-MXFP4.basalt`
-  (55.15 GiB pack with vision). Configured in `vast-suite.example.json` with
+  (55.15 GiB pack with vision; 46.22 GiB routed experts across 28 MoE + 1 MTP
+  layers). Configured in `vast-suite.example.json` with
   `basaltEngine.kv: "fp8"` (native release format recommended by Basalt),
-  `minRamGb: 64` (keeps experts in host RAM instead of spilling to SSD), and
-  `minDiskGb: 150`. Supported by the pinned Basalt `v0.11.0` image.
+  `minRamGb: 80` (leaves room for experts + 3.11 GiB pinned vision tower +
+  `10240 MiB` `ram-reserve-mib` + coding tools without spilling to VRAM homes or
+  disk), and `minDiskGb: 120`. Supported by the pinned Basalt `v0.12.0` image.
+  No CPU/PCIe/RAM-bandwidth floor is set so cost-matrix runs can measure their
+  real cost-to-performance impact.
 
 Validate locally before spending money (dry-run validates the full catalog, or
 pass `--run <name>` to preview a single model):
@@ -294,6 +298,20 @@ python3 scripts/run-vast-cost-matrix.py run \
 
 # Regenerate RESULTS.md, results.json, and results.csv from completed runs
 python3 scripts/run-vast-cost-matrix.py report --campaign qwen4-35b-m1
+
+# Dry-run Mistral 5 Nano without CPU/PCIe filters (measured as part of cost/perf)
+python3 scripts/run-vast-cost-matrix.py run \
+  --campaign mistral5-nano-m1 \
+  --model-slug mistral5-nano \
+  --model-id Mistral-5-Nano-Preview-MXFP4 \
+  --hf-repo jesdga/Mistral-5-Nano-Basalt \
+  --hf-file Mistral-5-Nano-Preview-MXFP4.basalt \
+  --kv fp8 \
+  --min-ram 80 \
+  --disk 120 \
+  --min-pcie-bw 0 \
+  --min-cpu-cores 0 \
+  --dry-run
 
 # Compute break-even $/hr thresholds and recommend the cheapest GPU tier
 python3 scripts/run-vast-cost-matrix.py advise \
