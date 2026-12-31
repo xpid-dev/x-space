@@ -50,6 +50,7 @@ DEFAULT_MODEL_SLUG = "qwen4-35b-a3b-nvfp4"
 DEFAULT_MODEL_ID = "Qwen4-35B-A3B-NVFP4"
 DEFAULT_HF_REPO = "jesdga/Qwen4-35B-A3B-Basalt"
 DEFAULT_HF_FILE = "Qwen4-35B-A3B-NVFP4.basalt"
+DEFAULT_REF_TOKENS = 600_000
 
 
 def _load_module(name: str, path: Path) -> Any:
@@ -360,6 +361,14 @@ def _extract_trial_row(run_dir: Path, vast_mod: Any) -> dict[str, Any] | None:
     )
     eff_ram_gib = round(float(cont_hw["effectiveRamMiB"]) / 1024.0, 1) if cont_hw.get("effectiveRamMiB") else host_ram_gib
 
+    inf_cost = round((inf_s / 3600.0) * dph_base, 5) if inf_s is not None and dph_base is not None else None
+    tool_cost = round((non_inf_s / 3600.0) * dph_base, 5) if non_inf_s is not None and dph_base is not None else None
+    written_tokens = _safe_float(totals.get("writtenTokens"))
+    eff_inf_tps = round(written_tokens / inf_s, 3) if written_tokens and inf_s and inf_s > 0 else None
+    inf_tokens_per_usd = round(written_tokens / inf_cost, 1) if written_tokens and inf_cost and inf_cost > 0 else None
+    avg_decode_tps = _safe_float(totals.get("avgDecodeTokPerSec"))
+    decode_tps_per_dph = round(avg_decode_tps / dph_base, 2) if avg_decode_tps is not None and dph_base and dph_base > 0 else None
+
     return {
         "runDir": run_dir.name,
         "gpu": gpu_label,
@@ -407,7 +416,12 @@ def _extract_trial_row(run_dir: Path, vast_mod: Any) -> dict[str, Any] | None:
         "inferenceShare": inf_share,
         "writtenTokens": totals.get("writtenTokens"),
         "avgPromptTokPerSec": _safe_float(totals.get("avgPromptTokPerSec")),
-        "avgDecodeTokPerSec": _safe_float(totals.get("avgDecodeTokPerSec")),
+        "avgDecodeTokPerSec": avg_decode_tps,
+        "effInfTokPerSec": eff_inf_tps,
+        "infCostUsd": inf_cost,
+        "toolCostUsd": tool_cost,
+        "infTokensPerUsd": inf_tokens_per_usd,
+        "decodeTokPerSecPerDph": decode_tps_per_dph,
         "m1ComputeCostUsd": m1_compute_cost,
         "m1ComputeAndDiskCostUsd": m1_compute_disk_cost,
         "allInWallComputeAndDiskCostUsd": _safe_float(costs.get("allInWallComputeAndDiskCostUsd")),
@@ -432,7 +446,83 @@ def _agg_minmax(vals: list[float | None]) -> tuple[float | None, float | None]:
     return round(min(present), 5), round(max(present), 5)
 
 
-def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
+def compute_pricing_rules(
+    summary_rows: list[dict[str, Any]],
+    *,
+    ref_tokens: int = DEFAULT_REF_TOKENS,
+) -> dict[str, Any]:
+    """Compute effective M1 hours and pairwise break-even $/hr multiplier matrices.
+
+    For any pair (target, reference), target is cheaper than reference iff:
+        dph_target <= dph_reference * (hours_reference / hours_target)
+    """
+    tiers: dict[str, dict[str, Any]] = {}
+    for s in summary_rows:
+        slug = s.get("gpuSlug") or s.get("gpu")
+        raw_s = s.get("meanM1DurationSeconds")
+        raw_h = (raw_s / 3600.0) if raw_s and raw_s > 0 else None
+        eff_tps = s.get("meanEffInfTokPerSec")
+        non_inf_s = s.get("meanNonInferenceSeconds")
+        if eff_tps and eff_tps > 0 and non_inf_s is not None:
+            norm_inf_s = ref_tokens / eff_tps
+            norm_h = (norm_inf_s + non_inf_s) / 3600.0
+        else:
+            norm_h = None
+        tiers[slug] = {
+            "gpu": s["gpu"],
+            "gpuSlug": slug,
+            "rawHours": round(raw_h, 5) if raw_h is not None else None,
+            "normHours": round(norm_h, 5) if norm_h is not None else None,
+            "meanNonInferenceSeconds": non_inf_s,
+            "meanEffInfTokPerSec": eff_tps,
+            "meanDphBase": s.get("meanDphBase"),
+            "medianDphBase": s.get("medianDphBase"),
+        }
+
+    def _matrix(hours_key: str) -> dict[str, dict[str, float]]:
+        mat: dict[str, dict[str, float]] = {}
+        for a_slug, a_info in tiers.items():
+            a_h = a_info.get(hours_key)
+            if not a_h:
+                continue
+            mat[a_slug] = {}
+            for b_slug, b_info in tiers.items():
+                b_h = b_info.get(hours_key)
+                if not b_h:
+                    continue
+                mat[a_slug][b_slug] = round(b_h / a_h, 4)
+        return mat
+
+    return {
+        "refTokens": ref_tokens,
+        "tiers": tiers,
+        "normalized": {
+            "description": "Break-even multiplier m = normHours(ref) / normHours(target); pick target over ref iff dph_target <= dph_ref * m",
+            "pairwiseMultiplier": _matrix("normHours"),
+        },
+        "raw": {
+            "description": "Break-even multiplier m = rawHours(ref) / rawHours(target); pick target over ref iff dph_target <= dph_ref * m",
+            "pairwiseMultiplier": _matrix("rawHours"),
+        },
+    }
+
+
+def _compute_tier_hours(tier: dict[str, Any], *, mode: str, ref_tokens: int) -> float | None:
+    if mode == "raw":
+        return _safe_float(tier.get("rawHours"))
+    eff_tps = _safe_float(tier.get("meanEffInfTokPerSec"))
+    non_inf_s = _safe_float(tier.get("meanNonInferenceSeconds"))
+    if eff_tps and eff_tps > 0 and non_inf_s is not None:
+        return (ref_tokens / eff_tps + non_inf_s) / 3600.0
+    return _safe_float(tier.get("normHours"))
+
+
+def generate_report(
+    campaign_dir: Path,
+    vast_mod: Any,
+    *,
+    ref_tokens: int = DEFAULT_REF_TOKENS,
+) -> dict[str, Any]:
     """Generate results.json, results.csv, and RESULTS.md for a benchmark campaign."""
     runs_dir = campaign_dir / "runs"
     rows: list[dict[str, Any]] = []
@@ -468,6 +558,11 @@ def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
         metrics_grp = passed if passed else grp
         cost_min, cost_max = _agg_minmax([r["m1ComputeCostUsd"] for r in metrics_grp])
         distinct_machines = len({r["machineId"] for r in grp if r["machineId"] is not None})
+        mean_dph = _agg_mean([r["dphBase"] for r in metrics_grp])
+        mean_eff_tps = _agg_mean([r["effInfTokPerSec"] for r in metrics_grp])
+        mean_non_inf_s = _agg_mean([r["nonInferenceSeconds"] for r in metrics_grp])
+        norm_h = ((ref_tokens / mean_eff_tps) + mean_non_inf_s) / 3600.0 if mean_eff_tps and mean_non_inf_s is not None else None
+        norm_cost = round(norm_h * mean_dph, 5) if norm_h is not None and mean_dph is not None else None
         summary_rows.append(
             {
                 "gpu": gpu_label,
@@ -475,13 +570,24 @@ def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
                 "trialsTotal": len(grp),
                 "trialsPassed": len(passed),
                 "distinctMachines": distinct_machines,
-                "meanDphBase": _agg_mean([r["dphBase"] for r in metrics_grp]),
+                "meanDphBase": mean_dph,
+                "medianDphBase": _agg_median([r["dphBase"] for r in metrics_grp]),
                 "meanM1DurationSeconds": _agg_mean([r["m1DurationSeconds"] for r in metrics_grp]),
                 "medianM1DurationSeconds": _agg_median([r["m1DurationSeconds"] for r in metrics_grp]),
                 "meanInferenceSeconds": _agg_mean([r["inferenceSeconds"] for r in metrics_grp]),
-                "meanNonInferenceSeconds": _agg_mean([r["nonInferenceSeconds"] for r in metrics_grp]),
+                "meanNonInferenceSeconds": mean_non_inf_s,
                 "meanInferenceShare": _agg_mean([r["inferenceShare"] for r in metrics_grp]),
+                "meanWrittenTokens": _agg_mean([_safe_float(r["writtenTokens"]) for r in metrics_grp]),
+                "meanRemediationRounds": _agg_mean([_safe_float(r["remediationRounds"]) for r in metrics_grp]),
                 "meanDecodeTokPerSec": _agg_mean([r["avgDecodeTokPerSec"] for r in metrics_grp]),
+                "meanEffInfTokPerSec": mean_eff_tps,
+                "meanInfCostUsd": _agg_mean([r["infCostUsd"] for r in metrics_grp]),
+                "meanToolCostUsd": _agg_mean([r["toolCostUsd"] for r in metrics_grp]),
+                "meanInfTokensPerUsd": _agg_mean([r["infTokensPerUsd"] for r in metrics_grp]),
+                "meanDecodeTokPerSecPerDph": _agg_mean([r["decodeTokPerSecPerDph"] for r in metrics_grp]),
+                "normRefTokens": ref_tokens,
+                "normM1DurationSeconds": round(norm_h * 3600.0, 2) if norm_h is not None else None,
+                "normM1ComputeCostUsd": norm_cost,
                 "meanM1ComputeCostUsd": _agg_mean([r["m1ComputeCostUsd"] for r in metrics_grp]),
                 "medianM1ComputeCostUsd": _agg_median([r["m1ComputeCostUsd"] for r in metrics_grp]),
                 "minM1ComputeCostUsd": cost_min,
@@ -491,11 +597,14 @@ def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
             }
         )
 
+    pricing_model = compute_pricing_rules(summary_rows, ref_tokens=ref_tokens)
+
     payload = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "campaign": campaign_dir.name,
         "generatedAt": vast_mod.utc_now(),
         "totalTrials": len(rows),
+        "pricingModel": pricing_model,
         "summaryByGpu": summary_rows,
         "trials": rows,
     }
@@ -514,7 +623,8 @@ def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
         "dphBase", "effectiveDphWithDisk", "storageCostPerGbMo", "inetDownCostPerGb",
         "downloadSeconds", "serverStartupSeconds",
         "m1DurationSeconds", "inferenceSeconds", "nonInferenceSeconds", "inferenceShare",
-        "writtenTokens", "avgPromptTokPerSec", "avgDecodeTokPerSec",
+        "writtenTokens", "avgPromptTokPerSec", "avgDecodeTokPerSec", "effInfTokPerSec",
+        "infCostUsd", "toolCostUsd", "infTokensPerUsd", "decodeTokPerSecPerDph",
         "m1ComputeCostUsd", "m1ComputeAndDiskCostUsd", "allInWallComputeAndDiskCostUsd", "estAllInTotalCostUsd",
     ]
     with (campaign_dir / "results.csv").open("w", encoding="utf-8", newline="") as fh:
@@ -554,6 +664,55 @@ def generate_report(campaign_dir: Path, vast_mod: Any) -> dict[str, Any]:
             f"{_fmt_num(s['medianM1ComputeCostUsd'], '.3f', '$')} | {rng_str} | "
             f"{_fmt_num(s['meanM1ComputeAndDiskCostUsd'], '.3f', '$')} |"
         )
+
+    lines.extend(
+        [
+            "",
+            f"## Cost Decomposition & Token-Normalized Efficiency (`{ref_tokens:,}` output tokens)",
+            "",
+            "> Normalizing to a fixed output token budget separates GPU cost-efficiency from stochastic LLM remediation-round variance (`writtenTokens`). `Norm M1 min = (ref_tokens / eff_inf_tps + mean_tooling_s) / 60`.",
+            "",
+            "| GPU | Inf $ | Tool $ | Mean Tokens | Mean Rem | Eff Inf t/s | Decode t/s per $/hr | Inf M tok/$ | Norm M1 (min) | **Norm M1 $** |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        ]
+    )
+    for s in summary_rows:
+        norm_min = s["normM1DurationSeconds"] / 60.0 if s.get("normM1DurationSeconds") is not None else None
+        mtok_per_usd = s["meanInfTokensPerUsd"] / 1_000_000.0 if s.get("meanInfTokensPerUsd") is not None else None
+        wtok_k = s["meanWrittenTokens"] / 1000.0 if s.get("meanWrittenTokens") is not None else None
+        lines.append(
+            f"| **{s['gpu']}** | {_fmt_num(s.get('meanInfCostUsd'), '.3f', '$')} | "
+            f"{_fmt_num(s.get('meanToolCostUsd'), '.3f', '$')} | "
+            f"{_fmt_num(wtok_k, '.0f', suffix='k')} | "
+            f"{_fmt_num(s.get('meanRemediationRounds'), '.2f')} | "
+            f"{_fmt_num(s.get('meanEffInfTokPerSec'), '.1f')} | "
+            f"{_fmt_num(s.get('meanDecodeTokPerSecPerDph'), '.0f')} | "
+            f"{_fmt_num(mtok_per_usd, '.2f', suffix='M')} | "
+            f"{_fmt_num(norm_min, '.1f')} | "
+            f"**{_fmt_num(s.get('normM1ComputeCostUsd'), '.3f', '$')}** |"
+        )
+
+    norm_mat = pricing_model["normalized"]["pairwiseMultiplier"]
+    if norm_mat:
+        tier_slugs = [s["gpuSlug"] for s in summary_rows if s["gpuSlug"] in norm_mat]
+        slug_to_label = {s["gpuSlug"]: s["gpu"] for s in summary_rows}
+        header_cols = " | ".join(f"vs {slug_to_label[c]}" for c in tier_slugs)
+        sep_cols = " | ".join(":---:" for _ in tier_slugs)
+        lines.extend(
+            [
+                "",
+                "## Break-Even $/hr Multipliers (Normalized M1 Time)",
+                "",
+                "> Pick the **row** GPU over the **column** GPU when `dph_row <= dph_col * multiplier`.",
+                "> Example: run `python3 scripts/run-vast-cost-matrix.py advise --campaign " + campaign_dir.name + " --live` to evaluate live Vast.ai prices.",
+                "",
+                f"| Target GPU | {header_cols} |",
+                f"| :--- | {sep_cols} |",
+            ]
+        )
+        for r_slug in tier_slugs:
+            vals = " | ".join(f"{norm_mat[r_slug].get(c_slug, 0.0):.2f}×" for c_slug in tier_slugs)
+            lines.append(f"| **{slug_to_label[r_slug]}** | {vals} |")
 
     lines.extend(
         [
@@ -843,9 +1002,246 @@ def cmd_report(args: argparse.Namespace) -> int:
         if args.campaign_dir
         else (DEFAULT_BENCHMARKS_ROOT / args.campaign).resolve()
     )
-    report = generate_report(campaign_dir, vast_mod)
+    report = generate_report(campaign_dir, vast_mod, ref_tokens=int(args.ref_tokens))
     print(f"Generated {campaign_dir / 'RESULTS.md'} ({report['totalTrials']} trial(s)).")
     print((campaign_dir / "RESULTS.md").read_text(encoding="utf-8"))
+    return 0
+
+
+def _evaluate_gpu_prices(
+    pricing_model: dict[str, Any],
+    prices_by_slug: dict[str, float],
+    *,
+    mode: str,
+    ref_tokens: int,
+    anchor_slug: str | None = None,
+) -> dict[str, Any]:
+    """Score candidate $/hr prices per GPU tier and derive break-even thresholds."""
+    tiers = pricing_model.get("tiers") or {}
+    rows: list[dict[str, Any]] = []
+    for slug, info in tiers.items():
+        if slug not in prices_by_slug:
+            continue
+        hours = _compute_tier_hours(info, mode=mode, ref_tokens=ref_tokens)
+        if not hours or hours <= 0:
+            continue
+        dph = float(prices_by_slug[slug])
+        est_cost = dph * hours
+        rows.append(
+            {
+                "gpuSlug": slug,
+                "gpu": info["gpu"],
+                "dph": round(dph, 5),
+                "estHours": round(hours, 5),
+                "estMinutes": round(hours * 60.0, 1),
+                "estM1CostUsd": round(est_cost, 5),
+            }
+        )
+    rows.sort(key=lambda r: (r["estM1CostUsd"], r["estHours"]))
+
+    # Choose anchor: explicit --anchor, otherwise the slowest (cheapest-tier) GPU present
+    anchor_row = None
+    if anchor_slug:
+        anchor_row = next((r for r in rows if r["gpuSlug"] == anchor_slug), None)
+    if anchor_row is None and rows:
+        anchor_row = max(rows, key=lambda r: r["estHours"])
+
+    thresholds: list[dict[str, Any]] = []
+    if anchor_row is not None:
+        for r in sorted(rows, key=lambda x: x["estHours"]):
+            max_dph = anchor_row["estM1CostUsd"] / r["estHours"]
+            multiplier = anchor_row["estHours"] / r["estHours"]
+            thresholds.append(
+                {
+                    "gpuSlug": r["gpuSlug"],
+                    "gpu": r["gpu"],
+                    "multiplierVsAnchor": round(multiplier, 4),
+                    "maxDphToBeatAnchor": round(max_dph, 4),
+                    "currentDph": r["dph"],
+                    "estM1CostUsd": r["estM1CostUsd"],
+                    "beatsAnchor": r["gpuSlug"] != anchor_row["gpuSlug"] and r["dph"] <= max_dph,
+                }
+            )
+
+    return {
+        "mode": mode,
+        "refTokens": ref_tokens,
+        "anchor": anchor_row,
+        "ranked": rows,
+        "best": rows[0] if rows else None,
+        "thresholds": thresholds,
+    }
+
+
+def cmd_advise(args: argparse.Namespace) -> int:
+    vast_mod = load_vast_mod()
+    campaign_dir = (
+        Path(args.campaign_dir).resolve()
+        if args.campaign_dir
+        else (DEFAULT_BENCHMARKS_ROOT / args.campaign).resolve()
+    )
+    results_path = campaign_dir / "results.json"
+    if not results_path.is_file():
+        raise FileNotFoundError(f"Missing {results_path}; run 'report' first.")
+    data = json.loads(results_path.read_text(encoding="utf-8"))
+    ref_tokens = int(args.ref_tokens)
+    pricing_model = data.get("pricingModel")
+    if not pricing_model or int(pricing_model.get("refTokens") or 0) != ref_tokens:
+        pricing_model = compute_pricing_rules(data.get("summaryByGpu") or [], ref_tokens=ref_tokens)
+
+    tiers = pricing_model.get("tiers") or {}
+    slug_by_norm: dict[str, str] = {}
+    for slug in tiers:
+        try:
+            norm, _ = vast_mod.resolve_gpu_spec(slug.replace("rtx", ""))
+            slug_by_norm[norm] = slug
+        except Exception:
+            slug_by_norm[slug] = slug
+
+    def _norm_to_slug(token: str) -> str:
+        norm, spec = vast_mod.resolve_gpu_spec(token)
+        return slug_by_norm.get(norm, spec["slug"])
+
+    prices_by_slug: dict[str, float] = {}
+    live_best_offers: dict[str, dict[str, Any]] = {}
+    live_ranked_offers: list[dict[str, Any]] = []
+
+    if args.prices:
+        raw_map = parse_per_gpu_float_map(args.prices, vast_mod)
+        for norm, val in raw_map.items():
+            prices_by_slug[slug_by_norm.get(norm, norm.lower())] = val
+    elif not args.live:
+        # Default to observed median $/hr from benchmark results
+        for slug, info in tiers.items():
+            p = info.get("medianDphBase") if info.get("medianDphBase") is not None else info.get("meanDphBase")
+            if p is not None:
+                prices_by_slug[slug] = float(p)
+
+    if args.live:
+        api_key = vast_mod.load_api_key(args.api_key_file)
+        client = vast_mod.VastClient(api_key, args.api_base)
+        exclude_countries = {c.strip().upper() for c in (args.exclude_country or "").split(",") if c.strip()}
+        for slug, info in tiers.items():
+            try:
+                _, gspec = vast_mod.resolve_gpu_spec(slug.replace("rtx", ""))
+            except Exception:
+                continue
+            offers = client.search_offers(
+                gpu=gspec["queryNames"][0],
+                num_gpus=1,
+                min_gpu_ram_gb=gspec.get("defaultMinGpuRamGb"),
+                min_ram_gb=args.min_ram,
+                disk_gb=args.disk,
+                min_cuda=args.min_cuda,
+                min_driver=args.min_driver,
+                min_inet_down=args.min_inet_down,
+                min_reliability=args.min_reliability,
+                min_pcie_bw=args.min_pcie_bw if args.min_pcie_bw and args.min_pcie_bw > 0 else None,
+                min_cpu_cores=args.min_cpu_cores if args.min_cpu_cores and args.min_cpu_cores > 0 else None,
+                max_inet_down_cost=args.max_inet_down_cost,
+                exclude_countries=exclude_countries,
+                verified_only=not args.unverified,
+                limit=args.limit,
+            )
+            hours = _compute_tier_hours(info, mode=args.mode, ref_tokens=ref_tokens)
+            if not hours:
+                continue
+            scored_for_gpu: list[dict[str, Any]] = []
+            for o in offers:
+                dph = (
+                    vast_mod.offer_effective_dph(o, args.disk)
+                    if args.include_disk
+                    else _safe_float(o.get("dph_base"))
+                )
+                if dph is None or dph <= 0:
+                    continue
+                entry = {
+                    "gpuSlug": slug,
+                    "gpu": info["gpu"],
+                    "offerId": o.get("id"),
+                    "machineId": o.get("machine_id"),
+                    "dph": round(dph, 4),
+                    "dphBase": _safe_float(o.get("dph_base")),
+                    "inetDownCost": _safe_float(o.get("inet_down_cost")),
+                    "cpuName": o.get("cpu_name"),
+                    "cpuCores": o.get("cpu_cores_effective"),
+                    "ramGiB": round((o.get("cpu_ram") or 0) / 1024.0, 0),
+                    "pcieBwGBs": _safe_float(o.get("pcie_bw")),
+                    "ramPlatform": vast_mod.guess_ram_platform(o.get("cpu_name"), o.get("mobo_name")),
+                    "estMinutes": round(hours * 60.0, 1),
+                    "estM1CostUsd": round(dph * hours, 4),
+                }
+                scored_for_gpu.append(entry)
+                live_ranked_offers.append(entry)
+            if scored_for_gpu:
+                scored_for_gpu.sort(key=lambda x: x["dph"])
+                best_o = scored_for_gpu[0]
+                live_best_offers[slug] = best_o
+                prices_by_slug[slug] = best_o["dph"]
+        live_ranked_offers.sort(key=lambda x: (x["estM1CostUsd"], x["estMinutes"]))
+
+    anchor_slug = _norm_to_slug(args.anchor) if args.anchor else None
+    evaluation = _evaluate_gpu_prices(
+        pricing_model,
+        prices_by_slug,
+        mode=args.mode,
+        ref_tokens=ref_tokens,
+        anchor_slug=anchor_slug,
+    )
+    out = {
+        "campaign": campaign_dir.name,
+        "source": "live" if args.live else ("prices" if args.prices else "benchmark_median"),
+        "includeDisk": bool(args.include_disk),
+        **evaluation,
+        "liveTopOffers": live_ranked_offers[:10] if args.live else [],
+    }
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0
+
+    mode_label = f"{args.mode} ({ref_tokens:,} tok)" if args.mode == "normalized" else "raw mean M1 time"
+    print(f"GPU Cost Advisor | campaign: {campaign_dir.name} | mode: {mode_label} | source: {out['source']}")
+    if not evaluation["ranked"]:
+        print("No matching GPU pricing data available.")
+        return 1
+
+    print("\nRanked Estimate (cheapest predicted M1 first):")
+    print(f"{'GPU':<18} {'$/hr':>7} {'Est M1':>9} {'Est M1 $':>10} {'Max $/hr vs anchor':>20}")
+    print("-" * 70)
+    thresh_by_slug = {t["gpuSlug"]: t for t in evaluation["thresholds"]}
+    for r in evaluation["ranked"]:
+        t = thresh_by_slug.get(r["gpuSlug"], {})
+        max_str = f"${t['maxDphToBeatAnchor']:.3f} ({t['multiplierVsAnchor']:.2f}×)" if t else "-"
+        print(f"{r['gpu']:<18} ${r['dph']:>6.3f} {r['estMinutes']:>7.1f}m ${r['estM1CostUsd']:>9.3f} {max_str:>20}")
+
+    anchor = evaluation["anchor"]
+    if anchor:
+        print(f"\nDecision rule anchored to {anchor['gpu']} @ ${anchor['dph']:.3f}/hr (est. ${anchor['estM1CostUsd']:.3f}):")
+        for t in evaluation["thresholds"]:
+            if t["gpuSlug"] == anchor["gpuSlug"]:
+                continue
+            status = "BEAT" if t["beatsAnchor"] else "skip"
+            print(
+                f"  - Use {t['gpu']:<18} if <= ${t['maxDphToBeatAnchor']:.3f}/hr "
+                f"({t['multiplierVsAnchor']:.2f}× anchor $/hr) [current ${t['currentDph']:.3f} -> {status}]"
+            )
+        print(f"  - Otherwise use {anchor['gpu']}.")
+
+    best = evaluation["best"]
+    if best:
+        print(f"\nRecommended pick: {best['gpu']} @ ${best['dph']:.3f}/hr (est. ${best['estM1CostUsd']:.3f}, ~{best['estMinutes']:.1f} min)")
+
+    if args.live and live_ranked_offers:
+        print("\nTop Live Vast.ai Offers (sorted by predicted M1 $):")
+        print(f"{'GPU':<16} {'Offer':>9} {'Mach':>7} {'$/hr':>7} {'Est$':>7} {'M1m':>6} {'RAM':>5} {'PCIe':>6} {'Platform':<17} CPU")
+        print("-" * 112)
+        for o in live_ranked_offers[:10]:
+            print(
+                f"{o['gpu']:<16} {o['offerId']:>9} {o['machineId']:>7} "
+                f"${o['dph']:>6.3f} ${o['estM1CostUsd']:>6.3f} {o['estMinutes']:>5.1f} "
+                f"{o['ramGiB']:>4.0f}G {str(o['pcieBwGBs'] or '-'):>5}G "
+                f"{str(o['ramPlatform'])[:17]:<17} {str(o['cpuName'] or '')[:26]}"
+            )
     return 0
 
 
@@ -909,7 +1305,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep = sub.add_parser("report", help="Generate RESULTS.md, results.json, and results.csv for a campaign.")
     p_rep.add_argument("--campaign", default="qwen4-35b-m1", help="Campaign name under benchmarks/gpu-cost/.")
     p_rep.add_argument("--campaign-dir", default=None, help="Explicit campaign directory.")
+    p_rep.add_argument("--ref-tokens", type=int, default=DEFAULT_REF_TOKENS, help=f"Reference output tokens for normalized M1 comparison (default: {DEFAULT_REF_TOKENS}).")
     p_rep.set_defaults(func=cmd_report)
+
+    p_adv = sub.add_parser("advise", help="Compute break-even $/hr thresholds and recommend the cheapest GPU tier.")
+    p_adv.add_argument("--campaign", default="qwen4-35b-m1", help="Campaign name under benchmarks/gpu-cost/.")
+    p_adv.add_argument("--campaign-dir", default=None, help="Explicit campaign directory.")
+    p_adv.add_argument("--mode", default="normalized", choices=("normalized", "raw"), help="Use token-normalized or raw mean M1 time (default: normalized).")
+    p_adv.add_argument("--ref-tokens", type=int, default=DEFAULT_REF_TOKENS, help=f"Reference output tokens for normalized mode (default: {DEFAULT_REF_TOKENS}).")
+    p_adv.add_argument("--prices", default=None, help="Comma-separated GPU=$/hr values (e.g. 5060ti=0.15,5070ti=0.20,5080=0.25,5090=0.55).")
+    p_adv.add_argument("--anchor", default=None, help="Anchor GPU for threshold rules (default: slowest GPU present).")
+    p_adv.add_argument("--live", action="store_true", help="Query live Vast.ai offers (read-only) and rank by predicted M1 cost.")
+    p_adv.add_argument("--include-disk", action="store_true", help="With --live, score effective $/hr including disk storage.")
+    p_adv.add_argument("--min-ram", type=float, default=48.0, help="With --live, minimum host RAM in GB (default: 48).")
+    p_adv.add_argument("--disk", type=float, default=120.0, help="With --live, disk size in GB (default: 120).")
+    p_adv.add_argument("--min-pcie-bw", type=float, default=10.0, help="With --live, minimum PCIe GB/s (default: 10).")
+    p_adv.add_argument("--min-cpu-cores", type=float, default=8.0, help="With --live, minimum effective CPU cores (default: 8).")
+    p_adv.add_argument("--min-cuda", type=float, default=13.0, help="With --live, minimum CUDA version (default: 13.0).")
+    p_adv.add_argument("--min-driver", default="580.95.05", help="With --live, minimum NVIDIA driver version.")
+    p_adv.add_argument("--min-inet-down", type=float, default=200.0, help="With --live, minimum download Mbps (default: 200).")
+    p_adv.add_argument("--min-reliability", type=float, default=0.95, help="With --live, minimum reliability 0..1 (default: 0.95).")
+    p_adv.add_argument("--max-inet-down-cost", type=float, default=0.02, help="With --live, max ingress $/GB (default: 0.02).")
+    p_adv.add_argument("--exclude-country", default="CN", help="With --live, comma-separated country codes to exclude.")
+    p_adv.add_argument("--unverified", action="store_true", help="With --live, include unverified hosts.")
+    p_adv.add_argument("--limit", type=int, default=200, help="With --live, max offers per GPU search.")
+    p_adv.add_argument("--json", action="store_true", help="Emit machine-readable JSON output.")
+    p_adv.set_defaults(func=cmd_advise)
 
     return parser
 

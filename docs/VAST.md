@@ -294,6 +294,14 @@ python3 scripts/run-vast-cost-matrix.py run \
 
 # Regenerate RESULTS.md, results.json, and results.csv from completed runs
 python3 scripts/run-vast-cost-matrix.py report --campaign qwen4-35b-m1
+
+# Compute break-even $/hr thresholds and recommend the cheapest GPU tier
+python3 scripts/run-vast-cost-matrix.py advise \
+  --campaign qwen4-35b-m1 \
+  --prices 5060ti=0.15,5070ti=0.20,5080=0.25,5090=0.55
+
+# Query live Vast.ai listings (read-only) and rank by predicted M1 cost
+python3 scripts/run-vast-cost-matrix.py advise --campaign qwen4-35b-m1 --live
 ```
 
 Each synced trial's `meta.json` records both `localInference` (cgroup-aware

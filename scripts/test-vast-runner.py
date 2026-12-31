@@ -2338,6 +2338,31 @@ class MultiGpuAndCostMatrixTests(unittest.TestCase):
             md_text = (campaign_dir / "RESULTS.md").read_text(encoding="utf-8")
             self.assertIn("RTX 5060 Ti 16GB", md_text)
             self.assertIn("RTX 5090 32GB", md_text)
+            self.assertIn("Break-Even $/hr Multipliers", md_text)
+            self.assertIn("pricingModel", res_json)
+            raw_mat = res_json["pricingModel"]["raw"]["pairwiseMultiplier"]
+            # 5060 Ti ran 3600s, 5090 ran 1500s -> 5090 beats 5060 Ti up to 2.40x $/hr
+            self.assertAlmostEqual(raw_mat["rtx5090"]["rtx5060ti"], 2.4, places=3)
+
+            proc_adv = subprocess.run(
+                [
+                    sys.executable, str(COST_MATRIX), "advise",
+                    "--campaign-dir", str(campaign_dir),
+                    "--mode", "raw",
+                    "--prices", "5060ti=0.15,5090=0.28",
+                    "--json",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_adv.returncode, 0, proc_adv.stderr)
+            adv = json.loads(proc_adv.stdout)
+            self.assertEqual(adv["best"]["gpuSlug"], "rtx5090")
+            thresh_5090 = next(t for t in adv["thresholds"] if t["gpuSlug"] == "rtx5090")
+            self.assertAlmostEqual(thresh_5090["maxDphToBeatAnchor"], 0.36, places=3)
+            self.assertTrue(thresh_5090["beatsAnchor"])
 
 
 if __name__ == "__main__":
