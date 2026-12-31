@@ -35,6 +35,7 @@ import concurrent.futures
 import csv
 import importlib.util
 import json
+import re
 import statistics
 import sys
 import time
@@ -70,6 +71,38 @@ def load_suite_mod() -> Any:
     return _load_module("run_vast_suite", SCRIPTS_DIR / "run-vast-suite.py")
 
 
+_GPU_COUNT_PREFIX_RE = re.compile(r"^(\d+)[xX](.+)$")
+
+
+def parse_gpu_tier(raw: str, vast_mod: Any) -> dict[str, Any]:
+    """Parse a GPU tier token with optional `<N>x` prefix (e.g. `2x5060ti`, `pro4000`)."""
+    token = raw.strip()
+    num_gpus = 1
+    match = _GPU_COUNT_PREFIX_RE.match(token)
+    if match:
+        num_gpus = int(match.group(1))
+        token = match.group(2).strip()
+        if num_gpus < 1:
+            raise ValueError(f"GPU count must be >= 1 (got {raw!r})")
+    norm, spec = vast_mod.resolve_gpu_spec(token)
+    if num_gpus > 1:
+        tier_key = f"{num_gpus}x{norm}"
+        tier_slug = f"{num_gpus}x{spec['slug']}"
+        tier_label = f"{num_gpus}x {spec['label']}"
+    else:
+        tier_key = norm
+        tier_slug = spec["slug"]
+        tier_label = spec["label"]
+    return {
+        "norm": norm,
+        "numGpus": num_gpus,
+        "key": tier_key,
+        "slug": tier_slug,
+        "label": tier_label,
+        "spec": spec,
+    }
+
+
 def parse_gpu_list(raw: str, vast_mod: Any) -> list[tuple[str, dict[str, Any]]]:
     items: list[tuple[str, dict[str, Any]]] = []
     seen: set[str] = set()
@@ -77,10 +110,15 @@ def parse_gpu_list(raw: str, vast_mod: Any) -> list[tuple[str, dict[str, Any]]]:
         token = part.strip()
         if not token:
             continue
-        norm, spec = vast_mod.resolve_gpu_spec(token)
-        if norm not in seen:
-            seen.add(norm)
-            items.append((norm, spec))
+        tier = parse_gpu_tier(token, vast_mod)
+        if tier["key"] not in seen:
+            seen.add(tier["key"])
+            merged_spec = dict(tier["spec"])
+            merged_spec["numGpus"] = tier["numGpus"]
+            merged_spec["tierSlug"] = tier["slug"]
+            merged_spec["tierLabel"] = tier["label"]
+            merged_spec["tierKey"] = tier["key"]
+            items.append((tier["norm"], merged_spec))
     if not items:
         raise ValueError("At least one GPU must be specified via --gpus")
     return items
@@ -97,8 +135,8 @@ def parse_per_gpu_float_map(raw: str | None, vast_mod: Any) -> dict[str, float]:
         if "=" not in part:
             raise ValueError(f"Expected GPU=VALUE entry (got {part!r})")
         k, v = part.split("=", 1)
-        norm, _ = vast_mod.resolve_gpu_spec(k.strip())
-        out[norm] = float(v.strip())
+        tier = parse_gpu_tier(k.strip(), vast_mod)
+        out[tier["key"]] = float(v.strip())
     return out
 
 
@@ -122,11 +160,19 @@ def build_matrix_manifest(
     max_storage_cost: float | None,
     kv: str = "int8",
     max_context: int = 262144,
-    ple_io: str = "direct",
+    ple_io: str | None = "direct",
     timeout_seconds: int = 21600,
     idle_timeout_seconds: int = 1800,
 ) -> dict[str, Any]:
     """Generate a v1 Vast suite manifest with one isolated entry per (GPU, trial)."""
+    basalt_engine: dict[str, Any] = {
+        "kv": kv,
+        "max-context": max_context,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+    }
+    if ple_io and ple_io != "none":
+        basalt_engine["ple-io"] = ple_io
     defaults: dict[str, Any] = {
         "backend": "basalt",
         "port": 8001,
@@ -143,13 +189,7 @@ def build_matrix_manifest(
         "downloadTimeoutSeconds": 3600,
         "minRamGb": min_ram_gb,
         "minDiskGb": disk_gb,
-        "basaltEngine": {
-            "kv": kv,
-            "max-context": max_context,
-            "vision": "dynamic",
-            "ple-io": ple_io,
-            "reasoning-budget-tokens": 24576,
-        },
+        "basaltEngine": basalt_engine,
         "modelConfig": {
             "providerName": "basalt",
             "reasoning": True,
@@ -172,17 +212,22 @@ def build_matrix_manifest(
     runs: list[dict[str, Any]] = []
     for trial in range(1, trials + 1):
         for _, gpu_spec in gpus:
-            run_name = f"{model_slug}-{gpu_spec['slug']}-t{trial}"
-            runs.append(
-                {
-                    "name": run_name,
-                    "modelId": model_id,
-                    "hfRepo": hf_repo,
-                    "hfFile": hf_file,
-                    "gpu": gpu_spec["canonical"],
-                    "minGpuRamGb": gpu_spec["defaultMinGpuRamGb"],
-                }
-            )
+            num_gpus = int(gpu_spec.get("numGpus") or 1)
+            tier_slug = str(gpu_spec.get("tierSlug") or gpu_spec["slug"])
+            run_name = f"{model_slug}-{tier_slug}-t{trial}"
+            entry: dict[str, Any] = {
+                "name": run_name,
+                "modelId": model_id,
+                "hfRepo": hf_repo,
+                "hfFile": hf_file,
+                "gpu": gpu_spec["canonical"],
+                "minGpuRamGb": gpu_spec["defaultMinGpuRamGb"],
+            }
+            if num_gpus > 1:
+                entry["numGpus"] = num_gpus
+                gpu_ids = ",".join(str(i) for i in range(num_gpus))
+                entry["extraServerArgs"] = ["--gpu", gpu_ids, "--gpu-mode", "split"]
+            runs.append(entry)
     return {
         "schemaVersion": 1,
         "defaults": defaults,
@@ -303,20 +348,24 @@ def _extract_trial_row(run_dir: Path, vast_mod: Any) -> dict[str, Any] | None:
     m1_checks = m1.get("checks") if isinstance(m1.get("checks"), dict) else {}
     m1_roles = m1.get("roles") if isinstance(m1.get("roles"), dict) else {}
 
-    # Determine canonical GPU label
+    # Determine canonical GPU label (including multi-GPU count prefix when numGpus > 1)
+    cont_gpus = cont_hw.get("gpus") if isinstance(cont_hw.get("gpus"), list) else []
+    cont_gpu0 = cont_gpus[0] if cont_gpus and isinstance(cont_gpus[0], dict) else {}
+    num_gpus = int(offer_hw.get("numGpus") or len(cont_gpus) or 1)
     raw_gpu = vast.get("requestedGpu") or offer_hw.get("gpuName")
-    if not raw_gpu and isinstance(cont_hw.get("gpus"), list) and cont_hw["gpus"]:
-        raw_gpu = cont_hw["gpus"][0].get("name")
+    if not raw_gpu and cont_gpu0:
+        raw_gpu = cont_gpu0.get("name")
     gpu_label = str(raw_gpu or "unknown")
     gpu_slug = "unknown"
     try:
         # Handle "NVIDIA GeForce RTX 5090" as well as "RTX_5090"
         cleaned = gpu_label.replace("NVIDIA GeForce ", "").strip()
         _, gspec = vast_mod.resolve_gpu_spec(cleaned)
-        gpu_label = gspec["label"]
-        gpu_slug = gspec["slug"]
+        gpu_label = f"{num_gpus}x {gspec['label']}" if num_gpus > 1 else gspec["label"]
+        gpu_slug = f"{num_gpus}x{gspec['slug']}" if num_gpus > 1 else gspec["slug"]
     except Exception:
-        pass
+        if num_gpus > 1:
+            gpu_label = f"{num_gpus}x {gpu_label}"
 
     m1_duration_s = _safe_float(m1.get("durationSeconds"))
     if m1_duration_s is None:
@@ -352,9 +401,6 @@ def _extract_trial_row(run_dir: Path, vast_mod: Any) -> dict[str, Any] | None:
     else:
         all_gates_passed = m1_passed
 
-    cont_gpus = cont_hw.get("gpus") if isinstance(cont_hw.get("gpus"), list) else []
-    cont_gpu0 = cont_gpus[0] if cont_gpus and isinstance(cont_gpus[0], dict) else {}
-
     cpu_model = cont_hw.get("cpuModel") or offer_hw.get("cpuName")
     host_ram_gib = round(float(cont_hw["ramMiB"]) / 1024.0, 1) if cont_hw.get("ramMiB") else (
         round(float(offer_hw["cpuRamMiB"]) / 1000.0, 1) if offer_hw.get("cpuRamMiB") else None
@@ -373,6 +419,7 @@ def _extract_trial_row(run_dir: Path, vast_mod: Any) -> dict[str, Any] | None:
         "runDir": run_dir.name,
         "gpu": gpu_label,
         "gpuSlug": gpu_slug,
+        "numGpus": num_gpus,
         "modelId": meta.get("modelId"),
         "image": meta.get("image"),
         "harnessCommitShort": meta.get("harnessCommitShort"),
@@ -834,10 +881,12 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     def make_run_args(spec: dict[str, Any]) -> argparse.Namespace:
         gpu_norm, _ = vast_mod.resolve_gpu_spec(spec["gpu"])
-        dph_cap = max_dph_by_gpu.get(gpu_norm, args.max_dph)
+        num_gpus = int(spec.get("numGpus") or 1)
+        tier_key = f"{num_gpus}x{gpu_norm}" if num_gpus > 1 else gpu_norm
+        dph_cap = max_dph_by_gpu.get(tier_key, max_dph_by_gpu.get(gpu_norm, args.max_dph))
         return argparse.Namespace(
             gpu=spec["gpu"],
-            num_gpus=1,
+            num_gpus=num_gpus,
             min_gpus=None,
             min_gpu_ram=spec.get("minGpuRamGb"),
             min_vram=None,
@@ -1092,17 +1141,17 @@ def cmd_advise(args: argparse.Namespace) -> int:
         pricing_model = compute_pricing_rules(data.get("summaryByGpu") or [], ref_tokens=ref_tokens)
 
     tiers = pricing_model.get("tiers") or {}
-    slug_by_norm: dict[str, str] = {}
+    slug_by_key: dict[str, str] = {}
     for slug in tiers:
         try:
-            norm, _ = vast_mod.resolve_gpu_spec(slug.replace("rtx", ""))
-            slug_by_norm[norm] = slug
+            tier = parse_gpu_tier(slug.replace("xrtx", "x").replace("rtx", ""), vast_mod)
+            slug_by_key[tier["key"]] = slug
         except Exception:
-            slug_by_norm[slug] = slug
+            slug_by_key[slug] = slug
 
-    def _norm_to_slug(token: str) -> str:
-        norm, spec = vast_mod.resolve_gpu_spec(token)
-        return slug_by_norm.get(norm, spec["slug"])
+    def _tier_to_slug(token: str) -> str:
+        tier = parse_gpu_tier(token, vast_mod)
+        return slug_by_key.get(tier["key"], tier["slug"])
 
     prices_by_slug: dict[str, float] = {}
     live_best_offers: dict[str, dict[str, Any]] = {}
@@ -1110,8 +1159,8 @@ def cmd_advise(args: argparse.Namespace) -> int:
 
     if args.prices:
         raw_map = parse_per_gpu_float_map(args.prices, vast_mod)
-        for norm, val in raw_map.items():
-            prices_by_slug[slug_by_norm.get(norm, norm.lower())] = val
+        for key, val in raw_map.items():
+            prices_by_slug[slug_by_key.get(key, key.lower())] = val
     elif not args.live:
         # Default to observed median $/hr from benchmark results
         for slug, info in tiers.items():
@@ -1125,12 +1174,14 @@ def cmd_advise(args: argparse.Namespace) -> int:
         exclude_countries = {c.strip().upper() for c in (args.exclude_country or "").split(",") if c.strip()}
         for slug, info in tiers.items():
             try:
-                _, gspec = vast_mod.resolve_gpu_spec(slug.replace("rtx", ""))
+                tier = parse_gpu_tier(slug.replace("xrtx", "x").replace("rtx", ""), vast_mod)
+                gspec = tier["spec"]
+                num_gpus = tier["numGpus"]
             except Exception:
                 continue
             offers = client.search_offers(
                 gpu=gspec["queryNames"][0],
-                num_gpus=1,
+                num_gpus=num_gpus,
                 min_gpu_ram_gb=gspec.get("defaultMinGpuRamGb"),
                 min_ram_gb=args.min_ram,
                 disk_gb=args.disk,
@@ -1182,7 +1233,7 @@ def cmd_advise(args: argparse.Namespace) -> int:
                 prices_by_slug[slug] = best_o["dph"]
         live_ranked_offers.sort(key=lambda x: (x["estM1CostUsd"], x["estMinutes"]))
 
-    anchor_slug = _norm_to_slug(args.anchor) if args.anchor else None
+    anchor_slug = _tier_to_slug(args.anchor) if args.anchor else None
     evaluation = _evaluate_gpu_prices(
         pricing_model,
         prices_by_slug,
@@ -1270,7 +1321,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--skip-roles", action="store_true", help="Skip RFC/review/QA/remediation roles (default: full role pipeline).")
     p_run.add_argument("--kv", default="int8", help="Basalt KV cache format (default: int8).")
     p_run.add_argument("--max-context", type=int, default=262144, help="Basalt max-context tokens (default: 262144).")
-    p_run.add_argument("--ple-io", default="direct", choices=("direct", "ram"), help="Basalt PLE n-gram IO mode (default: direct).")
+    p_run.add_argument("--ple-io", default="direct", choices=("direct", "ram", "none"), help="Basalt PLE n-gram IO mode (default: direct; 'none' omits flag for dense models).")
     p_run.add_argument("--min-ram", type=float, default=48.0, help="Minimum host system RAM in GB (default: 48).")
     p_run.add_argument("--disk", type=float, default=120.0, help="Disk allocation in GB (default: 120).")
     p_run.add_argument("--min-pcie-bw", type=float, default=10.0, help="Minimum PCIe bandwidth in GB/s (default: 10; 0 to disable).")

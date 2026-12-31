@@ -7,6 +7,7 @@ shimmed hf/basalt/ssh/rsync binaries so everything runs fast with zero network o
 
 from __future__ import annotations
 
+import argparse
 import http.server
 import importlib.util
 import json
@@ -2363,6 +2364,92 @@ class MultiGpuAndCostMatrixTests(unittest.TestCase):
             thresh_5090 = next(t for t in adv["thresholds"] if t["gpuSlug"] == "rtx5090")
             self.assertAlmostEqual(thresh_5090["maxDphToBeatAnchor"], 0.36, places=3)
             self.assertTrue(thresh_5090["beatsAnchor"])
+
+    def test_expanded_blackwell_and_multi_gpu_split_support(self) -> None:
+        vast_mod = load_module("vast_run_multi", VAST_RUN)
+        suite_mod = load_module("run_vast_suite_multi", RUN_SUITE)
+        matrix_mod = load_module("run_vast_cost_matrix_multi", COST_MATRIX)
+
+        for alias, expected_norm in (
+            ("5070", "rtx_5070"),
+            ("pro4000", "rtx_pro_4000"),
+            ("pro4000sff", "rtx_pro_4000_sff"),
+            ("pro4500", "rtx_pro_4500"),
+            ("pro5000", "rtx_pro_5000"),
+            ("pro6000maxq", "rtx_pro_6000_max_q"),
+            ("pro6000s", "rtx_pro_6000_s"),
+            ("pro6000ws", "rtx_pro_6000_ws"),
+            ("6000d", "rtx_6000d"),
+        ):
+            norm, _ = vast_mod.resolve_gpu_spec(alias)
+            self.assertEqual(norm, expected_norm)
+
+        gpus = matrix_mod.parse_gpu_list("2x5060ti,2x5070,pro4000,pro6000ws", vast_mod)
+        manifest = matrix_mod.build_matrix_manifest(
+            gpus=gpus,
+            trials=1,
+            model_slug="muse-glimmer",
+            model_id="Muse-Glimmer-1.5-30B-NVFP4",
+            hf_repo="jesdga/Muse-Glimmer-1.5-Basalt",
+            hf_file="Muse-Glimmer-1.5-30B-NVFP4.basalt",
+            from_milestone=1,
+            to_milestone=1,
+            thinking="high",
+            skip_roles=False,
+            min_ram_gb=32.0,
+            disk_gb=80.0,
+            min_pcie_bw=None,
+            min_cpu_cores=None,
+            max_inet_down_cost=0.02,
+            max_storage_cost=None,
+            kv="int8",
+            ple_io="none",
+        )
+        self.assertNotIn("ple-io", manifest["defaults"]["basaltEngine"])
+        by_name = {r["name"]: r for r in manifest["runs"]}
+        r_dual = by_name["muse-glimmer-2xrtx5060ti-t1"]
+        self.assertEqual(r_dual["numGpus"], 2)
+        self.assertEqual(r_dual["extraServerArgs"], ["--gpu", "0,1", "--gpu-mode", "split"])
+        r_single = by_name["muse-glimmer-rtxpro4000-t1"]
+        self.assertNotIn("numGpus", r_single)
+        self.assertNotIn("extraServerArgs", r_single)
+
+        # Single-run manifest strips numGpus for compatibility with existing container images
+        sliced = suite_mod.build_single_run_manifest(manifest, "muse-glimmer-2xrtx5060ti-t1")
+        self.assertNotIn("numGpus", sliced["runs"][0])
+        self.assertEqual(sliced["runs"][0]["extraServerArgs"], ["--gpu", "0,1", "--gpu-mode", "split"])
+
+        # build_basalt_config forwards gpu-mode / gpu-share into models[0]
+        cfg = suite_mod.build_basalt_config(
+            {
+                "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+                "port": 8001,
+                "basaltEngine": {"gpu": "0,1", "gpu-mode": "split", "gpu-share": "1,1", "kv": "int8"},
+                "basaltServer": {},
+            },
+            Path("/tmp/model.basalt"),
+        )
+        self.assertEqual(cfg["models"][0]["gpu"], "0,1")
+        self.assertEqual(cfg["models"][0]["gpu-mode"], "split")
+        self.assertEqual(cfg["models"][0]["gpu-share"], "1,1")
+        self.assertNotIn("gpu-mode", cfg["engine"])
+        self.assertNotIn("gpu-share", cfg["engine"])
+
+        # _search_kwargs_for_requirements honors spec.numGpus
+        ns = argparse.Namespace(
+            gpu="RTX_5060_Ti", num_gpus=1, min_gpus=None, min_gpu_ram=None, min_vram=None,
+            max_dph=None, min_cuda=13.0, min_driver="580.95.05", min_inet_down=200.0,
+            min_reliability=0.95, min_pcie_bw=None, min_cpu_cores=None,
+            max_inet_down_cost=None, max_storage_cost=None, exclude_country="CN",
+            exclude_machine=None, exclude_host=None, unverified=False, limit=100,
+        )
+        sk = vast_mod._search_kwargs_for_requirements(ns, min_ram_gb=32.0, disk_gb=80.0, spec=r_dual)
+        self.assertEqual(sk["num_gpus"], 2)
+
+        # parse_per_gpu_float_map accepts multi-GPU prefixes
+        dph_map = matrix_mod.parse_per_gpu_float_map("2x5060ti=0.35,pro4000=0.30", vast_mod)
+        self.assertEqual(dph_map["2xrtx_5060_ti"], 0.35)
+        self.assertEqual(dph_map["rtx_pro_4000"], 0.30)
 
 
 if __name__ == "__main__":

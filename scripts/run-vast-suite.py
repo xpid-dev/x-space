@@ -47,6 +47,7 @@ ALLOWED_THINKING = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 SECRET_ARG_FLAGS = ("--api-key", "--api-key-file", "--hf-token", "-hft")
 HOST_ONLY_RUN_KEYS = (
     "gpu",
+    "numGpus",
     "minGpuRamGb",
     "minRamGb",
     "minDiskGb",
@@ -109,6 +110,7 @@ DEFAULT_SUITE_DEFAULTS: dict[str, Any] = {
     "startupTimeoutSeconds": 1800,
     "downloadTimeoutSeconds": 3600,
     "gpu": None,
+    "numGpus": None,
     "minGpuRamGb": None,
     "minRamGb": None,
     "minDiskGb": None,
@@ -271,6 +273,7 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
         "startupTimeoutSeconds",
         "downloadTimeoutSeconds",
         "gpu",
+        "numGpus",
         "minGpuRamGb",
         "minRamGb",
         "minDiskGb",
@@ -349,6 +352,8 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
     _require_int(merged["downloadTimeoutSeconds"], f"runs[{index}].downloadTimeoutSeconds", 1)
     if merged.get("gpu") is not None and (not isinstance(merged["gpu"], str) or not merged["gpu"].strip()):
         raise SuiteValidationError(f"runs[{index}].gpu must be a non-empty string")
+    if merged.get("numGpus") is not None:
+        merged["numGpus"] = _require_int(merged["numGpus"], f"runs[{index}].numGpus", 1)
     merged["minGpuRamGb"] = _require_optional_positive_number(merged.get("minGpuRamGb"), f"runs[{index}].minGpuRamGb")
     merged["minRamGb"] = _require_optional_positive_number(merged.get("minRamGb"), f"runs[{index}].minRamGb")
     merged["minDiskGb"] = _require_optional_positive_number(merged.get("minDiskGb"), f"runs[{index}].minDiskGb")
@@ -584,6 +589,8 @@ def build_basalt_config(
 ) -> dict[str, Any]:
     engine_cfg = copy.deepcopy(spec.get("basaltEngine") or {})
     gpu = engine_cfg.pop("gpu", 0)
+    gpu_mode = engine_cfg.pop("gpu-mode", None)
+    gpu_share = engine_cfg.pop("gpu-share", None)
     has_cache_cfg = "conversation-cache-mib" in engine_cfg or "conversation_cache_mib" in engine_cfg
     if not has_cache_cfg:
         cache_mib = recommended_conversation_cache_mib(hardware)
@@ -605,6 +612,10 @@ def build_basalt_config(
         "alias": spec["modelId"],
         "gpu": gpu,
     }
+    if gpu_mode is not None:
+        model_entry["gpu-mode"] = gpu_mode
+    if gpu_share is not None:
+        model_entry["gpu-share"] = gpu_share
     return {
         "version": 2,
         "engine": engine_cfg,
