@@ -6,7 +6,7 @@
     "thinking": "high",
     "fromMilestone": 1,
     "toMilestone": 8,
-    "timeoutSeconds": 10800,
+    "timeoutSeconds": 21600,
     "idleTimeoutSeconds": 1800,
     "skipRoles": false,
     "continueOnError": false,

@@ -100,7 +100,7 @@ DEFAULT_SUITE_DEFAULTS: dict[str, Any] = {
     "thinking": "high",
     "fromMilestone": 1,
     "toMilestone": 8,
-    "timeoutSeconds": 10800,
+    "timeoutSeconds": 21600,
     "idleTimeoutSeconds": 1800,
     "skipRoles": False,
     "continueOnError": False,

@@ -48,7 +48,7 @@ ONLY_M=0
 SKIP_ROLES=0
 # Hard wall-clock hang-killer (not a budget) paired with an activity-based
 # idle watchdog so slow shared-hardware runs and compactions continue cleanly.
-TIMEOUT_SECS=10800
+TIMEOUT_SECS=21600
 IDLE_TIMEOUT_SECS=1800
 FORCE=0
 KEEP_WORK=0
@@ -81,7 +81,7 @@ Options:
   --from <1..8>         Start at milestone N (default: 1)
   --to <1..8>           Stop after milestone N (default: 8)
   --only <1..8>         Run only milestone N
-  --timeout <seconds>      Per-session hard wall-clock ceiling (default: 10800 / 3h)
+  --timeout <seconds>      Per-session hard wall-clock ceiling (default: 21600 / 6h)
   --idle-timeout <seconds> Per-session idle timeout with no log/transcript activity (default: 1800 / 30m)
   --skip-roles          Skip RFC/review/QA/remediation roles (Builder only)
   --strict              Fail unless the image revision is pinned, clean, and equal to local HEAD

@@ -123,7 +123,7 @@ def build_matrix_manifest(
     kv: str = "int8",
     max_context: int = 262144,
     ple_io: str = "direct",
-    timeout_seconds: int = 10800,
+    timeout_seconds: int = 21600,
     idle_timeout_seconds: int = 1800,
 ) -> dict[str, Any]:
     """Generate a v1 Vast suite manifest with one isolated entry per (GPU, trial)."""
@@ -798,6 +798,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         kv=args.kv,
         max_context=args.max_context,
         ple_io=args.ple_io,
+        timeout_seconds=args.timeout_seconds,
+        idle_timeout_seconds=args.idle_timeout_seconds,
     )
     manifest_path = campaign_dir / "matrix-suite.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -1293,7 +1295,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--boot-timeout", type=int, default=1200, help="Boot timeout seconds (default: 1200).")
     p_run.add_argument("--poll-interval", type=int, default=30, help="Status poll interval seconds (default: 30).")
     p_run.add_argument("--ssh-grace-seconds", type=int, default=300, help="SSH outage grace seconds (default: 300).")
-    p_run.add_argument("--max-hours", type=float, default=6.0, help="Per-trial wall-clock ceiling in hours (default: 6.0).")
+    p_run.add_argument("--timeout-seconds", type=int, default=21600, help="Per-session hard wall-clock ceiling in seconds (default: 21600 / 6h).")
+    p_run.add_argument("--idle-timeout-seconds", type=int, default=1800, help="Activity-based idle/stall watchdog in seconds (default: 1800 / 30m).")
+    p_run.add_argument("--max-hours", type=float, default=12.0, help="Per-trial wall-clock ceiling in hours (default: 12.0).")
     p_run.add_argument("--max-provision-attempts", type=int, default=3, help="Provision retry attempts per trial (default: 3).")
     p_run.add_argument("--resume", action="store_true", help="Skip already-completed trials and exclude their machines.")
     p_run.add_argument("--keep-instance", action="store_true", help="Do NOT destroy instances when done.")

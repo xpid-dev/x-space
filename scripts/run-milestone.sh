@@ -41,7 +41,7 @@ export BENCH_PROVIDER BENCH_MODEL_ID BENCH_THINKING
 
 SKIP_ROLES="${BENCH_SKIP_ROLES:-0}"
 MILESTONE_PROMPT="${PI_AGENT_DIR}/prompts/m${BENCH_MILESTONE}.md"
-DEFAULT_ROLE_TIMEOUT="${BENCH_ROLE_TIMEOUT:-10800}"
+DEFAULT_ROLE_TIMEOUT="${BENCH_ROLE_TIMEOUT:-21600}"
 DEFAULT_IDLE_TIMEOUT="${BENCH_IDLE_TIMEOUT:-1800}"
 
 rm -rf \
@@ -118,19 +118,19 @@ const watchOf = (sec) =>
     : [];
 const wfObj = {
   rfcReview: enabled(wf && wf.rfcReview),
-  rfcTimeout: timeoutOf(wf && wf.rfcReview, 10800),
+  rfcTimeout: timeoutOf(wf && wf.rfcReview, 21600),
   rfcIdleTimeout: idleOf(wf && wf.rfcReview, 1800),
   codeReview: enabled(wf && wf.codeReview),
-  codeReviewTimeout: timeoutOf(wf && wf.codeReview, 10800),
+  codeReviewTimeout: timeoutOf(wf && wf.codeReview, 21600),
   codeReviewIdleTimeout: idleOf(wf && wf.codeReview, 1800),
   codeReviewForbidCommands: forbidOf(wf && wf.codeReview),
   qa: enabled(wf && wf.qa),
-  qaTimeout: timeoutOf(wf && wf.qa, 10800),
+  qaTimeout: timeoutOf(wf && wf.qa, 21600),
   qaIdleTimeout: idleOf(wf && wf.qa, 1800),
   qaForbidCommands: forbidOf(wf && wf.qa),
   qaWatch: watchOf(wf && wf.qa),
   remediation: remEnabled && remMax > 0,
-  remediationTimeout: timeoutOf(rem, 10800),
+  remediationTimeout: timeoutOf(rem, 21600),
   remediationIdleTimeout: idleOf(rem, 1800),
   maxRounds: remMax,
   continueRolesOnTimeout,

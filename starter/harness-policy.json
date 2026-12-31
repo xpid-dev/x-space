@@ -178,10 +178,10 @@
 		"timeoutSeconds": 180
 	},
 	"workflow": {
-		"rfcReview": { "enabled": true, "timeoutSeconds": 10800, "idleTimeoutSeconds": 1800 },
+		"rfcReview": { "enabled": true, "timeoutSeconds": 21600, "idleTimeoutSeconds": 1800 },
 		"codeReview": {
 			"enabled": true,
-			"timeoutSeconds": 10800,
+			"timeoutSeconds": 21600,
 			"idleTimeoutSeconds": 1800,
 			"forbidCommandPatterns": [
 				"(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
@@ -191,7 +191,7 @@
 		},
 		"qa": {
 			"enabled": true,
-			"timeoutSeconds": 10800,
+			"timeoutSeconds": 21600,
 			"idleTimeoutSeconds": 1800,
 			"watch": [
 				"src/routes/**",
@@ -206,7 +206,7 @@
 		"remediation": {
 			"enabled": true,
 			"maxRounds": 2,
-			"timeoutSeconds": 10800,
+			"timeoutSeconds": 21600,
 			"idleTimeoutSeconds": 1800
 		}
 	},

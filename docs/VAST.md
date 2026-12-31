@@ -266,6 +266,14 @@ python3 scripts/vast-run.py destroy --instance <INSTANCE_ID>
 > until the instance is gone — on success, on suite failure, on boot failure,
 > on `--max-hours` expiry, and on `SIGINT`/`SIGTERM`. Pass `--keep-instance`
 > or `--keep-on-error` only when intentionally debugging a live container.
+>
+> **Timeouts (activity-first):** Defaults favor letting slow, healthy smaller
+> GPUs finish while catching true stalls: `21600s` (6h) per session
+> (`--timeout-seconds`, `starter/harness-policy.json` role timeouts), `1800s`
+> (30m) idle/progress watchdog (`--idle-timeout-seconds`), and `12.0h`
+> per-trial wall-clock ceiling (`--max-hours`). Role/harness timeout updates in
+> `run-bench.sh`, `run-milestone.sh`, and `starter/harness-policy.json` take
+> effect in newly built container images.
 
 ---
 
