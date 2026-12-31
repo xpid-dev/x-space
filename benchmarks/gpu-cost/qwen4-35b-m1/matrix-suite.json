@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "backend": "basalt",
+    "port": 8001,
+    "thinking": "high",
+    "fromMilestone": 1,
+    "toMilestone": 1,
+    "timeoutSeconds": 10800,
+    "idleTimeoutSeconds": 1800,
+    "skipRoles": false,
+    "continueOnError": false,
+    "keepWork": false,
+    "cleanupModelCache": true,
+    "startupTimeoutSeconds": 1800,
+    "downloadTimeoutSeconds": 3600,
+    "minRamGb": 48.0,
+    "minDiskGb": 120.0,
+    "basaltEngine": {
+      "kv": "int8",
+      "max-context": 262144,
+      "vision": "dynamic",
+      "ple-io": "direct",
+      "reasoning-budget-tokens": 24576
+    },
+    "modelConfig": {
+      "providerName": "basalt",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 262144,
+      "maxTokens": 32768
+    },
+    "minPcieBw": 10.0,
+    "minCpuCores": 8.0,
+    "maxInetDownCost": 0.02
+  },
+  "runs": [
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5060ti-t1",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5060_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5070ti-t1",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5070_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5080-t1",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5080",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5090-t1",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5090",
+      "minGpuRamGb": 31.0
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5060ti-t2",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5060_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5070ti-t2",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5070_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5080-t2",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5080",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5090-t2",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5090",
+      "minGpuRamGb": 31.0
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5060ti-t3",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5060_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5070ti-t3",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5070_Ti",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5080-t3",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5080",
+      "minGpuRamGb": 15.5
+    },
+    {
+      "name": "qwen4-35b-a3b-nvfp4-rtx5090-t3",
+      "modelId": "Qwen4-35B-A3B-NVFP4",
+      "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "gpu": "RTX_5090",
+      "minGpuRamGb": 31.0
+    }
+  ]
+}

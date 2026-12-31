@@ -1,0 +1,296 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Qwen4-35B-A3B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 10800,
+  "skipRoles": false,
+  "startedAt": "2026-12-30T16:53:19.513267+00:00",
+  "completedAt": "2026-12-30T17:37:33.810895+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 2614,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 1,
+          "blockingQa": 1,
+          "probeHard": 0,
+          "total": 2,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+    "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/qwen4-35b-a3b-nvfp4-rtx5080-t2-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "ple-io": "direct",
+        "ram-reserve-mib": 10240
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/qwen4-35b-a3b-nvfp4-rtx5080-t2/Qwen4-35B-A3B-NVFP4.basalt",
+          "alias": "Qwen4-35B-A3B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 5080",
+          "memoryMiB": 16303,
+          "pcieGen": 1,
+          "pcieWidth": 16,
+          "powerLimitW": 300.0
+        }
+      ],
+      "cpuCount": 16,
+      "cgroupCpuQuota": 15.36,
+      "effectiveCpuCount": 16,
+      "cpuModel": "AMD Ryzen 7 9800X3D 8-Core Processor",
+      "avx2": true,
+      "avx512": true,
+      "ramMiB": 61923,
+      "cgroupRamMiB": 59446,
+      "effectiveRamMiB": 59446,
+      "nvidiaDriver": "595.91.07",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 6,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "autoRamExpertsGB": 17.4,
+      "poolWorkers": 11,
+      "loadedTotalGiB": 30.9,
+      "loadSeconds": 7.0,
+      "cuda0GiB": 13.7,
+      "ramGiB": 17.2
+    },
+    "basaltTotals": {
+      "requests": 591,
+      "promptTokens": 31495660,
+      "reusedTokens": 30763032,
+      "uncachedPromptTokens": 732628,
+      "writtenTokens": 636851,
+      "promptMs": 103670.1,
+      "decodeMs": 1607181.1,
+      "inferenceSeconds": 1710.851,
+      "avgPromptTokPerSec": 7066.92,
+      "avgDecodeTokPerSec": 396.25
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-30T16:50:41.295194+00:00",
+      "downloadCompletedAt": "2026-12-30T16:53:07.323826+00:00",
+      "downloadSeconds": 146.03,
+      "serverStartedAt": "2026-12-30T16:53:07.326614+00:00",
+      "serverReadyAt": "2026-12-30T16:53:19.346794+00:00",
+      "serverStartupSeconds": 12.02,
+      "benchStartedAt": "2026-12-30T16:53:19.348755+00:00",
+      "benchCompletedAt": "2026-12-30T17:37:33.814101+00:00",
+      "benchSeconds": 2654.47
+    }
+  },
+  "vast": {
+    "instanceId": 69003586,
+    "offerId": 66595708,
+    "machineId": 155368,
+    "hostId": 618782,
+    "label": "cost-qwen4-35b-a3b-nvfp4-rtx5080-t2-1798641414",
+    "requestedGpu": "RTX_5080",
+    "offerHardware": {
+      "gpuName": "RTX 5080",
+      "numGpus": 1,
+      "gpuRamMiB": 16303.0,
+      "gpuMemBwGBs": 783.3,
+      "cpuName": "AMD Ryzen 7 9800X3D 8-Core Processor",
+      "cpuCores": 16,
+      "cpuCoresEffective": 16.0,
+      "cpuGhz": 5.271622099999999,
+      "cpuRamMiB": 61924.0,
+      "hasAvx": 1,
+      "moboName": "X870 MAX GAMING WIFI7",
+      "inferredRamPlatform": "DDR5 (AM5/sTR5)",
+      "pciGen": 5.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 47.6,
+      "diskName": "CSSD-M2RF72LT2000GB",
+      "diskBwMBs": 2114.1981033498087,
+      "inetDownMbps": 1500.6,
+      "inetUpMbps": 1534.7,
+      "cudaMaxGood": 13.2,
+      "driverVersion": "595.91.07",
+      "reliability": 0.9941087,
+      "verification": "verified",
+      "geolocation": "Japan, JP"
+    },
+    "pricing": {
+      "dphBase": 0.3,
+      "dphTotalOffer": 0.302222,
+      "storageCostPerGbMo": 0.2,
+      "diskGb": 120.0,
+      "effectiveDphWithDisk": 0.332877,
+      "inetDownCostPerGb": 0.003906,
+      "inetUpCostPerGb": 0.003906
+    },
+    "timings": {
+      "createdAt": "2026-12-30T16:48:14.438945+00:00",
+      "sshReadyAt": "2026-12-30T16:50:21.832966+00:00",
+      "destroyedAt": "2026-12-30T17:38:40.755730+00:00",
+      "totalWallSeconds": 3026.32,
+      "bootAndSshSeconds": 127.39,
+      "m1DurationSeconds": 2614.0,
+      "totalMilestoneDurationSeconds": 2614.0,
+      "benchDurationSeconds": 2654.47,
+      "inferenceSeconds": 1710.851,
+      "nonInferenceSeconds": 903.149,
+      "inferenceShare": 0.6545
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.21783,
+      "m1ComputeAndDiskCostUsd": 0.24171,
+      "benchComputeCostUsd": 0.22121,
+      "allInWallComputeAndDiskCostUsd": 0.27983,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.13672,
+      "estAllInTotalCostUsd": 0.41655
+    }
+  }
+}

@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/* ————————————————————————————————————————————————
+ * Orbital Flight Deck — motion & FX layer
+ * Choreography-created nodes (rings, badges) and tile pulse classes live
+ * here because they are toggled imperatively outside component templates.
+ * Animation assignments are gated behind prefers-reduced-motion: no-preference;
+ * the JS choreographer additionally collapses all beats to 0ms under reduce.
+ * ———————————————————————————————————————————————— */
+
+@media (prefers-reduced-motion: no-preference) {
+	.fx-ring {
+		animation: xs-ring-expand 780ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+	}
+
+	.tile-hop {
+		animation: xs-tile-pulse 420ms ease-out;
+	}
+
+	.tile-landing {
+		animation: xs-tile-land 420ms ease-out;
+	}
+
+	.tile-fuel {
+		animation: xs-tile-fuel 420ms ease-out;
+	}
+
+	.tile-strain {
+		animation: xs-tile-strain 420ms ease-out;
+	}
+
+	.tile-portal::after {
+		animation: xs-portal-spin 700ms linear infinite;
+	}
+
+	.tile-accretion::after {
+		animation: xs-portal-spin 900ms linear infinite;
+	}
+}
+
+.fx-ring {
+	position: absolute;
+	width: 46px;
+	height: 46px;
+	margin-left: -23px;
+	margin-top: -23px;
+	border-radius: 50%;
+	border: 2px solid var(--signal-ion);
+	pointer-events: none;
+}
+
+.fx-ring-violet {
+	border-color: var(--signal-violet);
+	box-shadow: 0 0 18px rgba(143, 123, 255, 0.55);
+}
+
+.fx-ring-earth {
+	border-color: var(--signal-mint);
+	box-shadow: 0 0 16px rgba(79, 227, 165, 0.5);
+}
+
+.fx-badge {
+	position: absolute;
+	transform: translate(-50%, 0);
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: var(--signal-mint);
+	text-shadow: 0 0 8px rgba(79, 227, 165, 0.6);
+	background: rgba(6, 10, 19, 0.82);
+	border: 1px solid color-mix(in srgb, var(--signal-mint) 55%, transparent);
+	border-radius: 4px;
+	padding: 2px 6px;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+/* Tile pulse classes toggled by the choreographer. */
+.tile-portal {
+	position: relative;
+}
+
+.tile-portal::after {
+	content: "";
+	position: absolute;
+	inset: 12%;
+	border-radius: 50%;
+	border: 2px solid transparent;
+	border-top-color: var(--signal-violet);
+	border-right-color: var(--signal-ion);
+	pointer-events: none;
+}
+
+.tile-accretion {
+	position: relative;
+}
+
+.tile-accretion::after {
+	content: "";
+	position: absolute;
+	inset: 8%;
+	border-radius: 50%;
+	border: 2px solid transparent;
+	border-top-color: var(--signal-crimson);
+	border-bottom-color: var(--signal-amber);
+	pointer-events: none;
+}
+
+@keyframes xs-ring-expand {
+	0% {
+		transform: scale(0.25);
+		opacity: 0.95;
+	}
+	100% {
+		transform: scale(2.3);
+		opacity: 0;
+	}
+}
+
+@keyframes xs-tile-pulse {
+	0% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+	35% {
+		box-shadow: inset 0 0 14px 2px rgba(75, 225, 255, 0.4);
+	}
+	100% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+}
+
+@keyframes xs-tile-land {
+	0% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+	40% {
+		box-shadow: inset 0 0 18px 3px rgba(75, 225, 255, 0.55);
+	}
+	100% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+}
+
+@keyframes xs-tile-fuel {
+	0% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+	40% {
+		box-shadow: inset 0 0 16px 3px rgba(255, 184, 77, 0.5);
+	}
+	100% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+}
+
+@keyframes xs-tile-strain {
+	0% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+	40% {
+		box-shadow: inset 0 0 16px 3px rgba(255, 92, 119, 0.5);
+	}
+	100% {
+		box-shadow: inset 0 0 0 1px transparent;
+	}
+}
+
+@keyframes xs-portal-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes xs-captured-bob {
+	0%,
+	100% {
+		transform: translateY(-1.5px) rotate(-2deg);
+	}
+	50% {
+		transform: translateY(2px) rotate(2deg);
+	}
+}
+
+@keyframes xs-total-pop {
+	0% {
+		transform: translateY(-50%) scale(0.55);
+		opacity: 0;
+	}
+	60% {
+		transform: translateY(-50%) scale(1.14);
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(-50%) scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes xs-screen-enter {
+	from {
+		/* Orthographic tilt only: perspective() would project the near edge
+		   wider than the viewport and trip the horizontal-overflow gate. */
+		transform: rotateX(6deg) scale(0.99);
+		opacity: 0.35;
+	}
+	to {
+		transform: rotateX(0deg) scale(1);
+		opacity: 1;
+	}
+}
+
+/* Screen-level 3D depth settle for board transitions. */
+@media (prefers-reduced-motion: no-preference) {
+	.board-screen {
+		animation: xs-screen-enter 320ms cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+}
+
+/* DESIGN-BRIEF §Mobile Ergonomics: flatten the whole-board 3D tilt on narrow
+   screens — the rotateX/scale entrance also compresses docked touch targets
+   below 44px mid-animation. */
+@media (max-width: 767px) {
+	.board-screen {
+		animation: none;
+	}
+}

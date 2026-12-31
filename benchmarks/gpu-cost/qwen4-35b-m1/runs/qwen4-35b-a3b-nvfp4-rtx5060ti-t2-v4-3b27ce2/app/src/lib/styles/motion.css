@@ -1,0 +1,318 @@
+/*
+ * Space Monopoly — motion & FX layer (docs/DESIGN-BRIEF.md §5).
+ * Keyframes and set-piece classes for dice, ship flight, wormholes, Black
+ * Hole, Earth grants, and warp streaks. Timing variables (--hop-ms,
+ * --warp-ms, --tumble-ms) are published by the choreography director so the
+ * single ≤3.2s turn budget stays the source of truth.
+ */
+
+/* ---- 3D dice tumble ---- */
+@keyframes dice-tumble {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateZ(0px);
+	}
+	30% {
+		transform: rotateX(170deg) rotateY(130deg) rotateZ(45deg) translateZ(12px);
+	}
+	65% {
+		transform: rotateX(310deg) rotateY(420deg) rotateZ(-35deg) translateZ(7px);
+	}
+	100% {
+		transform: rotateX(360deg) rotateY(720deg) rotateZ(0deg) translateZ(0px);
+	}
+}
+
+@keyframes dice-recoil {
+	0% {
+		transform: scale(1);
+	}
+	35% {
+		transform: scale(1.09);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+@keyframes badge-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	60% {
+		transform: scale(1.12);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.dice-tumbler.tumbling {
+	animation: dice-tumble var(--tumble-ms, 720ms) cubic-bezier(0.32, 0, 0.24, 1) both;
+}
+
+.dice-slot.recoil {
+	animation: dice-recoil 200ms ease-out;
+}
+
+.dice-total {
+	animation: badge-pop 220ms ease-out;
+}
+
+/* ---- Tile-by-tile ship flight ---- */
+@keyframes ship-hop {
+	0% {
+		transform: translateY(26%) scale(0.72);
+		opacity: 0.55;
+	}
+	45% {
+		transform: translateY(-14%) rotate(-7deg) scale(1.1);
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(0%) rotate(0deg) scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes thruster-fade {
+	from {
+		opacity: 0.9;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+.dock-ship {
+	position: relative;
+}
+
+.dock-ship.hopping {
+	animation: ship-hop var(--hop-ms, 176ms) cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+.dock-ship.hopping::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	bottom: -16%;
+	width: 34%;
+	height: 44%;
+	transform: translateX(-50%);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--livery) 75%, transparent),
+		transparent
+	);
+	filter: blur(1px);
+	animation: thruster-fade var(--hop-ms, 176ms) ease-out forwards;
+	pointer-events: none;
+}
+
+/* ---- Wormhole warp set-piece ---- */
+.warp-layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 30;
+	overflow: hidden;
+}
+
+.warp-streak {
+	position: absolute;
+	height: 3px;
+	margin-top: -1.5px;
+	transform-origin: 0 50%;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		var(--corner-wormhole) 30%,
+		var(--signal-ion) 70%,
+		transparent
+	);
+	box-shadow: 0 0 12px color-mix(in srgb, var(--signal-ion) 55%, transparent);
+}
+
+.warp-ring {
+	position: absolute;
+	width: 18%;
+	aspect-ratio: 1;
+	margin-left: -9%;
+	margin-top: -9%;
+	border-radius: 50%;
+	border: 2px solid var(--corner-wormhole);
+	box-shadow:
+		0 0 18px color-mix(in srgb, var(--corner-wormhole) 60%, transparent),
+		inset 0 0 12px color-mix(in srgb, var(--signal-ion) 40%, transparent);
+}
+
+@keyframes portal-flare {
+	0% {
+		opacity: 0.95;
+		transform: scale(0.35);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.25);
+	}
+}
+
+.tile-portal-in::after,
+.tile-portal-out::after {
+	content: "";
+	position: absolute;
+	inset: 6%;
+	border-radius: 50%;
+	border: 2px solid var(--corner-wormhole);
+	box-shadow: 0 0 16px color-mix(in srgb, var(--corner-wormhole) 65%, transparent);
+	animation: portal-flare var(--warp-ms, 760ms) ease-out forwards;
+	pointer-events: none;
+}
+
+/* ---- Black Hole capture ---- */
+@keyframes bh-capture {
+	0% {
+		transform: rotate(0deg) scale(1);
+	}
+	55% {
+		transform: rotate(420deg) scale(0.5);
+		opacity: 0.7;
+	}
+	100% {
+		transform: rotate(540deg) scale(0.78);
+		opacity: 1;
+	}
+}
+
+@keyframes bh-hover {
+	0%,
+	100% {
+		transform: rotate(540deg) scale(0.78) translateY(0%);
+	}
+	50% {
+		transform: rotate(556deg) scale(0.82) translateY(-7%);
+	}
+}
+
+.dock-ship.trapped .ship-svg {
+	animation:
+		bh-capture 800ms ease-out both,
+		bh-hover 3.4s ease-in-out 800ms infinite;
+}
+
+@keyframes accretion-flare {
+	0% {
+		opacity: 0;
+		transform: scale(0.4) rotate(0deg);
+	}
+	40% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.15) rotate(80deg);
+	}
+}
+
+.tile-capture::before {
+	content: "";
+	position: absolute;
+	inset: -12%;
+	background: radial-gradient(
+		circle,
+		color-mix(in srgb, var(--corner-blackhole) 40%, transparent) 0%,
+		color-mix(in srgb, var(--signal-amber) 18%, transparent) 45%,
+		transparent 70%
+	);
+	animation: accretion-flare 900ms ease-out forwards;
+	pointer-events: none;
+	z-index: 4;
+}
+
+/* ---- Earth flyby grant ---- */
+@keyframes grant-pulse {
+	0% {
+		opacity: 0.9;
+		transform: scale(0.5);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.3);
+	}
+}
+
+@keyframes grant-float {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, 12%) scale(0.7);
+	}
+	18% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -95%) scale(1.05);
+	}
+}
+
+.tile-grant::after {
+	content: "";
+	position: absolute;
+	inset: 4%;
+	border-radius: 50%;
+	border: 2px solid var(--corner-earth);
+	box-shadow: 0 0 18px color-mix(in srgb, var(--corner-earth) 60%, transparent);
+	animation: grant-pulse 700ms ease-out forwards;
+	pointer-events: none;
+	z-index: 4;
+}
+
+.grant-badge {
+	position: absolute;
+	left: 50%;
+	top: 32%;
+	z-index: 6;
+	font-family: var(--font-mono);
+	font-size: calc(var(--tile-w, 80px) * 0.17);
+	font-weight: 700;
+	color: var(--signal-mint);
+	text-shadow: 0 0 10px color-mix(in srgb, var(--signal-mint) 70%, transparent);
+	animation: grant-float 750ms ease-out forwards;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+/* ---- Mandatory reduced-motion collapse (DESIGN-BRIEF §5) ----
+ * Every animated element is a class owned by this file, so a same-specificity
+ * rule placed after the definitions wins on cascade order without
+ * !important. The choreography director additionally settles engine state
+ * instantly under prefers-reduced-motion. */
+@media (prefers-reduced-motion: reduce) {
+	.dice-tumbler.tumbling,
+	.dice-slot.recoil,
+	.dock-ship.hopping,
+	.dock-ship.hopping::after {
+		animation: none;
+	}
+
+	.dice-total {
+		animation: none;
+	}
+
+	/* Transient one-shot FX: hidden; settled state carries the information. */
+	.tile-portal-in::after,
+	.tile-portal-out::after,
+	.tile-capture::before,
+	.tile-grant::after,
+	.grant-badge {
+		display: none;
+	}
+
+	/* Trapped ships keep a static settled pose instead of the spiral. */
+	.dock-ship.trapped .ship-svg {
+		animation: none;
+		transform: scale(0.8);
+	}
+}

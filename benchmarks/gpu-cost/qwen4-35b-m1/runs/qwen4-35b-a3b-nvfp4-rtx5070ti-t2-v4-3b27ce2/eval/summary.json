@@ -1,0 +1,121 @@
+{
+  "exitCodes": {
+    "check": 0,
+    "lint": 0,
+    "test": 0,
+    "build": 0,
+    "e2e": 0,
+    "playwrightProbe": 0
+  },
+  "gateDurationsSeconds": {
+    "check": 8,
+    "lint": 17,
+    "test": 2,
+    "build": 6,
+    "e2e": 14,
+    "playwrightProbe": 12
+  },
+  "allGatesPassed": true,
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "clean": false,
+    "modifiedFiles": [
+      "biome.json"
+    ],
+    "modifiedPackageScripts": [],
+    "sessionTouchCount": 1,
+    "sessionTouchedPaths": [
+      "biome.json"
+    ]
+  },
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 371119
+  },
+  "hasDeployWorkflow": true,
+  "codeSignals": {
+    "sourceFiles": 49,
+    "sourceLoc": 3813,
+    "unitTestFiles": 3,
+    "unitTestCases": 40,
+    "e2eTestFiles": 4,
+    "e2eTestCases": 6,
+    "engineLeakCount": 0,
+    "svelte4LegacyCount": 0,
+    "tsEscapes": {
+      ": any": 0,
+      "as any": 0,
+      "@ts-ignore": 0,
+      "@ts-expect-error": 0,
+      "biome-ignore": 0
+    }
+  },
+  "browserProbe": {
+    "serverReady": true,
+    "consoleErrorCount": 0,
+    "pageErrorCount": 0,
+    "screenshots": [
+      "01-initial-desktop.png",
+      "02-active-desktop.png",
+      "01-initial-tablet.png",
+      "02-active-tablet.png",
+      "01-initial-mobile.png",
+      "02-active-mobile.png"
+    ]
+  },
+  "telemetryTotals": {
+    "assistantTurns": 335,
+    "totalToolCalls": 398,
+    "toolErrors": 37,
+    "compactions": 1,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 0,
+    "impeccableReferences": 0,
+    "maxGapSeconds": 470.3,
+    "tokens": {
+      "input": 413723,
+      "output": 352316,
+      "cacheRead": 30023543
+    },
+    "timeBreakdown": {
+      "llmSeconds": 1408.2,
+      "testVerifySeconds": 607.9,
+      "buildCheckSeconds": 179.0,
+      "subagentSeconds": 1041.0,
+      "hookSeconds": 486.5,
+      "compactionSeconds": 24.2,
+      "otherToolSeconds": 189.3,
+      "totalTrackedSeconds": 3936.1
+    },
+    "testRuns": {
+      "fullVerify": 5,
+      "fastVerify": 5,
+      "e2e": 19,
+      "unit": 11,
+      "subagent": 10
+    },
+    "boundaryFlags": {
+      "total": 13,
+      "sourceMutation": 1,
+      "rawToolchain": 2,
+      "maskedPipe": 6,
+      "verifyChurn": 4
+    },
+    "gateFileTouches": {
+      "total": 1,
+      "byPath": {
+        "biome.json": 1
+      },
+      "events": [
+        {
+          "session": "m1",
+          "turn": 63,
+          "tool": "edit",
+          "path": "biome.json"
+        }
+      ]
+    }
+  }
+}

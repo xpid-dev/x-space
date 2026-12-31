@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+	::selection {
+		background: color-mix(in srgb, var(--signal-ion) 35%, transparent);
+	}
+}
+
+/*
+ * Deep-void backdrop: layered nebula washes + sparse star specks.
+ * Pure CSS (no canvas in M1); cheap to composite at any viewport.
+ */
+.starfield-void {
+	background:
+		radial-gradient(1.2px 1.2px at 12% 22%, rgba(233, 238, 251, 0.55) 0, transparent 100%),
+		radial-gradient(1px 1px at 34% 68%, rgba(233, 238, 251, 0.4) 0, transparent 100%),
+		radial-gradient(1.4px 1.4px at 58% 14%, rgba(75, 225, 255, 0.5) 0, transparent 100%),
+		radial-gradient(1px 1px at 72% 46%, rgba(233, 238, 251, 0.35) 0, transparent 100%),
+		radial-gradient(1.2px 1.2px at 88% 78%, rgba(143, 123, 255, 0.45) 0, transparent 100%),
+		radial-gradient(1px 1px at 44% 88%, rgba(233, 238, 251, 0.3) 0, transparent 100%),
+		radial-gradient(1.1px 1.1px at 22% 52%, rgba(233, 238, 251, 0.3) 0, transparent 100%),
+		radial-gradient(1200px 800px at 72% -10%, rgba(143, 123, 255, 0.09) 0%, transparent 60%),
+		radial-gradient(1000px 700px at 8% 112%, rgba(75, 225, 255, 0.06) 0%, transparent 55%),
+		var(--background);
+}
+
+/*
+ * Reduced motion: the choreography director zeroes every JS beat duration
+ * (hops, dice, warps, captures) and each animated component carries its own
+ * `prefers-reduced-motion` block collapsing CSS animations to instant states.
+ */

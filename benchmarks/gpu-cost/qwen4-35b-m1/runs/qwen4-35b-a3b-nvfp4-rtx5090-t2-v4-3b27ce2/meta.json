@@ -1,0 +1,295 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Qwen4-35B-A3B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 10800,
+  "skipRoles": false,
+  "startedAt": "2026-12-31T00:19:27.876645+00:00",
+  "completedAt": "2026-12-31T01:05:06.352068+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 2708,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 0,
+          "blockingQa": 1,
+          "probeHard": 0,
+          "total": 1,
+          "reviewVerdict": "approve",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+    "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/qwen4-35b-a3b-nvfp4-rtx5090-t2-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "ple-io": "direct"
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/qwen4-35b-a3b-nvfp4-rtx5090-t2/Qwen4-35B-A3B-NVFP4.basalt",
+          "alias": "Qwen4-35B-A3B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 5090",
+          "memoryMiB": 32607,
+          "pcieGen": 5,
+          "pcieWidth": 16,
+          "powerLimitW": 575.0
+        }
+      ],
+      "cpuCount": 14,
+      "cgroupCpuQuota": 13.44,
+      "effectiveCpuCount": 14,
+      "cpuModel": "Intel(R) Core(TM) Ultra 5 235",
+      "avx2": true,
+      "avx512": false,
+      "ramMiB": 63750,
+      "cgroupRamMiB": 61200,
+      "effectiveRamMiB": 61200,
+      "nvidiaDriver": "580.178.04",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 7,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "autoRamExpertsGB": 11.9,
+      "poolWorkers": 12,
+      "loadedTotalGiB": 30.9,
+      "loadSeconds": 8.3,
+      "cuda0GiB": 19.1,
+      "ramGiB": 11.8
+    },
+    "basaltTotals": {
+      "requests": 656,
+      "promptTokens": 39967130,
+      "reusedTokens": 39151873,
+      "uncachedPromptTokens": 815257,
+      "writtenTokens": 736397,
+      "promptMs": 70386.1,
+      "decodeMs": 1131445.5,
+      "inferenceSeconds": 1201.832,
+      "avgPromptTokPerSec": 11582.64,
+      "avgDecodeTokPerSec": 650.85
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-31T00:09:26.429168+00:00",
+      "downloadCompletedAt": "2026-12-31T00:19:13.610331+00:00",
+      "downloadSeconds": 587.18,
+      "serverStartedAt": "2026-12-31T00:19:13.616046+00:00",
+      "serverReadyAt": "2026-12-31T00:19:27.639674+00:00",
+      "serverStartupSeconds": 14.02,
+      "benchStartedAt": "2026-12-31T00:19:27.649922+00:00",
+      "benchCompletedAt": "2026-12-31T01:05:06.356226+00:00",
+      "benchSeconds": 2738.71
+    }
+  },
+  "vast": {
+    "instanceId": 69068266,
+    "offerId": 66015069,
+    "machineId": 153121,
+    "hostId": 303447,
+    "label": "cost-qwen4-35b-a3b-nvfp4-rtx5090-t2-1798675495",
+    "requestedGpu": "RTX_5090",
+    "offerHardware": {
+      "gpuName": "RTX 5090",
+      "numGpus": 1,
+      "gpuRamMiB": 32607.0,
+      "gpuMemBwGBs": 1455.8,
+      "cpuName": "Core\u2122 Ultra 5 235",
+      "cpuCores": 14,
+      "cpuCoresEffective": 14.0,
+      "cpuGhz": 6.2,
+      "cpuRamMiB": 63751.0,
+      "hasAvx": 1,
+      "moboName": "0YTXH5",
+      "inferredRamPlatform": "DDR5 (Intel)",
+      "pciGen": 5.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 45.4,
+      "diskName": "CT1000P3PSSD8",
+      "diskBwMBs": 728.0,
+      "inetDownMbps": 259.7,
+      "inetUpMbps": 410.4,
+      "cudaMaxGood": 13.0,
+      "driverVersion": "580.178.04",
+      "reliability": 0.9930715,
+      "verification": "verified",
+      "geolocation": "Taiwan, TW"
+    },
+    "pricing": {
+      "dphBase": 0.549333,
+      "dphTotalOffer": 0.553778,
+      "storageCostPerGbMo": 0.4,
+      "diskGb": 120.0,
+      "effectiveDphWithDisk": 0.615087,
+      "inetDownCostPerGb": 0.001302,
+      "inetUpCostPerGb": 0.001302
+    },
+    "timings": {
+      "createdAt": "2026-12-31T00:04:58.951553+00:00",
+      "sshReadyAt": "2026-12-31T00:09:08.190716+00:00",
+      "destroyedAt": "2026-12-31T01:13:24.685505+00:00",
+      "totalWallSeconds": 4105.73,
+      "bootAndSshSeconds": 249.24,
+      "m1DurationSeconds": 2708.0,
+      "totalMilestoneDurationSeconds": 2708.0,
+      "benchDurationSeconds": 2738.71,
+      "inferenceSeconds": 1201.832,
+      "nonInferenceSeconds": 1506.168,
+      "inferenceShare": 0.4438
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.41322,
+      "m1ComputeAndDiskCostUsd": 0.46268,
+      "benchComputeCostUsd": 0.41791,
+      "allInWallComputeAndDiskCostUsd": 0.7015,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.04557,
+      "estAllInTotalCostUsd": 0.74707
+    }
+  }
+}

@@ -1,0 +1,316 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Orbital Flight Deck — surfaces, typography, motion (DESIGN-BRIEF.md) */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+	/* Deep-void starfield backdrop: layered radial nebulae + star speckle. */
+	.orbital-void {
+		background-color: var(--background);
+		background-image:
+			radial-gradient(1200px 800px at 78% -10%, rgba(143, 123, 255, 0.1), transparent 60%),
+			radial-gradient(1000px 700px at 12% 108%, rgba(75, 225, 255, 0.07), transparent 55%),
+			radial-gradient(1px 1px at 22% 34%, rgba(233, 238, 251, 0.55), transparent 100%),
+			radial-gradient(1px 1px at 68% 12%, rgba(233, 238, 251, 0.4), transparent 100%),
+			radial-gradient(1.5px 1.5px at 84% 62%, rgba(233, 238, 251, 0.5), transparent 100%),
+			radial-gradient(1px 1px at 40% 78%, rgba(233, 238, 251, 0.35), transparent 100%),
+			radial-gradient(1px 1px at 8% 58%, rgba(233, 238, 251, 0.3), transparent 100%);
+	}
+
+	/* Machined console panel with beveled rim + top-edge specular highlight. */
+	.flight-deck-panel {
+		background: linear-gradient(180deg, rgba(233, 238, 251, 0.05), transparent 26%), var(--card);
+		border: 1px solid var(--border-strong);
+		box-shadow:
+			inset 0 1px 0 rgba(233, 238, 251, 0.08),
+			0 18px 40px rgba(0, 0, 0, 0.55);
+	}
+
+	/* Uppercase tracked micro-label (Spline Sans Mono, telemetry voice). */
+	.micro-label {
+		font-family: var(--font-mono);
+		font-size: 0.625rem;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--micro-foreground);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* HUD corner-bracket reticle. */
+	.hud-corners {
+		position: relative;
+	}
+	.hud-corners::before,
+	.hud-corners::after {
+		content: "";
+		position: absolute;
+		width: 14px;
+		height: 14px;
+		border-color: var(--signal-ion);
+		opacity: 0.65;
+		pointer-events: none;
+	}
+	.hud-corners::before {
+		top: -1px;
+		left: -1px;
+		border-top: 2px solid;
+		border-left: 2px solid;
+	}
+	.hud-corners::after {
+		bottom: -1px;
+		right: -1px;
+		border-bottom: 2px solid;
+		border-right: 2px solid;
+	}
+
+	/* Recessed 3D dice tray + physical cube dice. */
+	.dice-tray {
+		perspective: 640px;
+		background:
+			radial-gradient(120% 90% at 50% 0%, rgba(75, 225, 255, 0.06), transparent 60%),
+			var(--surface-bezel);
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-lg);
+		box-shadow:
+			inset 0 2px 10px rgba(0, 0, 0, 0.7),
+			inset 0 -1px 0 rgba(233, 238, 251, 0.06);
+	}
+	.die {
+		width: var(--die-size, 44px);
+		height: var(--die-size, 44px);
+		transform-style: preserve-3d;
+		position: relative;
+		will-change: transform;
+	}
+	.die-face {
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(150deg, rgba(233, 238, 251, 0.12), transparent 40%), var(--surface-elevated);
+		border: 1px solid var(--border-strong);
+		border-radius: 22%;
+		backface-visibility: hidden;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		grid-template-rows: repeat(3, 1fr);
+		padding: 14%;
+		box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.6);
+	}
+	.die-pip {
+		width: 70%;
+		height: 70%;
+		margin: auto;
+		border-radius: 9999px;
+		background: var(--signal-ion);
+		box-shadow: 0 0 6px rgba(75, 225, 255, 0.7);
+	}
+	.die-pip.accent {
+		background: var(--signal-amber);
+		box-shadow: 0 0 6px rgba(255, 184, 77, 0.7);
+	}
+
+	/* Tile-by-tile ship flight: Z-lift + banking hop. */
+	@media (prefers-reduced-motion: no-preference) {
+		/* Staged motion only runs when the player has not opted out; the store
+		   already collapses every beat to 0ms under reduced motion. */
+		.ship-hop {
+			animation: ship-hop var(--hop-ms, 190ms) cubic-bezier(0.3, 0.1, 0.2, 1);
+			transform-style: preserve-3d;
+		}
+		.warp-streak {
+			animation: warp-streak var(--warp-ms, 800ms) cubic-bezier(0.6, 0, 0.2, 1);
+		}
+		.capture-spiral {
+			animation: capture-spiral var(--capture-ms, 750ms) cubic-bezier(0.4, 0, 0.6, 1);
+		}
+		.arrival-pulse {
+			animation: arrival-pulse 600ms ease-out;
+		}
+		.grant-badge {
+			animation: grant-float 1400ms ease-out forwards;
+		}
+		.depth-enter {
+			animation: depth-enter 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+			transform-origin: 50% 40%;
+		}
+	}
+	@keyframes ship-hop {
+		0% {
+			transform: translateZ(0) scale(1);
+		}
+		45% {
+			transform: translateZ(26px) scale(1.12) rotate(var(--bank, 6deg));
+		}
+		100% {
+			transform: translateZ(0) scale(1);
+		}
+	}
+	@keyframes warp-streak {
+		0% {
+			transform: scale(1);
+			opacity: 1;
+			filter: blur(0);
+		}
+		55% {
+			transform: scale(0.2);
+			opacity: 0.35;
+			filter: blur(3px);
+		}
+		100% {
+			transform: scale(1);
+			opacity: 1;
+			filter: blur(0);
+		}
+	}
+	@keyframes capture-spiral {
+		0% {
+			transform: rotate(0deg) scale(1);
+			opacity: 1;
+		}
+		100% {
+			transform: rotate(540deg) scale(0.4);
+			opacity: 0.75;
+		}
+	}
+	@keyframes arrival-pulse {
+		0% {
+			box-shadow: 0 0 0 0 rgba(75, 225, 255, 0.55);
+		}
+		100% {
+			box-shadow: 0 0 0 14px rgba(75, 225, 255, 0);
+		}
+	}
+	@keyframes grant-float {
+		0% {
+			transform: translateY(6px) scale(0.8);
+			opacity: 0;
+		}
+		20% {
+			transform: translateY(0) scale(1);
+			opacity: 1;
+		}
+		80% {
+			transform: translateY(-18px) scale(1);
+			opacity: 1;
+		}
+		100% {
+			transform: translateY(-30px) scale(0.9);
+			opacity: 0;
+		}
+	}
+	@keyframes depth-enter {
+		0% {
+			transform: translateY(14px);
+			opacity: 0;
+		}
+		100% {
+			transform: translateY(0);
+			opacity: 1;
+		}
+	}
+}

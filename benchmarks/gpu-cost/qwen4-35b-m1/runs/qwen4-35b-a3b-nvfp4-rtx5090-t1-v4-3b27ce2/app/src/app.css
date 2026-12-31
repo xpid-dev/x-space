@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/*
+ * Shared motion vocabulary (docs/DESIGN-BRIEF.md §5). Keyframes live globally
+ * so scoped component styles can reference them; every beat collapses under
+ * prefers-reduced-motion (the store director also settles instantly).
+ */
+
+@keyframes dice-tumble {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	35% {
+		transform: rotateX(260deg) rotateY(140deg) rotateZ(200deg);
+	}
+	70% {
+		transform: rotateX(500deg) rotateY(320deg) rotateZ(480deg);
+	}
+	100% {
+		transform: var(--rest) rotateZ(720deg);
+	}
+}
+
+@keyframes dice-recoil {
+	0%,
+	82% {
+		transform: translateY(0) scale(1);
+	}
+	90% {
+		transform: translateY(-8%) scale(1.08);
+	}
+	100% {
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes hop-lift {
+	0% {
+		transform: translateY(0) rotate(0deg) scale(1);
+	}
+	45% {
+		transform: translateY(-22%) rotate(var(--bank, 0deg)) scale(1.22);
+	}
+	100% {
+		transform: translateY(0) rotate(0deg) scale(1);
+	}
+}
+
+@keyframes warp-spin {
+	from {
+		transform: rotate(0deg) scale(0.55);
+		opacity: 0.35;
+	}
+	to {
+		transform: rotate(360deg) scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes warp-dash {
+	from {
+		stroke-dashoffset: 240;
+		opacity: 0.15;
+	}
+	to {
+		stroke-dashoffset: 0;
+		opacity: 1;
+	}
+}
+
+@keyframes ring-shock {
+	0% {
+		transform: scale(0.3);
+		opacity: 0.9;
+	}
+	100% {
+		transform: scale(1.6);
+		opacity: 0;
+	}
+}
+
+@keyframes capture-spin {
+	from {
+		transform: rotateX(58deg) rotateZ(0deg);
+	}
+	to {
+		transform: rotateX(58deg) rotateZ(360deg);
+	}
+}
+
+@keyframes capture-suck {
+	0% {
+		transform: scale(1.5);
+		opacity: 0;
+	}
+	25% {
+		opacity: 0.9;
+	}
+	100% {
+		transform: scale(0.35);
+		opacity: 0.1;
+	}
+}
+
+@keyframes flyby-badge {
+	0% {
+		transform: translate(-50%, 8px);
+		opacity: 0;
+	}
+	20% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(-50%, -28px);
+		opacity: 0;
+	}
+}
+
+@keyframes token-breathe {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.1);
+		filter: drop-shadow(0 0 5px color-mix(in srgb, var(--signal-ion) 60%, transparent));
+	}
+}
+
+@keyframes tile-land-pulse {
+	0% {
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--signal-ion) 0%, transparent);
+	}
+	30% {
+		box-shadow:
+			inset 0 0 0 2px color-mix(in srgb, var(--signal-ion) 80%, transparent),
+			0 0 14px color-mix(in srgb, var(--signal-ion) 45%, transparent);
+	}
+	100% {
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--signal-ion) 0%, transparent);
+	}
+}
+
+@keyframes tile-warp-glow {
+	0%,
+	100% {
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--signal-violet) 0%, transparent);
+	}
+	40% {
+		box-shadow:
+			inset 0 0 0 2px color-mix(in srgb, var(--signal-violet) 85%, transparent),
+			0 0 18px color-mix(in srgb, var(--signal-violet) 50%, transparent);
+	}
+}
+
+@keyframes tile-capture-flare {
+	0%,
+	100% {
+		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--signal-crimson) 0%, transparent);
+	}
+	45% {
+		box-shadow:
+			inset 0 0 0 2px color-mix(in srgb, var(--signal-crimson) 85%, transparent),
+			0 0 18px color-mix(in srgb, var(--signal-crimson) 50%, transparent);
+	}
+}
+
+@keyframes screen-enter {
+	from {
+		opacity: 0;
+		transform: perspective(1100px) rotateX(7deg) scale(0.985);
+	}
+	to {
+		opacity: 1;
+		transform: perspective(1100px) rotateX(0deg) scale(1);
+	}
+}
+
+.screen-enter {
+	animation: screen-enter 320ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+	transform-origin: 50% 60%;
+}
+
+/*
+ * Reduced-motion fallbacks are declared per-component (Tile, DiceTray,
+ * FlightLayer, FxLayer) alongside their base rules; the store director also
+ * collapses choreography to instant settles under this media query.
+ */
+@media (prefers-reduced-motion: reduce) {
+	.screen-enter {
+		animation: none;
+	}
+}

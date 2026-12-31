@@ -1,0 +1,344 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+/* ========================================================================
+   Orbital Flight Deck — shared utilities & motion keyframes.
+   Global on purpose: classes forwarded to shadcn primitives (Card/Button/
+   Badge roots) cannot live in component-scoped styles, and keyframes are
+   referenced from scoped component styles.
+   ==================================================================== */
+
+.micro-label {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+	font-size: clamp(8px, 1.2vmin, 10px);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--micro-foreground);
+}
+
+/* HUD corner-bracket reticles (top-left / bottom-right). */
+.hud-corners {
+	position: relative;
+}
+.hud-corners::before,
+.hud-corners::after {
+	content: "";
+	position: absolute;
+	width: 14px;
+	height: 14px;
+	pointer-events: none;
+	opacity: 0.75;
+}
+.hud-corners::before {
+	top: -1px;
+	left: -1px;
+	border-top: 2px solid var(--signal-ion);
+	border-left: 2px solid var(--signal-ion);
+}
+.hud-corners::after {
+	bottom: -1px;
+	right: -1px;
+	border-bottom: 2px solid var(--signal-ion);
+	border-right: 2px solid var(--signal-ion);
+}
+
+/* Command Deck chrome (forwarded to Card / CardContent / Button / Badge). */
+.command-deck {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	container-type: inline-size;
+	background:
+		linear-gradient(180deg, rgba(233, 238, 251, 0.045) 0%, rgba(233, 238, 251, 0) 12%), var(--card);
+	border-color: var(--border-strong);
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.07),
+		0 14px 40px rgba(0, 0, 0, 0.6);
+}
+
+.deck-content {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(8px, 1.4vmin, 14px);
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: clamp(8px, 1.4vmin, 14px);
+}
+
+.cta {
+	width: 100%;
+	height: 48px;
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.14em;
+	font-size: clamp(11px, 1.6vmin, 14px);
+}
+.cta:not(:disabled) {
+	box-shadow: 0 0 18px rgba(75, 225, 255, 0.32);
+}
+.cta-fuel {
+	height: 44px;
+	border-color: color-mix(in srgb, var(--signal-amber) 55%, var(--border));
+	color: var(--signal-amber);
+}
+
+.chip-badge {
+	margin-left: auto;
+	font-family: var(--font-mono);
+	font-size: 8px;
+	letter-spacing: 0.12em;
+	padding: 2px 5px;
+}
+.chip-badge-active {
+	background: color-mix(in srgb, var(--livery, var(--signal-ion)) 80%, var(--background));
+	color: var(--background);
+	border-color: transparent;
+}
+
+/* Setup screen chrome (forwarded to Card / CardHeader / CardContent /
+   CardFooter / Button roots — global for prop-forwarded classes). */
+.setup-card {
+	border-color: var(--border-strong);
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.07),
+		0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+.setup-card-title {
+	font-family: var(--font-display);
+	letter-spacing: 0.14em;
+	font-size: clamp(13px, 2vmin, 17px);
+}
+
+.setup-card-desc {
+	font-size: clamp(11px, 1.7vmin, 13.5px);
+	line-height: 1.5;
+	color: var(--muted-foreground);
+}
+
+.setup-content {
+	display: flex;
+	flex-direction: column;
+	gap: clamp(12px, 2.2vmin, 18px);
+}
+
+.setup-footer {
+	justify-content: center;
+}
+
+.launch-cta {
+	width: 100%;
+	max-width: 340px;
+	height: 52px;
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.18em;
+	font-size: clamp(13px, 1.9vmin, 16px);
+	box-shadow: 0 0 24px rgba(75, 225, 255, 0.35);
+}
+
+/* ---- Shared 3D motion keyframes (DESIGN-BRIEF §5) ---- */
+
+@keyframes fx-ring-pulse {
+	0% {
+		transform: scale(0.7);
+		opacity: 0.9;
+	}
+	100% {
+		transform: scale(1.15);
+		opacity: 0;
+	}
+}
+
+@keyframes fx-portal {
+	0% {
+		transform: scale(0.2) rotate(0deg);
+		opacity: 0;
+	}
+	35% {
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1.25) rotate(160deg);
+		opacity: 0;
+	}
+}
+
+@keyframes fx-accretion {
+	0% {
+		transform: scale(1.35) rotate(0deg);
+		opacity: 0;
+	}
+	40% {
+		transform: scale(0.9) rotate(120deg);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1.05) rotate(300deg);
+		opacity: 0;
+	}
+}
+
+@keyframes fx-grant-drift {
+	0% {
+		transform: translate(-50%, -30%) scale(0.8);
+		opacity: 0;
+	}
+	25% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(-50%, -150%) scale(1);
+		opacity: 0;
+	}
+}
+
+@keyframes trapped-hover {
+	0%,
+	100% {
+		transform: translateY(0) rotate(-4deg);
+	}
+	50% {
+		transform: translateY(-9%) rotate(4deg);
+	}
+}
+
+@keyframes dice-total-lock {
+	0% {
+		transform: scale(1.35);
+		opacity: 0;
+	}
+	100% {
+		transform: scale(1);
+		opacity: 1;
+	}
+}
+
+@keyframes screen-enter {
+	0% {
+		transform: perspective(1200px) rotateX(7deg) scale(0.985);
+		opacity: 0;
+	}
+	100% {
+		transform: perspective(1200px) rotateX(0deg) scale(1);
+		opacity: 1;
+	}
+}
+
+/* Reduced motion: there is deliberately NO global animation reset here.
+   Svelte compiles component selectors with an added scope class (e.g.
+   `.token-trapped.svelte-x .token-hull:where(.svelte-x)` = 3 classes), which
+   outranks any plain global rule — a global override list is dead code (REV-1)
+   and `!important` is banned by the lint gate. So every rule that starts a CSS
+   animation carries its own `@media (prefers-reduced-motion: reduce)` block in
+   the SAME file, reusing the selector: equal specificity + later source order
+   wins the cascade. Coverage is enforced by src/lib/motion/reduced-motion.test.ts. */

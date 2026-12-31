@@ -1,0 +1,458 @@
+@import "tailwindcss";
+@import "./lib/styles/motion.css";
+@import "./lib/styles/deck.css";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/* ---- Typography helpers (DESIGN-BRIEF §3) ---- */
+.micro {
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--micro-foreground);
+	font-variant-numeric: tabular-nums;
+}
+
+.mono {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Phones: tighter telemetry tracking so eyebrow/footer lines stay whole. */
+@media (max-width: 420px) {
+	.micro {
+		letter-spacing: 0.08em;
+	}
+}
+
+:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* ---- Bridge backdrop & HUD brackets ---- */
+.bridge-backdrop {
+	position: absolute;
+	inset: 0;
+	background:
+		radial-gradient(
+			1100px 650px at 72% -12%,
+			color-mix(in srgb, var(--signal-violet) 13%, transparent),
+			transparent 62%
+		),
+		radial-gradient(
+			900px 600px at 12% 112%,
+			color-mix(in srgb, var(--signal-ion) 9%, transparent),
+			transparent 58%
+		),
+		repeating-linear-gradient(
+			0deg,
+			transparent 0 47px,
+			color-mix(in srgb, var(--border) 50%, transparent) 47px 48px
+		),
+		repeating-linear-gradient(
+			90deg,
+			transparent 0 47px,
+			color-mix(in srgb, var(--border) 50%, transparent) 47px 48px
+		),
+		var(--background);
+}
+
+.hud-brackets {
+	position: relative;
+}
+
+.hud-brackets::before,
+.hud-brackets::after {
+	content: "";
+	position: absolute;
+	width: 16px;
+	height: 16px;
+	pointer-events: none;
+	z-index: 2;
+}
+
+.hud-brackets::before {
+	top: -1px;
+	left: -1px;
+	border-top: 2px solid var(--signal-ion);
+	border-left: 2px solid var(--signal-ion);
+	opacity: 0.75;
+}
+
+.hud-brackets::after {
+	bottom: -1px;
+	right: -1px;
+	border-bottom: 2px solid var(--signal-ion);
+	border-right: 2px solid var(--signal-ion);
+	opacity: 0.75;
+}
+
+/* ---- Board screen layout ---- */
+.screen-board {
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.board-region {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.board {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(var(--cols), 1fr);
+	grid-template-rows: repeat(var(--rows), 1fr);
+	gap: clamp(1px, 0.35vmin, 3px);
+	width: 100%;
+	height: 100%;
+	padding: clamp(2px, 0.5vmin, 6px);
+	background:
+		radial-gradient(
+			120% 90% at 50% 0%,
+			color-mix(in srgb, var(--signal-violet) 5%, transparent),
+			transparent 60%
+		),
+		var(--card);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius);
+	box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5);
+}
+
+.void-slot {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: clamp(6px, 1.6vmin, 20px);
+	pointer-events: none;
+	z-index: 10;
+}
+
+.void-slot > * {
+	pointer-events: auto;
+}
+
+.deck-dock {
+	flex: 0 0 auto;
+	max-height: 48dvh;
+	overflow-y: auto;
+	padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+	background: var(--card);
+	border-top: 1px solid var(--border-strong);
+}
+
+/* ---- Tile anatomy (DESIGN-BRIEF §4) ---- */
+.tile {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background: linear-gradient(180deg, var(--surface-elevated), var(--card) 78%);
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) * 0.55);
+	box-shadow: inset 0 1px 0 rgba(233, 238, 251, 0.06);
+}
+
+@media (hover: hover) {
+	.tile:hover {
+		border-color: var(--border-strong);
+		transform: translateY(-1px);
+	}
+}
+
+.tile-active {
+	border-color: var(--signal-ion);
+	box-shadow:
+		0 0 0 1px color-mix(in srgb, var(--signal-ion) 45%, transparent),
+		0 0 14px color-mix(in srgb, var(--signal-ion) 22%, transparent),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08);
+}
+
+.tile-ribbon {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	padding: min(calc(var(--tile-w, 80px) * 0.05), calc(var(--tile-h, 80px) * 0.03))
+		calc(var(--tile-w, 80px) * 0.07);
+	background:
+		linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--sector) 30%, transparent),
+			color-mix(in srgb, var(--sector) 8%, transparent)
+		),
+		var(--surface-bezel);
+	border-bottom: 1px solid color-mix(in srgb, var(--sector) 60%, var(--border));
+}
+
+.tile-index {
+	font-family: var(--font-mono);
+	font-size: calc(var(--tile-w, 80px) * 0.15);
+	line-height: 1;
+	letter-spacing: 0.08em;
+	color: var(--foreground);
+}
+
+.tile-emblem {
+	width: min(calc(var(--tile-w, 80px) * 0.2), calc(var(--tile-h, 80px) * 0.16));
+	height: min(calc(var(--tile-w, 80px) * 0.2), calc(var(--tile-h, 80px) * 0.16));
+	color: var(--sector);
+	flex: none;
+}
+
+.tile-body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	min-height: 0;
+	padding: 2px calc(var(--tile-w, 80px) * 0.04);
+	text-align: center;
+}
+
+.tile-name {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: clamp(7px, calc(var(--tile-w, 80px) * 0.125), 13px);
+	line-height: 1.16;
+	letter-spacing: 0.02em;
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.tile-readout {
+	font-family: var(--font-mono);
+	font-size: clamp(6px, calc(var(--tile-w, 80px) * 0.115), 10px);
+	letter-spacing: 0.1em;
+	line-height: 1.1;
+	color: var(--muted-foreground);
+}
+
+.dock-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	gap: 1px;
+	height: 34%;
+	min-height: 0;
+	padding: calc(var(--tile-w, 80px) * 0.05);
+}
+
+.dock-slot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	min-height: 0;
+}
+
+.dock-ship {
+	width: 94%;
+	height: 94%;
+	color: var(--livery);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.ship-svg {
+	width: 100%;
+	height: 100%;
+	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--livery) 55%, transparent));
+}
+
+.dock-ship.active .ship-svg {
+	filter: drop-shadow(0 0 4px color-mix(in srgb, var(--livery) 85%, transparent));
+}
+
+/* Compact ring (phones): reclaim vertical space so the docking bay and
+ * readout stay legible on ~50px tiles. Placed after every base rule below
+ * so cascade specificity stays ascending (biome noDescendingSpecificity). */
+.tile-compact .tile-ribbon {
+	padding: 0 3px;
+}
+
+.tile-compact .tile-index {
+	font-size: 6.5px;
+}
+
+.tile-compact .tile-emblem {
+	width: 7px;
+	height: 7px;
+}
+
+.tile-compact .tile-body {
+	padding: 1px 2px;
+	gap: 0;
+}
+
+.tile-compact .tile-name {
+	font-size: 6.5px;
+	line-height: 1.1;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.tile-compact .tile-readout {
+	font-size: 6px;
+	letter-spacing: 0.06em;
+	line-height: 1.2;
+}
+
+.tile-compact .dock-grid {
+	flex: none;
+	height: 30%;
+	padding: 1px;
+}
+
+/* ---- Mobile void status centerpiece (deck docks below the ring) ---- */
+.void-status {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	text-align: center;
+	padding: 16px;
+}
+
+.void-kicker {
+	color: var(--micro-foreground);
+}
+
+.void-turn {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(28px, 9vw, 44px);
+	letter-spacing: 0.1em;
+	color: var(--signal-ion);
+	text-shadow: 0 0 22px color-mix(in srgb, var(--signal-ion) 35%, transparent);
+	line-height: 1;
+}
+
+.void-commander {
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.14em;
+	font-size: clamp(12px, 3.6vw, 16px);
+	color: var(--livery, var(--foreground));
+}
+
+.void-at-command {
+	color: var(--muted-foreground);
+}

@@ -1,0 +1,58 @@
+{
+  "sourceFiles": 49,
+  "sourceLoc": 3813,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/components": 35,
+    "lib/engine": 4,
+    "lib/motion": 2,
+    "lib/stores": 2,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 293,
+    "app.html": 13,
+    "lib/components": 1942,
+    "lib/engine": 731,
+    "lib/motion": 283,
+    "lib/stores": 518,
+    "lib/utils.ts": 6,
+    "routes": 27
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 3,
+  "unitTestCases": 40,
+  "e2eTestFiles": 4,
+  "e2eTestCases": 6,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 371119
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [
+      {
+        "path": "biome.json",
+        "status": "modified",
+        "referenceSha256": "b2f0a54a925ab42c9c4c5bd5dcda570116e392375e1cfdee1346ca3018b092d7",
+        "workspaceSha256": "42eaf69d51d98bb13d68a3d6f89ecc106f302ea48a29808a405e5e29a410e5eb",
+        "diff": "--- starter/biome.json\n+++ workspace/biome.json\n@@ -33,5 +33,17 @@\n \t\t\"rules\": {\n \t\t\t\"preset\": \"recommended\"\n \t\t}\n-\t}\n+\t},\n+\t\"overrides\": [\n+\t\t{\n+\t\t\t\"includes\": [\"src/app.css\"],\n+\t\t\t\"linter\": {\n+\t\t\t\t\"rules\": {\n+\t\t\t\t\t\"complexity\": {\n+\t\t\t\t\t\t\"noImportantStyles\": \"off\"\n+\t\t\t\t\t}\n+\t\t\t\t}\n+\t\t\t}\n+\t\t}\n+\t]\n }\n"
+      }
+    ],
+    "modifiedPackageScripts": [],
+    "clean": false
+  }
+}

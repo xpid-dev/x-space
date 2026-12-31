@@ -1,0 +1,298 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Qwen4-35B-A3B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 10800,
+  "skipRoles": false,
+  "startedAt": "2026-12-30T14:47:24.550974+00:00",
+  "completedAt": "2026-12-30T16:45:56.236475+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 7057,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 4,
+          "blockingQa": 2,
+          "probeHard": 0,
+          "total": 6,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
+    "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/qwen4-35b-a3b-nvfp4-rtx5060ti-t1-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "ple-io": "direct",
+        "conversation-cache-mib": 16384,
+        "conversation-cache-eviction": "value",
+        "ram-reserve-mib": 8192
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/qwen4-35b-a3b-nvfp4-rtx5060ti-t1/Qwen4-35B-A3B-NVFP4.basalt",
+          "alias": "Qwen4-35B-A3B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 5060 Ti",
+          "memoryMiB": 16311,
+          "pcieGen": 1,
+          "pcieWidth": 8,
+          "powerLimitW": 180.0
+        }
+      ],
+      "cpuCount": 256,
+      "cgroupCpuQuota": 30.72,
+      "effectiveCpuCount": 31,
+      "cpuModel": "AMD EPYC 7B13 64-Core Processor",
+      "avx2": true,
+      "avx512": false,
+      "ramMiB": 515756,
+      "cgroupRamMiB": 175053,
+      "effectiveRamMiB": 175053,
+      "nvidiaDriver": "595.112.07",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 15,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "autoRamExpertsGB": 16.8,
+      "poolWorkers": 29,
+      "loadedTotalGiB": 30.9,
+      "loadSeconds": 12.2,
+      "cuda0GiB": 13.8,
+      "ramGiB": 17.1
+    },
+    "basaltTotals": {
+      "requests": 648,
+      "promptTokens": 42916854,
+      "reusedTokens": 42072654,
+      "uncachedPromptTokens": 844200,
+      "writtenTokens": 841905,
+      "promptMs": 286368.0,
+      "decodeMs": 4252571.5,
+      "inferenceSeconds": 4538.94,
+      "avgPromptTokPerSec": 2947.96,
+      "avgDecodeTokPerSec": 197.98
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-30T14:41:37.098329+00:00",
+      "downloadCompletedAt": "2026-12-30T14:46:44.698837+00:00",
+      "downloadSeconds": 307.6,
+      "serverStartedAt": "2026-12-30T14:46:44.823191+00:00",
+      "serverReadyAt": "2026-12-30T14:47:22.933737+00:00",
+      "serverStartupSeconds": 38.11,
+      "benchStartedAt": "2026-12-30T14:47:23.959327+00:00",
+      "benchCompletedAt": "2026-12-30T16:45:56.245860+00:00",
+      "benchSeconds": 7112.29
+    }
+  },
+  "vast": {
+    "instanceId": 68983802,
+    "offerId": 57538472,
+    "machineId": 148527,
+    "hostId": 60685,
+    "label": "cost-qwen4-35b-a3b-nvfp4-rtx5060ti-t1-1798641414",
+    "requestedGpu": "RTX_5060_Ti",
+    "offerHardware": {
+      "gpuName": "RTX 5060 Ti",
+      "numGpus": 1,
+      "gpuRamMiB": 16311.0,
+      "gpuMemBwGBs": 367.0,
+      "cpuName": "AMD EPYC 7B13 64-Core Processor",
+      "cpuCores": 256,
+      "cpuCoresEffective": 32.0,
+      "cpuGhz": 3.5413679,
+      "cpuRamMiB": 64469.0,
+      "hasAvx": 1,
+      "moboName": "ROME2D32GM-2T",
+      "inferredRamPlatform": "DDR4 (platform)",
+      "pciGen": 4.0,
+      "gpuLanes": 8,
+      "pcieBwGBs": 13.5,
+      "diskName": "KINGSTON SNV3S4000G",
+      "diskBwMBs": 1732.0,
+      "inetDownMbps": 856.7,
+      "inetUpMbps": 484.9,
+      "cudaMaxGood": 13.2,
+      "driverVersion": "595.112.07",
+      "reliability": 0.9881622,
+      "verification": "verified",
+      "geolocation": "Malaysia, MY"
+    },
+    "pricing": {
+      "dphBase": 0.133333,
+      "dphTotalOffer": 0.135556,
+      "storageCostPerGbMo": 0.2,
+      "diskGb": 120.0,
+      "effectiveDphWithDisk": 0.16621,
+      "inetDownCostPerGb": 0.002604,
+      "inetUpCostPerGb": 0.003906
+    },
+    "timings": {
+      "createdAt": "2026-12-30T14:36:57.823066+00:00",
+      "sshReadyAt": "2026-12-30T14:41:09.169332+00:00",
+      "destroyedAt": "2026-12-30T16:48:07.424987+00:00",
+      "totalWallSeconds": 7869.6,
+      "bootAndSshSeconds": 251.35,
+      "m1DurationSeconds": 7057.0,
+      "totalMilestoneDurationSeconds": 7057.0,
+      "benchDurationSeconds": 7112.29,
+      "inferenceSeconds": 4538.94,
+      "nonInferenceSeconds": 2518.06,
+      "inferenceShare": 0.6432
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.26137,
+      "m1ComputeAndDiskCostUsd": 0.32582,
+      "benchComputeCostUsd": 0.26342,
+      "allInWallComputeAndDiskCostUsd": 0.36334,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.09115,
+      "estAllInTotalCostUsd": 0.45449
+    }
+  }
+}

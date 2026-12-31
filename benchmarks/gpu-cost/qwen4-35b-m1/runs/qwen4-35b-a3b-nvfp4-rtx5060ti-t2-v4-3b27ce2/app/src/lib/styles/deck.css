@@ -1,0 +1,492 @@
+/*
+ * Space Monopoly — Setup screen & Command Deck surfaces (DESIGN-BRIEF §6).
+ * Split from app.css to keep every stylesheet under the ratchet ceiling.
+ */
+
+/* ---- Setup screen ---- */
+.setup-screen {
+	position: relative;
+	min-height: 100dvh;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: clamp(12px, 3vmin, 32px);
+	overflow: hidden;
+}
+
+.setup-frame {
+	position: relative;
+	width: 100%;
+	max-width: 620px;
+	display: flex;
+	flex-direction: column;
+	gap: clamp(14px, 2.6vmin, 24px);
+	padding: clamp(18px, 4vmin, 36px);
+	background: color-mix(in srgb, var(--card) 92%, transparent);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-lg);
+	box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+}
+
+.setup-header {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	text-align: center;
+}
+
+.setup-kicker {
+	color: var(--signal-ion);
+}
+
+.setup-title {
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: clamp(1.9rem, 6vw, 3.1rem);
+	letter-spacing: 0.08em;
+	line-height: 1.05;
+	text-shadow: 0 0 24px color-mix(in srgb, var(--signal-ion) 30%, transparent);
+}
+
+.setup-sub {
+	color: var(--muted-foreground);
+	font-size: 0.95rem;
+}
+
+.section-label {
+	margin-bottom: 8px;
+}
+
+.seat-options {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 10px;
+}
+
+.seat-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 14px 8px 10px;
+	background: linear-gradient(180deg, var(--surface-elevated), var(--card));
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	cursor: pointer;
+	transition:
+		border-color 160ms ease,
+		box-shadow 160ms ease;
+}
+
+.seat-card:hover {
+	border-color: var(--border-strong);
+}
+
+.seat-selected {
+	border-color: var(--signal-ion);
+	box-shadow:
+		0 0 0 1px color-mix(in srgb, var(--signal-ion) 40%, transparent),
+		0 0 18px color-mix(in srgb, var(--signal-ion) 22%, transparent);
+}
+
+.seat-count {
+	font-size: 1.7rem;
+	font-weight: 700;
+	color: var(--signal-ion);
+	line-height: 1;
+}
+
+.seat-hulls {
+	display: flex;
+	gap: 4px;
+	margin-top: 4px;
+}
+
+.seat-hull {
+	color: var(--livery);
+	display: inline-flex;
+}
+
+.seat-hull .hull-svg {
+	width: 20px;
+	height: 20px;
+}
+
+.roster {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 14px;
+}
+
+.roster-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	background: color-mix(in srgb, var(--muted) 55%, transparent);
+	border: 1px solid var(--border);
+	border-left: 3px solid var(--livery);
+	border-radius: var(--radius-sm);
+}
+
+.roster-svg {
+	width: 20px;
+	height: 20px;
+	color: var(--livery);
+}
+
+.roster-name {
+	font-family: var(--font-display);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	font-size: 0.9rem;
+}
+
+.roster-status {
+	margin-left: auto;
+	color: var(--signal-mint);
+}
+
+.launch-cta {
+	width: 100%;
+	height: 52px;
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.14em;
+	box-shadow: 0 0 22px color-mix(in srgb, var(--signal-ion) 35%, transparent);
+}
+
+.setup-footer {
+	text-align: center;
+}
+
+/* ---- Recessed 3D dice tray ---- */
+.dice-tray {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+	padding: 10px 14px;
+	background: linear-gradient(180deg, #05080f, var(--surface-elevated));
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow:
+		inset 0 2px 10px rgba(0, 0, 0, 0.65),
+		inset 0 -1px 0 rgba(233, 238, 251, 0.05);
+	--die: clamp(30px, 5.5vmin, 46px);
+}
+
+.dice-slot {
+	width: var(--die);
+	height: var(--die);
+	perspective: calc(var(--die) * 7);
+}
+
+.dice-tumbler {
+	width: 100%;
+	height: 100%;
+	transform-style: preserve-3d;
+}
+
+.dice-cube {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	transform-style: preserve-3d;
+}
+
+.die-face {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	grid-template-rows: repeat(3, 1fr);
+	padding: 13%;
+	background: linear-gradient(145deg, var(--surface-bezel), var(--card));
+	border: 1px solid var(--border-strong);
+	border-radius: 18%;
+	backface-visibility: hidden;
+	box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+.face-1 {
+	transform: translateZ(calc(var(--die) / 2));
+}
+
+.face-6 {
+	transform: rotateY(180deg) translateZ(calc(var(--die) / 2));
+}
+
+.face-3 {
+	transform: rotateY(90deg) translateZ(calc(var(--die) / 2));
+}
+
+.face-4 {
+	transform: rotateY(-90deg) translateZ(calc(var(--die) / 2));
+}
+
+.face-5 {
+	transform: rotateX(90deg) translateZ(calc(var(--die) / 2));
+}
+
+.face-2 {
+	transform: rotateX(-90deg) translateZ(calc(var(--die) / 2));
+}
+
+.pip {
+	width: 72%;
+	height: 72%;
+	align-self: center;
+	justify-self: center;
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #9beeff, var(--signal-ion) 62%);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--signal-ion) 70%, transparent);
+}
+
+.pip-amber {
+	background: radial-gradient(circle at 35% 30%, #ffd9a0, var(--signal-amber) 62%);
+	box-shadow: 0 0 6px color-mix(in srgb, var(--signal-amber) 70%, transparent);
+}
+
+.dice-total {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	font-size: 17px;
+	font-weight: 700;
+	color: var(--signal-ion);
+	line-height: 1;
+}
+
+.dice-total .micro {
+	font-size: 8px;
+}
+
+/* ---- Command deck ---- */
+.command-deck {
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	padding: 12px 14px;
+	background: color-mix(in srgb, var(--card) 94%, transparent);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-lg);
+	box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+	overflow: hidden;
+}
+
+.void-slot .command-deck {
+	max-width: 640px;
+}
+
+.deck-dock .command-deck {
+	height: auto;
+}
+
+.deck-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.deck-title {
+	color: var(--signal-ion);
+	font-weight: 600;
+}
+
+.deck-turn {
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--muted-foreground);
+}
+
+.deck-new {
+	min-height: 32px;
+	font-size: 10px;
+	letter-spacing: 0.12em;
+}
+
+.phase-hint {
+	min-height: 14px;
+	color: var(--muted-foreground);
+}
+
+.deck-commander {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.commander-hull {
+	color: var(--livery);
+	display: inline-flex;
+}
+
+.commander-hull .hull-svg {
+	width: 26px;
+	height: 26px;
+	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--livery) 60%, transparent));
+}
+
+.commander-name {
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.1em;
+}
+
+.commander-credits {
+	margin-left: auto;
+	color: var(--signal-mint);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.fleet-strip {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
+	gap: 6px;
+}
+
+.fleet-chip {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 8px;
+	background: color-mix(in srgb, var(--muted) 45%, transparent);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	min-width: 0;
+}
+
+.fleet-chip.chip-active {
+	border-color: var(--livery);
+	box-shadow: 0 0 8px color-mix(in srgb, var(--livery) 25%, transparent);
+}
+
+.chip-hull {
+	width: 16px;
+	height: 16px;
+	color: var(--livery);
+	flex: none;
+}
+
+.chip-name {
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.chip-credits {
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--foreground);
+}
+
+.chip-bh {
+	font-size: 8px;
+	padding: 1px 4px;
+	letter-spacing: 0.08em;
+}
+
+.deck-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.cta-main {
+	width: 100%;
+	height: 48px;
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.12em;
+}
+
+.hazard-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.cta-fuel {
+	width: 100%;
+	height: 48px;
+	background: color-mix(in srgb, var(--signal-amber) 16%, transparent);
+	border: 1px solid var(--signal-amber);
+	color: var(--signal-amber);
+	font-weight: 700;
+	letter-spacing: 0.1em;
+}
+
+.cta-fuel:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--signal-amber) 26%, transparent);
+}
+
+.cta-hold {
+	width: 100%;
+	height: 44px;
+	color: var(--muted-foreground);
+	letter-spacing: 0.1em;
+}
+
+.dispatch-log {
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.log-list {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	max-height: 92px;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--border-strong) transparent;
+}
+
+.log-list::-webkit-scrollbar {
+	width: 4px;
+}
+
+.log-list::-webkit-scrollbar-thumb {
+	background: var(--border-strong);
+	border-radius: 2px;
+}
+
+.log-line {
+	font-size: 10px;
+	line-height: 1.35;
+	color: var(--muted-foreground);
+	border-left: 2px solid var(--border);
+	padding-left: 6px;
+}
+
+.log-line:last-child {
+	color: var(--foreground);
+	border-left-color: var(--signal-ion);
+}
+
+/* Mobile deck ergonomics: compact dice, tighter log, touch-safe buttons. */
+@media (max-width: 767px) {
+	.dice-tray {
+		--die: clamp(28px, 9vw, 40px);
+	}
+
+	.deck-new {
+		min-height: 44px;
+	}
+
+	.log-list {
+		max-height: 64px;
+		min-height: 44px;
+	}
+}
