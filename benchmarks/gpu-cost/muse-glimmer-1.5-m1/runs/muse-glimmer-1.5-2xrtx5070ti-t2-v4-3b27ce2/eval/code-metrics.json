@@ -1,0 +1,52 @@
+{
+  "sourceFiles": 48,
+  "sourceLoc": 2667,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/choreography.test.ts": 1,
+    "lib/choreography.ts": 1,
+    "lib/components": 35,
+    "lib/engine": 4,
+    "lib/utils.ts": 1,
+    "routes": 3,
+    "vite-env.d.ts": 1
+  },
+  "locByArea": {
+    "app.css": 570,
+    "app.html": 13,
+    "lib/choreography.test.ts": 20,
+    "lib/choreography.ts": 80,
+    "lib/components": 1253,
+    "lib/engine": 505,
+    "lib/utils.ts": 6,
+    "routes": 219,
+    "vite-env.d.ts": 1
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 3,
+  "unitTestCases": 22,
+  "e2eTestFiles": 2,
+  "e2eTestCases": 15,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 344630
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [],
+    "modifiedPackageScripts": [],
+    "clean": true
+  }
+}

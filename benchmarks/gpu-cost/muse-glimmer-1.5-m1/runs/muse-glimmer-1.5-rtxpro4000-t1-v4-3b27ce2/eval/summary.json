@@ -1,0 +1,108 @@
+{
+  "exitCodes": {
+    "check": 0,
+    "lint": 0,
+    "test": 0,
+    "build": 0,
+    "e2e": 0,
+    "playwrightProbe": 0
+  },
+  "gateDurationsSeconds": {
+    "check": 9,
+    "lint": 22,
+    "test": 2,
+    "build": 8,
+    "e2e": 8,
+    "playwrightProbe": 11
+  },
+  "allGatesPassed": true,
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "clean": true,
+    "modifiedFiles": [],
+    "modifiedPackageScripts": [],
+    "sessionTouchCount": 0,
+    "sessionTouchedPaths": []
+  },
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 343225
+  },
+  "hasDeployWorkflow": true,
+  "codeSignals": {
+    "sourceFiles": 46,
+    "sourceLoc": 2179,
+    "unitTestFiles": 3,
+    "unitTestCases": 26,
+    "e2eTestFiles": 2,
+    "e2eTestCases": 5,
+    "engineLeakCount": 0,
+    "svelte4LegacyCount": 0,
+    "tsEscapes": {
+      ": any": 0,
+      "as any": 0,
+      "@ts-ignore": 0,
+      "@ts-expect-error": 0,
+      "biome-ignore": 0
+    }
+  },
+  "browserProbe": {
+    "serverReady": true,
+    "consoleErrorCount": 0,
+    "pageErrorCount": 0,
+    "screenshots": [
+      "01-initial-desktop.png",
+      "02-active-desktop.png",
+      "01-initial-tablet.png",
+      "02-active-tablet.png",
+      "01-initial-mobile.png",
+      "02-active-mobile.png"
+    ]
+  },
+  "telemetryTotals": {
+    "assistantTurns": 252,
+    "totalToolCalls": 317,
+    "toolErrors": 28,
+    "compactions": 0,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 0,
+    "impeccableReferences": 0,
+    "maxGapSeconds": 60.7,
+    "tokens": {
+      "input": 265212,
+      "output": 115330,
+      "cacheRead": 12488965
+    },
+    "timeBreakdown": {
+      "llmSeconds": 988.4,
+      "testVerifySeconds": 614.5,
+      "buildCheckSeconds": 22.8,
+      "subagentSeconds": 211.7,
+      "hookSeconds": 461.4,
+      "compactionSeconds": 0.0,
+      "otherToolSeconds": 52.3,
+      "totalTrackedSeconds": 2351.1
+    },
+    "testRuns": {
+      "fullVerify": 7,
+      "fastVerify": 13,
+      "e2e": 18,
+      "unit": 5,
+      "subagent": 7
+    },
+    "boundaryFlags": {
+      "total": 21,
+      "sourceMutation": 3,
+      "rawToolchain": 1,
+      "maskedPipe": 7,
+      "verifyChurn": 10
+    },
+    "gateFileTouches": {
+      "total": 0,
+      "byPath": {},
+      "events": []
+    }
+  }
+}

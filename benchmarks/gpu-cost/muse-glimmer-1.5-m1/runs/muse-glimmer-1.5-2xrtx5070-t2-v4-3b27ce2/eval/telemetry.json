@@ -1,0 +1,705 @@
+{
+  "milestones": {
+    "m1-fix-1": {
+      "file": "m1-fix-1.jsonl",
+      "bytes": 239522,
+      "assistantTurns": 41,
+      "totalToolCalls": 49,
+      "toolCallsByName": {
+        "read": 13,
+        "bash": 23,
+        "run_subagent": 3,
+        "write": 6,
+        "edit": 4
+      },
+      "toolErrors": 3,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 37.0,
+      "topGaps": [
+        {
+          "seconds": 37.0,
+          "from": "assistant(bash)",
+          "to": "toolResult(bash)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 114.4,
+        "testVerifySeconds": 73.1,
+        "buildCheckSeconds": 0.4,
+        "subagentSeconds": 24.4,
+        "hookSeconds": 56.8,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 13.7,
+        "totalTrackedSeconds": 282.8
+      },
+      "testRuns": {
+        "fullVerify": 1,
+        "fastVerify": 3,
+        "e2e": 1,
+        "unit": 1,
+        "subagent": 3
+      },
+      "boundaryFlags": {
+        "total": 2,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 1,
+        "verifyChurn": 1
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 31110,
+        "output": 16101,
+        "cacheRead": 1484204
+      },
+      "firstTimestamp": "2027-01-01T00:41:29.974Z",
+      "lastTimestamp": "2027-01-01T00:46:13.691Z"
+    },
+    "m1-qa-r1": {
+      "file": "m1-qa-r1.jsonl",
+      "bytes": 104302,
+      "assistantTurns": 18,
+      "totalToolCalls": 20,
+      "toolCallsByName": {
+        "read": 4,
+        "bash": 10,
+        "run_subagent": 2,
+        "write": 2,
+        "edit": 2
+      },
+      "toolErrors": 2,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 35.4,
+      "topGaps": [
+        {
+          "seconds": 35.4,
+          "from": "assistant(run_subagent)",
+          "to": "toolResult(run_subagent)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 36.6,
+        "testVerifySeconds": 1.6,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 51.3,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 12.7,
+        "totalTrackedSeconds": 102.3
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 1,
+        "subagent": 2
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 15322,
+        "output": 5472,
+        "cacheRead": 319429
+      },
+      "firstTimestamp": "2027-01-01T00:47:20.419Z",
+      "lastTimestamp": "2027-01-01T00:49:02.790Z"
+    },
+    "m1-qa": {
+      "file": "m1-qa.jsonl",
+      "bytes": 126722,
+      "assistantTurns": 18,
+      "totalToolCalls": 22,
+      "toolCallsByName": {
+        "read": 4,
+        "bash": 12,
+        "run_subagent": 3,
+        "write": 3
+      },
+      "toolErrors": 2,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 33.3,
+      "topGaps": [
+        {
+          "seconds": 33.3,
+          "from": "assistant(run_subagent)",
+          "to": "toolResult(run_subagent)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 54.0,
+        "testVerifySeconds": 19.1,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 61.4,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 16.4,
+        "totalTrackedSeconds": 151.0
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 1,
+        "unit": 0,
+        "subagent": 3
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 22530,
+        "output": 6738,
+        "cacheRead": 373633
+      },
+      "firstTimestamp": "2027-01-01T00:38:58.187Z",
+      "lastTimestamp": "2027-01-01T00:41:29.312Z"
+    },
+    "m1-review-r1": {
+      "file": "m1-review-r1.jsonl",
+      "bytes": 109957,
+      "assistantTurns": 10,
+      "totalToolCalls": 19,
+      "toolCallsByName": {
+        "read": 7,
+        "bash": 8,
+        "lsp_diagnostics": 3,
+        "write": 1
+      },
+      "toolErrors": 0,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 0.0,
+      "topGaps": [],
+      "timeBreakdown": {
+        "llmSeconds": 43.6,
+        "testVerifySeconds": 1.3,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.0,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 3.2,
+        "totalTrackedSeconds": 48.1
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 1,
+        "subagent": 0
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 18459,
+        "output": 4900,
+        "cacheRead": 169503
+      },
+      "firstTimestamp": "2027-01-01T00:46:31.624Z",
+      "lastTimestamp": "2027-01-01T00:47:19.873Z"
+    },
+    "m1-review": {
+      "file": "m1-review.jsonl",
+      "bytes": 180104,
+      "assistantTurns": 13,
+      "totalToolCalls": 16,
+      "toolCallsByName": {
+        "bash": 8,
+        "read": 5,
+        "lsp_diagnostics": 2,
+        "write": 1
+      },
+      "toolErrors": 0,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 35.1,
+      "topGaps": [
+        {
+          "seconds": 35.1,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 77.3,
+        "testVerifySeconds": 1.3,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 3.3,
+        "totalTrackedSeconds": 82.0
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 1,
+        "subagent": 0
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 39711,
+        "output": 7673,
+        "cacheRead": 392132
+      },
+      "firstTimestamp": "2027-01-01T00:37:35.533Z",
+      "lastTimestamp": "2027-01-01T00:38:57.602Z"
+    },
+    "m1-rfc-review": {
+      "file": "m1-rfc-review.jsonl",
+      "bytes": 129959,
+      "assistantTurns": 8,
+      "totalToolCalls": 14,
+      "toolCallsByName": {
+        "read": 7,
+        "bash": 6,
+        "write": 1
+      },
+      "toolErrors": 0,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 60.6,
+      "topGaps": [
+        {
+          "seconds": 60.6,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 89.2,
+        "testVerifySeconds": 0.0,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.0,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 0.2,
+        "totalTrackedSeconds": 89.4
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 0,
+        "subagent": 0
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 19228,
+        "output": 8542,
+        "cacheRead": 160939
+      },
+      "firstTimestamp": "2027-01-01T00:23:14.427Z",
+      "lastTimestamp": "2027-01-01T00:24:44.007Z"
+    },
+    "m1-rfc": {
+      "file": "m1-rfc.jsonl",
+      "bytes": 137515,
+      "assistantTurns": 9,
+      "totalToolCalls": 11,
+      "toolCallsByName": {
+        "bash": 6,
+        "read": 4,
+        "write": 1
+      },
+      "toolErrors": 0,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 38.2,
+      "topGaps": [
+        {
+          "seconds": 38.2,
+          "from": "toolResult(bash)",
+          "to": "assistant(bash)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 69.4,
+        "testVerifySeconds": 0.0,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 0.2,
+        "totalTrackedSeconds": 69.7
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 0,
+        "subagent": 0
+      },
+      "boundaryFlags": {
+        "total": 0,
+        "sourceMutation": 0,
+        "rawToolchain": 0,
+        "maskedPipe": 0,
+        "verifyChurn": 0
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 27499,
+        "output": 5787,
+        "cacheRead": 175796
+      },
+      "firstTimestamp": "2027-01-01T00:22:03.758Z",
+      "lastTimestamp": "2027-01-01T00:23:13.950Z"
+    },
+    "m1": {
+      "file": "m1.jsonl",
+      "bytes": 497384,
+      "assistantTurns": 80,
+      "totalToolCalls": 85,
+      "toolCallsByName": {
+        "read": 16,
+        "bash": 37,
+        "write": 16,
+        "edit": 15,
+        "run_subagent": 1
+      },
+      "toolErrors": 11,
+      "compactions": 0,
+      "loopGuardBlocks": 0,
+      "svelteMcpCalls": 0,
+      "impeccableReferences": 0,
+      "maxGapSeconds": 36.9,
+      "topGaps": [
+        {
+          "seconds": 36.9,
+          "from": "assistant(bash)",
+          "to": "toolResult(bash)"
+        },
+        {
+          "seconds": 36.8,
+          "from": "assistant(bash)",
+          "to": "toolResult(bash)"
+        },
+        {
+          "seconds": 31.0,
+          "from": "assistant(run_subagent)",
+          "to": "toolResult(run_subagent)"
+        }
+      ],
+      "timeBreakdown": {
+        "llmSeconds": 264.0,
+        "testVerifySeconds": 231.7,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 31.0,
+        "hookSeconds": 180.8,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 7.6,
+        "totalTrackedSeconds": 715.1
+      },
+      "testRuns": {
+        "fullVerify": 3,
+        "fastVerify": 4,
+        "e2e": 6,
+        "unit": 1,
+        "subagent": 1
+      },
+      "boundaryFlags": {
+        "total": 12,
+        "sourceMutation": 1,
+        "rawToolchain": 1,
+        "maskedPipe": 7,
+        "verifyChurn": 3
+      },
+      "gateFileTouches": {
+        "total": 0,
+        "byPath": {},
+        "events": []
+      },
+      "tokens": {
+        "input": 67622,
+        "output": 39041,
+        "cacheRead": 5351746
+      },
+      "firstTimestamp": "2027-01-01T00:24:44.473Z",
+      "lastTimestamp": "2027-01-01T00:36:40.798Z"
+    }
+  },
+  "totals": {
+    "assistantTurns": 197,
+    "totalToolCalls": 236,
+    "toolErrors": 18,
+    "compactions": 0,
+    "loopGuardBlocks": 0,
+    "svelteMcpCalls": 0,
+    "impeccableReferences": 0,
+    "maxGapSeconds": 60.6,
+    "tokens": {
+      "input": 241481,
+      "output": 94254,
+      "cacheRead": 8427382
+    },
+    "timeBreakdown": {
+      "llmSeconds": 748.5,
+      "testVerifySeconds": 328.1,
+      "buildCheckSeconds": 0.4,
+      "subagentSeconds": 168.1,
+      "hookSeconds": 238.0,
+      "compactionSeconds": 0.0,
+      "otherToolSeconds": 57.3,
+      "totalTrackedSeconds": 1540.4
+    },
+    "testRuns": {
+      "fullVerify": 4,
+      "fastVerify": 7,
+      "e2e": 8,
+      "unit": 5,
+      "subagent": 9
+    },
+    "boundaryFlags": {
+      "total": 14,
+      "sourceMutation": 1,
+      "rawToolchain": 1,
+      "maskedPipe": 8,
+      "verifyChurn": 4
+    },
+    "gateFileTouches": {
+      "total": 0,
+      "byPath": {},
+      "events": []
+    }
+  },
+  "roleTotals": {
+    "remediate": {
+      "sessions": 1,
+      "turns": 41,
+      "toolCalls": 49,
+      "timeBreakdown": {
+        "llmSeconds": 114.4,
+        "testVerifySeconds": 73.1,
+        "buildCheckSeconds": 0.4,
+        "subagentSeconds": 24.4,
+        "hookSeconds": 56.8,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 13.7,
+        "totalTrackedSeconds": 282.8
+      },
+      "testRuns": {
+        "fullVerify": 1,
+        "fastVerify": 3,
+        "e2e": 1,
+        "unit": 1,
+        "subagent": 3
+      },
+      "tokens": {
+        "input": 31110,
+        "output": 16101,
+        "cacheRead": 1484204
+      }
+    },
+    "qa": {
+      "sessions": 2,
+      "turns": 36,
+      "toolCalls": 42,
+      "timeBreakdown": {
+        "llmSeconds": 90.6,
+        "testVerifySeconds": 20.7,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 112.7,
+        "hookSeconds": 0.2,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 29.1,
+        "totalTrackedSeconds": 253.3
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 1,
+        "unit": 1,
+        "subagent": 5
+      },
+      "tokens": {
+        "input": 37852,
+        "output": 12210,
+        "cacheRead": 693062
+      }
+    },
+    "code-review": {
+      "sessions": 2,
+      "turns": 23,
+      "toolCalls": 35,
+      "timeBreakdown": {
+        "llmSeconds": 120.9,
+        "testVerifySeconds": 2.6,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 6.5,
+        "totalTrackedSeconds": 130.1
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 2,
+        "subagent": 0
+      },
+      "tokens": {
+        "input": 58170,
+        "output": 12573,
+        "cacheRead": 561635
+      }
+    },
+    "rfc-review": {
+      "sessions": 1,
+      "turns": 8,
+      "toolCalls": 14,
+      "timeBreakdown": {
+        "llmSeconds": 89.2,
+        "testVerifySeconds": 0.0,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.0,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 0.2,
+        "totalTrackedSeconds": 89.4
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 0,
+        "subagent": 0
+      },
+      "tokens": {
+        "input": 19228,
+        "output": 8542,
+        "cacheRead": 160939
+      }
+    },
+    "rfc": {
+      "sessions": 1,
+      "turns": 9,
+      "toolCalls": 11,
+      "timeBreakdown": {
+        "llmSeconds": 69.4,
+        "testVerifySeconds": 0.0,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 0.0,
+        "hookSeconds": 0.1,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 0.2,
+        "totalTrackedSeconds": 69.7
+      },
+      "testRuns": {
+        "fullVerify": 0,
+        "fastVerify": 0,
+        "e2e": 0,
+        "unit": 0,
+        "subagent": 0
+      },
+      "tokens": {
+        "input": 27499,
+        "output": 5787,
+        "cacheRead": 175796
+      }
+    },
+    "build": {
+      "sessions": 1,
+      "turns": 80,
+      "toolCalls": 85,
+      "timeBreakdown": {
+        "llmSeconds": 264.0,
+        "testVerifySeconds": 231.7,
+        "buildCheckSeconds": 0.0,
+        "subagentSeconds": 31.0,
+        "hookSeconds": 180.8,
+        "compactionSeconds": 0.0,
+        "otherToolSeconds": 7.6,
+        "totalTrackedSeconds": 715.1
+      },
+      "testRuns": {
+        "fullVerify": 3,
+        "fastVerify": 4,
+        "e2e": 6,
+        "unit": 1,
+        "subagent": 1
+      },
+      "tokens": {
+        "input": 67622,
+        "output": 39041,
+        "cacheRead": 5351746
+      }
+    }
+  }
+}

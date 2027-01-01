@@ -1,0 +1,308 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 21600,
+  "skipRoles": false,
+  "startedAt": "2026-12-31T18:07:40.195778+00:00",
+  "completedAt": "2026-12-31T18:37:04.243367+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 1735,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 2,
+        "blockingBefore": {
+          "blockingReview": 0,
+          "blockingQa": 1,
+          "probeHard": 0,
+          "total": 1,
+          "reviewVerdict": "approve",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-2.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r2.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r2.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+    "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/muse-glimmer-1.5-rtx6000d-t1-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "conversation-cache-mib": 32768,
+        "conversation-cache-eviction": "value"
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/muse-glimmer-1.5-rtx6000d-t1/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+          "alias": "Muse-Glimmer-1.5-30B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA RTX 6000D",
+          "memoryMiB": 85651,
+          "pcieGen": 1,
+          "pcieWidth": 16,
+          "powerLimitW": 550.0
+        }
+      ],
+      "cpuCount": 28,
+      "cgroupCpuQuota": 13.44,
+      "effectiveCpuCount": 14,
+      "cpuModel": "AMD EPYC 7402P 24-Core Processor",
+      "avx2": true,
+      "avx512": false,
+      "ramMiB": 322181,
+      "cgroupRamMiB": 218703,
+      "effectiveRamMiB": 218703,
+      "nvidiaDriver": "615.71.09",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 7,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "loadedTotalGiB": 16.3,
+      "loadSeconds": 1.3,
+      "cuda0GiB": 16.3
+    },
+    "basaltTotals": {
+      "requests": 295,
+      "promptTokens": 11561801,
+      "reusedTokens": 11124323,
+      "uncachedPromptTokens": 437478,
+      "writtenTokens": 154632,
+      "promptMs": 87003.4,
+      "decodeMs": 542644.6,
+      "inferenceSeconds": 629.648,
+      "avgPromptTokPerSec": 5028.29,
+      "avgDecodeTokPerSec": 284.96
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-31T18:07:00.311914+00:00",
+      "downloadCompletedAt": "2026-12-31T18:07:33.824043+00:00",
+      "downloadSeconds": 33.51,
+      "serverStartedAt": "2026-12-31T18:07:33.827139+00:00",
+      "serverReadyAt": "2026-12-31T18:07:39.859957+00:00",
+      "serverStartupSeconds": 6.03,
+      "benchStartedAt": "2026-12-31T18:07:39.861487+00:00",
+      "benchCompletedAt": "2026-12-31T18:37:04.249461+00:00",
+      "benchSeconds": 1764.39
+    }
+  },
+  "vast": {
+    "instanceId": 69230030,
+    "offerId": 63468236,
+    "machineId": 159589,
+    "hostId": 4589,
+    "label": "cost-muse-glimmer-1.5-rtx6000d-t1-1798733122",
+    "requestedGpu": "RTX_6000D",
+    "offerHardware": {
+      "gpuName": "RTX 6000D",
+      "numGpus": 1,
+      "gpuRamMiB": 85651.0,
+      "gpuMemBwGBs": 1223.1,
+      "cpuName": "AMD EPYC 7402P 24-Core Processor",
+      "cpuCores": 28,
+      "cpuCoresEffective": 14.0,
+      "cpuGhz": 2.800076,
+      "cpuRamMiB": 161091.0,
+      "hasAvx": 1,
+      "moboName": "MZ22-G20-00",
+      "inferredRamPlatform": "DDR4 (platform)",
+      "pciGen": 4.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 27.0,
+      "diskName": "MZXLR1T6HBJR-000H3",
+      "diskBwMBs": 9091.0,
+      "inetDownMbps": 4528.5,
+      "inetUpMbps": 5574.9,
+      "cudaMaxGood": 13.4,
+      "driverVersion": "615.71.09",
+      "reliability": 0.9939005,
+      "verification": "verified",
+      "geolocation": "Bulgaria, BG"
+    },
+    "pricing": {
+      "dphBase": 1.08,
+      "dphTotalOffer": 1.084444,
+      "storageCostPerGbMo": 0.4,
+      "diskGb": 80.0,
+      "effectiveDphWithDisk": 1.123836,
+      "inetDownCostPerGb": 0.015625,
+      "inetUpCostPerGb": 0.015625
+    },
+    "timings": {
+      "createdAt": "2026-12-31T18:04:48.992066+00:00",
+      "sshReadyAt": "2026-12-31T18:06:44.040932+00:00",
+      "destroyedAt": "2026-12-31T18:37:46.589607+00:00",
+      "totalWallSeconds": 1977.6,
+      "bootAndSshSeconds": 115.05,
+      "m1DurationSeconds": 1735.0,
+      "totalMilestoneDurationSeconds": 1735.0,
+      "benchDurationSeconds": 1764.39,
+      "inferenceSeconds": 629.648,
+      "nonInferenceSeconds": 1105.352,
+      "inferenceShare": 0.3629
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.5205,
+      "m1ComputeAndDiskCostUsd": 0.54163,
+      "benchComputeCostUsd": 0.52932,
+      "allInWallComputeAndDiskCostUsd": 0.61736,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.54688,
+      "estAllInTotalCostUsd": 1.16424
+    }
+  }
+}

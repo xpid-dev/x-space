@@ -1,0 +1,570 @@
+@import "tailwindcss";
+
+/*
+ * Space Monopoly — Orbital Flight Deck (Cassini Telemetry) Design Tokens
+ * Canonical visual direction lives in docs/DESIGN-BRIEF.md.
+ */
+:root {
+	/* Flight-deck surfaces & ink */
+	--background: #060a13;
+	--foreground: #e9eefb;
+	--card: #0a101d;
+	--card-foreground: #e9eefb;
+	--popover: #0e1628;
+	--popover-foreground: #e9eefb;
+	--surface-elevated: #111b2f;
+	--surface-bezel: #16233b;
+
+	/* Semantic telemetry accents */
+	--primary: #4be1ff;
+	--primary-foreground: #03121a;
+	--primary-hover: #74ebff;
+	--secondary: #141f35;
+	--secondary-foreground: #e9eefb;
+	--muted: #10192b;
+	--muted-foreground: #9aa7c0;
+	--micro-foreground: #8493ad;
+	--accent: #182640;
+	--accent-foreground: #e9eefb;
+	--destructive: #ff5c77;
+	--destructive-foreground: #090306;
+	--border: #1b2537;
+	--border-strong: #2a3852;
+	--input: #1b2537;
+	--ring: #4be1ff;
+
+	/* Signal & status tokens */
+	--signal-ion: #4be1ff;
+	--signal-mint: #4fe3a5;
+	--signal-amber: #ffb84d;
+	--signal-crimson: #ff5c77;
+	--signal-violet: #8f7bff;
+
+	/* 8 Planetary Sector Identities */
+	--sector-inner-rock: #d97a4a;
+	--sector-red-frontier: #e8534a;
+	--sector-asteroid-belt: #d6a447;
+	--sector-jovian-system: #f29a4b;
+	--sector-ringed-sector: #3ec9a7;
+	--sector-ice-giants: #3cc8f2;
+	--sector-kuiper-edge: #6f86ff;
+	--sector-home-orbit: #c59bff;
+
+	/* Corner & special-space signatures */
+	--corner-earth: #4fe3a5;
+	--corner-wormhole: #8f7bff;
+	--corner-blackhole: #ff5c77;
+	--space-galaxy: #58b8ff;
+	--space-anomaly: #ff7a59;
+	--space-subspace: #4be1ff;
+
+	/* Geometry */
+	--radius: 0.5rem;
+}
+
+@theme inline {
+	--font-sans: "Chakra Petch", system-ui, sans-serif;
+	--font-display: "Chakra Petch", system-ui, sans-serif;
+	--font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 6px);
+	--radius-xl: calc(var(--radius) + 10px);
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+	}
+	body {
+		background-color: var(--background);
+		color: var(--foreground);
+		font-family: var(--font-sans);
+	}
+}
+
+/* ---------- Board frame (adaptive perimeter) ---------- */
+.board-frame {
+	display: grid;
+	grid-template-columns: repeat(8, minmax(0, 1fr));
+	grid-template-rows: minmax(72px, 1.15fr) repeat(6, minmax(0, 1fr)) minmax(72px, 1.15fr);
+	height: 100dvh;
+	gap: 4px;
+	padding: 8px;
+	background: radial-gradient(ellipse at 50% 40%, #0d1626 0%, var(--background) 70%);
+	box-sizing: border-box;
+}
+.board-frame > div {
+	min-height: 0;
+	min-width: 0;
+}
+.board-frame--narrow {
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	grid-template-rows: minmax(64px, 1.1fr) repeat(8, minmax(0, 1fr)) minmax(64px, 1.1fr);
+}
+.board-center {
+	min-height: 0;
+	min-width: 0;
+	overflow: hidden;
+	display: flex;
+}
+.board-center > * {
+	flex: 1;
+	min-height: 0;
+}
+
+.board-tile {
+	display: flex;
+	height: 100%;
+	box-sizing: border-box;
+	flex-direction: column;
+	gap: 2px;
+	padding: 4px 5px;
+	background: linear-gradient(180deg, var(--surface-elevated), var(--card));
+	border: 1px solid var(--border);
+	border-top: 2px solid var(--tile-accent, var(--signal-ion));
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 4px 10px rgba(0, 0, 0, 0.45);
+	border-radius: 6px;
+	transition:
+		transform 160ms ease,
+		border-color 160ms ease;
+	overflow: hidden;
+}
+@media (hover: hover) {
+	.board-tile:hover {
+		transform: translateZ(4px);
+		border-color: var(--border-strong);
+	}
+}
+.tile-ribbon {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+}
+.tile-index {
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.12em;
+	color: var(--micro-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.tile-name {
+	font-family: var(--font-display);
+	font-size: clamp(9px, 1.15vw, 13px);
+	font-weight: 600;
+	line-height: 1.15;
+	text-transform: uppercase;
+	overflow: hidden;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	/* Reserve the clamped block: overflow:hidden makes the flex auto-minimum 0,
+	   so without this a short tile squeezes the name to a few px. The dock
+	   (margin-top: auto) absorbs slack instead. */
+	flex: 0 0 auto;
+	min-height: calc(2em * 1.15);
+}
+.tile-readout {
+	font-family: var(--font-mono);
+	font-size: 10px;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.tile-dock {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-rows: repeat(2, minmax(0, 1fr));
+	gap: 2px;
+	margin-top: auto;
+	min-height: 34px;
+}
+.dock-cell {
+	display: flex;
+	min-height: 0;
+	min-width: 0;
+	align-items: center;
+	justify-content: center;
+}
+.dock-cell--empty {
+	border: 1px dashed rgba(132, 147, 173, 0.25);
+	border-radius: 4px;
+}
+.ship-token {
+	display: block;
+	width: 100%;
+	max-width: 34px;
+	aspect-ratio: 5 / 4;
+	filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+.ship-token--active {
+	filter: drop-shadow(0 0 6px currentColor);
+}
+@keyframes ship-hop {
+	0% {
+		transform: translateY(0) scale(1);
+	}
+	40% {
+		transform: translateY(-5px) scale(1.12) rotate(-2deg);
+	}
+	70% {
+		transform: translateY(0) scale(1.05);
+	}
+	100% {
+		transform: translateY(0) scale(1);
+	}
+}
+.ship-hop {
+	animation: ship-hop 160ms ease-out;
+}
+
+/* ---------- Command Deck ---------- */
+.command-deck {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	border: 1px solid var(--border-strong);
+	background: linear-gradient(180deg, var(--card), #08101c);
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.command-deck__header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 10px 14px;
+}
+.command-deck__title {
+	font-family: var(--font-display);
+	font-size: 14px;
+	letter-spacing: 0.16em;
+}
+.command-deck__body {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	padding: 0 14px 12px;
+}
+.fleet-standings {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.standing {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	border: 1px solid var(--border);
+	border-left: 3px solid var(--livery);
+	border-radius: 6px;
+	background: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 12px;
+}
+.standing--active {
+	border-color: var(--signal-ion);
+	box-shadow: 0 0 10px rgba(75, 225, 255, 0.25);
+}
+.standing__name {
+	font-weight: 600;
+}
+.standing__credits {
+	margin-left: auto;
+	font-variant-numeric: tabular-nums;
+}
+.standing__badge {
+	font-size: 9px;
+	padding: 1px 5px;
+}
+.dice-tray {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	padding: 10px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: radial-gradient(ellipse at center, #0c1526, #070c16);
+	perspective: 500px;
+}
+.dice-total {
+	font-family: var(--font-mono);
+	font-size: 28px;
+	font-weight: 700;
+	color: var(--signal-amber);
+	font-variant-numeric: tabular-nums;
+	min-width: 2ch;
+	text-align: center;
+}
+.command-actions {
+	display: flex;
+	gap: 8px;
+}
+.command-action {
+	flex: 1;
+	min-height: 44px;
+	font-family: var(--font-display);
+	letter-spacing: 0.1em;
+}
+.command-action--ghost {
+	flex: 0 0 auto;
+}
+.dispatch-log {
+	min-height: 0;
+	flex: 1;
+	overflow-y: auto;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--muted-foreground);
+	border-top: 1px solid var(--border);
+	padding-top: 8px;
+}
+.dispatch-log__heading {
+	color: var(--micro-foreground);
+	letter-spacing: 0.14em;
+	font-size: 10px;
+}
+.dispatch-log__empty {
+	color: var(--micro-foreground);
+}
+
+/* ---------- 3D dice ---------- */
+.dice-stage {
+	width: 56px;
+	height: 56px;
+	perspective: 400px;
+	flex-shrink: 0;
+}
+.dice-cube {
+	position: relative;
+	width: 56px;
+	height: 56px;
+	transform-style: preserve-3d;
+	transition: transform 180ms ease-out;
+}
+.dice-face {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(145deg, #16233b, #0a101d);
+	border: 1px solid var(--border-strong);
+	border-radius: 8px;
+	backface-visibility: hidden;
+	box-shadow: inset 0 1px 0 rgba(233, 238, 251, 0.15);
+}
+.dice-face svg {
+	width: 78%;
+	height: 78%;
+}
+/* ---------- Setup ---------- */
+.setup-screen {
+	min-height: 100dvh;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 20px;
+	padding: 24px 16px;
+	background: radial-gradient(ellipse at 50% 20%, #101c33 0%, var(--background) 65%);
+}
+.setup-header {
+	text-align: center;
+}
+.setup-kicker {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	letter-spacing: 0.22em;
+	color: var(--signal-ion);
+}
+.setup-title {
+	font-family: var(--font-display);
+	font-size: clamp(34px, 7vw, 64px);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	line-height: 1.05;
+}
+.setup-subtitle {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	letter-spacing: 0.18em;
+	color: var(--muted-foreground);
+}
+.setup-card {
+	width: min(560px, 100%);
+	box-sizing: border-box;
+}
+.setup-body {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+.setup-label {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	letter-spacing: 0.16em;
+	color: var(--micro-foreground);
+}
+.seat-selector {
+	display: flex;
+	gap: 8px;
+}
+.seat-button {
+	flex: 1 1 0;
+	min-width: 0;
+	min-height: 44px;
+	padding-left: 4px;
+	padding-right: 4px;
+	font-family: var(--font-display);
+	font-size: 13px;
+	letter-spacing: 0.04em;
+}
+.fleet-preview {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.fleet-preview__item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--muted);
+}
+.fleet-preview__token {
+	display: block;
+	width: 44px;
+	height: 36px;
+	flex-shrink: 0;
+}
+.fleet-preview__name {
+	font-weight: 600;
+	font-family: var(--font-display);
+	letter-spacing: 0.06em;
+}
+.fleet-preview__meta {
+	margin-left: auto;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+}
+.launch-button {
+	min-height: 52px;
+	font-family: var(--font-display);
+	font-size: 17px;
+	font-weight: 700;
+	letter-spacing: 0.14em;
+}
+.setup-footnote {
+	font-family: var(--font-mono);
+	font-size: 11px;
+	color: var(--micro-foreground);
+	text-align: center;
+}
+
+@media (max-width: 640px) {
+	.board-frame {
+		gap: 3px;
+		padding: 5px;
+	}
+	/* The 8-row template only fits the wide 8x8 perimeter. Applying it to the
+	   narrow 6x10 frame (rows up to 10) pushed the bottom row into implicit
+	   auto rows and starved the side tiles, so scope it to non-narrow frames;
+	   .board-frame--narrow keeps its own 10-row template. */
+	.board-frame:not(.board-frame--narrow) {
+		grid-template-rows: minmax(64px, 1.1fr) repeat(6, minmax(0, 1fr)) minmax(64px, 1.1fr);
+	}
+	.board-frame--narrow .board-tile {
+		padding: 3px 4px;
+		gap: 1px;
+	}
+	.board-frame--narrow .tile-name {
+		font-size: 8px;
+		line-height: 1.12;
+		-webkit-line-clamp: 3;
+		min-height: calc(2em * 1.12);
+		overflow-wrap: break-word;
+	}
+	.board-frame--narrow .tile-index {
+		font-size: 9px;
+	}
+	.board-frame--narrow .tile-readout {
+		font-size: 9px;
+		line-height: 1.1;
+	}
+	.board-frame--narrow .tile-dock {
+		min-height: 20px;
+	}
+	.board-frame--narrow .ship-token {
+		max-width: 24px;
+	}
+	.tile-ribbon svg {
+		width: 16px;
+		height: 16px;
+	}
+	.command-deck__header {
+		padding: 8px 10px;
+	}
+	.command-deck__body {
+		padding: 0 10px 10px;
+		gap: 8px;
+	}
+	.command-actions {
+		flex-direction: row;
+	}
+	.standing {
+		font-size: 11px;
+		padding: 5px 6px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dice-tumbling,
+	.ship-hop {
+		animation: none;
+	}
+	.dice-cube,
+	.board-tile {
+		transition: none;
+	}
+}

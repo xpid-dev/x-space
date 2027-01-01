@@ -1,0 +1,54 @@
+{
+  "sourceFiles": 45,
+  "sourceLoc": 2255,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/board-geometry.test.ts": 1,
+    "lib/board-geometry.ts": 1,
+    "lib/components": 31,
+    "lib/dice-faces.test.ts": 1,
+    "lib/dice-faces.ts": 1,
+    "lib/engine": 4,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 105,
+    "app.html": 13,
+    "lib/board-geometry.test.ts": 51,
+    "lib/board-geometry.ts": 59,
+    "lib/components": 1137,
+    "lib/dice-faces.test.ts": 71,
+    "lib/dice-faces.ts": 78,
+    "lib/engine": 556,
+    "lib/utils.ts": 6,
+    "routes": 179
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 4,
+  "unitTestCases": 33,
+  "e2eTestFiles": 2,
+  "e2eTestCases": 8,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 339161
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [],
+    "modifiedPackageScripts": [],
+    "clean": true
+  }
+}

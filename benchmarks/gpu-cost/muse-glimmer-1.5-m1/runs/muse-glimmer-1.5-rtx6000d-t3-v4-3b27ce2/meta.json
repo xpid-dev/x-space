@@ -1,0 +1,293 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 21600,
+  "skipRoles": false,
+  "startedAt": "2027-01-01T04:21:10.838963+00:00",
+  "completedAt": "2027-01-01T04:43:11.811076+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 1299,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 1,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 2,
+          "blockingQa": 1,
+          "probeHard": 0,
+          "total": 3,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+    "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/muse-glimmer-1.5-rtx6000d-t3-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "conversation-cache-mib": 32768,
+        "conversation-cache-eviction": "value"
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/muse-glimmer-1.5-rtx6000d-t3/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+          "alias": "Muse-Glimmer-1.5-30B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA RTX 6000D",
+          "memoryMiB": 85651,
+          "pcieGen": 1,
+          "pcieWidth": 16,
+          "powerLimitW": 600.0
+        }
+      ],
+      "cpuCount": 384,
+      "cgroupCpuQuota": 46.08,
+      "effectiveCpuCount": 47,
+      "cpuModel": "AMD EPYC 9J14 96-Core Processor",
+      "avx2": true,
+      "avx512": true,
+      "ramMiB": 773509,
+      "cgroupRamMiB": 262537,
+      "effectiveRamMiB": 262537,
+      "nvidiaDriver": "615.71.10",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 16,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "loadedTotalGiB": 16.3,
+      "loadSeconds": 1.1,
+      "cuda0GiB": 16.3
+    },
+    "basaltTotals": {
+      "requests": 246,
+      "promptTokens": 10868480,
+      "reusedTokens": 10526517,
+      "uncachedPromptTokens": 341963,
+      "writtenTokens": 126571,
+      "promptMs": 68989.4,
+      "decodeMs": 421389.8,
+      "inferenceSeconds": 490.379,
+      "avgPromptTokPerSec": 4956.75,
+      "avgDecodeTokPerSec": 300.37
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2027-01-01T04:20:43.839239+00:00",
+      "downloadCompletedAt": "2027-01-01T04:21:04.348596+00:00",
+      "downloadSeconds": 20.51,
+      "serverStartedAt": "2027-01-01T04:21:04.351414+00:00",
+      "serverReadyAt": "2027-01-01T04:21:10.412356+00:00",
+      "serverStartupSeconds": 6.06,
+      "benchStartedAt": "2027-01-01T04:21:10.414126+00:00",
+      "benchCompletedAt": "2027-01-01T04:43:11.819258+00:00",
+      "benchSeconds": 1321.41
+    }
+  },
+  "vast": {
+    "instanceId": 69318095,
+    "offerId": 51063970,
+    "machineId": 149788,
+    "hostId": 214845,
+    "label": "cost-muse-glimmer-1.5-rtx6000d-t3-1798762562",
+    "requestedGpu": "RTX_6000D",
+    "offerHardware": {
+      "gpuName": "RTX 6000D",
+      "numGpus": 1,
+      "gpuRamMiB": 85651.0,
+      "gpuMemBwGBs": 1221.2,
+      "cpuName": "AMD EPYC 9J14 96-Core Processor",
+      "cpuCores": 384,
+      "cpuCoresEffective": 48.0,
+      "cpuGhz": 3.7093569000000004,
+      "cpuRamMiB": 96688.0,
+      "hasAvx": 1,
+      "moboName": "GENOA2D24G-2L",
+      "inferredRamPlatform": "DDR5 (EPYC SP5)",
+      "pciGen": 5.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 54.4,
+      "diskName": "MEMBLAZE P7940DT0768Y00",
+      "diskBwMBs": 12390.4,
+      "inetDownMbps": 9134.9,
+      "inetUpMbps": 8825.9,
+      "cudaMaxGood": 13.4,
+      "driverVersion": "615.71.10",
+      "reliability": 0.9979547,
+      "verification": "verified",
+      "geolocation": "Czechia, CZ"
+    },
+    "pricing": {
+      "dphBase": 1.418667,
+      "dphTotalOffer": 1.425333,
+      "storageCostPerGbMo": 0.6,
+      "diskGb": 80.0,
+      "effectiveDphWithDisk": 1.48442,
+      "inetDownCostPerGb": 0.03776,
+      "inetUpCostPerGb": 0.03776
+    },
+    "timings": {
+      "createdAt": "2027-01-01T04:18:00.063649+00:00",
+      "sshReadyAt": "2027-01-01T04:20:28.343104+00:00",
+      "destroyedAt": "2027-01-01T04:43:59.996106+00:00",
+      "totalWallSeconds": 1559.93,
+      "bootAndSshSeconds": 148.28,
+      "m1DurationSeconds": 1299.0,
+      "totalMilestoneDurationSeconds": 1299.0,
+      "benchDurationSeconds": 1321.41,
+      "inferenceSeconds": 490.379,
+      "nonInferenceSeconds": 808.621,
+      "inferenceShare": 0.3775
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.5119,
+      "m1ComputeAndDiskCostUsd": 0.53563,
+      "benchComputeCostUsd": 0.52073,
+      "allInWallComputeAndDiskCostUsd": 0.64322,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 1.32161,
+      "estAllInTotalCostUsd": 1.96483
+    }
+  }
+}

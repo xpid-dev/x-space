@@ -1,0 +1,303 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 21600,
+  "skipRoles": false,
+  "startedAt": "2027-01-01T02:39:00.451578+00:00",
+  "completedAt": "2027-01-01T03:15:30.515274+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 2155,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 1,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 1,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+    "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/muse-glimmer-1.5-2xrtx5070ti-t3-basalt-config.json",
+      "--health-loading",
+      "503",
+      "--gpu",
+      "0,1",
+      "--gpu-mode",
+      "split"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "ram-reserve-mib": 10240
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/muse-glimmer-1.5-2xrtx5070ti-t3/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+          "alias": "Muse-Glimmer-1.5-30B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 5070 Ti",
+          "memoryMiB": 16303,
+          "pcieGen": 2,
+          "pcieWidth": 8,
+          "powerLimitW": 250.0
+        },
+        {
+          "name": "NVIDIA GeForce RTX 5070 Ti",
+          "memoryMiB": 16303,
+          "pcieGen": 2,
+          "pcieWidth": 16,
+          "powerLimitW": 250.0
+        }
+      ],
+      "cpuCount": 16,
+      "cgroupCpuQuota": 7.68,
+      "effectiveCpuCount": 8,
+      "cpuModel": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+      "avx2": true,
+      "avx512": false,
+      "ramMiB": 64165,
+      "cgroupRamMiB": 43556,
+      "effectiveRamMiB": 43556,
+      "nvidiaDriver": "620.73.04",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 4,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "loadedTotalGiB": 16.3,
+      "loadSeconds": 44.6,
+      "cuda0GiB": 11.8
+    },
+    "basaltTotals": {
+      "requests": 190,
+      "promptTokens": 7682472,
+      "reusedTokens": 7337380,
+      "uncachedPromptTokens": 345092,
+      "writtenTokens": 106879,
+      "promptMs": 136137.2,
+      "decodeMs": 1226473.0,
+      "inferenceSeconds": 1362.61,
+      "avgPromptTokPerSec": 2534.88,
+      "avgDecodeTokPerSec": 87.14
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2027-01-01T02:32:21.139802+00:00",
+      "downloadCompletedAt": "2027-01-01T02:38:04.735145+00:00",
+      "downloadSeconds": 343.6,
+      "serverStartedAt": "2027-01-01T02:38:04.995503+00:00",
+      "serverReadyAt": "2027-01-01T02:38:59.140292+00:00",
+      "serverStartupSeconds": 54.14,
+      "benchStartedAt": "2027-01-01T02:38:59.234657+00:00",
+      "benchCompletedAt": "2027-01-01T03:15:30.522996+00:00",
+      "benchSeconds": 2191.29
+    }
+  },
+  "vast": {
+    "instanceId": 69303336,
+    "offerId": 65639219,
+    "machineId": 28852,
+    "hostId": 154152,
+    "label": "cost-muse-glimmer-1.5-2xrtx5070ti-t3-1798762562",
+    "requestedGpu": "RTX_5070_Ti",
+    "offerHardware": {
+      "gpuName": "RTX 5070 Ti",
+      "numGpus": 2,
+      "gpuRamMiB": 16303.0,
+      "gpuMemBwGBs": 523.5,
+      "cpuName": "Xeon\u00ae E5-2630 v3 ",
+      "cpuCores": 16,
+      "cpuCoresEffective": 8.0,
+      "cpuGhz": 3.2,
+      "cpuRamMiB": 32082.0,
+      "hasAvx": 1,
+      "moboName": "X10SRA",
+      "inferredRamPlatform": "DDR4 (platform)",
+      "pciGen": 3.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 13.1,
+      "diskName": "WDC  WDS100T2B0A",
+      "diskBwMBs": 493.0,
+      "inetDownMbps": 600.0,
+      "inetUpMbps": 590.9,
+      "cudaMaxGood": 13.5,
+      "driverVersion": "620.73.04",
+      "reliability": 0.9945075,
+      "verification": "verified",
+      "geolocation": "South Korea, KR"
+    },
+    "pricing": {
+      "dphBase": 0.32,
+      "dphTotalOffer": 0.322222,
+      "storageCostPerGbMo": 0.2,
+      "diskGb": 80.0,
+      "effectiveDphWithDisk": 0.341918,
+      "inetDownCostPerGb": 0.003906,
+      "inetUpCostPerGb": 0.003906
+    },
+    "timings": {
+      "createdAt": "2027-01-01T02:27:31.547077+00:00",
+      "sshReadyAt": "2027-01-01T02:32:01.888067+00:00",
+      "destroyedAt": "2027-01-01T03:16:33.150629+00:00",
+      "totalWallSeconds": 2941.6,
+      "bootAndSshSeconds": 270.34,
+      "m1DurationSeconds": 2155.0,
+      "totalMilestoneDurationSeconds": 2155.0,
+      "benchDurationSeconds": 2191.29,
+      "inferenceSeconds": 1362.61,
+      "nonInferenceSeconds": 792.39,
+      "inferenceShare": 0.6323
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.19156,
+      "m1ComputeAndDiskCostUsd": 0.20468,
+      "benchComputeCostUsd": 0.19478,
+      "allInWallComputeAndDiskCostUsd": 0.27939,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.13672,
+      "estAllInTotalCostUsd": 0.41611
+    }
+  }
+}

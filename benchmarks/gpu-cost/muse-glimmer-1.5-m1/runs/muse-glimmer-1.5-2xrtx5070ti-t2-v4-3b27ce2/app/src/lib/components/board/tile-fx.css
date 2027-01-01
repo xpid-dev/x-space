@@ -1,0 +1,160 @@
+/* ---------- Tile set-pieces (warp / capture / earth flyby) ---------- */
+.board-tile {
+	position: relative;
+}
+.tile-fx {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 3;
+	overflow: hidden;
+}
+.tile-portal {
+	position: absolute;
+	inset: 18% 22%;
+	border: 2px dashed var(--corner-wormhole);
+	border-radius: 50%;
+	box-shadow:
+		0 0 14px rgba(143, 123, 255, 0.8),
+		inset 0 0 10px rgba(75, 225, 255, 0.5);
+	animation: portal-spin 590ms ease-out forwards;
+}
+.tile-portal::after {
+	content: "";
+	position: absolute;
+	inset: -30% -55%;
+	border-top: 2px solid var(--signal-ion);
+	border-radius: 50%;
+	animation: portal-spin 590ms ease-out reverse forwards;
+}
+.tile-shockwave {
+	position: absolute;
+	inset: 30%;
+	border: 2px solid var(--signal-ion);
+	border-radius: 50%;
+	animation: shockwave 590ms ease-out forwards;
+}
+.tile-accretion {
+	position: absolute;
+	inset: 16% 18%;
+	border: 2px solid var(--signal-amber);
+	border-radius: 50%;
+	box-shadow: 0 0 14px rgba(255, 92, 119, 0.75);
+	animation: accretion-spin 640ms ease-in-out forwards;
+}
+.tile-accretion::after {
+	content: "";
+	position: absolute;
+	inset: -22% -38%;
+	border: 1.5px dashed var(--corner-blackhole);
+	border-radius: 50%;
+	transform: rotate(-24deg);
+	animation: accretion-spin 640ms ease-in-out reverse forwards;
+}
+.board-tile.tile-fx--capture .ship-token {
+	animation: capture-hover 640ms ease-in-out forwards;
+}
+.tile-earth-ring {
+	position: absolute;
+	inset: 12% 8%;
+	border: 2px solid var(--corner-earth);
+	border-radius: 50%;
+	box-shadow: 0 0 14px rgba(79, 227, 165, 0.7);
+	animation: earth-pulse 650ms ease-out forwards;
+}
+.tile-earth-badge {
+	position: absolute;
+	left: 50%;
+	bottom: 42%;
+	transform: translateX(-50%);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 700;
+	color: var(--corner-earth);
+	text-shadow: 0 0 8px rgba(79, 227, 165, 0.8);
+	white-space: nowrap;
+	animation: earth-badge-rise 650ms ease-out forwards;
+}
+@keyframes portal-spin {
+	0% {
+		transform: rotate(0deg) scale(0.4);
+		opacity: 0;
+	}
+	35% {
+		opacity: 1;
+	}
+	100% {
+		transform: rotate(360deg) scale(1.15);
+		opacity: 0.9;
+	}
+}
+@keyframes shockwave {
+	0% {
+		transform: scale(0.2);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(2.2);
+		opacity: 0;
+	}
+}
+@keyframes accretion-spin {
+	0% {
+		transform: rotate(0deg) scale(1.25);
+		opacity: 0;
+	}
+	30% {
+		opacity: 1;
+	}
+	100% {
+		transform: rotate(-300deg) scale(0.85);
+		opacity: 0.9;
+	}
+}
+@keyframes capture-hover {
+	0% {
+		transform: translateY(0) rotate(0deg);
+	}
+	50% {
+		transform: translateY(-4px) rotate(-8deg) scale(0.92);
+	}
+	100% {
+		transform: translateY(-2px) rotate(-4deg) scale(0.95);
+	}
+}
+@keyframes earth-pulse {
+	0% {
+		transform: scale(0.55);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1.25);
+		opacity: 0;
+	}
+}
+@keyframes earth-badge-rise {
+	0% {
+		transform: translate(-50%, 8px);
+		opacity: 0;
+	}
+	25% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(-50%, -14px);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tile-portal,
+	.tile-portal::after,
+	.tile-shockwave,
+	.tile-accretion,
+	.tile-accretion::after,
+	.tile-earth-ring,
+	.tile-earth-badge,
+	.board-tile.tile-fx--capture .ship-token {
+		animation: none;
+	}
+}

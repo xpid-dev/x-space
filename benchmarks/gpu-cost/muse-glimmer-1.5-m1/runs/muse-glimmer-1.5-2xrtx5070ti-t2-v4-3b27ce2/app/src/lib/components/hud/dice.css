@@ -1,0 +1,126 @@
+/* Each tumble ends exactly on its face's FACE_ROTATIONS (mod 360), so the
+   fill-forwards hold between tumble end and choreography finish shows the
+   rolled face instead of snapping to a default face. */
+@keyframes dice-tumble-1 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(720deg) rotateY(720deg) rotateZ(0deg);
+	}
+}
+@keyframes dice-tumble-2 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(630deg) rotateY(720deg) rotateZ(0deg);
+	}
+}
+@keyframes dice-tumble-3 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(1080deg) rotateY(630deg) rotateZ(0deg);
+	}
+}
+@keyframes dice-tumble-4 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(1080deg) rotateY(810deg) rotateZ(0deg);
+	}
+}
+@keyframes dice-tumble-5 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(810deg) rotateY(720deg) rotateZ(0deg);
+	}
+}
+@keyframes dice-tumble-6 {
+	0% {
+		transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+	}
+	25% {
+		transform: rotateX(240deg) rotateY(190deg) rotateZ(60deg) translateY(-6px);
+	}
+	50% {
+		transform: rotateX(480deg) rotateY(420deg) rotateZ(-40deg) translateY(-10px);
+	}
+	75% {
+		transform: rotateX(700deg) rotateY(600deg) rotateZ(30deg) translateY(-4px);
+	}
+	100% {
+		transform: rotateX(1080deg) rotateY(900deg) rotateZ(0deg);
+	}
+}
+.dice-tumbling {
+	transition: none;
+}
+.dice-tumble-to-1 {
+	animation: dice-tumble-1 650ms ease-in-out forwards;
+}
+.dice-tumble-to-2 {
+	animation: dice-tumble-2 650ms ease-in-out forwards;
+}
+.dice-tumble-to-3 {
+	animation: dice-tumble-3 650ms ease-in-out forwards;
+}
+.dice-tumble-to-4 {
+	animation: dice-tumble-4 650ms ease-in-out forwards;
+}
+.dice-tumble-to-5 {
+	animation: dice-tumble-5 650ms ease-in-out forwards;
+}
+.dice-tumble-to-6 {
+	animation: dice-tumble-6 650ms ease-in-out forwards;
+}

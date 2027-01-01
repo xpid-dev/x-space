@@ -1,0 +1,278 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 21600,
+  "skipRoles": false,
+  "startedAt": "2026-12-31T17:45:42.016491+00:00",
+  "completedAt": "2026-12-31T17:56:14.924611+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 616,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 0,
+        "blockingBefore": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+    "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/muse-glimmer-1.5-rtxpro6000maxq-t1-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "conversation-cache-mib": 16384,
+        "conversation-cache-eviction": "value"
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/muse-glimmer-1.5-rtxpro6000maxq-t1/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+          "alias": "Muse-Glimmer-1.5-30B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition",
+          "memoryMiB": 97887,
+          "pcieGen": 1,
+          "pcieWidth": 8,
+          "powerLimitW": 300.0
+        }
+      ],
+      "cpuCount": 32,
+      "cgroupCpuQuota": 15.36,
+      "effectiveCpuCount": 16,
+      "cpuModel": "AMD Ryzen 9 9950X 16-Core Processor",
+      "avx2": true,
+      "avx512": true,
+      "ramMiB": 190744,
+      "cgroupRamMiB": 129481,
+      "effectiveRamMiB": 129481,
+      "nvidiaDriver": "595.91.07",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 8,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "loadedTotalGiB": 16.3,
+      "loadSeconds": 1.2,
+      "cuda0GiB": 16.3
+    },
+    "basaltTotals": {
+      "requests": 132,
+      "promptTokens": 7445050,
+      "reusedTokens": 7225291,
+      "uncachedPromptTokens": 219759,
+      "writtenTokens": 88184,
+      "promptMs": 28747.5,
+      "decodeMs": 307396.4,
+      "inferenceSeconds": 336.144,
+      "avgPromptTokPerSec": 7644.46,
+      "avgDecodeTokPerSec": 286.87
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2026-12-31T17:42:27.781116+00:00",
+      "downloadCompletedAt": "2026-12-31T17:45:37.816042+00:00",
+      "downloadSeconds": 190.03,
+      "serverStartedAt": "2026-12-31T17:45:37.842378+00:00",
+      "serverReadyAt": "2026-12-31T17:45:41.859540+00:00",
+      "serverStartupSeconds": 4.02,
+      "benchStartedAt": "2026-12-31T17:45:41.864467+00:00",
+      "benchCompletedAt": "2026-12-31T17:56:14.927394+00:00",
+      "benchSeconds": 633.06
+    }
+  },
+  "vast": {
+    "instanceId": 69226276,
+    "offerId": 69225829,
+    "machineId": 150671,
+    "hostId": 439606,
+    "label": "cost-muse-glimmer-1.5-rtxpro6000maxq-t1-1798733122",
+    "requestedGpu": "RTX_PRO_6000_Max_Q",
+    "offerHardware": {
+      "gpuName": "RTX PRO 6000 Max-Q",
+      "numGpus": 1,
+      "gpuRamMiB": 97887.0,
+      "gpuMemBwGBs": 1405.6,
+      "cpuName": "AMD Ryzen 9 9950X 16-Core Processor",
+      "cpuCores": 32,
+      "cpuCoresEffective": 16.0,
+      "cpuGhz": 5.756452100000001,
+      "cpuRamMiB": 95372.0,
+      "hasAvx": 1,
+      "moboName": "X870E AERO X3D DARK WOOD",
+      "inferredRamPlatform": "DDR5 (AM5/sTR5)",
+      "pciGen": 5.0,
+      "gpuLanes": 8,
+      "pcieBwGBs": 27.5,
+      "diskName": "CT2000T500SSD8",
+      "diskBwMBs": 3146.4434361435146,
+      "inetDownMbps": 444.2,
+      "inetUpMbps": 361.7,
+      "cudaMaxGood": 13.2,
+      "driverVersion": "595.91.07",
+      "reliability": 0.9975856,
+      "verification": "verified",
+      "geolocation": "Japan, JP"
+    },
+    "pricing": {
+      "dphBase": 1.119987,
+      "dphTotalOffer": 1.122209,
+      "storageCostPerGbMo": 0.2,
+      "diskGb": 80.0,
+      "effectiveDphWithDisk": 1.141904,
+      "inetDownCostPerGb": 0.010417,
+      "inetUpCostPerGb": 0.010417
+    },
+    "timings": {
+      "createdAt": "2026-12-31T17:40:13.852580+00:00",
+      "sshReadyAt": "2026-12-31T17:42:10.394583+00:00",
+      "destroyedAt": "2026-12-31T17:57:27.931628+00:00",
+      "totalWallSeconds": 1034.08,
+      "bootAndSshSeconds": 116.54,
+      "m1DurationSeconds": 616.0,
+      "totalMilestoneDurationSeconds": 616.0,
+      "benchDurationSeconds": 633.06,
+      "inferenceSeconds": 336.144,
+      "nonInferenceSeconds": 279.856,
+      "inferenceShare": 0.5457
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.19164,
+      "m1ComputeAndDiskCostUsd": 0.19539,
+      "benchComputeCostUsd": 0.19695,
+      "allInWallComputeAndDiskCostUsd": 0.32801,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.36458,
+      "estAllInTotalCostUsd": 0.69259
+    }
+  }
+}

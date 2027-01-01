@@ -1,0 +1,293 @@
+{
+  "benchVersion": "v4",
+  "runtime": "local",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-3b27ce2",
+  "imageDigest": "unknown",
+  "imageRevision": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommit": "3b27ce2a226f95c7055b70b04150d60b53dceafb",
+  "harnessCommitShort": "3b27ce2",
+  "harnessDirty": false,
+  "worktreeCommit": "unknown",
+  "worktreeCommitShort": "unknown",
+  "worktreeDirty": true,
+  "policySha256": "1270a446e5d918551c5788de933b502bd9398e5d197d89316899522a835c13d6",
+  "docsWikiRevision": "b2810de",
+  "provider": "basalt",
+  "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
+  "thinkingLevel": "high",
+  "milestoneTimeoutSeconds": 21600,
+  "skipRoles": false,
+  "startedAt": "2027-01-01T03:45:25.325751+00:00",
+  "completedAt": "2027-01-01T04:01:17.542258+00:00",
+  "milestones": {
+    "m1": {
+      "piExitCode": 0,
+      "durationSeconds": 935,
+      "autoCommittedDirtyTree": false,
+      "checks": {
+        "milestone": 1,
+        "piExitCode": 0,
+        "builderExitCode": 0,
+        "check": 0,
+        "lint": 0,
+        "test": 0,
+        "build": 0
+      },
+      "roles": {
+        "workflow": {
+          "rfcReview": true,
+          "rfcTimeout": 10800,
+          "rfcIdleTimeout": 1800,
+          "codeReview": true,
+          "codeReviewTimeout": 10800,
+          "codeReviewIdleTimeout": 1800,
+          "codeReviewForbidCommands": [
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?playwright\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?)test:e2e\\b",
+            "(?:^|&&|\\|\\||[;&|\\n])\\s*(?:(?:[A-Z_][A-Z0-9_]*=\\S+\\s+)*(?:npx|pnpm(?:\\s+exec)?|yarn|bunx)\\s+)?(?:\\S*/)?vite\\s+preview\\b"
+          ],
+          "qa": true,
+          "qaTimeout": 10800,
+          "qaIdleTimeout": 1800,
+          "qaForbidCommands": [],
+          "qaWatch": [
+            "src/routes/**",
+            "src/lib/components/**",
+            "src/lib/stores/**",
+            "src/app.css",
+            "src/app.html",
+            "static/**",
+            "tests/e2e/**"
+          ],
+          "remediation": true,
+          "remediationTimeout": 10800,
+          "remediationIdleTimeout": 1800,
+          "maxRounds": 2,
+          "continueRolesOnTimeout": true,
+          "hasProbe": true,
+          "orphanPatterns": [
+            "vite preview"
+          ]
+        },
+        "skipRoles": false,
+        "builderExitCode": 0,
+        "builderZeroDiff": false,
+        "recoveredFromTimeout": false,
+        "remediationRoundsRun": 1,
+        "blockingBefore": {
+          "blockingReview": 1,
+          "blockingQa": 1,
+          "probeHard": 0,
+          "total": 2,
+          "reviewVerdict": "changes_requested",
+          "qaVerdict": "fail",
+          "inconclusive": false
+        },
+        "blockingAfter": {
+          "blockingReview": 0,
+          "blockingQa": 0,
+          "probeHard": 0,
+          "total": 0,
+          "reviewVerdict": "approve",
+          "qaVerdict": "pass",
+          "inconclusive": false
+        },
+        "sessions": [
+          {
+            "role": "rfc",
+            "exitCode": 0,
+            "session": "m1-rfc.jsonl"
+          },
+          {
+            "role": "rfc-review",
+            "exitCode": 0,
+            "session": "m1-rfc-review.jsonl"
+          },
+          {
+            "role": "build",
+            "exitCode": 0,
+            "session": "m1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa.jsonl"
+          },
+          {
+            "role": "remediate",
+            "exitCode": 0,
+            "session": "m1-fix-1.jsonl"
+          },
+          {
+            "role": "code-review",
+            "exitCode": 0,
+            "session": "m1-review-r1.jsonl"
+          },
+          {
+            "role": "qa",
+            "exitCode": 0,
+            "session": "m1-qa-r1.jsonl"
+          }
+        ]
+      }
+    }
+  },
+  "localInference": {
+    "backend": "basalt",
+    "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
+    "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "modelPath": null,
+    "serverArgs": [
+      "serve",
+      "--config",
+      "/var/lib/xspace/output/logs/muse-glimmer-1.5-rtxpro5000-t3-basalt-config.json",
+      "--health-loading",
+      "503"
+    ],
+    "basaltConfig": {
+      "version": 2,
+      "engine": {
+        "kv": "int8",
+        "max-context": 262144,
+        "vision": "dynamic",
+        "reasoning-budget-tokens": 24576,
+        "conversation-cache-mib": 32768,
+        "conversation-cache-eviction": "value"
+      },
+      "models": [
+        {
+          "model": "/var/lib/xspace/cache/muse-glimmer-1.5-rtxpro5000-t3/Muse-Glimmer-1.5-30B-NVFP4.basalt",
+          "alias": "Muse-Glimmer-1.5-30B-NVFP4",
+          "gpu": 0
+        }
+      ],
+      "server": {
+        "host": "127.0.0.1",
+        "port": 8001
+      }
+    },
+    "hardware": {
+      "gpus": [
+        {
+          "name": "NVIDIA RTX PRO 5000 Blackwell",
+          "memoryMiB": 48935,
+          "pcieGen": 1,
+          "pcieWidth": 16,
+          "powerLimitW": 300.0
+        }
+      ],
+      "cpuCount": 32,
+      "cgroupCpuQuota": 7.68,
+      "effectiveCpuCount": 8,
+      "cpuModel": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+      "avx2": true,
+      "avx512": true,
+      "ramMiB": 386107,
+      "cgroupRamMiB": 185331,
+      "effectiveRamMiB": 185331,
+      "nvidiaDriver": "595.112.07",
+      "basaltVersion": "v0.12.0 (09a63c2896)"
+    },
+    "basaltVersion": "v0.12.0 (09a63c2896)",
+    "playwrightWorkers": 4,
+    "subagentMaxConcurrency": 1,
+    "basaltPlacement": {
+      "loadedTotalGiB": 16.3,
+      "loadSeconds": 0.6,
+      "cuda0GiB": 16.3
+    },
+    "basaltTotals": {
+      "requests": 199,
+      "promptTokens": 9526907,
+      "reusedTokens": 9180789,
+      "uncachedPromptTokens": 346118,
+      "writtenTokens": 121663,
+      "promptMs": 49094.8,
+      "decodeMs": 497510.6,
+      "inferenceSeconds": 546.605,
+      "avgPromptTokPerSec": 7049.99,
+      "avgDecodeTokPerSec": 244.54
+    },
+    "phaseTimings": {
+      "downloadStartedAt": "2027-01-01T03:44:07.074243+00:00",
+      "downloadCompletedAt": "2027-01-01T03:45:21.090052+00:00",
+      "downloadSeconds": 74.02,
+      "serverStartedAt": "2027-01-01T03:45:21.109483+00:00",
+      "serverReadyAt": "2027-01-01T03:45:25.123278+00:00",
+      "serverStartupSeconds": 4.01,
+      "benchStartedAt": "2027-01-01T03:45:25.142865+00:00",
+      "benchCompletedAt": "2027-01-01T04:01:17.545743+00:00",
+      "benchSeconds": 952.4
+    }
+  },
+  "vast": {
+    "instanceId": 69313790,
+    "offerId": 68435576,
+    "machineId": 149412,
+    "hostId": 659373,
+    "label": "cost-muse-glimmer-1.5-rtxpro5000-t3-1798762562",
+    "requestedGpu": "RTX_PRO_5000",
+    "offerHardware": {
+      "gpuName": "RTX PRO 5000",
+      "numGpus": 1,
+      "gpuRamMiB": 48935.0,
+      "gpuMemBwGBs": 1061.4,
+      "cpuName": "AMD Ryzen Threadripper PRO 9955WX 16-Cores",
+      "cpuCores": 32,
+      "cpuCoresEffective": 8.0,
+      "cpuGhz": 5.449,
+      "cpuRamMiB": 96527.0,
+      "hasAvx": 1,
+      "moboName": "Pro WS WRX90E-SAGE SE",
+      "inferredRamPlatform": "DDR5 (AM5/sTR5)",
+      "pciGen": 5.0,
+      "gpuLanes": 16,
+      "pcieBwGBs": 54.3,
+      "diskName": "Samsung SSD 9100 PRO 2TB",
+      "diskBwMBs": 9212.0,
+      "inetDownMbps": 2081.0,
+      "inetUpMbps": 2083.7,
+      "cudaMaxGood": 13.2,
+      "driverVersion": "595.112.07",
+      "reliability": 0.9952772,
+      "verification": "verified",
+      "geolocation": "Ohio, US"
+    },
+    "pricing": {
+      "dphBase": 0.6,
+      "dphTotalOffer": 0.608148,
+      "storageCostPerGbMo": 0.733333,
+      "diskGb": 80.0,
+      "effectiveDphWithDisk": 0.680365,
+      "inetDownCostPerGb": 0.026042,
+      "inetUpCostPerGb": 0.039062
+    },
+    "timings": {
+      "createdAt": "2027-01-01T03:42:55.484654+00:00",
+      "sshReadyAt": "2027-01-01T03:43:54.850915+00:00",
+      "destroyedAt": "2027-01-01T04:02:09.317440+00:00",
+      "totalWallSeconds": 1153.83,
+      "bootAndSshSeconds": 59.37,
+      "m1DurationSeconds": 935.0,
+      "totalMilestoneDurationSeconds": 935.0,
+      "benchDurationSeconds": 952.4,
+      "inferenceSeconds": 546.605,
+      "nonInferenceSeconds": 388.395,
+      "inferenceShare": 0.5846
+    },
+    "costs": {
+      "m1ComputeCostUsd": 0.15583,
+      "m1ComputeAndDiskCostUsd": 0.17671,
+      "benchComputeCostUsd": 0.15873,
+      "allInWallComputeAndDiskCostUsd": 0.21806,
+      "estIngressGb": 35.0,
+      "estIngressCostUsd": 0.91146,
+      "estAllInTotalCostUsd": 1.12952
+    }
+  }
+}
