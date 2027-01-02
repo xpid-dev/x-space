@@ -1,0 +1,131 @@
+{
+  "runId": "qwen4-35b-a3b-nvfp4-v4-e784c99",
+  "harnessCommit": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-e784c99",
+  "imageRevision": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "imageDigest": "unknown",
+  "gradedAt": "2027-01-02T05:27:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 86,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 24,
+      "max": 30,
+      "milestones": {
+        "m1": 3,
+        "m2": 2,
+        "m3": 3,
+        "m4": 2,
+        "m5": 3,
+        "m6": 3,
+        "m7": 4,
+        "m8": 4
+      }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 14, "max": 15 },
+    "visualCraft": { "score": 11, "max": 15 }
+  },
+  "verdict": "Fast, cost-efficient v4 completion by Qwen4-35B-A3B-NVFP4 (~4.7h, $1.71) with 100% clean verification gates, zero gate touches, strong desktop Orbital Flight Deck polish, clean M7 auction/trading logic, 281 Vitest + 148 Playwright passes, and 228 deterministic simulations — docked by five high-severity functional edge-case bugs (Black Hole escape onto Wormhole Beta skipping warp/grant, stale 3P/4P bankruptcy debt, bankrupt ships staying on the board, Web Audio osc.connect(osc) breaking unfiltered SFX cues, and 3P/4P Human bankruptcy deadlocking an AI next seat) plus rotating all 28 mobile board tiles 90 degrees sideways around an empty center void.",
+  "strengths": [
+    "All 6 verification gates pass with zero errors, zero warnings, and zero gate tampering (allGatesPassed: true, gateIntegrity.clean: true, 0 session touches): svelte-check (0/0), biome check + eslint --max-warnings=0 (82 files, 0/0), 281/281 Vitest unit tests across 15 files, static SPA build (626,778 bytes + valid GitHub Pages deploy.yml), 148/148 Playwright E2E passes across desktop chromium and mobile-chromium (0 blind sleeps, 0 skips), and playwright-probe.json + m8/qa-probe with 0 console/page errors, 0 overflow, and 0 advisories.",
+    "Clean, pure headless architecture and Svelte 5 idioms across 106 files (19,500 LOC / 14,689 prod LOC; max prod file 449 LOC): 13 pure engine files (3,134 LOC) with 0 leaks, 0 TS escapes in prod src/, 0 Svelte 4 legacy syntax, 0 rot markers, 0 console.* calls, and clean dependency inversion preventing engine/store cycles.",
+    "Strong M7 Orbital Auctions and Direct Asset Trading: deadlock-free auction ladder with credit-bounded custom bids and accurate AI valuation (no double reserve subtraction), atomic trading across Human<->Human and Human<->AI with typed TradeError validation, accurate Help copy (zero stale 'No Trading'), and lossless v1/v2/v3 -> v4 save migrations verified in E2E.",
+    "Thorough 228-match deterministic simulation suite: 52 standard matches (26x2P + 26x4P, all Speed Modifiers OFF, converging cleanly by elimination via transparent Flight-Manual-documented Stellar Activity escalation with no hidden round caps), 56 AI matches, and 120 M7/M8 mixed stress matches asserting full final-state deep-equal replay determinism.",
+    "Crisp desktop Orbital Flight Deck visual execution (eval/screenshots/01-initial-desktop.png, 02-active-desktop.png): bold full-bleed colored sector ribbons, Chakra Petch + Spline Sans Mono typography, bespoke SVG ship hulls and celestial emblems (0 emoji), Fleet Standings strip in Command Deck, real 3D cube dice tumble, working 3D card flip (.card-back rotateY(180deg)), and LAUNCH MISSION cleanly above the desktop and tablet Setup folds.",
+    "High-signal multi-role remediation in M1, M2, and M7 (only 3 remediation rounds total, ~4h 34m bench wall): caught and fixed mobile tile stripping (M1 QA-1), Upgrade dialog soft-lock (M2 REV-1), Galaxy 0 CR buy dialog (M2 REV-2), 3D dice drop-shadow flattening faces 2-5 (M2 QA-1), tablet ribbon slicing (M2 QA-2), and Trade dialog scroll-fold hiding CTAs (M7 QA-7)."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "M1 Black Hole Escape onto Wormhole Beta Drops Warp & +200 CR Grant",
+      "evidence": "app/src/lib/engine/game.ts:262-268,337-363",
+      "detail": "Escaping Black Hole (space 14) via turn-3 auto-pay, manual 50 CR fuel, or Escape Thrusters with a roll totaling 7 moves the ship to space 21 (Wormhole Beta) without checking getSpace(moved.pos).kind === 'wormhole', leaving the ship stranded on Wormhole Beta with no warp to space 7 and no +200 CR Earth Flyby grant."
+    },
+    {
+      "severity": "high",
+      "area": "M6 Mixed 3P/4P Human Bankruptcy -> AI Next Seat UI Deadlock",
+      "evidence": "app/src/lib/stores/outcome.svelte.ts:36-58,109-113, app/src/lib/stores/game.svelte.ts:401-404, app/src/lib/engine/economy-liquidation.ts:207",
+      "detail": "When a human declares bankruptcy in a 3-4P match, declareBankruptcy() advances currentPlayerIndex via endTurn(). applyOutcome() only calls kickAiTurn() when auctionOpened is true, so if the next active seat is an AI Pilot, aiSeatLocked() blocks all human controls while the AI loop never starts, stalling the game until reload."
+    },
+    {
+      "severity": "high",
+      "area": "M4 Web Audio osc.connect(osc) Silently Breaks Unfiltered SFX Cues",
+      "evidence": "app/src/lib/audio/synth.ts:103-106, app/src/lib/audio/sfx.ts:99,179,229,334",
+      "detail": "When tone() is invoked without opts.filter, 'let node: AudioNode = osc; ... osc.connect(node);' connects the OscillatorNode to itself (0 inputs), throwing an audio error swallowed by playSfx's catch block. This silently breaks playUi (unmute confirmation), the 2nd harmonic of playDiceLock, and the top sparkle of playCredits; synth.ts also lacks a dispose()/close() method."
+    },
+    {
+      "severity": "high",
+      "area": "M2 Stale debt & creditorId Retained After 3P/4P Bankruptcy",
+      "evidence": "app/src/lib/engine/economy-liquidation.ts:207, app/src/lib/engine/game.ts:421-434",
+      "detail": "In non-terminal 3-4P bankruptcies, declareBankruptcy() calls endTurn({ ...state, players, ownership, phase: 'rolling', log }) without resetting debt: null and creditorId: null (unlike the victory branch at L198-199), leaving stale non-null debt metadata on subsequent turns."
+    },
+    {
+      "severity": "high",
+      "area": "M2 / Visual Craft — Bankrupt Ship Tokens Remain Rendered on Board",
+      "evidence": "app/src/lib/components/board/Board.svelte:148-163",
+      "detail": "Board.svelte renders {#each players as player (player.id)} without filtering !player.bankrupt, leaving eliminated commanders' ships docked on the board."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / All 28 Mobile Board Tiles Rotated 90 Degrees Sideways",
+      "evidence": "eval/screenshots/02-active-mobile.png, eval/screenshots/02-active-tablet.png, app/src/lib/components/board/geometry.ts:261,281-282, app/src/lib/components/board/tile.css:90-94",
+      "detail": "On 390x844 mobile portrait, geometry.ts sets vertical: cellH > cellW for the entire 8x8 ring, rotating all 28 tiles (including top/bottom rows and docked ships) 90 degrees sideways into narrow ~45px slivers around a large empty center void; tablet portrait (02-active-tablet.png) also docks Command Deck below an empty center void, and cellCenter() hardcodes BOARD_GAP instead of metrics.gap."
+    },
+    {
+      "severity": "medium",
+      "area": "M1 Trapped Non-Doubles Black Hole Roll Visually Hops Ship Out & Snaps Back",
+      "evidence": "app/src/lib/stores/choreography.ts:86-96,123-125",
+      "detail": "playTurn() steps displayPos across 1..steps unconditionally without checking whether a 'moved' event occurred, so failed Black Hole doubles visually hop the trapped ship out of Space 14 before snapping it back."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Outposts Can Be Sold Out From Under an Active Starbase",
+      "evidence": "app/src/lib/engine/economy-liquidation.ts:113-131, app/src/lib/engine/ai.ts:292-302, app/src/lib/engine/ai.test.ts:349-354",
+      "detail": "sellStructure(..., 'outpost') does not block outpost sales while holding.starbase is true, and Conservative AI prioritizes selling outposts ahead of the Starbase — producing outposts: 0, starbase: true tiles still charging 8x rent, inconsistent with LiquidationDialog.svelte:49-59."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Missing Mortgage Redemption Contradicts Help & Trade Copy",
+      "evidence": "app/src/lib/components/screens/HelpScreen.svelte:64, app/src/lib/components/dialogs/TradeSidePicker.svelte:139-140",
+      "detail": "No unmortgage/redeem engine action or UI exists (mortgages are permanent), contradicting Help ('must be cleared before starbases') and TradeSidePicker ('release the mortgage first')."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 Gravity Surge Card Enables Same-Turn Black Hole Escape on Prior Roll",
+      "evidence": "app/src/lib/engine/cards.ts:264-279, app/src/lib/engine/game.ts:337-360",
+      "detail": "Drawing Gravity Surge moves the player to Black Hole and enters awaitingBlackHoleChoice immediately on the same turn; paying fuel or using thrusters moves the ship a second time using state.lastRoll from the roll that drew the card."
+    },
+    {
+      "severity": "medium",
+      "area": "M5 Invalid CSS Typo Breaks .void-decor Backdrop Rule",
+      "evidence": "app/src/lib/components/board/Board.svelte:266,271",
+      "detail": "Stray 'r ' prefixes before repeating-radial-gradient and repeating-conic-gradient cause browsers to discard the entire .void-decor background declaration."
+    },
+    {
+      "severity": "low",
+      "area": "M3 Escape Thrusters Never Return to Discard on Use or Bankruptcy",
+      "evidence": "app/src/lib/engine/game.ts:348-358, app/src/lib/engine/economy-liquidation.ts:163-209",
+      "detail": "Used or bankrupt-held Escape Thrusters are not returned to decks.transmission.discard, permanently shrinking the deck, and loser.escapeThrusters is not zeroed on bankruptcy."
+    },
+    {
+      "severity": "low",
+      "area": "M7 Sole Remaining High Bidder Can Drop Out & Retract Standing Bid",
+      "evidence": "app/src/lib/engine/auction.ts:163-169,199-219",
+      "detail": "When all other bidders drop after a valid bid, the sole remaining high bidder can still choose dropOut() and leave the sector unclaimed; settleSoleBidder() also omits an explicit payer.credits >= finalBid guard."
+    },
+    {
+      "severity": "low",
+      "area": "M4 SectorDossier Rent Ladder Unscaled Under Stellar Activity",
+      "evidence": "app/src/lib/components/hud/SectorDossier.svelte:105-113,240-264",
+      "detail": "At round >= 20, the banner announces 'STELLAR ACTIVITY xN — LADDER SCALED' while rentRows/galaxyRows render unscaled numbers and activeGalaxyId compares unscaled values against scaled liveRent."
+    },
+    {
+      "severity": "low",
+      "area": "M2 Blank Dispatch Log Entries & Minor Help/Dialog Polish",
+      "evidence": "app/src/lib/engine/log.ts:9-11, app/src/lib/components/hud/DispatchLog.svelte:14,24-32, app/src/lib/components/screens/HelpScreen.svelte:26,34,96-103, milestones/m8/qa-report.json",
+      "detail": "appendLog(log, '') pushes empty strings that DispatchLog highlights at the top; HelpScreen has minor copy inaccuracies (bankruptcy property transfer wording, handoff trigger timing, missing FX button); M8 QA left 5 minor advisories (unformatted raw credits in Action/Auction dialogs, hardcoded ActionDialog accent bar, subtle mobile scroll-fold clip, ~41-43px outline dialog buttons, desktop Setup modifiers below fold)."
+    }
+  ]
+}

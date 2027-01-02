@@ -1,0 +1,116 @@
+{
+	"schemaVersion": 2,
+	"state": {
+		"players": [
+			{
+				"name": "VANGUARD-1",
+				"hull": "vanguard",
+				"livery": "#4be1ff",
+				"controller": { "type": "ai", "profile": "aggressive" },
+				"id": 0,
+				"credits": 1234,
+				"position": 0,
+				"inBlackHole": false,
+				"blackHoleTurns": 0,
+				"escapeThrusters": [],
+				"active": true,
+				"bankrupt": false
+			},
+			{
+				"name": "CASSINI-2",
+				"hull": "cassini",
+				"livery": "#ffb84d",
+				"controller": { "type": "ai", "profile": "conservative" },
+				"id": 1,
+				"credits": 1345,
+				"position": 3,
+				"inBlackHole": false,
+				"blackHoleTurns": 0,
+				"escapeThrusters": [],
+				"active": true,
+				"bankrupt": false
+			},
+			{
+				"name": "HELIOS-3",
+				"hull": "helios",
+				"livery": "#8f7bff",
+				"controller": { "type": "human" },
+				"id": 2,
+				"credits": 1456,
+				"position": 6,
+				"inBlackHole": false,
+				"blackHoleTurns": 0,
+				"escapeThrusters": [],
+				"active": true,
+				"bankrupt": false
+			}
+		],
+		"currentPlayerIndex": 0,
+		"phase": "roll",
+		"resolution": null,
+		"holdings": {
+			"1": { "status": "unowned" },
+			"2": { "status": "unowned" },
+			"3": { "status": "unowned" },
+			"5": { "status": "unowned" },
+			"6": { "status": "unowned" },
+			"8": { "status": "unowned" },
+			"9": { "status": "unowned" },
+			"10": { "status": "unowned" },
+			"12": { "status": "unowned" },
+			"13": { "status": "unowned" },
+			"15": { "status": "unowned" },
+			"16": { "status": "unowned" },
+			"17": { "status": "unowned" },
+			"19": { "status": "unowned" },
+			"20": { "status": "unowned" },
+			"22": { "status": "unowned" },
+			"23": { "status": "unowned" },
+			"24": { "status": "unowned" },
+			"26": { "status": "unowned" },
+			"27": { "status": "unowned" }
+		},
+		"modifiers": { "quickStart": false, "turnLimit": true, "hostileTakeover": false },
+		"round": 7,
+		"decks": {
+			"anomaly": {
+				"draw": [
+					"anomaly-singularity-tax",
+					"anomaly-comet-tail",
+					"anomaly-gravity-surge",
+					"anomaly-wormhole-detour",
+					"anomaly-earthward-burn",
+					"anomaly-solar-wind",
+					"anomaly-solar-flare",
+					"anomaly-deep-space-tax",
+					"anomaly-warp-beacon",
+					"anomaly-lunar-shortcut",
+					"anomaly-hyperjump",
+					"anomaly-solar-sail",
+					"anomaly-ion-storm",
+					"anomaly-asteroid-impact"
+				],
+				"discard": []
+			},
+			"transmission": {
+				"draw": [
+					"transmission-signal-survey",
+					"transmission-repair-crew",
+					"transmission-mining-dividend",
+					"transmission-outpost-dividend",
+					"transmission-deep-space-salvage",
+					"transmission-supply-drop",
+					"transmission-hull-repair",
+					"transmission-data-relay",
+					"transmission-orbital-grant",
+					"transmission-hull-overhaul",
+					"transmission-escape-thrusters",
+					"transmission-emergency-reserve",
+					"transmission-cartography",
+					"transmission-research-grant"
+				],
+				"discard": []
+			}
+		}
+	}
+}

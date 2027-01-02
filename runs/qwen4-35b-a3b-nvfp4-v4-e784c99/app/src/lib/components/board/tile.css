@@ -1,0 +1,322 @@
+/* Tile visual system (extracted from Tile.svelte — QA/M8 ratchet budget).
+   Selectors are .tile*-namespaced and keyframes named (tile-accretion,
+   flyby-rise), so the global sheet is collision-safe (sector-dossier.css
+   precedent). Budgets mirror geometry.ts tileType (QA-1/QA-2). */
+
+.tile {
+	position: relative;
+	container-type: size;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	text-align: inherit;
+	appearance: none;
+	cursor: pointer;
+	border-radius: 6px;
+	background:
+		linear-gradient(160deg, rgba(233, 238, 251, 0.05), rgba(233, 238, 251, 0) 34%),
+		var(--surface-elevated);
+	border: 1px solid var(--border);
+	box-shadow:
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 4px 10px rgba(0, 0, 0, 0.45);
+	overflow: hidden;
+}
+
+/* M4: tiles are real buttons — keyboard-focusable with a visible ring,
+   and the open dossier's subject tile keeps a persistent accent. */
+.tile:hover {
+	border-color: var(--border-strong);
+}
+
+.tile:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+	z-index: 5;
+}
+
+.tile-inspected {
+	border-color: var(--signal-ion);
+	box-shadow:
+		inset 0 0 0 1px var(--signal-ion),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* QA-2: two-word names with a tiny tail (wormhole Greek letters) lock to
+   one line — the geometry fit guarantees legibility when it engages.
+   (Override sits after the .tile-name base — lint/style ordering.) */
+
+.tile-corner {
+	background:
+		linear-gradient(160deg, rgba(233, 238, 251, 0.07), rgba(233, 238, 251, 0) 40%),
+		var(--surface-bezel);
+	border-color: var(--border-strong);
+}
+
+/* M2 ownership chrome: livery ring (never shrinks the type — QA-1),
+   System Bonus mint tick on the ribbon (rule sits after the .tile-ribbon
+   base — lint/style ordering), muted mortgage stripes. */
+.tile-owned {
+	box-shadow:
+		inset 0 0 0 2px var(--owner),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08),
+		0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.mortgage-stripes {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	pointer-events: none;
+	background: repeating-linear-gradient(
+		135deg,
+		transparent 0 5px,
+		rgba(154, 167, 192, 0.16) 5px 7px
+	);
+}
+
+.tile-inner {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+.tile.vertical .tile-inner {
+	width: 100cqh;
+	height: 100cqw;
+	transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.tile:not(.vertical) .tile-inner {
+	transform: translate(-50%, -50%);
+}
+
+.tile-ribbon {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px;
+	padding: 1px 4px;
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%), var(--sector);
+	color: #060a13;
+	border-bottom: 1px solid rgba(6, 10, 19, 0.55);
+	flex: 0 0 auto;
+}
+
+.tile-index {
+	font-family: var(--font-mono);
+	font-size: var(--index-fs);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	font-variant-numeric: tabular-nums;
+}
+
+.tile-emblem {
+	display: inline-flex;
+	color: #060a13;
+	opacity: 0.85;
+	flex: 0 0 auto;
+}
+
+.tile-body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0;
+	padding: 1px 4px;
+	min-width: 0;
+	min-height: 0;
+	text-align: center;
+}
+
+/* 2×2 docking bay — sized to seat the ship tokens (var from the ring).
+   Base rules precede the compact/short overrides below (lint/style). */
+.tile-dock {
+	flex: 0 0 auto;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	grid-template-rows: 1fr 1fr;
+	gap: 1px;
+	padding: 1px;
+	opacity: 0.85;
+}
+
+.dock-cell {
+	border: 1px dashed rgba(154, 167, 192, 0.28);
+	border-radius: 2px;
+	min-height: calc(var(--ship-size, 20px) / 2);
+}
+
+.tile-name {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: var(--name-fs);
+	line-height: 1;
+	letter-spacing: 0.04em;
+	color: var(--foreground);
+	max-width: 100%;
+	/* Word-safe wrapping: break at spaces only, never mid-word. */
+	overflow-wrap: normal;
+}
+
+.tile-readout {
+	font-family: var(--font-mono);
+	font-size: var(--micro-fs);
+	letter-spacing: 0.1em;
+	color: var(--muted-foreground);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* QA-2: two-word names with a tiny tail (wormhole Greek letters) lock to
+   one line — the geometry fit guarantees legibility when it engages.
+   (Trails the .tile-name base and precedes the .tile.compact override —
+   lint/style/noDescendingSpecificity.) */
+.tile-nowrap .tile-name {
+	white-space: nowrap;
+}
+
+/* Compact cells: every label stays on one legible line. Tighter tracking,
+   tighter dock, and zeroed body padding buy the vertical space back
+   (QA-1 regression — see geometry.test.ts). */
+.tile.compact .tile-name {
+	letter-spacing: 0;
+}
+
+/* Roomy-but-short cells (QA-2 tablet): tighter ribbon/dock chrome so the
+   name + readout stack fits the body instead of slicing the sector
+   ribbon (budget mirrored in geometry.ts tileType). */
+.tile-short .tile-index {
+	line-height: 1;
+}
+
+.tile-short .tile-readout {
+	line-height: 1.15;
+}
+
+.tile-short .tile-body {
+	padding: 0 4px;
+}
+
+.tile-short .tile-dock {
+	gap: 0.5px;
+	padding: 0.5px;
+}
+
+.tile-short .dock-cell {
+	min-height: 5px;
+}
+
+.tile.compact .tile-index {
+	line-height: 1;
+}
+
+.tile.compact .tile-body {
+	padding: 0 4px;
+}
+
+.tile.compact .tile-readout {
+	letter-spacing: 0.04em;
+	line-height: 1.05;
+}
+
+.tile.compact .tile-dock {
+	gap: 0.5px;
+	padding: 0.5px;
+}
+
+.tile.compact .dock-cell {
+	min-height: 4px;
+}
+
+/* Overrides that trail their base rules (lint/style/noDescendingSpecificity). */
+.tile-bonus .tile-ribbon {
+	box-shadow: inset 3px 0 0 var(--signal-mint);
+}
+
+/* Special-space FX (view-layer beats over settled engine state). */
+.fx-warp-from,
+.fx-warp-to {
+	border-color: var(--signal-violet);
+	box-shadow:
+		0 0 0 1px var(--signal-violet),
+		0 0 18px rgba(143, 123, 255, 0.55),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08);
+}
+
+.fx-capture {
+	border-color: var(--signal-crimson);
+	box-shadow:
+		0 0 0 1px var(--signal-crimson),
+		0 0 20px rgba(255, 92, 119, 0.5),
+		inset 0 1px 0 rgba(233, 238, 251, 0.08);
+	animation: tile-accretion 700ms ease-in-out infinite alternate;
+}
+
+@keyframes tile-accretion {
+	from {
+		box-shadow:
+			0 0 0 1px var(--signal-crimson),
+			0 0 10px rgba(255, 92, 119, 0.35),
+			inset 0 1px 0 rgba(233, 238, 251, 0.08);
+	}
+	to {
+		box-shadow:
+			0 0 0 2px var(--signal-amber),
+			0 0 26px rgba(255, 184, 77, 0.55),
+			inset 0 1px 0 rgba(233, 238, 251, 0.08);
+	}
+}
+
+.flyby-badge {
+	position: absolute;
+	top: 8%;
+	left: 50%;
+	transform: translateX(-50%);
+	font-family: var(--font-mono);
+	font-size: var(--micro-fs);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #060a13;
+	background: var(--signal-mint);
+	border-radius: 3px;
+	padding: 1px 4px;
+	animation: flyby-rise 700ms ease-out both;
+	pointer-events: none;
+	z-index: 5;
+}
+
+@keyframes flyby-rise {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, 6px) rotateX(18deg);
+	}
+	25% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -22px) rotateX(0deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fx-capture {
+		animation: none;
+	}
+	.flyby-badge {
+		animation: none;
+		opacity: 1;
+	}
+}

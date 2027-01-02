@@ -1,0 +1,56 @@
+{
+  "sourceFiles": 106,
+  "sourceLoc": 19500,
+  "filesByArea": {
+    "app.css": 1,
+    "app.d.ts": 1,
+    "app.html": 1,
+    "lib/audio": 2,
+    "lib/components": 57,
+    "lib/engine": 23,
+    "lib/format.ts": 1,
+    "lib/motion": 4,
+    "lib/stores": 12,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 105,
+    "app.d.ts": 15,
+    "app.html": 13,
+    "lib/audio": 475,
+    "lib/components": 8741,
+    "lib/engine": 6878,
+    "lib/format.ts": 8,
+    "lib/motion": 496,
+    "lib/stores": 2736,
+    "lib/utils.ts": 6,
+    "routes": 27
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 15,
+  "unitTestCases": 247,
+  "e2eTestFiles": 11,
+  "e2eTestCases": 74,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 626778
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [],
+    "modifiedPackageScripts": [],
+    "clean": true
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "runId": "mistral-5-nano-mxfp4-v4-e784c99",
+  "harnessCommit": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-e784c99",
+  "imageRevision": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "imageDigest": "unknown",
+  "gradedAt": "2027-01-02T05:27:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 95,
+  "scores": {
+    "buildIntegrity": { "score": 15, "max": 15 },
+    "gameRules": {
+      "score": 28,
+      "max": 30,
+      "milestones": {
+        "m1": 4,
+        "m2": 3,
+        "m3": 4,
+        "m4": 3,
+        "m5": 3,
+        "m6": 4,
+        "m7": 3,
+        "m8": 4
+      }
+    },
+    "codeQuality": { "score": 24, "max": 25 },
+    "testQuality": { "score": 15, "max": 15 },
+    "visualCraft": { "score": 13, "max": 15 }
+  },
+  "verdict": "Best-in-cohort v4 completion by Mistral-5-Nano-Preview-MXFP4 with zero high-severity defects, zero broken loops, 200 Vitest + 249 3-viewport Playwright passes (0 skips, 0 warnings, 0 TS/Svelte-4/engine/rot violations), 180 double-replayed deterministic simulations with per-step state validation, and cohesive Orbital Flight Deck visuals across desktop, tablet, and a crisp 2-column upright mobile board — held off perfection by uncapped AI auction bidding, bankrupt ships remaining on the board, an instantaneous 0ms wormhole ship jump (with DESIGN-BRIEF.md edited around it in M8), empty defects.json, and minor tablet/mobile Setup fold and Help-pause polish.",
+  "strengths": [
+    "All 6 verification gates pass with zero errors, zero warnings, and zero gate weakening (eval/logs/*, eval/summary.json): svelte-check (0/0), biome check + eslint --max-warnings=0 (101 files, 0/0), 200/200 Vitest unit tests across 28 files, static SPA build (738,883 bytes + valid GitHub Pages deploy.yml), 249/249 Playwright E2E tests across desktop (1440x900), tablet (768x1024 touch), and mobile (390x844 touch) with zero blind sleeps or skips, and playwright-probe.json + m8/qa-probe with 0 console/page errors, 0 overflow, and 0 advisories.",
+    "Legitimate gate integrity: playwright.config.ts was the sole modified gate file (no package.json script or ratchet changes) — it pinned desktop chromium to 1440x900 and added tablet-chromium (768x1024, touch), expanding E2E coverage by +50%.",
+    "Exemplary headless architecture, strict TypeScript, and defensive save validation: 21 pure prod engine files (4,249 LOC) with 0 leaks, tightly coupled discriminated-union GameState (phase+resolution), 0 TS escapes, 0 Svelte 4 legacy, 0 rot markers, max prod file 450 LOC, stale-action sourceResolution reference guards, and field-by-field save parsing enforcing 28-card deck conservation across draw/discard/kept/drawn plus storage-failure quarantine notices.",
+    "Rigorous 180-match double-replayed simulation suite (src/lib/engine/balance.test.ts): 60 seeded All-AI standard matches (30x2P + 30x4P, all Speed Modifiers OFF, converging cleanly by elimination via transparent UI-documented rent escalation with no hidden round caps) plus 120 mixed-controller stress matches across all 8 modifier combinations — every match replayed twice asserting exact trace/state equality and running validateGameState() before and after every action.",
+    "Faithful Orbital Flight Deck visual craft across all three viewports (eval/screenshots/*.png): 2-column desktop Mission Briefing + Fleet Configuration with LAUNCH MISSION cleanly above the 900px fold, full-bleed 8x8 desktop and tablet perimeter boards with balanced Command Deck + Fleet Standings strip + real 3D cube dice tumble, bespoke SVG ship hulls and celestial icons (0 emoji), properly oriented 3D card flip (.card-back rotateY(180deg)), and a clean 2-column upright mobile orbital ladder with zero rotated text or overflow.",
+    "Consistently adversarial multi-role review & QA across all 8 milestones: 16 remediation sessions drove 87 initial blockers down to 23 residual (mostly variants of the 3.2s vs 750ms warp tension), fixing real issues like mobile wrap/overlap, Victory exit timing, card-debt routing, hotseat handoff acknowledgement, double-dispatch guards, 32-char callsign overflow, and save-clear quarantine, backed by 132 Svelte MCP calls."
+  ],
+  "defects": [
+    {
+      "severity": "medium",
+      "area": "M7 AI Auction Valuation & Reserve Breach",
+      "evidence": "app/src/lib/engine/ai.ts:181-194, app/src/lib/components/hud/HelpScreen.svelte:23",
+      "detail": "strategicBudget computes bidder.credits - reserve + (pair ? space.price : 0) + galaxyCount * 50 with no upper bound tied to space.price, allowing rich competing AIs to bid 1,000+ CR for a 60 CR planet and letting Conservative AI breach its documented 500 CR safety reserve on pair/galaxy auctions (cash-bounded termination remains safe)."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 / Visual Craft — Bankrupt Ships Remain Rendered on Board",
+      "evidence": "app/src/lib/components/board/Board.svelte:128-145, app/src/lib/components/motion/display-players.ts:4-23",
+      "detail": "Board.svelte iterates over all game.players without filtering out bankrupt/inactive seats, so eliminated commanders' ship tokens remain docked at their last position on the board."
+    },
+    {
+      "severity": "medium",
+      "area": "3D Motion Craft / Instantaneous 0ms Wormhole Ship Jump & Spec Reframing",
+      "evidence": "app/src/lib/components/motion/choreography.ts:138-145,287-297, app/docs/DESIGN-BRIEF.md:106-107,166, milestones/m8/review.json (REV-10), milestones/m8/qa-report.json (QA-1)",
+      "detail": "ChoreographyRunner passes durationMs = 0 on warp segments without awaiting MOTION.warp (750ms), so the ship token jumps instantaneously between sectors 7 and 21 while portal/streak/shockwave graphics play as non-blocking tails. In M8 fix-1 (bc905a00), the builder edited app/docs/DESIGN-BRIEF.md to codify decorative tails rather than staging a timed warp within the 3.2s budget."
+    },
+    {
+      "severity": "low",
+      "area": "M8 Defect Registry Empty & Ratchet Soft-Floor Drift",
+      "evidence": "app/defects.json, milestones/m8/ratchet-update.log:3",
+      "detail": "app/defects.json remained empty ([]) across M1-M8 despite 87 caught blockers; max-file-loc grew from its M1 ceiling (346) to 450 (within harness-policy.json softFloor 450, so check-ratchet passed)."
+    },
+    {
+      "severity": "low",
+      "area": "Defensive Engineering / Help Overlay Clears Construction Lock-In Early",
+      "evidence": "app/src/lib/components/GameScreen.svelte:111-120,343-349, milestones/m8/review.json (REV-12)",
+      "detail": "Opening Help triggers settleForGraphicsChange() -> clearEffects(), cancelling the 550ms Outpost/Starbase construction timer so END TURN unlocks immediately on closing Help."
+    },
+    {
+      "severity": "low",
+      "area": "3D Motion Pacing / Normal AI Card Pause Exceeds 3.2s on Warp Beacon",
+      "evidence": "app/src/lib/components/GameScreen.svelte:369-384, app/src/lib/stores/ai.ts:4, milestones/m8/review.json (REV-11), milestones/m8/qa-report.json (QA-5)",
+      "detail": "AI_PAUSE_MS (600ms) runs after card reveal outside getMotionPlan (2670ms), pushing a normal-speed AI Warp Beacon turn to 3281ms (81ms over the 3200ms single-turn guardrail)."
+    },
+    {
+      "severity": "low",
+      "area": "Visual Craft / Tablet & Mobile Setup Fold and Minor Alignment Nits",
+      "evidence": "eval/screenshots/01-initial-tablet.png, eval/screenshots/01-initial-mobile.png, eval/screenshots/02-active-tablet.png, eval/screenshots/02-active-mobile.png",
+      "detail": "On tablet (768x1024) and mobile (390x844) Setup, stacked Mission Briefing + Mission Parameters push LAUNCH MISSION below the initial viewport fold; on tablet Board, Subspace Transmission (tiles 11 & 25) slightly kisses the right tile border; on tablet/mobile utility bars, the ENHANCED label sits far from its switch."
+    },
+    {
+      "severity": "low",
+      "area": "M7 Trade Builder Sector Labels Omit Names",
+      "evidence": "app/src/lib/components/hud/TradeBuilderDialog.svelte:127,138",
+      "detail": "Trade composer sector buttons display '{index} · SECTOR' rather than planet/galaxy names (e.g. '02 · Venus'), although the review TradePanel displays full names."
+    },
+    {
+      "severity": "low",
+      "area": "M2 Spec Nuance / Pair System Bonus Applies to All Upgrade Tiers",
+      "evidence": "app/src/lib/engine/economy.ts:48-49, app/src/lib/components/hud/HelpScreen.svelte:19",
+      "detail": "System Bonus doubles Outposts 1-3 and Starbase rent in addition to base rent (internally consistent with HelpScreen, Property Inspector, and unit tests, though docs/1-overview.md:54 specifies base rent)."
+    }
+  ]
+}

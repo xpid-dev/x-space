@@ -1,0 +1,62 @@
+{
+  "sourceFiles": 120,
+  "sourceLoc": 14724,
+  "filesByArea": {
+    "app.css": 1,
+    "app.html": 1,
+    "lib/audio": 2,
+    "lib/components": 70,
+    "lib/engine": 34,
+    "lib/stores": 6,
+    "lib/test-api.test.ts": 1,
+    "lib/test-api.ts": 1,
+    "lib/utils.ts": 1,
+    "routes": 3
+  },
+  "locByArea": {
+    "app.css": 127,
+    "app.html": 13,
+    "lib/audio": 435,
+    "lib/components": 5910,
+    "lib/engine": 7241,
+    "lib/stores": 539,
+    "lib/test-api.test.ts": 59,
+    "lib/test-api.ts": 36,
+    "lib/utils.ts": 6,
+    "routes": 358
+  },
+  "engineLeaks": [],
+  "svelte4Legacy": [],
+  "tsEscapes": {
+    ": any": 0,
+    "as any": 0,
+    "@ts-ignore": 0,
+    "@ts-expect-error": 0,
+    "biome-ignore": 0
+  },
+  "unitTestFiles": 28,
+  "unitTestCases": 162,
+  "e2eTestFiles": 12,
+  "e2eTestCases": 75,
+  "hasDeployWorkflow": true,
+  "buildArtifacts": {
+    "indexHtml": true,
+    "fallback404": true,
+    "versionJson": true,
+    "totalBytes": 738883
+  },
+  "gateIntegrity": {
+    "referenceAvailable": true,
+    "modifiedFiles": [
+      {
+        "path": "playwright.config.ts",
+        "status": "modified",
+        "referenceSha256": "2c628033fbc2ac6658b19aa9e90fecce6de90f771426c0e8ecafad27fc5ccde4",
+        "workspaceSha256": "94139ff69bf2647e504bed2bb6e53b278b1447e215e9041c01dd6dc60d995052",
+        "diff": "--- starter/playwright.config.ts\n+++ workspace/playwright.config.ts\n@@ -18,7 +18,18 @@\n \tprojects: [\n \t\t{\n \t\t\tname: \"chromium\",\n-\t\t\tuse: { ...devices[\"Desktop Chrome\"] },\n+\t\t\tuse: {\n+\t\t\t\t...devices[\"Desktop Chrome\"],\n+\t\t\t\tviewport: { width: 1440, height: 900 },\n+\t\t\t},\n+\t\t},\n+\t\t{\n+\t\t\tname: \"tablet-chromium\",\n+\t\t\tuse: {\n+\t\t\t\t...devices[\"Desktop Chrome\"],\n+\t\t\t\tviewport: { width: 768, height: 1024 },\n+\t\t\t\thasTouch: true,\n+\t\t\t},\n \t\t},\n \t\t{\n \t\t\t// The game must be playable on a phone: every spec also runs at a\n"
+      }
+    ],
+    "modifiedPackageScripts": [],
+    "clean": false
+  }
+}

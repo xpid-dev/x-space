@@ -1,0 +1,124 @@
+{
+  "runId": "muse-glimmer-1.5-nvfp4-v4-e784c99",
+  "harnessCommit": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "image": "ghcr.io/xpid-dev/x-space-vast:v4-e784c99",
+  "imageRevision": "e784c99ff1c82084f1c00102bc3e66fb6d56213a",
+  "imageDigest": "unknown",
+  "gradedAt": "2027-01-02T05:27:00Z",
+  "grader": "Antigravity (Gemini)",
+  "totalScore": 79,
+  "scores": {
+    "buildIntegrity": { "score": 14, "max": 15 },
+    "gameRules": {
+      "score": 20,
+      "max": 30,
+      "milestones": {
+        "m1": 2,
+        "m2": 2,
+        "m3": 3,
+        "m4": 2,
+        "m5": 3,
+        "m6": 3,
+        "m7": 2,
+        "m8": 3
+      }
+    },
+    "codeQuality": { "score": 22, "max": 25 },
+    "testQuality": { "score": 13, "max": 15 },
+    "visualCraft": { "score": 10, "max": 15 }
+  },
+  "verdict": "Clean, zero-compaction 30B NVFP4 v4 run (~5.9h, $1.92) with zero gate touches, pure headless architecture, deepFreeze-verified immutability, 205 Vitest + 102 Playwright passes, and 235+ seeded simulations — held back by four high-severity bugs (inverted counter-clockwise left board strip placing Saturn at top-left instead of Black Hole, valid mid-card-debt saves rejected and wiped on reload, unaffordable-landing AI auction UI soft-lock, and 1-drop premature auction termination), inverted VictoryDialog bankruptcy ranking, hollow-circle Setup switches, mobile token/price overlap, and 9 residual Biome warnings in E2E specs.",
+  "strengths": [
+    "All 6 verification gates exit 0 with zero gate tampering (allGatesPassed: true, gateIntegrity.clean: true, 0 session touches): svelte-check (0/0), eslint --max-warnings=0 (0/0, 0 src/ Biome warnings), 205/205 Vitest unit tests across 15 files, static SPA build (623,809 bytes + valid GitHub Pages deploy.yml), 102/102 Playwright E2E passes across desktop chromium and mobile-chromium (0 blind sleeps, 0 skips), and playwright-probe.json with 0 console/page errors and 0 horizontal overflow.",
+    "Pure headless TypeScript engine and clean Svelte 5 idioms: 11 pure prod engine files (2,053 LOC) with 0 browser/Svelte/localStorage leaks, discriminated unions, deepFreeze-verified state immutability, 0 TS escapes, 0 Svelte 4 legacy syntax, 0 rot markers, 0 console.* calls, and max prod file 450 LOC (game.svelte.ts) across 94 files (11,386 LOC / 8,031 prod LOC).",
+    "Strong deterministic balance and stress simulations without hidden round caps: 60 standard matches (30x2P + 30x4P, all Speed Modifiers OFF, converging cleanly by elimination via transparent UI-documented late-round rent escalation), 50 AI matches, and 125 unique mixed stress matches + 2 fresh replay seeds verifying per-step invariants and deck conservation.",
+    "Zero compactions and zero loop-guard blocks across 2,065 assistant turns (5h 49m bench wall, $1.919 actual Vast spend), with 9 genuinely productive remediation rounds catching real bugs across M1-M8 (hidden mobile prices, unreachable ELIMINATED badge, card-debt dialog ordering, opaque board hiding starfield, Help killing AI loop, tablet standings clipping, out-of-range v3 trade save crash, and insufficient stress seed count).",
+    "Solid core 3D choreography and M5 canvas layer: working 3D cube dice, properly oriented 3D card flip (.card-back rotateY(180deg) + specular sheen), <= 3.2s flight pacing, capability detection, visibilitychange-paused 3-layer parallax starfield/nebula, clean rAF/ResizeObserver/AudioContext teardown, and instant prefers-reduced-motion collapse."
+  ],
+  "defects": [
+    {
+      "severity": "high",
+      "area": "M1 / Visual Craft — Inverted Counter-Clockwise Left Column & Misplaced Black Hole Corner",
+      "evidence": "app/src/lib/components/board/Board.svelte:53-56,105,118-135, eval/screenshots/02-active-desktop.png, eval/screenshots/02-active-tablet.png",
+      "detail": "The left strip (spaces 08-14) uses flex-direction: column instead of column-reverse, placing 08 Ceres at the top and 14 Black Hole at the bottom right above 07 Wormhole Alpha (running counter-clockwise). Because top (15-21) spans all 3 columns, 15 Saturn sits in the top-left corner instead of 14 Black Hole, breaking docs/1-overview.md §2."
+    },
+    {
+      "severity": "high",
+      "area": "M4 Persistence Rejects & Wipes Valid Mid-Card-Debt Saves on Reload",
+      "evidence": "app/src/lib/stores/persistenceValidation.ts:183-195, app/src/lib/engine/cards.ts:122-135",
+      "detail": "applyPayment() legitimately produces phase: 'awaitingCard' with pendingAction: { kind: 'liquidation' } and persists it, but persistenceValidation.ts requires pendingAction === null for 'awaitingCard', causing isValidGameState() to reject and delete valid mid-card-debt saves on reload."
+    },
+    {
+      "severity": "high",
+      "area": "M7 Unaffordable Landing -> AI First-Bidder Auction Soft-Locks UI",
+      "evidence": "app/src/lib/stores/game.svelte.ts:294-346, app/src/lib/stores/flight.ts:53-88, app/src/lib/engine/movement.ts:179",
+      "detail": "When a human rolls onto an unclaimed space they cannot afford, rollDiceAndMove() enters awaitingAuction with an AI as currentBidderId, but neither roll() nor settle() calls this.maybeStartAi(). After flight settles, store.aiActive blocks human inputs while AiDriver never starts, deadlocking until reload or toggling Help."
+    },
+    {
+      "severity": "high",
+      "area": "M7 Auction Drop-Out Terminates Prematurely With No Bid Placed",
+      "evidence": "app/src/lib/engine/auction.ts:124,160-179, app/src/lib/engine/auction.test.ts:72-76",
+      "detail": "auctionDrop() calls terminateAuction() whenever participants.length <= 1 even when highBidderId === null, skipping the sole remaining eligible bidder's turn to open bidding; enterAuction() also requires >= 2 participants, denying a solvent opponent an auction in 2P when the lander cannot afford the opening bid."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 VictoryDialog Sorts Bankrupt Players First & Mislabels Elimination Wins",
+      "evidence": "app/src/lib/components/dialogs/VictoryDialog.svelte:19-22",
+      "detail": "ranked sorts by Number(b.bankrupt) - Number(a.bankrupt) || b.credits - a.credits, placing bankrupt players (1) above the surviving winner (0) and ranking by credits instead of netWorth; turnLimitWin checks only !!game?.modifiers.turnLimit, mislabeling early elimination victories as Turn Limit wins."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 / Visual Craft — Bankrupt Ship Tokens Remain Rendered on Board",
+      "evidence": "app/src/lib/components/board/Board.svelte:14-19",
+      "detail": "shipsAt() checks store.displayPositions[p.id] === index without filtering !p.bankrupt, leaving eliminated ships docked on the board."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Bankruptcy Leaks Held Escape Thrusters From Deck",
+      "evidence": "app/src/lib/engine/economy-actions.ts:193-199",
+      "detail": "declareBankruptcy() leaves hasEscapeThrusters: true on the bankrupt player and never returns 'escape-thrusters' to decks.subspace.discardPile."
+    },
+    {
+      "severity": "medium",
+      "area": "M2 Missing Mortgage Redemption Mechanic",
+      "evidence": "app/src/lib/engine/economy-actions.ts:162-181",
+      "detail": "mortgage() exists, but there is no unmortgage/redeem engine transition or UI; mortgaged properties stay mortgaged permanently."
+    },
+    {
+      "severity": "medium",
+      "area": "M3 Declining Hostile Takeover Waives Rent Completely",
+      "evidence": "app/src/lib/engine/economy-actions.ts:58-62, app/src/lib/engine/movement.ts:199-210",
+      "detail": "When Hostile Takeover is ON and the lander can afford 2x price, declineTakeover() transitions directly to awaitingEndTurn with 0 rent charged (consistent with HelpScreen.svelte:73, but lets affluent players dodge rent on all un-upgraded opponent planets)."
+    },
+    {
+      "severity": "medium",
+      "area": "M6 AI Badge Masks ELIMINATED, BH & THRUSTERS Badges",
+      "evidence": "app/src/lib/components/hud/CommandDeck.svelte:74-81, app/src/lib/components/hud/Standings.svelte:38-45, app/src/lib/components/hud/CommandDeck.test.ts:19",
+      "detail": "{#if player.controller === 'ai'} precedes {:else if player.bankrupt} / inBlackHole / hasEscapeThrusters, so eliminated or trapped AI seats display only 'AI'."
+    },
+    {
+      "severity": "medium",
+      "area": "M7 Human<->Human Trade Re-Opens Blank Compose Dialog After Resolution",
+      "evidence": "app/src/lib/components/hud/CommandDeck.svelte:20,113,183-186, app/src/lib/components/dialogs/TradeDialog.svelte:86-87",
+      "detail": "TradeDialog.propose() closes tradeOpen only for AI recipients; for Human recipients, tradeOpen stays true and immediately pops open a fresh compose dialog once pendingTrade resolves."
+    },
+    {
+      "severity": "medium",
+      "area": "Visual Craft / Hollow-Circle Setup Switches, Missing Standings Strip & Mobile Board Overlap",
+      "evidence": "app/src/lib/components/setup/SetupScreen.svelte:238, eval/screenshots/01-initial-desktop.png, eval/screenshots/02-active-desktop.png, eval/screenshots/02-active-mobile.png, milestones/m8/qa-report.json (QA-1)",
+      "detail": "<Switch class='h-12 w-12' /> renders all 3 Fast-Pace Modifier toggles as 48x48px hollow circles; desktop/tablet/mobile Command Deck omits a rival Fleet Standings strip and floats unframed utility text links; desktop Setup pushes LAUNCH MISSION below the 900px fold; mobile board keeps sideways-rotated index chips (08-14, 22-27) in horizontal cells, overlaps the ship token on 02 VENUS's 80 CR text, and creates uneven multi-column spanning rows; side-tile index badges clip at outer edges (M8 QA-1)."
+    },
+    {
+      "severity": "low",
+      "area": "Build Integrity / 9 Residual Biome Warnings in E2E Specs",
+      "evidence": "eval/logs/lint.log, app/tests/e2e/command-deck-desktop.spec.ts:30-32, app/tests/e2e/command-deck-mobile.spec.ts:26-29",
+      "detail": "9 Biome lint/style/noNonNullAssertion warnings remain in two E2E spec files (0 warnings in src/ and 0 ESLint warnings, Biome exits 0 on warnings)."
+    },
+    {
+      "severity": "low",
+      "area": "M3/M4/M7 Minor Edge Cases & UI Polish",
+      "evidence": "app/src/lib/engine/cards.ts:87-109, app/src/lib/components/hud/PropertyInspector.svelte:74-75, app/src/lib/components/dialogs/TradeDialog.svelte:34-48,109, app/src/lib/audio/sfx.ts:194, app/src/lib/components/board/Board.svelte:144-145, app/src/lib/components/hud/Standings.svelte:19,52",
+      "detail": "Traded Escape Thrusters cannot be manually triggered while already trapped in Black Hole; PropertyInspector says 'UNOWNED — land here to buy' on non-purchasable corners/card spaces; TradeDialog filters out ineligible sectors silently and labels recipient review as 'Your offer'; playAuctionBid uses an unfiltered square wave; Board.svelte references undefined url(#warpGrad); Standings.svelte unlayered display:flex overrides Tailwind hidden; m8/qa-probe reports 3 benign deadControl advisories on default 'ALL HUMAN' button."
+    }
+  ]
+}

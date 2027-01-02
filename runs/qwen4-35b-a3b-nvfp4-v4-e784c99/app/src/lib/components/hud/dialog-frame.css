@@ -1,0 +1,56 @@
+/* DialogFrame scroll-fold system (extracted from DialogFrame.svelte — QA-12
+   + M8 ratchet budget; tile.css / sector-dossier.css precedent). The
+   .frame- prefix namespaces every selector, so the global sheet is
+   collision-safe. The body scrolls inside .frame-body-wrap while the header
+   and optional footer stay pinned (QA-7 pattern — never move overflow-y
+   back onto .frame-content). */
+
+.frame-body-wrap {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.frame-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	display: grid;
+	gap: 10px;
+}
+
+/* QA-12: fold affordance — fades are toggled per side only while the body
+   is genuinely clipped (DialogFrame's syncScrollFades); pointer-transparent. */
+.frame-fade {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 20px;
+	z-index: 2;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 160ms ease;
+}
+
+.frame-fade-top {
+	top: 0;
+	background: linear-gradient(to bottom, var(--surface-elevated), transparent);
+}
+
+.frame-fade-bottom {
+	bottom: 0;
+	background: linear-gradient(to top, var(--surface-elevated), transparent);
+}
+
+.frame-body-wrap.fade-up .frame-fade-top,
+.frame-body-wrap.fade-down .frame-fade-bottom {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.frame-fade {
+		transition: none;
+	}
+}
