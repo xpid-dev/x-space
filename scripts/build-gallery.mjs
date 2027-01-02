@@ -24,6 +24,8 @@
 //                       local preview; CI sets "/x-space" for a GitHub Pages project site)
 //   GALLERY_REPO_URL    Repository URL used for Source/Evidence links
 //                       (default: origin remote of this checkout, else xpid-dev/x-space)
+//   GALLERY_RELEASES_URL Releases URL used for raw log/evidence downloads
+//                       (default: <repository>/releases)
 //   GALLERY_OUT         Output directory (default "_site")
 //   GALLERY_SITE_URL     Public site URL for absolute og:url/og:image (default:
 //                       derived from the repo URL as https://<owner>.github.io/<repo>)
@@ -88,6 +90,7 @@ function defaultRepoUrl() {
 	return "https://github.com/xpid-dev/x-space";
 }
 const repoUrl = process.env.GALLERY_REPO_URL ?? defaultRepoUrl();
+const releasesUrl = process.env.GALLERY_RELEASES_URL ?? `${repoUrl}/releases`;
 
 // Public site URL for absolute share-card URLs. GitHub Pages serves project
 // sites at https://<owner>.github.io/<repo>, derived from the repo URL;
@@ -488,12 +491,14 @@ function runCard(name, status) {
 	const gradeLink = hasScore
 		? `<a class="link" href="${esc(repoUrl)}/blob/main/runs/${esc(name)}/eval/grade.md">Grade${icon("arrow")}</a>`
 		: "";
+	const logsLink = `<a class="link" href="${esc(releasesUrl)}">Logs${icon("arrow")}</a>`;
 	const actions = built
 		? `<a class="play" href="runs/${esc(name)}/">${icon("play")}Play</a>
       ${gradeLink}
       <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}">Source${icon("arrow")}</a>
-      <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval">Evidence${icon("arrow")}</a>`
-		: `${gradeLink}<a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval/logs">Build logs${icon("arrow")}</a>`;
+      <a class="link" href="${esc(repoUrl)}/tree/main/runs/${esc(name)}/eval">Evidence${icon("arrow")}</a>
+      ${logsLink}`
+		: `${gradeLink}${logsLink}`;
 
 	return `<article class="card${status === "failed" ? " card-failed" : ""}" id="run-${esc(name)}">
   ${mediaHtml(name, status, model)}

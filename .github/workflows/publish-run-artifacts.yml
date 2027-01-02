@@ -1,0 +1,48 @@
+name: Publish run evidence to a GitHub release
+
+# Manual by design: raw transcripts and logs can contain sensitive information.
+# The release tag must already exist; this workflow never creates or moves tags.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Run directory relative to the repository root
+        required: true
+        type: string
+      release:
+        description: Existing GitHub release tag
+        required: true
+        type: string
+      includeApp:
+        description: Include app source for a self-contained offline bundle
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-run-artifacts
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Package and publish evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_PATH: ${{ inputs.run }}
+          RELEASE_TAG: ${{ inputs.release }}
+          INCLUDE_APP: ${{ inputs.includeApp }}
+        run: |
+          args=(--run "$RUN_PATH" --release "$RELEASE_TAG" --output-dir "$RUNNER_TEMP/artifacts")
+          if [ "$INCLUDE_APP" = "true" ]; then
+            args+=(--include-app)
+          fi
+          bash scripts/publish_run_artifacts.sh "${args[@]}"

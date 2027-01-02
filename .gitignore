@@ -38,12 +38,20 @@ benchmarks/**/app/static/version.json
 # Scratch / temporary workspace files
 .tmp/
 *.log
-# Benchmark evidence: eval logs are required grading artifacts (eval/RUBRIC.md)
-!runs/*/eval/logs/*.log
-!runs/*/milestones/m*/boundary.log
-!runs/*/milestones/m*/open-blockers.json
-!benchmarks/**/eval/logs/*.log
-!benchmarks/**/milestones/m*/boundary.log
-!benchmarks/**/milestones/m*/open-blockers.json
+artifacts/dist/
 __pycache__/
 *.pyc
+
+# Raw benchmark evidence is published as GitHub Release assets. Keep source,
+# metadata, summaries, grades, and gallery screenshots in Git; do not check in
+# transcripts, milestone logs, raw evaluation logs, or Git history bundles.
+runs/*/sessions/
+runs/*/milestones/
+runs/*/eval/logs/
+runs/*/history.bundle
+runs/*/git-log.txt
+benchmarks/**/runs/*/sessions/
+benchmarks/**/runs/*/milestones/
+benchmarks/**/runs/*/eval/logs/
+benchmarks/**/runs/*/history.bundle
+benchmarks/**/runs/*/git-log.txt

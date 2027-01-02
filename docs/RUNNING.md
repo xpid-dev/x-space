@@ -208,16 +208,26 @@ Or compare two quants side by side:
 
 ---
 
-## Check the Run into Git (Optional, Cloned Repo)
+## Package and Publish the Run Evidence
 
 Finalized runs strip `.git`, `node_modules`, and `build` from `app/` (while
-preserving the full commit history in `history.bundle` and `git-log.txt`), so
-you can check a run straight in:
+preserving the full commit history in `history.bundle` and `git-log.txt`).
+Package the raw evidence before publishing or checking in the run:
 
 ```bash
-git add runs/qwen4-35b-q4km-v2-<sha>
-git commit -m "bench(runs): record qwen4-35b-q4km-v2-<sha> run"
+python3 scripts/package_run_artifacts.py \
+  --run runs/qwen4-35b-q4km-v2-<sha> \
+  --output-dir artifacts/dist
+scripts/publish_run_artifacts.sh \
+  --run runs/qwen4-35b-q4km-v2-<sha> \
+  --release <existing-tag> \
+  --output-dir artifacts/dist
 ```
+
+Raw transcripts, milestone logs, evaluation logs, and history bundles are
+ignored by Git. Commit only the source and metadata needed by the gallery and
+grading workflow. See [ARTIFACTS.md](ARTIFACTS.md) for bundle contents,
+checksums, security review, and the manual publishing workflow.
 
 ---
 

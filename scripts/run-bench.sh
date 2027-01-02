@@ -831,7 +831,7 @@ if [ -L "$RUN_DIR/app/node_modules" ]; then
 	rm -f "$RUN_DIR/app/node_modules"
 fi
 
-# Finalize run directory for clean git check-in (unless --keep-work, partial, or aborted run)
+# Finalize run directory for source/metadata check-in (unless --keep-work, partial, or aborted run)
 if [ "$KEEP_WORK" -eq 0 ] && [ "$EVAL_ONLY" -eq 0 ] && [ "$TO_M" -eq "$MAX_MILESTONE" ] && [ "$RUN_ABORTED" -eq 0 ]; then
 	if [ -d "$RUN_DIR/app/.git" ]; then
 		git -C "$RUN_DIR/app" bundle create "$RUN_DIR/history.bundle" --all --quiet
@@ -869,9 +869,12 @@ echo ""
 echo "Next steps:"
 if [ -n "$REPO_ROOT" ]; then
 	echo "  1. Grade with Antigravity using eval/RUBRIC.md on ${RUN_DIR}"
-	echo "  2. Commit results: git add ${RUN_DIR} && git commit"
+	echo "  2. Package evidence: python3 ${REPO_ROOT}/scripts/package_run_artifacts.py --run ${RUN_DIR} --output-dir artifacts/dist"
+	echo "  3. Publish to an existing release; see ${REPO_ROOT}/docs/ARTIFACTS.md"
+	echo "  4. Commit source/metadata only: git add ${RUN_DIR} && git commit"
 else
 	echo "  1. Grade with Antigravity using eval/RUBRIC.md (https://raw.githubusercontent.com/xpid-dev/x-space/main/eval/RUBRIC.md) on ${RUN_DIR}"
+	echo "  2. Package evidence with scripts/package_run_artifacts.py; see docs/ARTIFACTS.md"
 fi
 echo "================================================================"
 if [ "$RUN_ABORTED" -ne 0 ]; then

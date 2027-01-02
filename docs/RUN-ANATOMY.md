@@ -37,7 +37,8 @@ runs/<model-name>-<bench-version>-<short-sha>/
     └── grade.md            # Produced by frontier grader (RUBRIC.md)
 ```
 
-Everything a grader needs is in this one directory: the authored code and its
-full git history, the complete reasoning transcripts, deterministic gate
-results, rendered screenshots, and telemetry — so a run can be checked
-straight into git and reviewed offline.
+The complete run directory is the unit of evidence. Raw transcripts, milestone
+logs, evaluation logs, and Git history bundles are packaged into GitHub Release
+assets for download and offline review; app source, metadata, summaries, grades,
+and gallery screenshots remain in Git for the play gallery. See
+[ARTIFACTS.md](ARTIFACTS.md) for packaging and publication.
