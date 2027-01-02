@@ -71,6 +71,10 @@ for the exact commit it names.
 
 ## Traceability on every run
 
+> **One-time migration:** raw evidence was removed from Git history and moved
+> to release assets. Commit IDs changed; see [MIGRATION.md](MIGRATION.md) before
+> using legacy commit references or inspecting old runs.
+
 Running with `--name <slug>` names the output
 `runs/<slug>-<BENCH_VERSION>-<short-sha>` where `<short-sha>` is the
 image's revision. `meta.json` records:
