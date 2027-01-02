@@ -25,6 +25,7 @@ import threading
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -962,13 +963,34 @@ class SuiteRunnerTests(unittest.TestCase):
 
     def test_example_manifest_includes_mistral_5_nano(self) -> None:
         example_path = REPO_ROOT / "vast-suite.example.json"
+        raw = json.loads(example_path.read_text(encoding="utf-8"))
         _, specs = self.mod.load_and_validate_suite(example_path)
         by_name = {s["name"]: s for s in specs}
+
+        self.assertIn("muse-glimmer-1.5-nvfp4", by_name)
+        mg = by_name["muse-glimmer-1.5-nvfp4"]
+        self.assertEqual(mg["costCampaign"], "muse-glimmer-1.5-m1")
+        self.assertEqual(mg["gpu"], "RTX_PRO_4000")
+        self.assertEqual(mg["minGpuRamGb"], 23.0)
+        self.assertEqual(mg["minRamGb"], 32.0)
+        self.assertEqual(mg["minDiskGb"], 80.0)
+
+        self.assertIn("qwen4-35b-a3b-nvfp4", by_name)
+        q4 = by_name["qwen4-35b-a3b-nvfp4"]
+        self.assertEqual(q4["costCampaign"], "qwen4-35b-m1")
+        self.assertEqual(q4["gpu"], "RTX_5080")
+        self.assertEqual(q4["minGpuRamGb"], 15.5)
+        self.assertEqual(q4["minRamGb"], 48.0)
+        self.assertEqual(q4["minDiskGb"], 120.0)
+
         self.assertIn("mistral-5-nano-mxfp4", by_name)
         m5 = by_name["mistral-5-nano-mxfp4"]
+        self.assertEqual(m5["costCampaign"], "mistral5-nano-m1")
         self.assertEqual(m5["modelId"], "Mistral-5-Nano-Preview-MXFP4")
         self.assertEqual(m5["hfRepo"], "jesdga/Mistral-5-Nano-Basalt")
         self.assertEqual(m5["hfFile"], "Mistral-5-Nano-Preview-MXFP4.basalt")
+        self.assertEqual(m5["gpu"], "RTX_5080")
+        self.assertEqual(m5["minGpuRamGb"], 15.5)
         self.assertEqual(m5["basaltEngine"]["kv"], "fp8")
         self.assertEqual(m5["basaltEngine"]["max-context"], 262144)
         self.assertEqual(m5["basaltEngine"]["vision"], "dynamic")
@@ -978,6 +1000,15 @@ class SuiteRunnerTests(unittest.TestCase):
         model_entry = models_json["providers"]["basalt"]["models"][0]
         self.assertEqual(model_entry["input"], ["text", "image"])
         self.assertNotIn("samplingParams", model_entry)
+
+        for name in ("muse-glimmer-1.5-nvfp4", "qwen4-35b-a3b-nvfp4", "mistral-5-nano-mxfp4"):
+            sliced = self.mod.build_single_run_manifest(raw, name)
+            run_entry = sliced["runs"][0]
+            self.assertNotIn("costCampaign", run_entry)
+            self.assertNotIn("gpu", run_entry)
+            self.assertNotIn("minGpuRamGb", run_entry)
+            self.assertNotIn("minRamGb", run_entry)
+            self.assertNotIn("minDiskGb", run_entry)
 
     def test_single_model_per_container_enforcement_and_run_selection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -2450,6 +2481,220 @@ class MultiGpuAndCostMatrixTests(unittest.TestCase):
         dph_map = matrix_mod.parse_per_gpu_float_map("2x5060ti=0.35,pro4000=0.30", vast_mod)
         self.assertEqual(dph_map["2xrtx_5060_ti"], 0.35)
         self.assertEqual(dph_map["rtx_pro_4000"], 0.30)
+
+
+class ActualChargesTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.vast_mod = load_module("vast_run_charges", VAST_RUN)
+
+    def test_parse_instance_charge_summary_aggregates_multi_day_rows(self) -> None:
+        rows = [
+            {
+                "source": "instance-12345",
+                "amount": 1.25,
+                "items": [
+                    {"type": "gpu", "amount": 0.50, "description": "2.0 hours at $0.250/hour"},
+                    {"type": "disk", "amount": 0.10, "description": "2.0 hours at $0.050/hour"},
+                    {"type": "bwd", "amount": 0.60, "description": "30.0 GB Downloaded at $0.020/GB"},
+                    {"type": "bwu", "amount": 0.02, "description": "1.0 GB Uploaded at $0.020/GB"},
+                    {"type": "misc", "amount": 0.03, "description": "other"},
+                ],
+            },
+            {
+                "source": "instance-12345",
+                "amount": 0.35,
+                "items": [
+                    {"type": "gpu", "amount": 0.25, "description": "1.0 hours at $0.250/hour"},
+                    {"type": "bwd", "amount": 0.10, "description": "5.5 GB Downloaded at $0.018/GB"},
+                ],
+            },
+            {
+                "source": "instance-99999",
+                "amount": 9.99,
+                "items": [{"type": "gpu", "amount": 9.99, "description": "ignore"}],
+            },
+        ]
+        summary = self.vast_mod.parse_instance_charge_summary(rows, 12345, fetched_at="2027-01-01T00:00:00+00:00")
+        self.assertIsNotNone(summary)
+        self.assertEqual(summary["instanceId"], 12345)
+        self.assertEqual(summary["chargeRows"], 2)
+        self.assertAlmostEqual(summary["totalUsd"], 1.60)
+        self.assertAlmostEqual(summary["gpuUsd"], 0.75)
+        self.assertAlmostEqual(summary["diskUsd"], 0.10)
+        self.assertAlmostEqual(summary["downloadUsd"], 0.70)
+        self.assertAlmostEqual(summary["uploadUsd"], 0.02)
+        self.assertAlmostEqual(summary["otherUsd"], 0.03)
+        self.assertAlmostEqual(summary["downloadGb"], 35.5)
+        self.assertAlmostEqual(summary["uploadGb"], 1.0)
+        self.assertIsNone(self.vast_mod.parse_instance_charge_summary(rows, 55555))
+
+    def test_fetch_instance_charges_paginates_with_select_filters(self) -> None:
+        client = self.vast_mod.VastClient("fake-key")
+        seen_paths: list[str] = []
+
+        def fake_request(method: str, path: str, payload=None, *, api_version: str = "v0"):
+            self.assertEqual(method, "GET")
+            self.assertEqual(api_version, "v0")
+            seen_paths.append(path)
+            if len(seen_paths) == 1:
+                return {"results": [{"source": "instance-1", "amount": 0.5, "items": []}], "next_token": "tok2"}
+            return {"results": [{"source": "instance-2", "amount": 0.8, "items": []}], "next_token": None}
+
+        client._request = fake_request  # type: ignore[method-assign]
+        rows = client.fetch_instance_charges(1000, 2000, limit=100)
+        self.assertEqual(len(rows), 2)
+        self.assertIn("select_filters=", seen_paths[0])
+        self.assertIn("after_token=tok2", seen_paths[1])
+
+    def test_build_vast_meta_record_and_reconcile_costs_cli(self) -> None:
+        actual = {
+            "instanceId": 4242,
+            "fetchedAt": "2027-01-01T00:00:00+00:00",
+            "totalUsd": 1.23,
+            "gpuUsd": 0.90,
+            "diskUsd": 0.10,
+            "downloadUsd": 0.22,
+            "uploadUsd": 0.01,
+            "otherUsd": 0.0,
+            "downloadGb": 20.0,
+            "uploadGb": 0.5,
+            "chargeRows": 1,
+        }
+        rec = self.vast_mod.build_vast_meta_record(
+            instance_id=4242,
+            offer={"id": 1, "dph_base": 0.25, "dph_total": 0.26, "storage_cost": 0.2, "inet_down_cost": 0.01},
+            instance_info=None,
+            requested_gpu="RTX_5080",
+            label="test",
+            disk_gb=120.0,
+            created_at="2026-12-31T00:00:00+00:00",
+            ssh_ready_at="2026-12-31T00:02:00+00:00",
+            destroyed_at="2026-12-31T01:00:00+00:00",
+            total_wall_seconds=3600.0,
+            boot_and_ssh_seconds=120.0,
+            actual_charges=actual,
+        )
+        self.assertEqual(rec["actualCharges"], actual)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runs_dir = Path(tmp) / "runs"
+            run_dir = runs_dir / "qwen4-test-v4-abc1234"
+            run_dir.mkdir(parents=True)
+            meta_path = run_dir / "meta.json"
+            meta_path.write_text(
+                json.dumps({
+                    "vast": {
+                        "instanceId": 4242,
+                        "pricing": {"dphBase": 0.25},
+                        "timings": {
+                            "createdAt": "2026-12-31T00:00:00+00:00",
+                            "destroyedAt": "2026-12-31T01:00:00+00:00",
+                        },
+                        "costs": {"estAllInTotalCostUsd": 1.30},
+                    }
+                }),
+                encoding="utf-8",
+            )
+            fake_rows = [
+                {
+                    "source": "instance-4242",
+                    "amount": 1.23,
+                    "items": [
+                        {"type": "gpu", "amount": 0.90, "description": "3.6 hours at $0.250/hour"},
+                        {"type": "disk", "amount": 0.10, "description": "3.6 hours at $0.028/hour"},
+                        {"type": "bwd", "amount": 0.22, "description": "20.0 GB Downloaded at $0.011/GB"},
+                        {"type": "bwu", "amount": 0.01, "description": "0.5 GB Uploaded at $0.011/GB"},
+                    ],
+                }
+            ]
+            with (
+                mock.patch.object(self.vast_mod, "load_api_key", return_value="fake"),
+                mock.patch.object(self.vast_mod.VastClient, "fetch_instance_charges", return_value=fake_rows),
+            ):
+                rc = self.vast_mod.main(["reconcile-costs", "--runs-dir", str(runs_dir), "--dry-run"])
+                self.assertEqual(rc, 0)
+                self.assertNotIn("actualCharges", json.loads(meta_path.read_text())["vast"])
+
+                rc = self.vast_mod.main(["reconcile-costs", "--runs-dir", str(runs_dir)])
+                self.assertEqual(rc, 0)
+                updated = json.loads(meta_path.read_text())["vast"]
+                self.assertEqual(updated["pricing"], {"dphBase": 0.25})
+                self.assertEqual(updated["costs"], {"estAllInTotalCostUsd": 1.30})
+                self.assertAlmostEqual(updated["actualCharges"]["totalUsd"], 1.23)
+                self.assertAlmostEqual(updated["actualCharges"]["downloadGb"], 20.0)
+
+
+class CostCampaignAutoPickTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.vast_mod = load_module("vast_run_autopick", VAST_RUN)
+
+    def test_parse_slug_and_load_real_campaigns(self) -> None:
+        parsed_single = self.vast_mod.parse_cost_tier_slug("rtxpro4000")
+        self.assertIsNotNone(parsed_single)
+        self.assertEqual(parsed_single[1]["canonical"], "RTX_PRO_4000")
+        self.assertEqual(parsed_single[2], 1)
+
+        parsed_dual = self.vast_mod.parse_cost_tier_slug("2xrtx5060ti")
+        self.assertIsNotNone(parsed_dual)
+        self.assertEqual(parsed_dual[1]["canonical"], "RTX_5060_Ti")
+        self.assertEqual(parsed_dual[2], 2)
+
+        for camp in ("qwen4-35b-m1", "mistral5-nano-m1", "muse-glimmer-1.5-m1"):
+            tiers = self.vast_mod.load_cost_campaign_tiers(camp)
+            self.assertGreaterEqual(len(tiers), 4)
+            self.assertTrue(all(t["normHours"] > 0 for t in tiers))
+
+    def test_acquire_best_by_cost_picks_lowest_predicted_cost_and_injects_split(self) -> None:
+        tiers = [
+            {
+                "slug": "rtx5070ti",
+                "label": "RTX 5070 Ti 16GB",
+                "gpuNorm": "rtx_5070_ti",
+                "gpuSpec": self.vast_mod.SUPPORTED_GPUS["rtx_5070_ti"],
+                "numGpus": 1,
+                "normHours": 1.78,
+            },
+            {
+                "slug": "rtx5090",
+                "label": "RTX 5090 32GB",
+                "gpuNorm": "rtx_5090",
+                "gpuSpec": self.vast_mod.SUPPORTED_GPUS["rtx_5090"],
+                "numGpus": 1,
+                "normHours": 0.83,
+            },
+            {
+                "slug": "2xrtx5060ti",
+                "label": "2x RTX 5060 Ti 16GB",
+                "gpuNorm": "rtx_5060_ti",
+                "gpuSpec": self.vast_mod.SUPPORTED_GPUS["rtx_5060_ti"],
+                "numGpus": 2,
+                "normHours": 2.40,
+            },
+        ]
+
+        offers_by_query = {
+            ("RTX_5070_Ti", 1): [{"id": 101, "machine_id": 1, "host_id": 1, "dph_base": 0.34, "dph_total": 0.35, "storage_cost": 0.0}],
+            ("RTX_5090", 1): [{"id": 202, "machine_id": 2, "host_id": 2, "dph_base": 0.60, "dph_total": 0.61, "storage_cost": 0.0}],
+            ("RTX_5060_Ti", 2): [{"id": 303, "machine_id": 3, "host_id": 3, "dph_base": 0.25, "dph_total": 0.26, "storage_cost": 0.0}],
+        }
+
+        class FakeClient:
+            def search_offers(self, **kw):
+                return list(offers_by_query.get((kw["gpu"], kw["num_gpus"]), []))
+
+        alloc = self.vast_mod.OfferAllocator()
+        picked = alloc.acquire_best_by_cost(FakeClient(), {"min_ram_gb": 80.0, "disk_gb": 120.0}, tiers, disk_gb=120.0)
+        self.assertIsNotNone(picked)
+        offer, info = picked
+        self.assertEqual(offer["id"], 202)  # 0.61 * 0.83 = $0.506 beats 0.35 * 1.78 = $0.623 and 0.26 * 2.40 = $0.624
+        self.assertEqual(info["gpuCanonical"], "RTX_5090")
+        self.assertEqual(info["numGpus"], 1)
+
+        # Verify split args injection for dual-GPU wins
+        raw_manifest = json.dumps({"schemaVersion": 1, "defaults": {}, "runs": [{"name": "m1"}]})
+        self.assertEqual(self.vast_mod.inject_split_server_args(raw_manifest, 1), raw_manifest)
+        split_manifest = json.loads(self.vast_mod.inject_split_server_args(raw_manifest, 2))
+        self.assertEqual(split_manifest["runs"][0]["extraServerArgs"], ["--gpu", "0,1", "--gpu-mode", "split"])
 
 
 if __name__ == "__main__":

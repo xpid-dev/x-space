@@ -94,11 +94,16 @@ Key fields:
   `generation_config.json` defaults.
 - `defaults.cleanupModelCache`: `true` by default to delete each downloaded
   `.basalt` pack after its run finishes so disk stays bounded.
-- `minRamGb` / `minDiskGb` (and optional `gpu`, `minGpuRamGb`, `minPcieBw`,
-  `minCpuCores`, `maxInetDownCost`, `maxStorageCost`, per-run or in `defaults`):
-  host-only offer filters enforced by `scripts/vast-run.py`. Stripped from the
-  single-model manifest uploaded to remote containers so older images remain
-  compatible.
+- `minRamGb` / `minDiskGb` (and optional `costCampaign`, `gpu`, `minGpuRamGb`,
+  `minPcieBw`, `minCpuCores`, `maxInetDownCost`, `maxStorageCost`, per-run or in
+  `defaults`): host-only offer filters enforced by `scripts/vast-run.py`. When
+  `costCampaign` is set (e.g. `"mistral5-nano-m1"`), `vast-run.py` automatically
+  loads `benchmarks/gpu-cost/<costCampaign>/results.json` and picks the live
+  unclaimed offer with the lowest predicted normalized cost
+  (`effective_dph_with_disk * normHours`) across all benchmarked GPU tiers,
+  falling back to `gpu` when unavailable or when `--no-auto-gpu` is passed.
+  Stripped from the single-model manifest uploaded to remote containers so older
+  images remain compatible.
 - **16 GB VRAM + system RAM offloading:** Inside the container,
   `run-vast-suite.py` reads cgroup memory/CPU limits (not just `/proc/meminfo`),
   keeps `ple-io: "direct"` so Qwen4's n-gram table stays on SSD, disables
@@ -115,14 +120,27 @@ Key fields:
 
 Example model notes:
 
+- **Muse Glimmer 1.5 30B (NVFP4)** —
+  `jesdga/Muse-Glimmer-1.5-Basalt` / `Muse-Glimmer-1.5-30B-NVFP4.basalt`.
+  Configured in `vast-suite.example.json` with `gpu: "RTX_PRO_4000"`
+  (`minGpuRamGb: 23`, `minRamGb: 32`, `minDiskGb: 80`) per the
+  [GPU cost benchmark write-up](../benchmarks/gpu-cost/WRITEUP.md).
+- **Qwen 4 35B-A3B (NVFP4)** —
+  `jesdga/Qwen4-35B-A3B-Basalt` / `Qwen4-35B-A3B-NVFP4.basalt`.
+  Configured in `vast-suite.example.json` with `gpu: "RTX_5080"`
+  (`minGpuRamGb: 15.5`, `minRamGb: 48`, `minDiskGb: 120`) per the
+  [GPU cost benchmark write-up](../benchmarks/gpu-cost/WRITEUP.md).
 - **Mistral 5 Nano Preview (Nemochonk 95B-A7B MXFP4)** —
   `jesdga/Mistral-5-Nano-Basalt` / `Mistral-5-Nano-Preview-MXFP4.basalt`
   (55.15 GiB pack with vision; 46.22 GiB routed experts across 28 MoE + 1 MTP
-  layers). Configured in `vast-suite.example.json` with
+  layers). Configured in `vast-suite.example.json` with `gpu: "RTX_5080"`
+  (`minGpuRamGb: 15.5`),
   `basaltEngine.kv: "fp8"` (native release format recommended by Basalt),
   `minRamGb: 80` (leaves room for experts + 3.11 GiB pinned vision tower +
   `10240 MiB` `ram-reserve-mib` + coding tools without spilling to VRAM homes or
-  disk), and `minDiskGb: 120`. Supported by the pinned Basalt `v0.12.0` image.
+  disk), and `minDiskGb: 120` per the
+  [GPU cost benchmark write-up](../benchmarks/gpu-cost/WRITEUP.md). Supported by
+  the pinned Basalt `v0.12.0` image.
   No CPU/PCIe/RAM-bandwidth floor is set so cost-matrix runs can measure their
   real cost-to-performance impact.
 
@@ -178,8 +196,8 @@ python3 scripts/vast-run.py run \
   --dry-run
 ```
 
-Launch one model per RTX 5090 instance (sequential by default,
-`--concurrency 1`):
+Launch one model per instance using each run's configured `gpu` (or `--gpu`
+when unset; sequential by default, `--concurrency 1`):
 
 ```bash
 python3 scripts/vast-run.py run \
@@ -248,6 +266,18 @@ the active instance ID and reattach:
 ```bash
 python3 scripts/vast-run.py status
 python3 scripts/vast-run.py attach --instance <INSTANCE_ID>
+```
+
+After a run finishes, `vast-run.py` queries `GET /api/v0/charges/` best-effort
+and records actual billed E2E spend (`gpuUsd`, `diskUsd`, `downloadUsd` /
+`downloadGb`, `uploadUsd` / `uploadGb`, `totalUsd`) under `vast.actualCharges`
+in `meta.json`, alongside the quoted-rate estimates in `vast.costs`. To refresh
+or backfill `vast.actualCharges` for existing runs under `./runs/` (for example
+after a delayed billing update or an attached run):
+
+```bash
+python3 scripts/vast-run.py reconcile-costs --runs-dir ./runs --dry-run
+python3 scripts/vast-run.py reconcile-costs --runs-dir ./runs
 ```
 
 Remote suite logs and `suite-status.json` are saved to

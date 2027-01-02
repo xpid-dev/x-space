@@ -33,19 +33,32 @@
       "name": "muse-glimmer-1.5-nvfp4",
       "modelId": "Muse-Glimmer-1.5-30B-NVFP4",
       "hfRepo": "jesdga/Muse-Glimmer-1.5-Basalt",
-      "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt"
+      "hfFile": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+      "costCampaign": "muse-glimmer-1.5-m1",
+      "gpu": "RTX_PRO_4000",
+      "minGpuRamGb": 23,
+      "minRamGb": 32,
+      "minDiskGb": 80
     },
     {
       "name": "qwen4-35b-a3b-nvfp4",
       "modelId": "Qwen4-35B-A3B-NVFP4",
       "hfRepo": "jesdga/Qwen4-35B-A3B-Basalt",
-      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt"
+      "hfFile": "Qwen4-35B-A3B-NVFP4.basalt",
+      "costCampaign": "qwen4-35b-m1",
+      "gpu": "RTX_5080",
+      "minGpuRamGb": 15.5,
+      "minRamGb": 48,
+      "minDiskGb": 120
     },
     {
       "name": "mistral-5-nano-mxfp4",
       "modelId": "Mistral-5-Nano-Preview-MXFP4",
       "hfRepo": "jesdga/Mistral-5-Nano-Basalt",
       "hfFile": "Mistral-5-Nano-Preview-MXFP4.basalt",
+      "costCampaign": "mistral5-nano-m1",
+      "gpu": "RTX_5080",
+      "minGpuRamGb": 15.5,
       "minRamGb": 80,
       "minDiskGb": 120,
       "basaltEngine": {

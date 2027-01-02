@@ -48,6 +48,7 @@ SECRET_ARG_FLAGS = ("--api-key", "--api-key-file", "--hf-token", "-hft")
 HOST_ONLY_RUN_KEYS = (
     "gpu",
     "numGpus",
+    "costCampaign",
     "minGpuRamGb",
     "minRamGb",
     "minDiskGb",
@@ -111,6 +112,7 @@ DEFAULT_SUITE_DEFAULTS: dict[str, Any] = {
     "downloadTimeoutSeconds": 3600,
     "gpu": None,
     "numGpus": None,
+    "costCampaign": None,
     "minGpuRamGb": None,
     "minRamGb": None,
     "minDiskGb": None,
@@ -274,6 +276,7 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
         "downloadTimeoutSeconds",
         "gpu",
         "numGpus",
+        "costCampaign",
         "minGpuRamGb",
         "minRamGb",
         "minDiskGb",
@@ -354,6 +357,10 @@ def resolve_run_spec(defaults: dict[str, Any], run: dict[str, Any], index: int) 
         raise SuiteValidationError(f"runs[{index}].gpu must be a non-empty string")
     if merged.get("numGpus") is not None:
         merged["numGpus"] = _require_int(merged["numGpus"], f"runs[{index}].numGpus", 1)
+    if merged.get("costCampaign") is not None and (
+        not isinstance(merged["costCampaign"], str) or not merged["costCampaign"].strip()
+    ):
+        raise SuiteValidationError(f"runs[{index}].costCampaign must be a non-empty string")
     merged["minGpuRamGb"] = _require_optional_positive_number(merged.get("minGpuRamGb"), f"runs[{index}].minGpuRamGb")
     merged["minRamGb"] = _require_optional_positive_number(merged.get("minRamGb"), f"runs[{index}].minRamGb")
     merged["minDiskGb"] = _require_optional_positive_number(merged.get("minDiskGb"), f"runs[{index}].minDiskGb")

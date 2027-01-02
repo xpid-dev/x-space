@@ -215,6 +215,8 @@ TERMINAL_SUITE_STATES = {"completed", "completed_with_errors", "failed"}
 SYNCABLE_RUN_STATES = {"completed", "failed"}
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_BENCHMARKS_COST_DIR = _REPO_ROOT / "benchmarks" / "gpu-cost"
+_COST_TIER_SLUG_RE = re.compile(r"^(?:(\d+)x)?(.+)$")
 _SHUTDOWN_SIGNAL: str | None = None
 _SHUTDOWN_EVENT = threading.Event()
 _PRINT_LOCK = threading.Lock()
@@ -745,6 +747,44 @@ class VastClient:
                     return inst
         return None
 
+    def fetch_instance_charges(
+        self,
+        start_epoch: float,
+        end_epoch: float,
+        *,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
+        """Fetch itemized per-instance charges from GET /api/v0/charges/ for a UTC epoch window."""
+        select_filters = json.dumps({"day": {"gte": int(start_epoch), "lte": int(end_epoch)}})
+        rows: list[dict[str, Any]] = []
+        seen_tokens: set[str] = set()
+        token: str | None = None
+        for _ in range(50):
+            params: dict[str, Any] = {
+                "select_filters": select_filters,
+                "limit": int(limit),
+            }
+            if token:
+                params["after_token"] = token
+            path = "/charges/?" + urllib.parse.urlencode(params)
+            resp = self._request("GET", path, api_version="v0")
+            if isinstance(resp, dict):
+                rows.extend(list(resp.get("results") or []))
+                next_token = resp.get("next_token")
+                if not next_token:
+                    break
+                token_str = str(next_token)
+                if token_str in seen_tokens:
+                    break
+                seen_tokens.add(token_str)
+                token = token_str
+            elif isinstance(resp, list):
+                rows.extend(resp)
+                break
+            else:
+                break
+        return rows
+
     def destroy_instance(self, instance_id: int, retries: int = 5, verify_timeout: float = 60.0) -> bool:
         """Delete an instance and verify it disappears (or becomes unloaded) from /instances/."""
         last_err: Exception | None = None
@@ -860,6 +900,104 @@ class OfferAllocator:
                 self.used_host_ids.add(int(hid))
             return chosen
 
+    def acquire_best_by_cost(
+        self,
+        client: VastClient,
+        base_search_kwargs: dict[str, Any],
+        tiers: list[dict[str, Any]],
+        *,
+        disk_gb: float,
+        cli_min_gpu_ram_gb: float | None = None,
+        prefer_distinct_machines: bool = True,
+        prefer_distinct_hosts: bool = False,
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Pick the unclaimed live offer with lowest predicted cost (effective_dph * normHours)."""
+        with self._lock:
+            scored: list[tuple[float, float, dict[str, Any], dict[str, Any]]] = []
+            for tier in tiers:
+                tier_spec = tier["gpuSpec"]
+                tier_num_gpus = int(tier["numGpus"])
+                tier_min_vram = float(tier_spec["defaultMinGpuRamGb"])
+                effective_min_vram = (
+                    max(float(cli_min_gpu_ram_gb), tier_min_vram)
+                    if cli_min_gpu_ram_gb is not None
+                    else tier_min_vram
+                )
+                kw = dict(base_search_kwargs)
+                kw["gpu"] = tier_spec["canonical"]
+                kw["num_gpus"] = tier_num_gpus
+                kw["min_gpus"] = None
+                kw["min_gpu_ram_gb"] = effective_min_vram
+                try:
+                    offers = client.search_offers(**kw)
+                except Exception as exc:
+                    _log(f"[vast] Warning: offer search failed for {tier_spec['label']}: {exc}", err=True)
+                    continue
+                norm_hours = float(tier["normHours"])
+                for offer in offers:
+                    oid = offer.get("id")
+                    if oid is None:
+                        continue
+                    oid_int = int(oid)
+                    if oid_int in self.active_offer_ids or oid_int in self.failed_offer_ids:
+                        continue
+                    mid = offer.get("machine_id")
+                    if self.avoid_reused_machines and mid is not None and int(mid) in self.used_machine_ids:
+                        continue
+                    dph = offer_effective_dph(offer, disk_gb)
+                    if dph is None:
+                        dph = _opt_float(offer.get("dph_total")) or _opt_float(offer.get("dph_base"))
+                    if dph is None or dph <= 0:
+                        continue
+                    est_cost = dph * norm_hours
+                    scored.append((est_cost, norm_hours, offer, tier))
+
+            if not scored:
+                return None
+
+            scored.sort(key=lambda item: (item[0], item[1]))
+            chosen_item: tuple[float, float, dict[str, Any], dict[str, Any]] | None = None
+            if prefer_distinct_hosts:
+                for item in scored:
+                    offer = item[2]
+                    mid = offer.get("machine_id")
+                    hid = offer.get("host_id")
+                    mid_free = mid is None or self.active_machine_counts.get(int(mid), 0) == 0
+                    hid_fresh = hid is None or int(hid) not in self.used_host_ids
+                    if mid_free and hid_fresh:
+                        chosen_item = item
+                        break
+            if chosen_item is None and prefer_distinct_machines:
+                for item in scored:
+                    offer = item[2]
+                    mid = offer.get("machine_id")
+                    if mid is None or self.active_machine_counts.get(int(mid), 0) == 0:
+                        chosen_item = item
+                        break
+            if chosen_item is None:
+                chosen_item = scored[0]
+
+            est_cost, norm_hours, chosen, chosen_tier = chosen_item
+            self.active_offer_ids.add(int(chosen["id"]))
+            mid = chosen.get("machine_id")
+            if mid is not None:
+                mid_int = int(mid)
+                self.active_machine_counts[mid_int] = self.active_machine_counts.get(mid_int, 0) + 1
+                self.used_machine_ids.add(mid_int)
+            hid = chosen.get("host_id")
+            if hid is not None:
+                self.used_host_ids.add(int(hid))
+            info = {
+                "slug": chosen_tier["slug"],
+                "label": chosen_tier["label"],
+                "gpuCanonical": chosen_tier["gpuSpec"]["canonical"],
+                "numGpus": int(chosen_tier["numGpus"]),
+                "normHours": round(norm_hours, 5),
+                "estDphWithDisk": round(est_cost / norm_hours, 5),
+                "estM1CostUsd": round(est_cost, 4),
+            }
+            return chosen, info
+
     def release(self, offer: dict[str, Any] | None, *, failed: bool = False) -> None:
         if not offer or offer.get("id") is None:
             return
@@ -876,6 +1014,88 @@ class OfferAllocator:
                     self.active_machine_counts.pop(mid_int, None)
                 else:
                     self.active_machine_counts[mid_int] = remaining
+
+
+def parse_cost_tier_slug(slug: str) -> tuple[str, dict[str, Any], int] | None:
+    """Parse a gpu-cost tier slug (e.g. 'rtx5080', '2xrtx5060ti', 'rtxpro4000') into (norm, spec, num_gpus)."""
+    raw = str(slug or "").strip().lower()
+    if not raw:
+        return None
+    m = _COST_TIER_SLUG_RE.match(raw)
+    if not m:
+        return None
+    num_gpus = int(m.group(1)) if m.group(1) else 1
+    base = m.group(2)
+    try:
+        gpu_norm, gpu_spec = resolve_gpu_spec(base)
+    except ValueError:
+        return None
+    return gpu_norm, gpu_spec, num_gpus
+
+
+def load_cost_campaign_tiers(
+    campaign: str,
+    *,
+    benchmarks_root: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Load normalized runtime tiers from benchmarks/gpu-cost/<campaign>/results.json."""
+    cand = Path(campaign)
+    if cand.is_file():
+        results_path = cand
+    elif cand.is_dir() and (cand / "results.json").is_file():
+        results_path = cand / "results.json"
+    else:
+        root = benchmarks_root or DEFAULT_BENCHMARKS_COST_DIR
+        results_path = root / campaign / "results.json"
+    if not results_path.is_file():
+        raise FileNotFoundError(f"Cost campaign results not found: {results_path}")
+
+    data = json.loads(results_path.read_text(encoding="utf-8"))
+    pm = data.get("pricingModel") if isinstance(data, dict) else None
+    ref_tokens = int((pm or {}).get("refTokens") or 600_000)
+    raw_tiers = (pm or {}).get("tiers") or {}
+    tiers: list[dict[str, Any]] = []
+    for slug, info in raw_tiers.items():
+        if not isinstance(info, dict):
+            continue
+        parsed = parse_cost_tier_slug(slug)
+        if parsed is None:
+            continue
+        gpu_norm, gpu_spec, num_gpus = parsed
+        eff_tps = _opt_float(info.get("meanEffInfTokPerSec"))
+        non_inf_s = _opt_float(info.get("meanNonInferenceSeconds"))
+        if eff_tps and eff_tps > 0 and non_inf_s is not None:
+            norm_hours = (ref_tokens / eff_tps + non_inf_s) / 3600.0
+        else:
+            norm_hours = _opt_float(info.get("normHours"))
+        if norm_hours is None or norm_hours <= 0:
+            continue
+        tiers.append({
+            "slug": str(slug),
+            "label": str(info.get("gpu") or gpu_spec["label"]),
+            "gpuNorm": gpu_norm,
+            "gpuSpec": gpu_spec,
+            "numGpus": num_gpus,
+            "normHours": float(norm_hours),
+        })
+    return tiers
+
+
+def inject_split_server_args(single_manifest_text: str, num_gpus: int) -> str:
+    """Append --gpu 0,1,... --gpu-mode split to a single-run manifest when num_gpus > 1."""
+    if num_gpus <= 1:
+        return single_manifest_text
+    manifest = json.loads(single_manifest_text)
+    runs = manifest.get("runs")
+    if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
+        return single_manifest_text
+    run_entry = runs[0]
+    existing = list(run_entry.get("extraServerArgs") or [])
+    if "--gpu-mode" not in existing:
+        gpu_list = ",".join(str(i) for i in range(num_gpus))
+        existing.extend(["--gpu", gpu_list, "--gpu-mode", "split"])
+        run_entry["extraServerArgs"] = existing
+    return json.dumps(manifest, indent=2) + "\n"
 
 
 def effective_host_requirements(args: argparse.Namespace, spec: dict[str, Any]) -> tuple[float | None, float]:
@@ -1422,6 +1642,98 @@ def _opt_int(val: Any) -> int | None:
         return None
 
 
+_GB_DESC_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*GB\b", re.IGNORECASE)
+
+
+def parse_instance_charge_summary(
+    charge_rows: list[dict[str, Any]],
+    instance_id: int,
+    *,
+    fetched_at: str | None = None,
+) -> dict[str, Any] | None:
+    """Aggregate Vast.ai /api/v0/charges/ rows matching a single instance ID."""
+    target = f"instance-{int(instance_id)}"
+    total_usd = 0.0
+    gpu_usd = 0.0
+    disk_usd = 0.0
+    bwd_usd = 0.0
+    bwu_usd = 0.0
+    other_usd = 0.0
+    download_gb = 0.0
+    upload_gb = 0.0
+    has_download_gb = False
+    has_upload_gb = False
+    matched_rows = 0
+
+    for row in charge_rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("source") or "") != target:
+            continue
+        matched_rows += 1
+        total_usd += _opt_float(row.get("amount")) or 0.0
+        for item in row.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            itype = str(item.get("type") or "").strip().lower()
+            amt = _opt_float(item.get("amount")) or 0.0
+            desc = str(item.get("description") or "")
+            if itype == "gpu":
+                gpu_usd += amt
+            elif itype == "disk":
+                disk_usd += amt
+            elif itype == "bwd":
+                bwd_usd += amt
+                match = _GB_DESC_RE.search(desc)
+                if match:
+                    download_gb += float(match.group(1))
+                    has_download_gb = True
+            elif itype == "bwu":
+                bwu_usd += amt
+                match = _GB_DESC_RE.search(desc)
+                if match:
+                    upload_gb += float(match.group(1))
+                    has_upload_gb = True
+            else:
+                other_usd += amt
+
+    if matched_rows == 0:
+        return None
+
+    return {
+        "instanceId": int(instance_id),
+        "fetchedAt": fetched_at or utc_now(),
+        "totalUsd": round(total_usd, 5),
+        "gpuUsd": round(gpu_usd, 5),
+        "diskUsd": round(disk_usd, 5),
+        "downloadUsd": round(bwd_usd, 5),
+        "uploadUsd": round(bwu_usd, 5),
+        "otherUsd": round(other_usd, 5),
+        "downloadGb": round(download_gb, 3) if has_download_gb else None,
+        "uploadGb": round(upload_gb, 3) if has_upload_gb else None,
+        "chargeRows": matched_rows,
+    }
+
+
+def _parse_iso_epoch(ts: str | None) -> float | None:
+    if not ts or not isinstance(ts, str):
+        return None
+    try:
+        raw = ts[:-1] + "+00:00" if ts.endswith("Z") else ts
+        parsed = dt.datetime.fromisoformat(raw)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.timestamp()
+    except ValueError:
+        return None
+
+
+def _write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    tmp_path = path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
 def build_vast_meta_record(
     *,
     instance_id: int,
@@ -1437,6 +1749,7 @@ def build_vast_meta_record(
     boot_and_ssh_seconds: float | None,
     run_meta: dict[str, Any] | None = None,
     est_ingress_gb: float = DEFAULT_EST_INGRESS_GB,
+    actual_charges: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble full Vast.ai hardware, pricing, timing, and cost metrics for a synced run."""
     src = dict(offer)
@@ -1504,7 +1817,7 @@ def build_vast_meta_record(
     cpu_name = src.get("cpu_name")
     mobo_name = src.get("mobo_name")
 
-    return {
+    record: dict[str, Any] = {
         "instanceId": int(instance_id),
         "offerId": _opt_int(src.get("id")),
         "machineId": _opt_int(src.get("machine_id")),
@@ -1569,6 +1882,9 @@ def build_vast_meta_record(
             "estAllInTotalCostUsd": est_all_in_cost,
         },
     }
+    if actual_charges is not None:
+        record["actualCharges"] = actual_charges
+    return record
 
 
 def enrich_synced_run_with_vast_meta(
@@ -1585,6 +1901,7 @@ def enrich_synced_run_with_vast_meta(
     destroyed_at: str | None,
     total_wall_seconds: float,
     boot_and_ssh_seconds: float | None,
+    actual_charges: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Merge Vast.ai hardware, pricing, timing, and cost metrics into a synced run's meta.json."""
     meta_path = run_dir / "meta.json"
@@ -1609,11 +1926,10 @@ def enrich_synced_run_with_vast_meta(
         total_wall_seconds=total_wall_seconds,
         boot_and_ssh_seconds=boot_and_ssh_seconds,
         run_meta=meta,
+        actual_charges=actual_charges,
     )
     meta["vast"] = vast_record
-    tmp_path = meta_path.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp_path, meta_path)
+    _write_json_atomic(meta_path, meta)
     return vast_record
 
 
@@ -1658,12 +1974,26 @@ def run_single_model_on_vast(
         return result
 
     search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb, spec=spec)
+    cost_campaign = spec.get("costCampaign")
+    cost_tiers: list[dict[str, Any]] | None = None
+    if cost_campaign and not getattr(args, "no_auto_gpu", False) and args.offer_id is None:
+        try:
+            loaded = load_cost_campaign_tiers(str(cost_campaign))
+            if loaded:
+                cost_tiers = loaded
+                _log(f"{log_prefix} Auto-GPU cost picker enabled via campaign '{cost_campaign}' ({len(loaded)} tier(s)).")
+        except Exception as exc:
+            _log(f"{log_prefix} Warning: failed to load cost campaign '{cost_campaign}': {exc}; falling back to {gpu_spec['canonical']}.", err=True)
+
     attempts = max(1, int(args.max_provision_attempts))
     instance_id: int | None = None
     claimed_offer: dict[str, Any] | None = None
     instance_info: dict[str, Any] | None = None
     dph_total: float | None = None
     dph_base: float | None = None
+    selected_gpu_canonical = gpu_spec["canonical"]
+    selected_num_gpus = int(spec["numGpus"]) if spec.get("numGpus") is not None else int(args.num_gpus)
+    effective_manifest_text = single_manifest_text
     start_epoch = time.time()
     created_at = utc_now()
     ssh_ready_at: str | None = None
@@ -1677,13 +2007,41 @@ def run_single_model_on_vast(
             result["error"] = f"interrupted by {_SHUTDOWN_SIGNAL or 'signal'}"
             return result
 
-        offer = allocator.acquire(
-            client,
-            search_kwargs,
-            explicit_offer_id=args.offer_id,
-            prefer_distinct_machines=True,
-            prefer_distinct_hosts=prefer_distinct_hosts,
-        )
+        selected_tier_info: dict[str, Any] | None = None
+        offer: dict[str, Any] | None = None
+        if cost_tiers:
+            picked = allocator.acquire_best_by_cost(
+                client,
+                search_kwargs,
+                cost_tiers,
+                disk_gb=disk_gb,
+                cli_min_gpu_ram_gb=getattr(args, "min_gpu_ram", None),
+                prefer_distinct_machines=True,
+                prefer_distinct_hosts=prefer_distinct_hosts,
+            )
+            if picked is not None:
+                offer, selected_tier_info = picked
+                selected_gpu_canonical = selected_tier_info["gpuCanonical"]
+                selected_num_gpus = int(selected_tier_info["numGpus"])
+                effective_manifest_text = inject_split_server_args(single_manifest_text, selected_num_gpus)
+                result["gpu"] = selected_gpu_canonical
+                _log(
+                    f"{log_prefix} Cost picker selected {selected_tier_info['label']} "
+                    f"(est. ${selected_tier_info['estM1CostUsd']:.3f} / {selected_tier_info['normHours'] * 60.0:.1f}m @ "
+                    f"${selected_tier_info['estDphWithDisk']:.3f}/hr incl. disk)"
+                )
+        if offer is None:
+            selected_gpu_canonical = gpu_spec["canonical"]
+            selected_num_gpus = int(spec["numGpus"]) if spec.get("numGpus") is not None else int(args.num_gpus)
+            effective_manifest_text = single_manifest_text
+            result["gpu"] = selected_gpu_canonical
+            offer = allocator.acquire(
+                client,
+                search_kwargs,
+                explicit_offer_id=args.offer_id,
+                prefer_distinct_machines=True,
+                prefer_distinct_hosts=prefer_distinct_hosts,
+            )
         if offer is None:
             msg = (
                 f"No matching unclaimed {gpu_spec['label']} offer found "
@@ -1725,7 +2083,7 @@ def run_single_model_on_vast(
             "instanceId": instance_id,
             "offerId": offer_id,
             "machineId": offer.get("machine_id"),
-            "gpu": gpu_spec["canonical"],
+            "gpu": selected_gpu_canonical,
             "model": name,
             "minRamGb": min_ram_gb,
             "diskGb": disk_gb,
@@ -1785,7 +2143,7 @@ def run_single_model_on_vast(
         ssh_ready_at = utc_now()
         boot_and_ssh_seconds = max(0.0, time.time() - start_epoch)
         env_text = build_remote_env_content(image, hf_token=hf_token)
-        remote.upload_suite_and_env(single_manifest_text, env_text)
+        remote.upload_suite_and_env(effective_manifest_text, env_text)
         remote.start_detached_suite(resume=args.resume, stop_on_error=args.stop_on_error)
         _log(f"{log_prefix} Started detached run on instance {instance_id}.")
         final_state, synced_runs, last_status = poll_and_sync_suite(
@@ -1828,6 +2186,21 @@ def run_single_model_on_vast(
     destroyed_at = utc_now()
     total_wall_seconds = max(0.0, time.time() - start_epoch)
     elapsed_hours = total_wall_seconds / 3600.0
+    actual_charges: dict[str, Any] | None = None
+    if synced_runs:
+        try:
+            charge_rows = client.fetch_instance_charges(start_epoch - 86400.0, time.time() + 86400.0)
+            actual_charges = parse_instance_charge_summary(charge_rows, instance_id)
+            if actual_charges is not None:
+                _log(
+                    f"{log_prefix} Actual Vast.ai charges for {instance_id}: "
+                    f"${actual_charges['totalUsd']:.3f} "
+                    f"(gpu=${actual_charges['gpuUsd']:.3f}, disk=${actual_charges['diskUsd']:.3f}, "
+                    f"bwd=${actual_charges['downloadUsd']:.3f}, bwu=${actual_charges['uploadUsd']:.3f})"
+                )
+        except Exception as exc:
+            _log(f"{log_prefix} Warning: failed to fetch actual Vast.ai charges for {instance_id}: {exc}", err=True)
+
     m1_compute_cost: float | None = None
     for run_dir_name in synced_runs:
         vast_meta = enrich_synced_run_with_vast_meta(
@@ -1835,7 +2208,7 @@ def run_single_model_on_vast(
             instance_id=instance_id,
             offer=claimed_offer,
             instance_info=instance_info,
-            requested_gpu=gpu_spec["canonical"],
+            requested_gpu=selected_gpu_canonical,
             label=label,
             disk_gb=disk_gb,
             created_at=created_at,
@@ -1843,6 +2216,7 @@ def run_single_model_on_vast(
             destroyed_at=destroyed_at,
             total_wall_seconds=total_wall_seconds,
             boot_and_ssh_seconds=boot_and_ssh_seconds,
+            actual_charges=actual_charges,
         )
         if vast_meta and vast_meta.get("costs", {}).get("m1ComputeCostUsd") is not None:
             m1_compute_cost = vast_meta["costs"]["m1ComputeCostUsd"]
@@ -1856,6 +2230,7 @@ def run_single_model_on_vast(
         "dphTotal": dph_total,
         "elapsedHours": elapsed_hours,
         "estCost": elapsed_hours * dph_total if dph_total is not None else None,
+        "actualCostUsd": actual_charges["totalUsd"] if actual_charges is not None else None,
         "m1ComputeCostUsd": m1_compute_cost,
         "syncedRuns": synced_runs,
         "error": err_msg,
@@ -1867,12 +2242,14 @@ def run_single_model_on_vast(
 def _print_run_summary(results: list[dict[str, Any]]) -> None:
     if not results:
         return
-    header = f"{'Model':<28}  {'State':<16}  {'Instance':>10}  {'Hours':>6}  {'Est.$':>7}  {'Synced'}"
+    header = f"{'Model':<28}  {'State':<16}  {'Instance':>10}  {'Hours':>6}  {'Est.$':>7}  {'Actual$':>8}  {'Synced'}"
     _log("")
     _log(header)
     _log("-" * len(header))
     total_cost = 0.0
     any_cost = False
+    total_actual = 0.0
+    any_actual = False
     for r in results:
         inst_str = str(r["instanceId"]) if r.get("instanceId") is not None else "-"
         hours_str = f"{float(r.get('elapsedHours') or 0.0):.2f}"
@@ -1883,13 +2260,22 @@ def _print_run_summary(results: list[dict[str, Any]]) -> None:
             cost_str = f"${float(est):.3f}"
         else:
             cost_str = "-"
+        actual = r.get("actualCostUsd")
+        if actual is not None:
+            any_actual = True
+            total_actual += float(actual)
+            actual_str = f"${float(actual):.3f}"
+        else:
+            actual_str = "-"
         synced = ", ".join(r.get("syncedRuns") or []) or "-"
         _log(
             f"{str(r.get('name') or '')[:28]:<28}  {str(r.get('state') or ''):<16}  "
-            f"{inst_str:>10}  {hours_str:>6}  {cost_str:>7}  {synced}"
+            f"{inst_str:>10}  {hours_str:>6}  {cost_str:>7}  {actual_str:>8}  {synced}"
         )
     if any_cost:
         _log(f"Total est. spend: ${total_cost:.3f}")
+    if any_actual:
+        _log(f"Total actual billed: ${total_actual:.3f}")
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -1968,13 +2354,35 @@ def cmd_run(args: argparse.Namespace) -> int:
             req_gpu = str(spec.get("gpu") or args.gpu or REQUIRED_GPU)
             _, gpu_spec = resolve_gpu_spec(req_gpu)
             search_kwargs = _search_kwargs_for_requirements(args, min_ram_gb=min_ram_gb, disk_gb=disk_gb, spec=spec)
-            offer = allocator.acquire(
-                client,
-                search_kwargs,
-                explicit_offer_id=args.offer_id,
-                prefer_distinct_machines=(concurrency > 1 or distinct_machines),
-                prefer_distinct_hosts=distinct_machines,
-            )
+            offer: dict[str, Any] | None = None
+            tier_info: dict[str, Any] | None = None
+            cost_campaign = spec.get("costCampaign")
+            if cost_campaign and not getattr(args, "no_auto_gpu", False) and args.offer_id is None:
+                try:
+                    tiers = load_cost_campaign_tiers(str(cost_campaign))
+                except Exception as exc:
+                    print(f"Warning: failed to load cost campaign '{cost_campaign}': {exc}", file=sys.stderr)
+                    tiers = []
+                if tiers:
+                    picked = allocator.acquire_best_by_cost(
+                        client,
+                        search_kwargs,
+                        tiers,
+                        disk_gb=disk_gb,
+                        cli_min_gpu_ram_gb=getattr(args, "min_gpu_ram", None),
+                        prefer_distinct_machines=(concurrency > 1 or distinct_machines),
+                        prefer_distinct_hosts=distinct_machines,
+                    )
+                    if picked is not None:
+                        offer, tier_info = picked
+            if offer is None:
+                offer = allocator.acquire(
+                    client,
+                    search_kwargs,
+                    explicit_offer_id=args.offer_id,
+                    prefer_distinct_machines=(concurrency > 1 or distinct_machines),
+                    prefer_distinct_hosts=distinct_machines,
+                )
             if offer is None:
                 print(
                     f"No matching Vast.ai {gpu_spec['label']} offer found for {spec['name']} "
@@ -1983,9 +2391,9 @@ def cmd_run(args: argparse.Namespace) -> int:
                 )
                 return 1
             claimed_for_dry_run.append(offer)
-            planned_by_name[spec["name"]] = {
+            plan_entry: dict[str, Any] = {
                 "name": spec["name"],
-                "gpu": gpu_spec["canonical"],
+                "gpu": tier_info["gpuCanonical"] if tier_info else gpu_spec["canonical"],
                 "label": labels[spec["name"]],
                 "minRamGb": min_ram_gb,
                 "diskGb": disk_gb,
@@ -2014,6 +2422,11 @@ def cmd_run(args: argparse.Namespace) -> int:
                     "verification": offer.get("verification"),
                 },
             }
+            if cost_campaign:
+                plan_entry["costCampaign"] = cost_campaign
+            if tier_info is not None:
+                plan_entry["costSelection"] = tier_info
+            planned_by_name[spec["name"]] = plan_entry
             if concurrency == 1 and not distinct_machines:
                 allocator.release(offer, failed=False)
         for offer in claimed_for_dry_run:
@@ -2185,6 +2598,103 @@ def cmd_attach(args: argparse.Namespace) -> int:
     return 0 if final_state == "completed" else 1
 
 
+def cmd_reconcile_costs(args: argparse.Namespace) -> int:
+    runs_dir = Path(args.runs_dir).resolve()
+    if not runs_dir.is_dir():
+        print(f"Runs directory does not exist: {runs_dir}", file=sys.stderr)
+        return 1
+
+    wanted = set()
+    for raw in args.run or []:
+        for part in str(raw).split(","):
+            name = part.strip()
+            if name:
+                wanted.add(name)
+
+    targets: list[tuple[Path, dict[str, Any], int]] = []
+    min_epoch: float | None = None
+    max_epoch: float | None = None
+    now_epoch = time.time()
+    for meta_path in sorted(runs_dir.glob("*/meta.json")):
+        if wanted and meta_path.parent.name not in wanted:
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(meta, dict):
+            continue
+        vast = meta.get("vast")
+        if not isinstance(vast, dict):
+            continue
+        iid = _opt_int(vast.get("instanceId"))
+        if iid is None:
+            continue
+        timings = vast.get("timings") if isinstance(vast.get("timings"), dict) else {}
+        t_start = _parse_iso_epoch(timings.get("createdAt"))
+        t_end = _parse_iso_epoch(timings.get("destroyedAt"))
+        if t_start is None:
+            t_start = now_epoch - float(args.days) * 86400.0
+        if t_end is None:
+            t_end = now_epoch
+        min_epoch = t_start if min_epoch is None else min(min_epoch, t_start)
+        max_epoch = t_end if max_epoch is None else max(max_epoch, t_end)
+        targets.append((meta_path, meta, iid))
+
+    if not targets:
+        print(f"No runs with vast.instanceId found under {runs_dir}.")
+        return 0
+
+    api_key = load_api_key(args.api_key_file)
+    client = VastClient(api_key, args.api_base)
+    assert min_epoch is not None and max_epoch is not None
+    charge_rows = client.fetch_instance_charges(min_epoch - 86400.0, max_epoch + 86400.0)
+    fetched_at = utc_now()
+
+    print(
+        f"{'Run':<36}  {'Instance':>9}  {'Est.All$':>8}  {'GPU$':>7}  {'Disk$':>6}  "
+        f"{'BWD$ (GB)':>13}  {'BWU$ (GB)':>12}  {'Actual$':>8}"
+    )
+    print("-" * 116)
+    updated = 0
+    total_actual = 0.0
+    total_est = 0.0
+    any_est = False
+    for meta_path, meta, iid in targets:
+        summary = parse_instance_charge_summary(charge_rows, iid, fetched_at=fetched_at)
+        vast = meta["vast"]
+        est_all = _opt_float((vast.get("costs") or {}).get("estAllInTotalCostUsd"))
+        est_str = f"${est_all:.3f}" if est_all is not None else "-"
+        if est_all is not None:
+            any_est = True
+            total_est += est_all
+        if summary is None:
+            print(f"{meta_path.parent.name[:36]:<36}  {iid:>9}  {est_str:>8}  {'(no charges found)'}")
+            continue
+        total_actual += summary["totalUsd"]
+        bwd_gb = f"{summary['downloadGb']:.1f}G" if summary["downloadGb"] is not None else "?"
+        bwu_gb = f"{summary['uploadGb']:.1f}G" if summary["uploadGb"] is not None else "?"
+        gpu_str = f"${summary['gpuUsd']:.3f}"
+        disk_str = f"${summary['diskUsd']:.3f}"
+        bwd_str = f"${summary['downloadUsd']:.3f} ({bwd_gb})"
+        bwu_str = f"${summary['uploadUsd']:.3f} ({bwu_gb})"
+        tot_str = f"${summary['totalUsd']:.3f}"
+        print(
+            f"{meta_path.parent.name[:36]:<36}  {iid:>9}  {est_str:>8}  "
+            f"{gpu_str:>7}  {disk_str:>6}  "
+            f"{bwd_str:>13}  {bwu_str:>12}  {tot_str:>8}"
+        )
+        if not args.dry_run:
+            vast["actualCharges"] = summary
+            _write_json_atomic(meta_path, meta)
+            updated += 1
+
+    est_total_str = f" (est. all-in: ${total_est:.3f})" if any_est else ""
+    mode_str = " [dry-run]" if args.dry_run else f" (updated {updated}/{len(targets)} meta.json)"
+    print(f"Total actual billed: ${total_actual:.3f}{est_total_str}{mode_str}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Rent a Vast.ai GPU, run an x-space suite, retrieve artifacts, and destroy it.")
     parser.add_argument("--api-base", default=DEFAULT_API_BASE, help=f"Vast.ai API base URL (default: {DEFAULT_API_BASE}).")
@@ -2225,6 +2735,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--stop-on-error", action="store_true", help="Deprecated no-op (each container runs one model).")
     p_run.add_argument("--keep-instance", action="store_true", help="Do NOT destroy the instance when done.")
     p_run.add_argument("--keep-on-error", action="store_true", help="Do NOT destroy the instance if the run fails.")
+    p_run.add_argument("--no-auto-gpu", action="store_true", help="Disable costCampaign auto-picking and use each run's static gpu fallback.")
     p_run.add_argument("--dry-run", action="store_true", help="Validate manifest and show selected offer(s) without renting.")
     p_run.set_defaults(func=cmd_run)
 
@@ -2239,6 +2750,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_attach.add_argument("--keep-instance", action="store_true", help="Do NOT destroy the instance when done.")
     p_attach.add_argument("--keep-on-error", action="store_true", help="Do NOT destroy the instance if the suite fails.")
     p_attach.set_defaults(func=cmd_attach)
+
+    p_rec = sub.add_parser(
+        "reconcile-costs",
+        help="Fetch actual billed Vast.ai charges (/api/v0/charges/) and store them in runs/*/meta.json.",
+    )
+    p_rec.add_argument("--runs-dir", default=str(_REPO_ROOT / "runs"), help="Directory containing run folders (default: ./runs).")
+    p_rec.add_argument("--run", action="append", default=None, help="Filter to specific run directory name(s) (repeatable or comma-separated).")
+    p_rec.add_argument("--days", type=float, default=30.0, help="Fallback lookback days when createdAt is missing (default: 30).")
+    p_rec.add_argument("--dry-run", action="store_true", help="Print reconciled charges without modifying meta.json.")
+    p_rec.set_defaults(func=cmd_reconcile_costs)
 
     return parser
 
